@@ -136,6 +136,41 @@ void main() {
     expect([for (final p in (await pending()).items) p.localId], ['m-ana']);
   });
 
+  test('con pendientes, la cola se reintenta sola sin tocar nada (se vio en un teléfono real)', () async {
+    final before = PendingMovements.retryEvery;
+    PendingMovements.retryEvery = const Duration(milliseconds: 20);
+    addTearDown(() => PendingMovements.retryEvery = before);
+    repo.onCreate = (_, _) async => throw _offline;
+    await saver().create(inputOf, localId: 'm-1');
+    expect((await pending()).items, hasLength(1));
+    // Vuelve la señal: nadie toca «Reintentar» ni cambia de pantalla.
+    repo.onCreate = (input, id) async => movementOf('srv-$id');
+    repo.localIds.clear();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(repo.localIds, ['m-1'], reason: 'un solo envío, con el mismo localId');
+    expect((await pending()).items, isEmpty);
+  });
+
+  test(
+    'tras enviar lo pendiente, los nombres de categorías que fallaron sin señal se vuelven a pedir',
+    () async {
+      final account = c.read(accountProvider);
+      repo.onCategories = () async => throw _offline;
+      final sub = c.listen(movementCategoriesProvider(account), (_, _) {});
+      addTearDown(sub.close);
+      await expectLater(c.read(movementCategoriesProvider(account).future), throwsA(anything));
+      repo.onCreate = (_, _) async => throw _offline;
+      await saver().create(inputOf, localId: 'm-1');
+      repo.onCategories = () async => const CategoryLists(
+        expense: [CategoryOption(key: 'otros', name: 'Otros')],
+        income: [],
+      );
+      repo.onCreate = (input, id) async => movementOf('srv-$id');
+      expect(await c.read(pendingMovementsProvider.notifier).retryPending(), 1);
+      expect((await c.read(movementCategoriesProvider(account).future)).names['otros'], 'Otros');
+    },
+  );
+
   test('retryPending: confirma con el mismo localId y vacía la cola', () async {
     repo.onCreate = (_, _) async => throw _offline;
     await saver().create(inputOf, localId: 'm-1');
