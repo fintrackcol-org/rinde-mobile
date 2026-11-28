@@ -63,11 +63,15 @@ class MoneyLeftSection extends ConsumerWidget {
         gap: RindeSpace.s3,
         children: [
           HeroEyebrow(title, color: RindeBrand.white),
+          // Verde si te queda plata, rojo si estás en negativo (pedido de David, 28-nov-2026). Tonos claros
+          // para que se lean sobre el violeta; el signo «−» también lo dice, sin depender del color.
           MoneyText(
             money(value),
             money: money,
             fit: true,
-            style: RindeType.amount.copyWith(color: RindeBrand.white),
+            style: RindeType.amount.copyWith(
+              color: value < 0 ? RindeBrand.onVioletNegative : RindeBrand.success,
+            ),
           ),
           if (runway != null) ...[
             RindeLine(

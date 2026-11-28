@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/design/tokens/rinde_colors.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/i18n/tr.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
@@ -683,6 +684,7 @@ void main() {
       expect(find.text('¿Hasta cuándo te alcanza?'), findsOneWidget);
       expect(find.text('LO QUE TE QUEDA · NOVIEMBRE'), findsOneWidget);
       expect(inMoney(find.text(_m(412300))), findsOneWidget);
+      expect(tester.widget<Text>(inMoney(find.text(_m(412300)))).style!.color, RindeBrand.success);
       expect(find.text(_m(400000)), findsNothing);
       expect(find.text('Alcanza todo el mes'), findsOneWidget);
       expect(find.text('1 nov'), findsOneWidget);
@@ -814,6 +816,8 @@ void main() {
       home.onPlan = () async => planOf(money: -35000);
       await _pump(tester);
       expect(inMoney(find.text(_m(-35000))), findsOneWidget);
+      // En negativo, en rojo claro (legible sobre el violeta); con plata, en verde (pedido de David).
+      expect(tester.widget<Text>(inMoney(find.text(_m(-35000)))).style!.color, RindeBrand.onVioletNegative);
       await _tap(tester, find.textContaining('Tus gastos superan lo que tienes. ¿Anotaste algo mal?'));
       expect(find.text('RUTA ${Routes.expenses}'), findsOneWidget);
     });

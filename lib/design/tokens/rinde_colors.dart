@@ -14,6 +14,9 @@ abstract final class RindeBrand {
 
   /// Texto secundario sobre fondo violeta. La web usa blanco/80 (4,2:1); aquí 90 % para llegar a AA (4,8:1).
   static const onVioletMuted = Color(0xE6FFFFFF);
+
+  /// Rojo claro legible sobre el violeta (contraste mayor que 3:1 para cifras grandes).
+  static const onVioletNegative = Color(0xFFFFB4AB);
 }
 
 /// Colores que cambian con el tema (`--app-*` de index.css). En Rinde Web hay tres:
