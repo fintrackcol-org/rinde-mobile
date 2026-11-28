@@ -257,7 +257,7 @@ class _Body extends ConsumerWidget {
           signedAmount(m, money, gap: ' '),
           money: money,
           fit: true,
-          style: RindeType.amount.copyWith(color: income ? p.positive : p.ink),
+          style: RindeType.amount.copyWith(color: income ? p.positive : p.negative),
         ),
         if (m.category != null) ...[
           const SizedBox(height: RindeSpace.s2),

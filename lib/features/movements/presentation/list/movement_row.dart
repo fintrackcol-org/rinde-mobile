@@ -54,7 +54,10 @@ class MovementRow extends StatelessWidget {
     };
     final amount = Text(
       signedAmount(m, money),
-      style: RindeType.bodyMedium.w(FontWeight.w600).tabular.copyWith(color: m.isIncome ? p.positive : p.ink),
+      style: RindeType.bodyMedium
+          .w(FontWeight.w600)
+          .tabular
+          .copyWith(color: m.isIncome ? p.positive : p.negative),
     );
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

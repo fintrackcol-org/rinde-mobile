@@ -113,7 +113,7 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
                 : '${total > 0 && !money.hidden ? (income ? '+ ' : '− ') : ''}${money(total)}',
             money: money,
             fit: true,
-            style: RindeType.amount.copyWith(color: income ? p.positive : p.ink),
+            style: RindeType.amount.copyWith(color: income ? p.positive : p.negative),
           ),
           if (days != null && total != null && total > 0) ...[
             const SizedBox(height: RindeSpace.s1),
