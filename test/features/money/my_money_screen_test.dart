@@ -82,6 +82,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   double textScale = 1,
+  TextScaler? scaler,
   ThemeData? theme,
   bool hidden = false,
   Region region = kDefaultRegion,
@@ -126,7 +127,7 @@ Future<ProviderContainer> _pump(
         theme: theme ?? RindeTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: true),
+              .copyWith(textScaler: scaler ?? TextScaler.linear(textScale), disableAnimations: true),
           child: child!,
         ),
       ),
@@ -950,36 +951,39 @@ void main() {
       }
     });
 
-    testWidgets('«Más de tu plata»: dos columnas solo si cada palabra cabe entera; ninguna se parte', (
-      tester,
-    ) async {
-      final grid = find.byType(MoneyShortcuts);
-      for (final (size, scale, twoColumns) in [
-        (const Size(800, 1200), 1.0, true),
-        (const Size(800, 1200), 1.3, false),
-        (const Size(320, 568), 1.0, null),
-        (const Size(360, 640), 1.3, null),
-        (const Size(390, 844), 1.15, null),
-      ]) {
-        final at = '$size ×$scale';
-        await _pump(tester, size: size, textScale: scale);
-        await tester.ensureVisible(find.text('Más de tu plata'));
-        await tester.pumpAndSettle();
-        if (twoColumns != null) {
+    testWidgets(
+      '«Más de tu plata»: siempre dos columnas como la web, también con letra grande; ninguna palabra se parte',
+      (tester) async {
+        final grid = find.byType(MoneyShortcuts);
+        for (final (size, scaler) in [
+          (const Size(800, 1200), TextScaler.linear(1.0)),
+          (const Size(800, 1200), TextScaler.linear(1.3)),
+          (const Size(320, 568), TextScaler.linear(1.0)),
+          (const Size(360, 640), TextScaler.linear(1.3)),
+          (const Size(390, 844), TextScaler.linear(1.15)),
+          // El Galaxy A36 de David: 411 de ancho y la letra al 170 %, que Android 14+ aplica sin proporción.
+          (const Size(411, 891), const _AndroidScaler()),
+          (const Size(411, 891), TextScaler.linear(1.7)),
+          (const Size(320, 568), TextScaler.linear(2.0)),
+        ]) {
+          final at = '$size ×${scaler.scale(16) / 16}';
+          await _pump(tester, size: size, scaler: scaler);
+          await tester.ensureVisible(find.text('Más de tu plata'));
+          await tester.pumpAndSettle();
           double top(String label) =>
               tester.getTopLeft(find.descendant(of: grid, matching: find.text(label))).dy;
-          expect(top('Calendario') == top('Presupuestos'), twoColumns, reason: at);
+          expect(top('Calendario'), top('Presupuestos'), reason: '$at: dos por fila');
+          for (final element in find.descendant(of: grid, matching: find.byType(RichText)).evaluate()) {
+            final text = element.renderObject! as RenderParagraph;
+            expect(
+              text.getMinIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
+              reason: '$at: ${text.text.toPlainText()}',
+            );
+          }
         }
-        for (final element in find.descendant(of: grid, matching: find.byType(RichText)).evaluate()) {
-          final text = element.renderObject! as RenderParagraph;
-          expect(
-            text.getMinIntrinsicWidth(double.infinity),
-            lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
-            reason: '$at: ${text.text.toPlainText()}',
-          );
-        }
-      }
-    });
+      },
+    );
 
     testWidgets('montos ocultos: la plata, el ritmo y los presupuestos sin un dígito', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1036,4 +1040,19 @@ void main() {
       });
     }
   });
+}
+
+/// La letra grande de Android 14+: no lineal, los textos pequeños crecen más que los grandes (con «170 %»,
+/// 12 → ×1,7 pero 18 → ×1,35). Con ella se vio «Presupuesto/s» partido en el teléfono de David.
+class _AndroidScaler extends TextScaler {
+  const _AndroidScaler();
+
+  @override
+  double scale(double fontSize) => fontSize * (fontSize <= 14 ? 1.7 : 1.35);
+
+  @override
+  double get textScaleFactor => 1.7;
+
+  @override
+  TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) => this;
 }

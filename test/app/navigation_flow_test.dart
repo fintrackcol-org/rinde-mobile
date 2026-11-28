@@ -22,6 +22,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('con la letra del teléfono al 170 %, la app se ve con su diseño original', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.7;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester);
+    final scaler = MediaQuery.textScalerOf(tester.element(find.byType(WelcomeScreen)));
+    expect(scaler.scale(16), 16 * kMaxTextScale);
+  });
+
   testWidgets('sin sesión abre la bienvenida', (tester) async {
     await pumpApp(tester);
     expect(find.byType(WelcomeScreen), findsOneWidget);
