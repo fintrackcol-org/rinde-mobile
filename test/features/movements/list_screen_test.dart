@@ -20,6 +20,8 @@ import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movement_dates.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/category_icon.dart';
+import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
 import 'package:rinde_mobile/features/period/data/period_models.dart';
 import 'package:rinde_mobile/features/period/data/period_repository.dart';
 
@@ -172,6 +174,15 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.text('Alimentación'), findsNWidgets(2));
     expect(find.text('3 movimientos'), findsOneWidget);
+    // Cada fila con el ícono de su categoría (CategoryIcon.jsx): alimentación lleva cubiertos.
+    expect(find.byType(CategoryIcon), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(CategoryIcon).first,
+        matching: find.byWidgetPredicate((w) => w is RindeIcon && w.icon == RindeIcons.utensilsCrossed),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('la línea de resumen lleva los totales del periodo del servidor, como la web', (tester) async {

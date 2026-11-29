@@ -127,11 +127,12 @@ class AccountWriter {
     if (movements) afterMovementChange(_ref.container);
   }
 
-  /// [type]: `gasto` o `ingreso`.
-  Future<void> createCategory({required String name, required String type}) =>
+  /// [type]: `gasto` o `ingreso`. Devuelve la clave de la nueva (Anotar la deja elegida).
+  Future<String> createCategory({required String name, required String type}) =>
       _once('category-create', () async {
-        await _repo.createCategory(name: name, type: type);
+        final key = await _repo.createCategory(name: name, type: type);
         _categoriesChanged();
+        return key;
       });
 
   Future<void> renameCategory(String key, String name) => _once('category-edit $key', () async {

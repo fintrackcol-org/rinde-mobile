@@ -10,6 +10,7 @@ import 'package:rinde_mobile/features/movements/application/movements_controller
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
+import 'package:rinde_mobile/features/account/data/account_repository.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/cards/application/cards_providers.dart';
@@ -63,6 +64,23 @@ late FakeCardsRepository cards;
 late MemoryJsonListStore store;
 final inputs = <MovementInput>[];
 
+/// Solo crear categoría: devuelve la clave que el servidor le puso.
+class _Accounts implements AccountRepository {
+  final created = <(String, String)>[];
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<String> createCategory({required String name, required String type}) async {
+    created.add((name, type));
+    return 'mascotas';
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   String initial = '/app/anotar',
@@ -71,6 +89,7 @@ Future<ProviderContainer> _pump(
   double textScale = 1,
   ThemeData? theme,
   FakeHomeRepository? home,
+  AccountRepository? accounts,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -111,6 +130,7 @@ Future<ProviderContainer> _pump(
         pendingStoreProvider.overrideWithValue(store),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
         homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
+        if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -273,6 +293,30 @@ void main() {
     expect(inputs.single.category, 'educacion');
     expect(inputs.single.date, '2026-11-21');
     expect(inputs.single.kakeibo, 'deseo');
+  });
+
+  testWidgets('«+ Nueva» crea una categoría de gasto sin salir y la deja elegida', (tester) async {
+    final accounts = _Accounts();
+    await _pump(tester, accounts: accounts);
+    await _fill(tester);
+    await _tap(tester, find.text('Nueva'));
+    expect(find.text('Nueva categoría de gasto'), findsOneWidget);
+    // El tipo lo pone Anotar: no se elige otra vez.
+    expect(find.text('Ingreso'), findsOneWidget);
+    // Lo que trae el catálogo cuando se vuelve a pedir tras crearla.
+    repo.onCategories = () async => CategoryLists(
+      expense: [
+        ..._categories.expense,
+        const CategoryOption(key: 'mascotas', name: 'Mascotas', custom: true),
+      ],
+      income: _categories.income,
+    );
+    await tester.enterText(find.byType(TextField).last, 'Mascotas');
+    await _tap(tester, find.text('Crear'));
+    expect(accounts.created, [('Mascotas', 'gasto')]);
+    expect(find.text('Nueva categoría de gasto'), findsNothing);
+    await _tap(tester, _save());
+    expect(inputs.single.category, 'mascotas');
   });
 
   testWidgets('cambiar a ingreso cambia título y categorías y vuelve a la IA', (tester) async {
@@ -662,8 +706,24 @@ void main() {
       expect(body['card'], 'card-1');
       expect(body['installments'], 2);
       expect(body['emotion'], 'normal');
+      // Como TransactionEdit.jsx: «Cambios guardados.» y «Listo» para volver.
       expect(find.text('Cambios guardados.'), findsOneWidget);
+      expect(find.textContaining('Cerca del límite', findRichText: true), findsNothing);
+      await _tap(tester, find.text('Listo'));
       expect(find.text('INICIO'), findsOneWidget);
+    });
+
+    testWidgets('al guardar, la alerta del presupuesto si la categoría llegó al 80 %', (tester) async {
+      final home = FakeHomeRepository()
+        ..onBudgets = () async => [budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104)];
+      await _pump(tester, initial: '/app/transacciones/id-1/editar', home: home);
+      await tester.enterText(_description, 'Mercado grande');
+      await _tap(tester, find.text('Guardar cambios'));
+      expect(find.text('Cambios guardados.'), findsOneWidget);
+      expect(
+        find.textContaining('Presupuesto superado. Llevas el 104 %', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     testWidgets('si el detalle se refresca mientras se edita, el cambio se calcula contra lo que se abrió', (

@@ -30,6 +30,7 @@ import 'adjustment_row.dart';
 import 'movement_dates.dart';
 import 'movement_row.dart';
 import 'period_bar.dart';
+import '../widgets/category_icon.dart';
 
 /// Pausa tras dejar de escribir antes de buscar (SEARCH_DELAY_MS de la web).
 const _searchDelay = Duration(milliseconds: 300);
@@ -523,7 +524,8 @@ class _CategorySheet extends ConsumerWidget {
         ? const <CategoryOption>[]
         : (type == null ? [...lists.expense, ...lists.income] : lists.of(type!));
 
-    Widget option(String text, String? key) => Semantics(
+    // Cada categoría con su ícono; «Todas las categorías» sin él (MovementList.jsx).
+    Widget option(String text, String? key, {bool icon = true}) => Semantics(
       button: true,
       selected: selected == key,
       label: text,
@@ -535,12 +537,17 @@ class _CategorySheet extends ConsumerWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s2),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                text,
-                style: RindeType.bodyMedium.copyWith(color: selected == key ? p.brand : p.ink),
-              ),
+            child: Row(
+              spacing: RindeSpace.s3,
+              children: [
+                if (icon) CategoryIcon(category: key),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: RindeType.bodyMedium.copyWith(color: selected == key ? p.brand : p.ink),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -560,7 +567,7 @@ class _CategorySheet extends ConsumerWidget {
                 child: Text(t('Categoría'), style: RindeType.title.copyWith(color: p.ink)),
               ),
             ),
-            option(t('Todas las categorías'), null),
+            option(t('Todas las categorías'), null, icon: false),
             if (lists == null && async.hasError)
               Padding(
                 padding: const EdgeInsets.all(RindeSpace.s4),

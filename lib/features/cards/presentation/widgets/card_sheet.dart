@@ -350,17 +350,20 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                 RindeBanner(message: error),
               ],
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(
-                label: _editing ? t('Guardar cambios') : t('Agregar tarjeta'),
-                loading: _saving,
-                loadingLabel: t('Guardando…'),
-                onPressed: _save,
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              RindeButton(
-                label: t('Cancelar'),
-                variant: RindeButtonVariant.ghost,
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              // El principal y «Cancelar» con borde al lado (CardForm.jsx).
+              RindeButtonRow(
+                primary: RindeButton(
+                  label: _editing ? t('Guardar cambios') : t('Agregar tarjeta'),
+                  loading: _saving,
+                  loadingLabel: t('Guardando…'),
+                  onPressed: _save,
+                ),
+                secondary: RindeButton(
+                  label: t('Cancelar'),
+                  variant: RindeButtonVariant.outline,
+                  expand: false,
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                ),
               ),
             ],
           ),

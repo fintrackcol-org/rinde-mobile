@@ -117,7 +117,15 @@ class MoneyLeftSection extends ConsumerWidget {
         children: [
           HeroEyebrow(title, color: RindeBrand.white),
           dash,
-          muted(t('Anota tu primer ingreso para saber hasta cuándo te alcanza.')),
+          // Lo que falta es el saldo, no un ingreso (el mismo texto del Inicio). Los totales del mes sí
+          // se saben: van como en la web.
+          muted(t('Todavía no sabemos cuánta plata tienes.')),
+          if (view.totals case final totals?)
+            MoneyText(
+              '${t('Ingresos')} ${money(totals.income)} ${t('· Gastos')} ${money(totals.expense)}.',
+              money: money,
+              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
+            ),
         ],
       ),
       MoneyLeftUnknown(:final reason) => HeroFrame(

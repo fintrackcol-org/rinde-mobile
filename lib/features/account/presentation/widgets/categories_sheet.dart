@@ -79,7 +79,7 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
     final count = own?.length ?? 0;
 
     if (_form case final form?) {
-      return _CategoryForm(
+      return CategoryForm(
         category: form.category,
         initialType: form.type,
         onDone: (status) => setState(() {
@@ -209,20 +209,55 @@ class _CategoryRow extends ConsumerWidget {
   }
 }
 
+/// «+ Nueva» de Anotar (NewCategoryDialog.jsx): crea una categoría del tipo del formulario y devuelve
+/// su clave para dejarla elegida; null si se canceló.
+Future<String?> showNewCategorySheet(BuildContext context, {required String type}) {
+  final t = ProviderScope.containerOf(context, listen: false).read(trProvider);
+  return showAccountSheet<String>(
+    context,
+    title: t('Nueva categoría de {typeLabel}', {'typeLabel': type}),
+    child: Builder(
+      builder: (context) {
+        String? created;
+        return CategoryForm(
+          category: null,
+          initialType: type,
+          lockType: true,
+          onCreated: (key) => created = key,
+          onDone: (_) => Navigator.of(context).pop(created),
+        );
+      },
+    ),
+  );
+}
+
 /// NewCategoryDialogPanel.jsx sin ícono ni color: tipo (solo al crear) y nombre.
-class _CategoryForm extends ConsumerStatefulWidget {
-  const _CategoryForm({required this.category, required this.initialType, required this.onDone});
+class CategoryForm extends ConsumerStatefulWidget {
+  const CategoryForm({
+    super.key,
+    required this.category,
+    required this.initialType,
+    required this.onDone,
+    this.lockType = false,
+    this.onCreated,
+  });
   final CategoryOption? category;
   final String initialType;
+
+  /// true: el tipo viene del formulario que la pide (Anotar) y no se cambia aquí.
+  final bool lockType;
+
+  /// La clave de la recién creada.
+  final ValueChanged<String>? onCreated;
 
   /// Con el aviso para la lista; null si se canceló.
   final ValueChanged<String?> onDone;
 
   @override
-  ConsumerState<_CategoryForm> createState() => _CategoryFormState();
+  ConsumerState<CategoryForm> createState() => _CategoryFormState();
 }
 
-class _CategoryFormState extends ConsumerState<_CategoryForm> {
+class _CategoryFormState extends ConsumerState<CategoryForm> {
   late final _name = TextEditingController(text: widget.category?.name ?? '');
   late String _type = widget.initialType;
   bool _saving = false;
@@ -252,7 +287,8 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
       if (widget.category case final category?) {
         await writer.renameCategory(category.key, name);
       } else {
-        await writer.createCategory(name: name, type: _type);
+        final key = await writer.createCategory(name: name, type: _type);
+        widget.onCreated?.call(key);
       }
       if (mounted) widget.onDone(_editing ? t('Cambios guardados.') : t('Categoría creada.'));
     } on Object catch (e) {
@@ -271,11 +307,13 @@ class _CategoryFormState extends ConsumerState<_CategoryForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _editing ? t('Editar categoría') : t('Nueva categoría de {typeLabel}', {'typeLabel': _type}),
-            style: RindeType.bodyMedium.copyWith(color: p.ink),
-          ),
-          if (!_editing) ...[
+          // Desde Anotar el título ya lo pone la hoja.
+          if (!widget.lockType)
+            Text(
+              _editing ? t('Editar categoría') : t('Nueva categoría de {typeLabel}', {'typeLabel': _type}),
+              style: RindeType.bodyMedium.copyWith(color: p.ink),
+            ),
+          if (!_editing && !widget.lockType) ...[
             const SizedBox(height: RindeSpace.s4),
             RindeSegmented<String>(
               semanticLabel: t('Tipo'),

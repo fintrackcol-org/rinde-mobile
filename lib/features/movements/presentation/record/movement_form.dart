@@ -26,6 +26,7 @@ import '../../../home/domain/home_dates.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import '../widgets/reflection_pickers.dart';
+import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
@@ -750,6 +751,19 @@ class MovementCategoryPicker extends ConsumerWidget {
                   style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand),
                 ),
               ),
+            // Crear una propia sin salir; queda elegida (NewCategoryDialog de Anotar.jsx).
+            TextButton.icon(
+              onPressed: () async {
+                final key = await showNewCategorySheet(
+                  context,
+                  type: type == MovementType.income ? 'ingreso' : 'gasto',
+                );
+                if (key != null) onChanged(key);
+              },
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              icon: RindeIcon(RindeIcons.plus, size: 14, color: p.brand),
+              label: Text(t('Nueva'), style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand)),
+            ),
           ],
         ),
         if (categories.isLoading)

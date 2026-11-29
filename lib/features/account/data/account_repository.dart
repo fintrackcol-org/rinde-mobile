@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/region/region.dart';
 import '../../auth/application/session_controller.dart';
+import '../../auth/data/auth_models.dart' show ContractException;
 import '../../home/data/home_models.dart' show readMap;
 import 'account_models.dart';
 import 'demo_account_repository.dart';
@@ -39,8 +40,8 @@ abstract interface class AccountRepository {
   /// POST /whatsapp/link/request: el equipo aprueba el acceso.
   Future<void> requestWhatsappAccess();
 
-  /// POST /categories {name, type, icon, color}.
-  Future<void> createCategory({required String name, required String type});
+  /// POST /categories {name, type, icon, color}. Devuelve la clave de la nueva.
+  Future<String> createCategory({required String name, required String type});
 
   /// PATCH /categories/:key {name}.
   Future<void> renameCategory(String key, String name);
@@ -96,11 +97,17 @@ class ApiAccountRepository implements AccountRepository {
   Future<void> requestWhatsappAccess() => _api.post('/whatsapp/link/request', auth: true);
 
   @override
-  Future<void> createCategory({required String name, required String type}) => _api.post(
-    '/categories',
-    body: {'name': name, 'type': type, 'icon': newCategoryIcon, 'color': newCategoryColor},
-    auth: true,
-  );
+  Future<String> createCategory({required String name, required String type}) async {
+    final key = readMap(
+      await _api.post(
+        '/categories',
+        body: {'name': name, 'type': type, 'icon': newCategoryIcon, 'color': newCategoryColor},
+        auth: true,
+      ),
+    )['key'];
+    if (key is! String) throw const ContractException('Falta "key"');
+    return key;
+  }
 
   @override
   Future<void> renameCategory(String key, String name) => _api.patch(_category(key), body: {'name': name});

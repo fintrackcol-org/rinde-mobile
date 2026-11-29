@@ -22,12 +22,13 @@ import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart' show HomeSurface;
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
-import '../../movements/domain/movement.dart' show MovementType;
 import '../../movements/presentation/list/movement_dates.dart';
-import '../../movements/presentation/record/movement_form.dart' show MovementCategoryPicker, PaidWithPicker;
+import '../../movements/application/movements_controller.dart' show movementCategoriesProvider;
+import '../../movements/presentation/record/movement_form.dart' show PaidWithPicker;
 import '../../shell/presentation/pushed_frame.dart';
 import '../application/to_confirm_writer.dart';
 import '../data/to_confirm_repository.dart';
+import '../../movements/presentation/widgets/category_grid.dart';
 
 /// `/app/por-confirmar` (PendingPayments.jsx): pagos con Apple Pay que esperan aprobación (FT-0047).
 /// Confirmar anota el gasto (hoja «Confirmar pago»); descartar no anota nada. Sin pantalla anterior,
@@ -332,7 +333,6 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
   String? _card;
   bool _cardTouched = false;
   String? _cardError;
-  bool _showAll = false;
   bool _busy = false;
   String? _error;
   String? _fieldError;
@@ -432,15 +432,28 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                 },
               ),
               const SizedBox(height: RindeSpace.s5),
-              MovementCategoryPicker(
-                type: MovementType.expense,
-                value: _category,
-                showAll: _showAll,
-                // «La clasificamos por ti al guardar.» con «Que la elija la IA», como la web.
-                editing: true,
-                onShowAll: () => setState(() => _showAll = true),
-                onChanged: (c) => setState(() => _category = c),
-              ),
+              // Todas las de gasto en cuadros con ícono, primero «Sugerir con IA» (PendingPayments.jsx).
+              Text(t('Categoría'), style: RindeType.label.copyWith(color: p.ink.withValues(alpha: 0.8))),
+              const SizedBox(height: RindeSpace.s2),
+              if (ref.watch(movementCategoriesProvider(ref.watch(accountProvider))) case final categories
+                  when !categories.hasValue)
+                categories.hasError
+                    ? Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: RindeTextLink(
+                          label: t('Reintentar'),
+                          onPressed: () => ref.invalidate(movementCategoriesProvider),
+                        ),
+                      )
+                    : Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+              else
+                CategoryGrid(
+                  options: ref.watch(movementCategoriesProvider(ref.watch(accountProvider))).value!.expense,
+                  value: _category,
+                  allowAuto: true,
+                  enabled: !_busy,
+                  onChanged: (c) => setState(() => _category = c),
+                ),
               if (cards != null && cards.isNotEmpty) ...[
                 const SizedBox(height: RindeSpace.s5),
                 PaidWithPicker(

@@ -1,15 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/routes.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../design/tokens/rinde_colors.dart';
+import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
+import '../../../home/data/home_models.dart' show BudgetLevel;
 import '../../../shell/presentation/pushed_frame.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
@@ -91,25 +96,63 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 }
 
 /// `/app/transacciones/:id/editar` (TransactionEdit.jsx): el mismo formulario con lo guardado.
-class EditMovementScreen extends ConsumerWidget {
+/// Al guardar cambios muestra «Cambios guardados.», la alerta del presupuesto si la categoría llegó
+/// al 80 % o se pasó, y «Listo» (TransactionEdit.jsx). Sin cambios, cierra de una vez.
+class EditMovementScreen extends ConsumerStatefulWidget {
   const EditMovementScreen({super.key, required this.movementId});
 
   final String movementId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EditMovementScreen> createState() => _EditMovementScreenState();
+}
+
+class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
+  /// Lo que respondió el servidor al guardar: se ve el «listo» en vez del formulario.
+  Movement? _done;
+
+  void _leave() => context.canPop() ? context.pop() : context.go(Routes.movements);
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    final key = (ref.watch(accountProvider), movementId);
+    final key = (ref.watch(accountProvider), widget.movementId);
     final movement = ref.watch(movementDetailProvider(key));
     final p = context.palette;
 
     final Widget body;
-    if (movement.value case final m?) {
+    if (_done case final done?) {
+      final budget = movementBudget(ref, done);
+      final names = ref.watch(movementCategoriesProvider(key.$1)).value?.names ?? const <String, String>{};
+      body = ListView(
+        padding: const EdgeInsets.all(RindeSpace.s4),
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
+                child: Text(t('Cambios guardados.'), style: RindeType.control.copyWith(color: p.ink)),
+              ),
+            ),
+          ),
+          if (budget != null && budget.level != BudgetLevel.none) ...[
+            const SizedBox(height: RindeSpace.s4),
+            BudgetAlertNote(budget: budget, categoryName: t(names[budget.category] ?? budget.category)),
+          ],
+          const SizedBox(height: RindeSpace.s4),
+          RindeButton(label: t('Listo'), size: RindeButtonSize.lg, onPressed: _leave),
+        ],
+      );
+    } else if (movement.value case final m?) {
       body = MovementForm(
         initial: m,
+        closeOnSave: false,
         onSave: (input, opened) async {
-          await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
-          return t('Cambios guardados.');
+          final saved = await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
+          if (mounted) setState(() => _done = saved);
+          return null;
         },
       );
     } else if (movement.hasError) {

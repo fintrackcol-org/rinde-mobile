@@ -108,7 +108,7 @@ class DemoAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<void> createCategory({required String name, required String type}) async {
+  Future<String> createCategory({required String name, required String type}) async {
     await controls.simulate(DemoAccountOperation.write);
     throw _noBackend;
   }

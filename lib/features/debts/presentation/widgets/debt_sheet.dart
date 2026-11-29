@@ -448,29 +448,33 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 RindeBanner(message: error),
               ],
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(
-                label: _step == 0
-                    ? t('Siguiente')
-                    : _editing
-                    ? t('Guardar cambios')
-                    : t('Guardar cuenta'),
-                loading: _saving,
-                loadingLabel: t('Guardando…'),
-                onPressed: _next,
-              ),
-              if (_step > 0) ...[
-                const SizedBox(height: RindeSpace.s2),
-                RindeButton(
-                  label: t('Atrás'),
-                  variant: RindeButtonVariant.outline,
-                  onPressed: _saving
-                      ? null
-                      : () => setState(() {
-                          _step = 0;
-                          _error = null;
-                        }),
+              // «Atrás» con borde a la izquierda y el principal al lado (DebtForm.jsx).
+              RindeButtonRow(
+                leading: true,
+                secondary: _step == 0
+                    ? null
+                    : RindeButton(
+                        label: t('Atrás'),
+                        variant: RindeButtonVariant.outline,
+                        expand: false,
+                        onPressed: _saving
+                            ? null
+                            : () => setState(() {
+                                _step = 0;
+                                _error = null;
+                              }),
+                      ),
+                primary: RindeButton(
+                  label: _step == 0
+                      ? t('Siguiente')
+                      : _editing
+                      ? t('Guardar cambios')
+                      : t('Guardar cuenta'),
+                  loading: _saving,
+                  loadingLabel: t('Guardando…'),
+                  onPressed: _next,
                 ),
-              ],
+              ),
               if (_debt case final debt?) ...[
                 if (debt.payments.isNotEmpty) ...[
                   const SizedBox(height: RindeSpace.s5),

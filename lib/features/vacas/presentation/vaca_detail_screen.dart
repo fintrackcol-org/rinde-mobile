@@ -408,10 +408,12 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: MoneyText(
-                      '${pesos(money, vaca.total)} ${t('de')} ${pesos(money, vaca.goal)}',
+                    child: VacaAmount(
+                      saved: vaca.total,
+                      goal: vaca.goal,
                       money: money,
-                      style: RindeType.figure.tabular.copyWith(color: p.ink),
+                      size: 30,
+                      weight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -423,6 +425,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
               const SizedBox(height: RindeSpace.s3),
               VacaProgress(
                 percentage: vaca.percentage,
+                size: VacaBarSize.lg,
+                color: vacaStatusColor(p, vaca.status),
                 label: t('Avance de {name}', {'name': vaca.name}),
                 valueText: formatPercent(vaca.percentage, format),
               ),

@@ -325,11 +325,7 @@ class _CushionCard extends ConsumerWidget {
         ],
       ),
       const SizedBox(height: RindeSpace.s3),
-      MoneyText(
-        '${pesos(money, saved)} ${t('de')} ${pesos(money, goal)}',
-        money: money,
-        style: RindeType.figure.tabular.copyWith(color: white),
-      ),
+      VacaAmount(saved: saved, goal: goal, money: money, size: 28, onBrand: true),
       const SizedBox(height: RindeSpace.s2),
       RindeLine(value: goal > 0 ? saved / goal : 0, tone: RindeLineTone.brand),
       const SizedBox(height: RindeSpace.s3),
@@ -424,16 +420,13 @@ class _MetaCard extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: RindeSpace.s4),
-                  MoneyText(
-                    '${pesos(money, meta.total)} ${t('de')} ${pesos(money, meta.goal)}',
-                    money: money,
-                    style: RindeType.figure.tabular.copyWith(color: p.ink),
-                  ),
+                  VacaAmount(saved: meta.total, goal: meta.goal, money: money, size: 26),
                   const SizedBox(height: RindeSpace.s2),
-                  VacaProgress(
-                    percentage: meta.goal > 0 ? meta.total / meta.goal * 100 : 0,
+                  // La meta lleva la línea de Rinde, como Metas.jsx (RindeLine tone="surface").
+                  Semantics(
                     label: t('Avance:'),
-                    valueText: formatPercent(meta.percentage, formatFor(region)),
+                    value: formatPercent(meta.percentage, formatFor(region)),
+                    child: RindeLine(value: meta.goal > 0 ? meta.total / meta.goal : 0),
                   ),
                   const SizedBox(height: RindeSpace.s3),
                   MoneyText(
@@ -611,9 +604,29 @@ class _VacaCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
                       ),
-                      Text(
-                        '${vaca.membersCount} · ${deadlineText(t, vaca, today, region, withDate: false)}',
-                        style: RindeType.small.copyWith(color: p.inkMuted),
+                      // Íconos de personas y de calendario, como Vacas.jsx: el número dice que son miembros.
+                      Wrap(
+                        spacing: RindeSpace.s3,
+                        runSpacing: 2,
+                        children: [
+                          for (final (icon, text) in [
+                            (RindeIcons.users, '${vaca.membersCount}'),
+                            (RindeIcons.calendarClock, deadlineText(t, vaca, today, region, withDate: false)),
+                          ])
+                            // El ícono va dentro del texto: con letra grande el plazo se parte, no se corta.
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: RindeIcon(icon, size: 14, color: p.inkMuted),
+                                  ),
+                                  TextSpan(text: ' $text'),
+                                ],
+                              ),
+                              style: RindeType.small.copyWith(color: p.inkMuted),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -622,14 +635,11 @@ class _VacaCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: RindeSpace.s4),
-            MoneyText(
-              '${pesos(money, vaca.total)} ${t('de')} ${pesos(money, vaca.goal)}',
-              money: money,
-              style: RindeType.figureMd.tabular.copyWith(color: p.ink),
-            ),
+            VacaAmount(saved: vaca.total, goal: vaca.goal, money: money, size: 24, weight: FontWeight.w600),
             const SizedBox(height: RindeSpace.s2),
             VacaProgress(
               percentage: vaca.percentage,
+              color: vacaStatusColor(p, vaca.status),
               label: t('Avance de {name}', {'name': vaca.name}),
               valueText: formatPercent(vaca.percentage, format),
             ),

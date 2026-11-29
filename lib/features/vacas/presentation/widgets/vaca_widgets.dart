@@ -11,7 +11,6 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
@@ -59,20 +58,120 @@ Color memberStatusColor(RindePalette p, MemberStatus s) => switch (s) {
   MemberStatus.pending => p.inkMuted,
 };
 
-/// La barra de avance con lo que oye el lector («62,5 %: $ 650.000 de $ 1.200.000»).
+/// Alto de la barra (sm, md y lg de VacaProgress.jsx): miembro, tarjeta y detalle.
+enum VacaBarSize {
+  sm(6),
+  md(10),
+  lg(16);
+
+  const VacaBarSize(this.height);
+  final double height;
+}
+
+/// La barra de avance (VacaProgress.jsx) con lo que oye el lector («62,5 %: $ 650.000 de $ 1.200.000»).
+/// Toma el color del estado (violeta activa, verde cumplida, rojo vencida); pasado el 100 % queda llena.
 class VacaProgress extends StatelessWidget {
-  const VacaProgress({super.key, required this.percentage, required this.label, required this.valueText});
+  const VacaProgress({
+    super.key,
+    required this.percentage,
+    required this.label,
+    required this.valueText,
+    this.color,
+    this.size = VacaBarSize.md,
+  });
 
   final num percentage;
   final String label;
   final String valueText;
 
+  /// null: violeta (bg-brand).
+  final Color? color;
+  final VacaBarSize size;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    value: valueText,
-    child: RindeLine(value: percentage / 100),
-  );
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final filled = (percentage / 100).clamp(0.0, 1.0).toDouble();
+    return Semantics(
+      label: label,
+      value: valueText,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size.height),
+        child: SizedBox(
+          height: size.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: p.ink.withValues(alpha: 0.1)),
+              FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: filled,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color ?? p.brand,
+                    borderRadius: BorderRadius.circular(size.height),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Color de la barra de un miembro: el de su estado; «Le falta» va en violeta (bar de la web).
+Color memberBarColor(RindePalette p, MemberStatus s) =>
+    s == MemberStatus.pending ? p.brand : memberStatusColor(p, s);
+
+/// Lo ahorrado en grande y «de $meta» al lado, pequeño y en gris (Metas.jsx, Vacas.jsx, VacaDetail.jsx):
+/// así lo que se lleva resalta. [onBrand]: sobre el violeta del colchón.
+class VacaAmount extends ConsumerWidget {
+  const VacaAmount({
+    super.key,
+    required this.saved,
+    required this.goal,
+    required this.money,
+    required this.size,
+    this.weight = FontWeight.w800,
+    this.onBrand = false,
+  });
+
+  final num saved;
+  final num goal;
+  final HomeMoney money;
+  final double size;
+  final FontWeight weight;
+  final bool onBrand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final big = pesos(money, saved);
+    final rest = '${t('de')} ${pesos(money, goal)}';
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: big,
+            style: TextStyle(fontSize: size, fontWeight: weight, letterSpacing: -0.025 * size),
+          ),
+          const TextSpan(text: '  '),
+          TextSpan(
+            text: rest,
+            style: RindeType.small.copyWith(
+              color: onBrand ? RindeBrand.white.withValues(alpha: 0.7) : p.inkMuted,
+            ),
+          ),
+        ],
+      ),
+      semanticsLabel: money.spoken('$big $rest'),
+      style: RindeType.body.tabular.copyWith(color: onBrand ? RindeBrand.white : p.ink, height: 1.2),
+    );
+  }
 }
 
 /// Miembros con su cuota y su avance (MemberList.jsx). Las acciones de administrador (cuota, rol,
@@ -205,6 +304,8 @@ class _MemberRowState extends ConsumerState<_MemberRow> {
           const SizedBox(height: RindeSpace.s2),
           VacaProgress(
             percentage: m.percentage,
+            size: VacaBarSize.sm,
+            color: memberBarColor(p, m.status),
             label: t('Avance de {name}', {'name': m.name}),
             valueText: t('{percentage} de su cuota', {'percentage': formatPercent(m.percentage, format)}),
           ),

@@ -836,7 +836,9 @@ void main() {
       home.onPlan = () async => const MoneyPlan.notReady();
       await _pump(tester);
       expect(inMoney(find.text('—')), findsOneWidget);
-      expect(find.text('Anota tu primer ingreso para saber hasta cuándo te alcanza.'), findsOneWidget);
+      // Lo que falta es el saldo (como el Inicio), y los totales del mes sí salen (MiPlataMobile.jsx).
+      expect(find.text('Todavía no sabemos cuánta plata tienes.'), findsOneWidget);
+      expect(inMoney(find.textContaining(RegExp(r'^Ingresos .* · Gastos .*\.$'))), findsOneWidget);
       expect(inMoney(find.text(_m(0))), findsNothing);
     });
 

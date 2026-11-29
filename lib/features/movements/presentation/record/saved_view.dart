@@ -24,6 +24,20 @@ import '../list/movement_row.dart' show movementErrorText;
 import '../widgets/reflection_pickers.dart';
 
 const _onViolet = RindeBrand.white;
+
+/// El presupuesto de la categoría de un gasto en su mes: el mismo estado que el servidor manda como
+/// `alert` en POST y PUT /transactions (getTransactionAlert). null si no es gasto, no tiene categoría,
+/// está pendiente o esa categoría no tiene presupuesto.
+BudgetStatus? movementBudget(WidgetRef ref, Movement m) {
+  final category = m.category;
+  if (m.pending || m.isIncome || category == null) return null;
+  return ref
+      .watch(budgetsMonthProvider((ref.watch(accountProvider), m.date.substring(0, 7))))
+      .value
+      ?.where((b) => b.category == category)
+      .firstOrNull;
+}
+
 final _box = RindeBrand.white.withValues(alpha: 0.15);
 
 /// «Gasto guardado» / «Ingreso guardado» (el cierre de Anotar.jsx): lo anotado, el saldo de ahora,
@@ -49,16 +63,8 @@ class SavedView extends ConsumerWidget {
     // Saldo: el plan recién pedido (afterMovementChange lo invalida), nunca el de antes de guardar.
     final plan = saved.pending ? null : ref.watch(homePlanProvider(account));
     final balance = plan == null || plan.isLoading || !plan.hasValue ? null : plan.value!;
-    // El presupuesto de la categoría en el mes del gasto: el mismo estado que el servidor manda como
-    // `alert` en POST /transactions (getTransactionAlert).
     final month = saved.date.substring(0, 7);
-    final budget = saved.pending || !expense || category == null
-        ? null
-        : ref
-              .watch(budgetsMonthProvider((account, month)))
-              .value
-              ?.where((b) => b.category == category)
-              .firstOrNull;
+    final budget = movementBudget(ref, saved);
     // «Te quedan» solo si el gasto es de este mes, como la web.
     final left = budget != null && month == isoMonth(ref.watch(todayProvider))
         ? (budget.amount - budget.consumed).clamp(0, double.infinity)

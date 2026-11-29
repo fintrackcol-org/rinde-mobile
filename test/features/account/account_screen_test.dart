@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/app.dart' show themeModeProvider;
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
+import 'package:rinde_mobile/core/region/region.dart';
+import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
@@ -194,6 +196,17 @@ void main() {
     expect(find.byType(WhatsappSheet), findsOneWidget);
     await _pump(tester);
     expect(find.byType(WhatsappSheet), findsNothing);
+  });
+
+  testWidgets('País nombra la moneda de las cuentas, no la del país donde se está', (tester) async {
+    await _pump(
+      tester,
+      overrides: [
+        initialRegionProvider.overrideWithValue(const Region(country: 'US', currency: 'COP', language: 'es')),
+      ],
+    );
+    await _open(tester, 'País');
+    expect(find.textContaining('Tus cuentas siguen en Peso colombiano (COP)'), findsOneWidget);
   });
 
   testWidgets('«Ver el tutorial otra vez» lo pide y va al Inicio', (tester) async {
