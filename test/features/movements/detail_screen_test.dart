@@ -147,6 +147,9 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.textContaining('· sugerida por la IA', findRichText: true), findsOneWidget);
     expect(find.text('Hoy, 22 nov 2026'), findsOneWidget);
+    // A lado y lado, como la web: cada fila ocupa todo el ancho del cuadro (si no, quedan centradas).
+    final row = find.ancestor(of: find.text('Cuándo'), matching: find.byType(Wrap)).first;
+    expect(tester.getSize(row).width, 390 - 2 * (16 + 20));
     expect(find.text('Mi Visa ••4242'), findsOneWidget);
     expect(find.text('Cuotas'), findsOneWidget);
     expect(find.text('Editar gasto'), findsOneWidget);

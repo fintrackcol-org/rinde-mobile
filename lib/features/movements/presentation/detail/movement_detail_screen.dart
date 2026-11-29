@@ -315,7 +315,9 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: RindeSpace.s6),
         RindeCard(
           padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s5),
+          // stretch: el nombre a la izquierda y el valor a la derecha (justify-between de la web).
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (i, (label, value, onTap)) in rows.indexed) ...[
                 if (i > 0) Divider(height: 1, color: p.line),
