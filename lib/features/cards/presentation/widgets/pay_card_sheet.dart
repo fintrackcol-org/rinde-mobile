@@ -11,7 +11,6 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
-import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
@@ -19,6 +18,7 @@ import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorTex
 import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
+import '../../../../design/widgets/rinde_date_box.dart';
 
 /// Abre «Ya pagué». true: el pago quedó registrado. false: quedó en duda y no se pudo confirmar; la
 /// hoja se cierra para dejar a la vista el historial, donde se borra un pago doble (plan §3.A), en
@@ -165,20 +165,12 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
               ExcludeSemantics(
                 child: Text(t('Fecha del pago'), style: RindeType.label.copyWith(color: p.inkLabel)),
               ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Semantics(
-                  label: t('Fecha del pago'),
-                  child: TextButton.icon(
-                    onPressed: _saving ? null : _pickDate,
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    icon: RindeIcon(RindeIcons.calendarRange, size: 18, color: p.brand),
-                    label: Text(
-                      dayAndMonth(_date, region),
-                      style: RindeType.bodyMedium.copyWith(color: p.brand),
-                    ),
-                  ),
-                ),
+              const SizedBox(height: RindeSpace.s2),
+              // Caja de campo como las demás (PayCardForm.jsx).
+              RindeDateBox(
+                semanticLabel: t('Fecha del pago'),
+                text: dayAndMonth(_date, region),
+                onTap: _saving ? null : _pickDate,
               ),
               if (_errors['date'] case final dateError?)
                 Semantics(

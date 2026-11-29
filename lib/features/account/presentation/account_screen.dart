@@ -288,27 +288,30 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// Círculo con la inicial (getInitial de la web), en orquídea.
+/// Círculo con la inicial (getInitial de la web): orquídea en Yo; [soft], violeta claro con la letra
+/// violeta, como la tarjeta de perfil (ProfileCard.jsx).
 class ProfileInitial extends StatelessWidget {
-  const ProfileInitial({super.key, required this.name, required this.email});
+  const ProfileInitial({super.key, required this.name, required this.email, this.soft = false});
   final String name;
   final String email;
+  final bool soft;
 
   @override
   Widget build(BuildContext context) {
     final source = name.isNotEmpty ? name : (email.isNotEmpty ? email : '?');
+    final p = context.palette;
     return ExcludeSemantics(
       child: Container(
         width: 56,
         height: 56,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: RindeBrand.orchid, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: soft ? p.brandSoft : RindeBrand.orchid, shape: BoxShape.circle),
         child: Text(
           source.characters.first.toUpperCase(),
           style: RindeType.headline.copyWith(
             fontSize: 22,
             fontWeight: FontWeight.w700,
-            color: RindeBrand.obsidian,
+            color: soft ? p.brand : RindeBrand.obsidian,
           ),
         ),
       ),

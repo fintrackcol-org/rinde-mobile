@@ -7,6 +7,7 @@ Revisión del 29-nov-2026. Seis revisores compararon, pantalla por pantalla, la 
 **Hechas (29-nov-2026, primer paquete):** 1, 2, 4, 5, 12, 16, 18, 19, 21, 76 y 77.
 **Hechas (29-nov-2026, segundo paquete):** 8, 9, 20, 22, 24, 41, 42, 43, 56, 57 y 67; y en parte 27 y 39 (cuadrícula con íconos, sin el lápiz).
 **Hechas (29-nov-2026, tercer paquete):** 17, 26, 55 y 79.
+**Hechas (quinto paquete, menores decididas):** 7, 40, 44 (solo «En grupo»), 46, 47, 61, 73, 75, 80, 83 y 87.
 **Hechas (29-nov-2026, cuarto paquete, las bajas):** 29, 30, 31, 32, 33, 34, 35, 48, 49, 50, 51, 52, 53, 54, 58, 59, 62, 64, 70, 71, 72 (la papelera), 74, 81, 82, 84 y 85.
 
 - **88 diferencias** en total, después de unir las repetidas.
@@ -15,6 +16,14 @@ Revisión del 29-nov-2026. Seis revisores compararon, pantalla por pantalla, la 
 - **Quedaron iguales**: el encabezado del Inicio, «Lo próximo», «Por confirmar», los 9 accesos de «Más de tu plata», Pagos del mes; Planear (6 accesos), lista y detalle de Presupuestos, Calendario completo, Invitar y Unirse con código; la lista de Tarjetas y las pestañas de Cuentas; Renta y DIAN, Invitar amigos, Planes, Notificaciones, el chat «Pregúntale a Rinde», la reflexión de la semana y las hojas de Idioma y WhatsApp; Iniciar sesión, Crear cuenta, ¿Olvidaste tu contraseña?, el saludo de la bienvenida y los 8 pasos del tutorial.
 
 Columnas: **Importancia** (alta, media, baja). **Tamaño** (pequeño, mediano, grande). **Recomendación**: *Igualar* (hacer como la web), *Decide David*, o *Dejar* (dejar la app como está).
+
+## Decisiones de David (29-nov-2026)
+
+- **Hacer:** 13 voz (después de la 14), 14 lectura del texto en Anotar, 15 soportes (ver, borrar y subir con cámara o galería), 65 Salud financiera completa, 66 «tu mes hasta hoy», 68 ícono y color de las categorías propias, 78 Google (David crea los clientes de Android e iOS en Google Cloud), 3 «Avisarme» en los pagos fijos (solo WhatsApp; nacen con «1 día antes»), y las menores 7, 40, 46 (al volver a la app), 47, 61, 73, 75 (una línea), 80, 83 y 87.
+- **Más adelante:** 23 moneda de viaje, 45 pestaña Calendario de la vaca, 69 vistas previas de Exportar.
+- **No por ahora:** 44 Negocios (solo se arregla que «En grupo» no quede con medio espacio vacío), 25 editar o eliminar sin conexión.
+- **Se dejan como están:** 60 título «Tarjetas», 63 pantalla de error del detalle de tarjeta.
+- **Orden:** primero las rápidas; después Anotar (14 y 13), Consejos (65 y 66), soportes (15), categorías y avisos (68 y 3) y Google (78).
 
 ## 2. Diferencias por grupo
 

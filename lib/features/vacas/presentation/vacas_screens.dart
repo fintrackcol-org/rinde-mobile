@@ -247,8 +247,9 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
             onPressed: _create,
           ),
           const SizedBox(height: RindeSpace.s8),
-          // Negocios (el otro acceso de la web) todavía no está en la app.
+          // Negocios no está en la app (decisión de David, 29-nov): Vacas ocupa todo el ancho.
           ShortcutGrid(
+            stretchLone: true,
             title: t('En grupo'),
             items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.piggyBank)],
           ),

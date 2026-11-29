@@ -13,7 +13,10 @@ import 'home_tap.dart';
 /// Plata en negativo casi siempre es un dato mal anotado (money/NegativeBalanceNote.jsx): se dice y
 /// se lleva a revisar los gastos. No dice montos: sale aunque estén ocultos.
 class NegativeBalanceNote extends ConsumerWidget {
-  const NegativeBalanceNote({super.key});
+  const NegativeBalanceNote({super.key, this.onBrand = false});
+
+  /// true: dentro de la tarjeta violeta de Mi plata, en blanco sobre blanco al 15 % (MiPlataMobile.jsx).
+  final bool onBrand;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,12 +24,16 @@ class NegativeBalanceNote extends ConsumerWidget {
     final p = context.palette;
     // La web escribe todo en rojo sobre rojo al 10 % (4,2:1 en claro): aquí el texto va en ink y el
     // rojo queda en el ícono. Toda la nota se toca, para que el enlace mida 48.
-    final style = RindeType.small.copyWith(color: p.ink);
+    final fg = onBrand ? RindeBrand.white : p.ink;
+    final style = RindeType.small.copyWith(color: fg);
     return HomeTap(
       onTap: () => context.push(Routes.expenses),
       radius: RindeRadius.brXl,
       child: DecoratedBox(
-        decoration: BoxDecoration(color: p.negative.withValues(alpha: 0.1), borderRadius: RindeRadius.brXl),
+        decoration: BoxDecoration(
+          color: onBrand ? RindeBrand.white.withValues(alpha: 0.15) : p.negative.withValues(alpha: 0.1),
+          borderRadius: RindeRadius.brXl,
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
           child: Row(
@@ -34,7 +41,7 @@ class NegativeBalanceNote extends ConsumerWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: RindeIcon(RindeIcons.circleAlert, size: 16, color: p.negative),
+                child: RindeIcon(RindeIcons.circleAlert, size: 16, color: onBrand ? fg : p.negative),
               ),
               const SizedBox(width: RindeSpace.s2),
               Expanded(

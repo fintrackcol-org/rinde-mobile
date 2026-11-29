@@ -37,12 +37,15 @@ class MoneyShortcuts extends ConsumerWidget {
 
 /// Una cuadrícula de accesos (common/ShortcutGrid.jsx): «Más de tu plata» y «Tus planes».
 class ShortcutGrid extends StatelessWidget {
-  const ShortcutGrid({super.key, required this.title, required this.items});
+  const ShortcutGrid({super.key, required this.title, required this.items, this.stretchLone = false});
 
   final String title;
 
   /// (ruta, nombre, para qué sirve, ícono), en el orden de la web.
   final List<(String, String, String, RindeIcons)> items;
+
+  /// true: si hay uno solo, ocupa todo el ancho (en Metas, «En grupo» sin Negocios no queda a medias).
+  final bool stretchLone;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +54,7 @@ class ShortcutGrid extends StatelessWidget {
         // Siempre dos columnas, como la web (lo pidió David al verla en su teléfono con la letra grande).
         // Para que ninguna palabra se parta («Presupuesto/s»), el nombre y la descripción se achican lo
         // justo cuando la palabra más larga no cabe en media fila. La celda pierde 10 y su relleno.
-        const columns = 2;
+        final columns = stretchLone && items.length == 1 ? 1 : 2;
         final cell = (constraints.maxWidth - 10) / 2 - (RindeSpace.s4 + 28);
         // La escala final de cada texto, LINEAL: Android 14+ agranda la letra sin proporción (lo pequeño
         // crece más), así que se mide y se dibuja con el mismo factor que tendría ese tamaño.

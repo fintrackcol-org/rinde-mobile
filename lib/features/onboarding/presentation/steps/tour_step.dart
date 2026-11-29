@@ -61,7 +61,6 @@ class _TourStepState extends ConsumerState<TourStep> {
     final still = MediaQuery.disableAnimationsOf(context);
     final p = context.palette;
     final (title, text, illustration) = _scene(example);
-    final last = widget.index == OnboardingSteps.tourLength - 1;
 
     // Como la web (288-320) en celulares normales; más bajo en pantallas cortas para que el texto no
     // quede lejos. Es un mínimo: si el ejemplo necesita más (texto grande), crece en vez de recortar.
@@ -127,15 +126,8 @@ class _TourStepState extends ConsumerState<TourStep> {
           style: RindeType.small.w(FontWeight.w500).copyWith(color: p.brand),
         ),
         const SizedBox(height: RindeSpace.s1),
+        // Solo título y texto, como HowItWorksTour.jsx (sin la nota de cómo se activa WhatsApp).
         StepTitle(title, subtitle: text),
-        if (last) ...[
-          const SizedBox(height: RindeSpace.s3),
-          // TEXTO NUEVO
-          Text(
-            t('Se activa por cuenta: pídelo en Cuenta.'),
-            style: RindeType.small.copyWith(color: p.inkMuted),
-          ),
-        ],
       ],
     );
 

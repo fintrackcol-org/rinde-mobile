@@ -73,6 +73,8 @@ class MoneyLeftSection extends ConsumerWidget {
               color: value < 0 ? RindeBrand.onVioletNegative : RindeBrand.success,
             ),
           ),
+          // Dentro de la tarjeta, en blanco, como MiPlataMobile.jsx.
+          if (view.negative) const NegativeBalanceNote(onBrand: true),
           if (runway != null) ...[
             RindeLine(
               value: (today.day + math.min(runway.days, lastDay - today.day)) / lastDay,
@@ -154,7 +156,6 @@ class MoneyLeftSection extends ConsumerWidget {
         ),
         const SizedBox(height: RindeSpace.s4),
         card,
-        if (view.negative) ...[const SizedBox(height: 6), const NegativeBalanceNote()],
         if (view.loadError) ...[const SizedBox(height: RindeSpace.s3), LoadErrorNotice(onRetry: onRetry)],
         if (view.stale)
           Padding(

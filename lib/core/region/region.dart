@@ -87,6 +87,30 @@ class MoneyFormat {
     return '${negative ? negativePrefix ?? '-$prefix' : prefix}$body$suffix';
   }
 
+  /// compactMoney de la web (notación corta de Intl, 1 decimal) para los ejes de las gráficas:
+  /// «$ 850 mil», «$ 1,2 M», «R$ 1,2 mi», «$850K». [language] decide la palabra corta.
+  String compactMoney(num amount, String language) {
+    final abs = amount.abs();
+    final (value, unit) = abs >= 1e6
+        ? (
+            abs / 1e6,
+            switch (language) {
+              'en' => 'M',
+              'pt' => ' mi',
+              _ => ' M',
+            },
+          )
+        : abs >= 1e3
+        ? (abs / 1e3, language == 'en' ? 'K' : ' mil')
+        : (abs, '');
+    final rounded = (value * 10).round() / 10;
+    final text = rounded == rounded.truncateToDouble()
+        ? '${rounded.truncate()}'
+        : rounded.toStringAsFixed(1).replaceAll('.', decimal);
+    final negative = amount < 0 && rounded != 0;
+    return '${negative ? negativePrefix ?? '-$prefix' : prefix}$text$unit$suffix';
+  }
+
   String _group(String digits) {
     if (digits.length < 4 || (minGrouping == 2 && digits.length < 5)) return digits;
     final groups = <String>[digits.substring(digits.length - 3)];

@@ -9,7 +9,6 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
-import '../../../../design/widgets/rinde_feedback.dart';
 
 /// Cuerpo de "Revisa tu correo" (CheckInbox.jsx): consejos, reenvío con cuenta regresiva de 60 s
 /// desde que aparece y "Usar otro correo". El título y el subtítulo los pone la pantalla.
@@ -103,7 +102,12 @@ class _CheckInboxState extends ConsumerState<CheckInbox> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (i, tip) in widget.tips.indexed) ...[
+                // Los enlaces del correo abren la web: se dice que después se vuelve a la app.
+                // TEXTO NUEVO (el último)
+                for (final (i, tip) in [
+                  ...widget.tips,
+                  t('Después de abrir el enlace, vuelve a Rinde e inicia sesión.'),
+                ].indexed) ...[
                   if (i > 0) const SizedBox(height: RindeSpace.s2),
                   Text(tip, style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.65))),
                 ],
@@ -112,10 +116,6 @@ class _CheckInboxState extends ConsumerState<CheckInbox> {
           ),
         ),
         const SizedBox(height: RindeSpace.s6),
-        if (_message != null) ...[
-          RindeBanner(message: t(_message!), tone: _failed ? RindeBannerTone.error : RindeBannerTone.success),
-          const SizedBox(height: RindeSpace.s4),
-        ],
         RindeButton(
           label: _left > 0 ? '${t('Reenviar enlace en')} $_clock' : t('Reenviar enlace'),
           variant: RindeButtonVariant.outline,
@@ -130,6 +130,18 @@ class _CheckInboxState extends ConsumerState<CheckInbox> {
             onPressed: widget.onUseOtherEmail,
           ),
         ),
+        // Como CheckInbox.jsx: el aviso del reenvío va al final, en texto (rojo si falló).
+        if (_message != null) ...[
+          const SizedBox(height: RindeSpace.s2),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              t(_message!),
+              textAlign: TextAlign.center,
+              style: RindeType.small.copyWith(color: _failed ? p.negative : p.ink.withValues(alpha: 0.6)),
+            ),
+          ),
+        ],
       ],
     );
   }

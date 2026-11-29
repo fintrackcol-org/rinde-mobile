@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rinde_mobile/design/widgets/rinde_date_box.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/routes.dart';
@@ -1000,9 +1001,11 @@ void main() {
     testWidgets('el lector oye el nombre del campo en el mismo botón que abre el calendario', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpField(tester, '2026-11-23');
-      final node = tester.getSemantics(find.text('23 nov'));
-      expect(node.getSemanticsData().label, allOf(contains('¿Cuándo?'), contains('23 nov')));
-      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      // Caja de campo (RindeDateBox): el nombre como etiqueta y la fecha como valor, en un solo nodo.
+      final data = tester.getSemantics(find.byType(RindeDateBox)).getSemanticsData();
+      expect(data.label, contains('¿Cuándo?'));
+      expect(data.value, '23 nov');
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
       handle.dispose();
     });
 
@@ -1011,7 +1014,7 @@ void main() {
         tester,
       ) async {
         await pumpField(tester, value);
-        await tester.tap(find.byType(TextButton).first);
+        await tester.tap(find.byType(RindeDateBox));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byType(DatePickerDialog), findsOneWidget);

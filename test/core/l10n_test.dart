@@ -27,10 +27,6 @@ void main() {
         "You've reached the limit of {max} payments. Remove one to add another.",
         'Você chegou ao limite de {max} pagamentos. Remova um para adicionar outro.',
       ),
-      'Se activa por cuenta: pídelo en Cuenta.': (
-        "It's turned on per account: ask for it in Account.",
-        'É ativado por conta: peça em Conta.',
-      ),
       'Tus pagos ya quedaron guardados. Si quieres cambiarlos, hazlo luego en Mi plata.': (
         'Your payments are already saved. To change them, do it later in My money.',
         'Seus pagamentos já foram salvos. Se quiser mudá-los, faça isso depois em Meu dinheiro.',

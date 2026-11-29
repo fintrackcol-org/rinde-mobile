@@ -65,9 +65,24 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
   late bool _stale = ref.read(vacaDetailProvider(_key).exists);
   String get _home => widget.inMetas ? Routes.goals : Routes.vacas;
 
+  /// Al volver a la app se pide la vaca otra vez: los demás pudieron aportar mientras tanto (la web la
+  /// pide cada 15 s; aquí basta al regresar, decisión de David del 29-nov).
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.invalidate(vacaDetailProvider(_key), asReload: true);
+      },
+    );
     final t = ref.read(trProvider);
     _notice = switch (widget.arrival) {
       VacaArrival.created when widget.inMetas => t(
