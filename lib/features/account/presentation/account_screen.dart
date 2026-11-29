@@ -53,7 +53,7 @@ String? accountName(WidgetRef ref) {
 ///
 /// No se portan: instalar la app (PWA), «Pagos con Apple Pay» (atajo de iOS), los recordatorios
 /// diarios y el permiso de notificaciones de este dispositivo (solo llegan por push, que la app no
-/// tiene) ni los enlaces de Ayuda a pantallas que la app no tiene (invitar, planes, lo que viene).
+/// tiene).
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
 
@@ -107,16 +107,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           _RowGroup(
             label: t('Tu app'),
             children: [
-              // Si el bot no está para esta cuenta, la fila no sale (WhatsappLink.jsx no se muestra).
-              if (whatsapp.value?.available ?? true)
-                _Row(
-                  icon: RindeIcons.messageCircle,
-                  label: t('Anotar por WhatsApp'),
-                  end: whatsapp.hasValue
-                      ? _StatusChip(linked: linked, label: linked ? t('Conectado') : t('Conectar'))
-                      : null,
-                  onTap: () => _whatsapp(t),
-                ),
+              // Siempre, como MobileAccount de la web: `available` solo cambia lo que trae la hoja.
+              _Row(
+                icon: RindeIcons.messageCircle,
+                label: t('Anotar por WhatsApp'),
+                end: whatsapp.hasValue
+                    ? _StatusChip(linked: linked, label: linked ? t('Conectado') : t('Conectar'))
+                    : null,
+                onTap: () => _whatsapp(t),
+              ),
               _AppearanceRow(
                 label: t('Apariencia'),
                 options: {
@@ -179,12 +178,24 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   context.go(Routes.app);
                 },
               ),
+              _Row(
+                icon: RindeIcons.userPlus,
+                label: t('Invitar amigos'),
+                onTap: () => context.push(Routes.invite),
+              ),
+              _Row(icon: RindeIcons.crown, label: t('Planes'), onTap: () => context.push(Routes.plans)),
+              _Row(
+                icon: RindeIcons.lightbulb,
+                label: t('Lo que viene'),
+                onTap: () => context.push(Routes.roadmap),
+              ),
             ],
           ),
           const SizedBox(height: RindeSpace.s6),
           RindeButton(
             label: t('Cerrar sesión'),
             pill: true,
+            variant: RindeButtonVariant.dark,
             leading: const RindeIcon(RindeIcons.logOut, size: 18, color: RindeBrand.white),
             onPressed: () => _sheet(t('¿Cerrar sesión?'), const SignOutSheet()),
           ),
@@ -199,6 +210,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
               child: Text(t('Eliminar cuenta')),
             ),
+          ),
+          Text(
+            t('Rinde v2.0 · USCO · INNOVASOFT IX'),
+            textAlign: TextAlign.center,
+            style: RindeType.caption.copyWith(color: p.inkMuted),
           ),
         ],
       ),

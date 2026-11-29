@@ -9,6 +9,11 @@ import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
+import 'package:rinde_mobile/features/account/application/ideas_writer.dart' show ideasProvider;
+import 'package:rinde_mobile/features/account/data/ideas_repository.dart' show IdeasBoard;
+import 'package:rinde_mobile/features/account/presentation/invite_screen.dart';
+import 'package:rinde_mobile/features/account/presentation/plans_screen.dart';
+import 'package:rinde_mobile/features/account/presentation/roadmap_screen.dart';
 import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
@@ -109,6 +114,7 @@ Future<GoRouter> _pumpApp(WidgetTester tester, {Session? session}) async {
         calendarMonthProvider.overrideWith((ref, _) => Completer<PaymentCalendar>().future),
         liquidityProvider.overrideWith((ref, _) => Completer<Liquidity>().future),
         whatsappLinkProvider.overrideWith((ref, _) => Completer<WhatsappLink>().future),
+        ideasProvider.overrideWith((ref, _) => Completer<IdeasBoard>().future),
         periodSummaryProvider.overrideWith((ref, _) => Completer<PeriodSummary>().future),
         periodMovementsProvider.overrideWith((ref, _) => Completer<MovementPage>().future),
         periodKakeiboProvider.overrideWith((ref, _) => Completer<MovementPage>().future),
@@ -157,6 +163,9 @@ void main() {
       Routes.insights,
       Routes.export,
       Routes.renta,
+      Routes.invite,
+      Routes.plans,
+      Routes.roadmap,
     ]) {
       router.go(route);
       await _settle(tester);
@@ -265,7 +274,7 @@ void main() {
   );
 
   testWidgets(
-    'Notificaciones, Consejos, Exportar y Renta ya son pantallas reales; por enlace directo, atrás va a su pantalla de origen',
+    'Notificaciones, Consejos, Exportar, Renta, Invitar, Planes y Lo que viene son pantallas reales; por enlace directo, atrás va a su pantalla de origen',
     (tester) async {
       final router = await _pumpApp(tester, session: _session);
       for (final (route, screen) in [
@@ -274,6 +283,9 @@ void main() {
         // Antes que /app/transacciones/:id: no es el movimiento «exportar».
         (Routes.export, ExportScreen),
         (Routes.renta, RentaScreen),
+        (Routes.invite, InviteScreen),
+        (Routes.plans, PlansScreen),
+        (Routes.roadmap, RoadmapScreen),
       ]) {
         router.go(Routes.plan);
         await _settle(tester);
@@ -293,6 +305,9 @@ void main() {
         (Routes.insights, Routes.myMoney),
         (Routes.export, Routes.account),
         (Routes.renta, Routes.insights),
+        (Routes.invite, Routes.account),
+        (Routes.plans, Routes.account),
+        (Routes.roadmap, Routes.account),
       ]) {
         router.go(route);
         await _settle(tester);

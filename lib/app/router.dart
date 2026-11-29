@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/presentation/account_screen.dart';
+import '../features/account/presentation/invite_screen.dart';
+import '../features/account/presentation/plans_screen.dart';
+import '../features/account/presentation/roadmap_screen.dart';
 import '../features/auth/application/session_controller.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
@@ -105,6 +108,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.account,
         pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const AccountScreen()),
       ),
+      GoRoute(path: Routes.invite, builder: (_, _) => const InviteScreen()),
+      GoRoute(path: Routes.plans, builder: (_, _) => const PlansScreen()),
+      GoRoute(path: Routes.roadmap, builder: (_, _) => const RoadmapScreen()),
       GoRoute(path: Routes.myMoney, builder: (_, _) => const MyMoneyScreen()),
       GoRoute(path: Routes.fixBalance, builder: (_, _) => const FixBalanceScreen()),
       GoRoute(path: Routes.payments, builder: (_, _) => const MoneyPaymentsScreen()),

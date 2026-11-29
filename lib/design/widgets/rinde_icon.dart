@@ -17,6 +17,7 @@ enum RindeIcons {
   chevronDown('chevron-down'),
   chevronLeft('chevron-left'),
   chevronRight('chevron-right'),
+  chevronUp('chevron-up'),
   check('check'),
 
   /// Check con trazo 3: casilla y reglas de contraseña (strokeWidth 3 en la web).
@@ -29,6 +30,7 @@ enum RindeIcons {
 
   copy('copy'),
   creditCard('credit-card'),
+  crown('crown'),
   database('database'),
   download('download'),
   externalLink('external-link'),
@@ -46,6 +48,7 @@ enum RindeIcons {
   handCoins('hand-coins'),
   house('house'),
   inbox('inbox'),
+  info('info'),
   keyRound('key-round'),
   landmark('landmark'),
   languages('languages'),
@@ -71,6 +74,7 @@ enum RindeIcons {
   scale('scale'),
   search('search'),
   shieldAlert('shield-alert'),
+  share2('share-2'),
   sheet('sheet'),
   sparkles('sparkles'),
   tags('tags'),
@@ -78,6 +82,7 @@ enum RindeIcons {
   trash2('trash-2'),
   trendingUp('trending-up'),
   triangleAlert('triangle-alert'),
+  userPlus('user-plus'),
   userRound('user-round'),
   users('users'),
   wallet('wallet'),

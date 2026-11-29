@@ -42,6 +42,11 @@ void main() {
       ),
       // En la web es la parte de una vaca («Share»); aquí es la cuota de un crédito.
       'Cuota': ('Loan payment', 'Prestação'),
+      // Del backend (tope de ideas por día de «Lo que viene»).
+      'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
+        'You already sent several ideas today. Thanks: come back tomorrow.',
+        'Você já enviou várias ideias hoje. Obrigado: volte amanhã.',
+      ),
     };
     for (final MapEntry(key: spanish, value: (en, pt)) in expected.entries) {
       expect(assets['en']![spanish], en, reason: spanish);

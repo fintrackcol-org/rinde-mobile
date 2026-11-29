@@ -19,6 +19,10 @@ enum RindeButtonVariant {
   /// Fondo brand-soft, texto brand.
   soft,
 
+  /// bg-obsidian con texto blanco, fijo en los dos temas, y el anillo white/10 que lo separa del fondo
+  /// oscuro («Cerrar sesión» de la web).
+  dark,
+
   /// Sobre fondo violeta: blanco con texto violeta ("Crear cuenta gratis").
   onBrand,
 
@@ -84,6 +88,11 @@ class _RindeButtonState extends State<RindeButton> {
       RindeButtonVariant.outline => (Colors.transparent, p.ink, p.lineStrong),
       RindeButtonVariant.ghost => (Colors.transparent, p.inkMuted, null),
       RindeButtonVariant.soft => (p.brandSoft, p.brand, p.brand.withValues(alpha: 0.2)),
+      RindeButtonVariant.dark => (
+        RindeBrand.obsidian,
+        RindeBrand.white,
+        RindeBrand.white.withValues(alpha: 0.1),
+      ),
       RindeButtonVariant.onBrand => (RindeBrand.white, RindeBrand.violet, null),
       RindeButtonVariant.onBrandOutline => (
         Colors.transparent,

@@ -148,11 +148,15 @@ class _DemoPanel extends ConsumerWidget {
       'Cuentas: guardar',
       'POST, PUT y DELETE /debts · POST /debts/:id/settle · POST y DELETE /debts/:id/payments',
     ),
-    (DemoAccountOperation.read, 'Yo: leer', 'GET /users/me/reminder-settings · GET /whatsapp/link'),
+    (
+      DemoAccountOperation.read,
+      'Yo: leer',
+      'GET /users/me/reminder-settings · GET /whatsapp/link · GET /ideas',
+    ),
     (
       DemoAccountOperation.write,
       'Yo: guardar',
-      'PATCH /users/me · PUT /users/me/reminder-settings · /whatsapp/link · /categories',
+      'PATCH /users/me · PUT /users/me/reminder-settings · /whatsapp/link · /categories · /ideas',
     ),
   ];
 

@@ -7,7 +7,10 @@ import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/features/account/application/account_providers.dart';
+import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/account/presentation/account_screen.dart';
+import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/cards/data/demo_cards_store.dart';
@@ -29,6 +32,7 @@ Future<ProviderContainer> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   ThemeData? theme,
+  List<Object> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -41,6 +45,11 @@ Future<ProviderContainer> _pump(
         builder: (_, _) => const Scaffold(body: Text('INICIO')),
       ),
       GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
+      for (final route in [Routes.invite, Routes.plans, Routes.roadmap])
+        GoRoute(
+          path: route,
+          builder: (_, _) => Scaffold(body: Text('RUTA $route')),
+        ),
     ],
   );
   addTearDown(router.dispose);
@@ -60,6 +69,7 @@ Future<ProviderContainer> _pump(
         pendingStoreProvider.overrideWithValue(MemoryJsonListStore()),
         draftStoreProvider.overrideWithValue(MemoryDraftStore()),
         tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()),
+        ...overrides.cast(),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -79,7 +89,8 @@ Future<ProviderContainer> _pump(
 }
 
 Future<void> _open(WidgetTester tester, String row) async {
-  await tester.scrollUntilVisible(find.text(row).first, 150, scrollable: find.byType(Scrollable).first);
+  // Sin `.first`: una fila aún sin construir (más abajo) no la encuentra.
+  await tester.scrollUntilVisible(find.text(row), 150, scrollable: find.byType(Scrollable).first);
   // Al centro: abajo la tapa la barra de pestañas.
   await Scrollable.ensureVisible(tester.element(find.text(row).first), alignment: 0.5);
   await tester.pumpAndSettle();
@@ -89,7 +100,8 @@ Future<void> _open(WidgetTester tester, String row) async {
 
 void main() {
   testWidgets('muestra quién eres y los ajustes; nada de PWA, Apple Pay ni push', (tester) async {
-    await _pump(tester);
+    // Alta: así se construye hasta la versión.
+    await _pump(tester, size: const Size(390, 1400));
     expect(find.text('Ana'), findsOneWidget);
     expect(find.text('demo@rinde.test'), findsOneWidget);
     for (final row in [
@@ -100,8 +112,12 @@ void main() {
       'País',
       'Idioma',
       'Ver el tutorial otra vez',
+      'Invitar amigos',
+      'Planes',
+      'Lo que viene',
       'Cerrar sesión',
       'Eliminar cuenta',
+      'Rinde v2.0 · USCO · INNOVASOFT IX',
     ]) {
       expect(find.text(row), findsWidgets, reason: row);
     }
@@ -130,6 +146,40 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(container.read(sessionControllerProvider).value?.signedIn, isFalse);
+  });
+
+  testWidgets('Ayuda abre Invitar amigos, Planes y Lo que viene', (tester) async {
+    for (final (row, route) in [
+      ('Invitar amigos', Routes.invite),
+      ('Planes', Routes.plans),
+      ('Lo que viene', Routes.roadmap),
+    ]) {
+      await _pump(tester);
+      await _open(tester, row);
+      expect(find.text('RUTA $route'), findsOneWidget, reason: row);
+    }
+  });
+
+  testWidgets('«Cerrar sesión» es el botón oscuro de la web', (tester) async {
+    await _pump(tester, size: const Size(390, 1400));
+    final button = tester.widget<RindeButton>(find.widgetWithText(RindeButton, 'Cerrar sesión'));
+    expect(button.variant, RindeButtonVariant.dark);
+    expect(button.pill, isTrue);
+  });
+
+  testWidgets('«Anotar por WhatsApp» sale aunque el bot no esté para la cuenta, como en la web', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      overrides: [
+        whatsappLinkProvider.overrideWith(
+          (ref, _) async => const WhatsappLink(available: false, access: WhatsappAccess.none, linked: false),
+        ),
+      ],
+    );
+    expect(find.text('Anotar por WhatsApp'), findsOneWidget);
+    expect(find.text('Conectar'), findsOneWidget);
   });
 
   testWidgets('«Ver el tutorial otra vez» lo pide y va al Inicio', (tester) async {

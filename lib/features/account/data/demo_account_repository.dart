@@ -5,6 +5,7 @@ import '../../../core/region/region.dart';
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import 'account_models.dart';
 import 'account_repository.dart';
+import 'ideas_repository.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MODO DEMOSTRACIÓN / SIN BACKEND
@@ -12,6 +13,7 @@ import 'account_repository.dart';
 //  escriben; los escenarios fijos dan demoNoBackend, como Tarjetas y Cuentas. El idioma se guarda en la
 //  región de la demo, igual que el país de la bienvenida. El nombre y las categorías no se cambian en
 //  ninguna demo: el nombre sale de la sesión sintética y las categorías de la demo son las 15 de todos.
+//  «Lo que viene» muestra ideas sintéticas; votar y pedir una función siguen la misma regla.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Operaciones del panel «DEMO» que se pueden hacer fallar.
@@ -130,4 +132,71 @@ final demoAccountRepositoryProvider = Provider.family<DemoAccountRepository, Str
     stateStore: ref.watch(demoStateStoreProvider),
     controls: ref.read(demoControlsProvider.notifier),
   ),
+);
+
+/// Ideas sintéticas de «Lo que viene» (ninguna viene del servidor). Una idea pedida queda «en revisión»
+/// y, como en la web, no aparece en la lista.
+class DemoIdeasRepository implements IdeasRepository {
+  DemoIdeasRepository({required this.userId, required this.controls});
+
+  final String userId;
+  final DemoControlsNotifier controls;
+
+  var _ideas = const [
+    Idea(
+      id: 'demo-idea-1',
+      title: 'Recordarme pagar el arriendo',
+      status: 'en_progreso',
+      votes: 42,
+      voted: false,
+    ),
+    Idea(
+      id: 'demo-idea-2',
+      title: 'Metas de ahorro compartidas',
+      status: 'planeada',
+      votes: 27,
+      voted: false,
+    ),
+    Idea(id: 'demo-idea-3', title: 'Leer el extracto del banco', status: 'planeada', votes: 15, voted: false),
+    Idea(
+      id: 'demo-idea-4',
+      title: 'Registro por voz y sin conexión',
+      status: 'lista',
+      votes: 58,
+      voted: false,
+    ),
+  ];
+
+  Future<void> _write() async {
+    await controls.simulate(DemoAccountOperation.write);
+    if (!_journeys.contains(DemoScenario.fromUserId(userId))) throw _noBackend;
+  }
+
+  @override
+  Future<IdeasBoard> list() async {
+    await controls.simulate(DemoAccountOperation.read);
+    return IdeasBoard(
+      upcoming: [
+        for (final i in _ideas)
+          if (i.status != 'lista') i,
+      ],
+      done: [
+        for (final i in _ideas)
+          if (i.status == 'lista') i,
+      ],
+    );
+  }
+
+  @override
+  Future<void> send(String title) => _write();
+
+  @override
+  Future<void> setVote(String id, bool voted) async {
+    await _write();
+    _ideas = [for (final i in _ideas) i.id == id ? i.withVote(voted) : i];
+  }
+}
+
+final demoIdeasRepositoryProvider = Provider.family<DemoIdeasRepository, String>(
+  (ref, userId) => DemoIdeasRepository(userId: userId, controls: ref.read(demoControlsProvider.notifier)),
 );
