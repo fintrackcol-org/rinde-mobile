@@ -150,14 +150,24 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
   }
 }
 
-class _CategoryRow extends ConsumerWidget {
+/// Una categoría propia con el lápiz y la papelera a la derecha (CustomCategories.jsx); la pregunta de
+/// eliminar sale debajo.
+class _CategoryRow extends ConsumerStatefulWidget {
   const _CategoryRow({required this.own, required this.onEdit, required this.onDelete});
   final _Own own;
   final VoidCallback onEdit;
   final Future<void> Function() onDelete;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CategoryRow> createState() => _CategoryRowState();
+}
+
+class _CategoryRowState extends ConsumerState<_CategoryRow> {
+  bool _asking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final own = widget.own;
     final t = ref.watch(trProvider);
     final p = context.palette;
     final name = own.category.name;
@@ -183,26 +193,37 @@ class _CategoryRow extends ConsumerWidget {
                 ),
               ),
               IconButton(
-                onPressed: onEdit,
+                onPressed: widget.onEdit,
                 tooltip: t('Editar {name}', {'name': name}),
                 style: IconButton.styleFrom(
                   minimumSize: const Size(RindeSize.tapTarget, RindeSize.tapTarget),
                 ),
                 icon: RindeIcon(RindeIcons.pencil, size: 18, color: p.inkMuted),
               ),
+              IconButton(
+                onPressed: _asking ? null : () => setState(() => _asking = true),
+                tooltip: t('Eliminar {name}', {'name': name}),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(RindeSize.tapTarget, RindeSize.tapTarget),
+                ),
+                icon: RindeIcon(RindeIcons.trash2, size: 18, color: p.inkMuted),
+              ),
             ],
           ),
-          ConfirmInline(
-            compact: true,
-            label: t('Eliminar {name}', {'name': name}),
-            question:
-                '${t('¿Eliminar “')}$name”? ${t('Sus movimientos pasarán a')} ${_fallback(t, own.type)} '
-                '${t('y sus presupuestos se borrarán.')}',
-            confirmLabel: t('Sí, eliminar'),
-            cancelLabel: t('No'),
-            onConfirm: onDelete,
-            errorText: (e) => moneyErrorText(e, t),
-          ),
+          if (_asking)
+            ConfirmInline(
+              startConfirming: true,
+              onCancel: () => setState(() => _asking = false),
+              compact: true,
+              label: t('Eliminar {name}', {'name': name}),
+              question:
+                  '${t('¿Eliminar “')}$name”? ${t('Sus movimientos pasarán a')} ${_fallback(t, own.type)} '
+                  '${t('y sus presupuestos se borrarán.')}',
+              confirmLabel: t('Sí, eliminar'),
+              cancelLabel: t('No'),
+              onConfirm: widget.onDelete,
+              errorText: (e) => moneyErrorText(e, t),
+            ),
         ],
       ),
     );

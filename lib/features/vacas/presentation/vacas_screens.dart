@@ -242,6 +242,7 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
           const SizedBox(height: RindeSpace.s4),
           RindeButton(
             label: t('Nueva meta'),
+            pill: true,
             leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
             onPressed: _create,
           ),
@@ -249,7 +250,7 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
           // Negocios (el otro acceso de la web) todavía no está en la app.
           ShortcutGrid(
             title: t('En grupo'),
-            items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.users)],
+            items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.piggyBank)],
           ),
         ];
       },
@@ -382,7 +383,7 @@ class _MetaCard extends ConsumerWidget {
         ? t('Para el {deadline}{v2}', {
             'deadline': vacaDate(meta.deadline!, today, region),
             'v2': days > 0
-                ? ' · ${days == 1 ? t('Falta 1 día') : t('Faltan {days} días', {'days': days})}'
+                ? ' · ${_lower(days == 1 ? t('Falta 1 día') : t('Faltan {days} días', {'days': days}))}'
                 : '',
           })
         : deadlineText(t, meta, today, region, withDate: false);
@@ -528,7 +529,7 @@ class _VacasScreenState extends ConsumerState<VacasScreen> with _VacasList {
               padding: const EdgeInsets.all(RindeSpace.s5),
               child: Column(
                 children: [
-                  RindeIcon(RindeIcons.users, size: 40, color: p.brand),
+                  RindeIcon(RindeIcons.piggyBank, size: 40, color: p.brand),
                   const SizedBox(height: RindeSpace.s3),
                   Text(
                     t('Aún no tienes vacas'),
@@ -728,3 +729,6 @@ class _JoinByCodeState extends ConsumerState<_JoinByCode> {
     );
   }
 }
+
+/// A mitad de frase va en minúscula («Para el 12 dic · faltan 3 días», Metas.jsx).
+String _lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

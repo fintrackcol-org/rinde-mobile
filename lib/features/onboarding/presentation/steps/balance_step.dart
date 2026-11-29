@@ -53,9 +53,11 @@ class BalanceStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StepTitle(t('¿Cuánta plata tienes hoy, más o menos?')),
-        const SizedBox(height: RindeSpace.s3),
-        RinNote(text: t('Desde ese número sumamos y restamos lo que anotes: así tu saldo es el de verdad.')),
+        // El subtítulo gris de Welcome.jsx (la caja era de cuando Rin estaba en este paso).
+        StepTitle(
+          t('¿Cuánta plata tienes hoy, más o menos?'),
+          subtitle: t('Desde ese número sumamos y restamos lo que anotes: así tu saldo es el de verdad.'),
+        ),
         if (savedOther != null) ...[
           const SizedBox(height: RindeSpace.s3),
           Semantics(

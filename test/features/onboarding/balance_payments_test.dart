@@ -156,11 +156,24 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('opción B de marca: Rin no está en Saldo ni en Pagos, y la nota sí', (tester) async {
-    for (final position in [OnboardingSteps.balance, OnboardingSteps.payments]) {
+  testWidgets('opción B de marca: Rin no está en Saldo ni en Pagos; la frase va como subtítulo gris', (
+    tester,
+  ) async {
+    for (final (position, subtitle) in [
+      (
+        OnboardingSteps.balance,
+        'Desde ese número sumamos y restamos lo que anotes: así tu saldo es el de verdad.',
+      ),
+      (
+        OnboardingSteps.payments,
+        'Apartamos esa plata antes de decirte cuánto puedes gastar. Toca los que tengas.',
+      ),
+    ]) {
       await _pump(tester, position: position);
       expect(find.byType(Rin), findsNothing, reason: '$position');
-      expect(find.byType(RinNote), findsOneWidget, reason: '$position');
+      // Como Welcome.jsx: texto gris bajo el título, sin la caja de la nota.
+      expect(find.byType(RinNote), findsNothing, reason: '$position');
+      expect(find.text(subtitle), findsOneWidget, reason: '$position');
       await _end(tester);
     }
   });

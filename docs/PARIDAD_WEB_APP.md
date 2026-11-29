@@ -7,6 +7,7 @@ Revisión del 29-nov-2026. Seis revisores compararon, pantalla por pantalla, la 
 **Hechas (29-nov-2026, primer paquete):** 1, 2, 4, 5, 12, 16, 18, 19, 21, 76 y 77.
 **Hechas (29-nov-2026, segundo paquete):** 8, 9, 20, 22, 24, 41, 42, 43, 56, 57 y 67; y en parte 27 y 39 (cuadrícula con íconos, sin el lápiz).
 **Hechas (29-nov-2026, tercer paquete):** 17, 26, 55 y 79.
+**Hechas (29-nov-2026, cuarto paquete, las bajas):** 29, 30, 31, 32, 33, 34, 35, 48, 49, 50, 51, 52, 53, 54, 58, 59, 62, 64, 70, 71, 72 (la papelera), 74, 81, 82, 84 y 85.
 
 - **88 diferencias** en total, después de unir las repetidas.
 - **10 son de importancia alta** (números 1, 12, 13, 14, 15, 16, 65, 76, 77 y 78).

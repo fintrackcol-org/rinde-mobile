@@ -182,20 +182,26 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
     } else if (list.value!.items.isEmpty) {
       movements = Text(empty, style: RindeType.small.copyWith(color: p.inkMuted));
     } else {
-      movements = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
-        children: [
-          for (final m in list.value!.items)
-            MovementRow(
-              movement: m,
-              // withDay de la web: el día va junto a la categoría.
-              category: '${movementCategoryName(m, names, t)} · ${relativeDay(m.date, today, region, t)}',
-              money: money,
-              t: t,
-              onTap: () => context.push(Routes.movement(m.id)),
-            ),
-        ],
+      // Una sola tarjeta con líneas entre filas (FilteredMovements.jsx).
+      movements = RindeCard(
+        padding: const EdgeInsets.symmetric(vertical: RindeSpace.s1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, m) in list.value!.items.indexed) ...[
+              if (i > 0) Divider(height: 1, indent: RindeSpace.s3, endIndent: RindeSpace.s3, color: p.line),
+              MovementRow(
+                movement: m,
+                framed: false,
+                // withDay de la web: el día va junto a la categoría.
+                category: '${movementCategoryName(m, names, t)} · ${relativeDay(m.date, today, region, t)}',
+                money: money,
+                t: t,
+                onTap: () => context.push(Routes.movement(m.id)),
+              ),
+            ],
+          ],
+        ),
       );
     }
 

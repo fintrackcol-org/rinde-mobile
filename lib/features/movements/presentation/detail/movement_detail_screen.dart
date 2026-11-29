@@ -351,7 +351,11 @@ class _Body extends ConsumerWidget {
           _Reflection(key: ValueKey(m.id), movement: m),
         ],
         const SizedBox(height: RindeSpace.s6),
-        RindeButton(label: income ? t('Editar ingreso') : t('Editar gasto'), onPressed: onEdit),
+        RindeButton(
+          label: income ? t('Editar ingreso') : t('Editar gasto'),
+          leading: const RindeIcon(RindeIcons.pencil, size: 18, color: RindeBrand.white),
+          onPressed: onEdit,
+        ),
         const SizedBox(height: RindeSpace.s2),
         _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
       ],
@@ -484,8 +488,9 @@ class _DangerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return OutlinedButton(
+    return OutlinedButton.icon(
       onPressed: onPressed,
+      icon: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(RindeSize.buttonLg),
         foregroundColor: p.negative,
@@ -493,7 +498,7 @@ class _DangerButton extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
         textStyle: RindeType.buttonLg,
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      label: Text(label, textAlign: TextAlign.center),
     );
   }
 }

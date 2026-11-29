@@ -46,6 +46,7 @@ enum RindeIcons {
   dumbbell('dumbbell'),
   externalLink('external-link'),
   ellipsis('ellipsis'),
+  ellipsisVertical('ellipsis-vertical'),
   eye('eye'),
   eyeOff('eye-off'),
   fileSearch('file-search'),

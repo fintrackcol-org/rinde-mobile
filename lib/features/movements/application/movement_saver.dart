@@ -236,7 +236,9 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   });
 
   /// La pantalla ya mostró los rechazos.
-  Future<void> clearRejected() => _change((s) => s.copyWith(rejected: const []));
+  /// Descarta uno solo de los rechazados (el «Descartar» de cada fila en SyncNotices.jsx).
+  Future<void> discardRejected(String localId) =>
+      _change((s) => s.copyWith(rejected: s.rejected.where((r) => r.movement.localId != localId).toList()));
 
   /// Reintenta la cola en orden con el mismo localId de cada uno. Se detiene en el primer error
   /// de red, del servidor (5xx), 401, 408 o 429; otro 4xx lo saca de la cola y guarda el mensaje. Devuelve cuántos

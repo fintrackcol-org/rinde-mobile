@@ -41,6 +41,7 @@ import '../features/vacas/presentation/vaca_join_screen.dart';
 import '../features/vacas/presentation/vacas_screens.dart';
 import '../features/welcome/presentation/welcome_screen.dart';
 import 'routes.dart';
+import 'error_screens.dart';
 
 /// Decide adónde va la persona según la sesión. Es una función pura para poder probarla.
 String? sessionRedirect({required AsyncValue<SessionState> session, required String location}) {
@@ -62,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: Routes.boot,
     refreshListenable: refresh,
+    // Ruta desconocida: la pantalla propia en español, no la de go_router.
+    errorBuilder: (_, _) => const NotFoundScreen(),
     redirect: (context, state) =>
         sessionRedirect(session: ref.read(sessionControllerProvider), location: state.matchedLocation),
     routes: [

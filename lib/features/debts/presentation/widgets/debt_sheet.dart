@@ -24,6 +24,7 @@ import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
+import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Abre «Nueva cuenta» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar cuenta».
 /// Devuelve el aviso que la pantalla debe mostrar al cerrarse (sin confirmar, ya saldada, ya no
@@ -249,11 +250,28 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             child: Text(t('¿Quién debe?'), style: RindeType.label.copyWith(color: p.inkLabel)),
           ),
           const SizedBox(height: RindeSpace.s2),
-          RindeSegmented<DebtKind>(
-            options: {DebtKind.receivable: t('Me deben'), DebtKind.payable: t('Debo')},
-            value: _kind,
-            semanticLabel: t('¿Quién debe?'),
-            onChanged: _saving ? null : (kind) => setState(() => _kind = kind),
+          // Píldoras sueltas, como el ChipGroup de DebtForm.jsx.
+          Semantics(
+            container: true,
+            label: t('¿Quién debe?'),
+            child: Wrap(
+              spacing: RindeSpace.s2,
+              runSpacing: RindeSpace.s2,
+              children: [
+                for (final (kind, label) in [
+                  (DebtKind.receivable, t('Me deben')),
+                  (DebtKind.payable, t('Debo')),
+                ])
+                  ChoiceChipButton(
+                    pill: true,
+                    label: label,
+                    selected: _kind == kind,
+                    onTap: () {
+                      if (!_saving) setState(() => _kind = kind);
+                    },
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: RindeSpace.s4),
         ],
@@ -341,11 +359,24 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             child: Text(t('¿Cada cuánto?'), style: RindeType.label.copyWith(color: p.inkLabel)),
           ),
           const SizedBox(height: RindeSpace.s2),
-          RindeSegmented<DebtFrequency>(
-            options: {for (final f in DebtFrequency.values) f: frequencyLabel(t, f)},
-            value: _frequency,
-            semanticLabel: t('¿Cada cuánto?'),
-            onChanged: _saving ? null : (f) => setState(() => _frequency = f),
+          Semantics(
+            container: true,
+            label: t('¿Cada cuánto?'),
+            child: Wrap(
+              spacing: RindeSpace.s2,
+              runSpacing: RindeSpace.s2,
+              children: [
+                for (final f in DebtFrequency.values)
+                  ChoiceChipButton(
+                    pill: true,
+                    label: frequencyLabel(t, f),
+                    selected: _frequency == f,
+                    onTap: () {
+                      if (!_saving) setState(() => _frequency = f);
+                    },
+                  ),
+              ],
+            ),
           ),
           if (_errors['frequency'] case final error?)
             Text(error, style: RindeType.small.copyWith(color: p.negative)),

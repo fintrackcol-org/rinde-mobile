@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/app.dart';
+import 'package:rinde_mobile/app/error_screens.dart';
 import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
@@ -173,6 +174,16 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget, reason: route);
       expect(find.text('En desarrollo'), findsNothing, reason: route);
     }
+  });
+
+  testWidgets('una ruta que no existe muestra la pantalla propia en español, con «Volver al inicio»', (
+    tester,
+  ) async {
+    final router = await _pumpApp(tester, session: _session);
+    router.go('/app/no-existe');
+    await _settle(tester);
+    expect(find.byType(NotFoundScreen), findsOneWidget);
+    expect(find.text('Volver al inicio'), findsOneWidget);
   });
 
   testWidgets('con sesión, /app abre la entrada y cada pestaña abre con la suya marcada', (tester) async {

@@ -542,8 +542,10 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
               ),
               const SizedBox(width: RindeSpace.s3),
               Expanded(
+                // Negro, como el botón de la pantalla Yo (Account.jsx, variant="dark").
                 child: RindeButton(
                   label: t('Cerrar sesión'),
+                  variant: RindeButtonVariant.dark,
                   loading: _leaving,
                   loadingLabel: t('Cerrando sesión…'),
                   onPressed: _signOut,

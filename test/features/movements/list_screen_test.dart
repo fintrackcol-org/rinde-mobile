@@ -453,6 +453,32 @@ void main() {
     arrived.complete(movementOf('srv'));
     await tester.pumpAndSettle();
     expect(find.text('Pendientes de sincronizar (1)'), findsNothing);
+    // Como la web: avisa que llegó.
+    expect(find.text('Se sincronizó 1 movimiento guardado sin conexión.'), findsOneWidget);
+  });
+
+  testWidgets('cada rechazado se descarta solo, no todos de una vez', (tester) async {
+    Map<String, dynamic> rejected(String id, String description) => {
+      ...PendingMovement(
+        localId: id,
+        input: MovementInput(
+          type: MovementType.expense,
+          amount: 1000,
+          description: description,
+          date: '2026-11-22',
+        ),
+        queuedAt: _now,
+      ).toJson(),
+      'rejected': 'Datos inválidos',
+    };
+    final store = MemoryJsonListStore()
+      ..data['a'] = jsonEncode([rejected('m-1', 'Pan'), rejected('m-2', 'Leche')]);
+    await _pump(tester, repo, store: store);
+    expect(find.text('Descartar'), findsNWidgets(2));
+    await tester.tap(find.bySemanticsLabel('Descartar Pan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pan ·'), findsNothing);
+    expect(find.textContaining('Leche ·'), findsOneWidget);
   });
 
   testWidgets('deslizar para recargar también envía los pendientes, con el mismo localId', (tester) async {

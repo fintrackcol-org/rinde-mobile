@@ -440,6 +440,16 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     );
 
     final form = <Widget>[
+      // Arriba de todo, como TransactionEdit.jsx: se lee antes de tocar el monto.
+      if (_saved?.original case final original?) ...[
+        RindeBanner(
+          tone: RindeBannerTone.info,
+          message:
+              '${t('Lo pagaste en')} ${original.currency}${t('. Si cambias el monto, queda en')} '
+              '${region.currency} ${t('sin la conversión.')}',
+        ),
+        const SizedBox(height: RindeSpace.s5),
+      ],
       RindeSegmented<MovementType>(
         semanticLabel: t('Tipo de movimiento'),
         options: {MovementType.expense: t('Gasto'), MovementType.income: t('Ingreso')},
@@ -490,15 +500,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         onChanged: (c) => _edit('category', () => _category = c),
       ),
       if (_editing) ...paidWith,
-      if (_saved?.original case final original?) ...[
-        const SizedBox(height: RindeSpace.s5),
-        RindeBanner(
-          tone: RindeBannerTone.info,
-          message:
-              '${t('Lo pagaste en')} ${original.currency}${t('. Si cambias el monto, queda en')} '
-              '${region.currency} ${t('sin la conversión.')}',
-        ),
-      ],
       if (!_editing) ...[
         const SizedBox(height: RindeSpace.s5),
         _Details(
@@ -536,11 +537,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         const SizedBox(height: RindeSpace.s3),
       ],
       if (confirming) ...[
-        RindeBanner(
-          tone: RindeBannerTone.neutral,
-          message:
-              '${t('¿Seguro que son')} ${format.money(amount!)}? '
-              '${t('Es un monto muy alto: revisa que no sobre un cero. Si está bien, toca de nuevo para guardar.')}',
+        _BigAmountWarning(
+          question: '${t('¿Seguro que son')} ${format.money(amount!)}?',
+          detail: t(
+            'Es un monto muy alto: revisa que no sobre un cero. Si está bien, toca de nuevo para guardar.',
+          ),
         ),
         const SizedBox(height: RindeSpace.s3),
       ],
@@ -602,9 +603,18 @@ class ChoiceChipButton extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.semanticsLabel,
+    this.pill = false,
+    this.leading,
   });
 
   final String label;
+
+  /// Píldora blanca con borde; la elegida en violeta claro con letra violeta (ChipGroup.jsx): Fecha
+  /// y «Pagado con». Sin ella, el botón de categoría de Anotar.
+  final bool pill;
+
+  /// Ícono antes del texto (la chispa de «Que la elija la IA»).
+  final RindeIcons? leading;
 
   /// Lo que oye el lector en vez de [label] (con montos ocultos, `money.spoken(label)`).
   final String? semanticsLabel;
@@ -614,28 +624,37 @@ class ChoiceChipButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = selected ? RindeBrand.white : p.ink;
+    final fg = pill
+        ? (selected ? p.brand : p.ink.withValues(alpha: 0.7))
+        : (selected ? RindeBrand.white : p.ink);
+    final shape = pill
+        ? StadiumBorder(side: BorderSide(color: selected ? p.brand : p.ink.withValues(alpha: 0.12)))
+        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RindeRadius.sm));
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? p.brandSolid : p.brandSoft,
-        borderRadius: BorderRadius.circular(RindeRadius.sm),
+        color: pill ? (selected ? p.brandSoft : p.surface) : (selected ? p.brandSolid : p.brandSoft),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(RindeRadius.sm),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: RindeSize.tapTarget, minWidth: RindeSize.tapTarget),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s2),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                spacing: RindeSpace.s1,
                 children: [
+                  if (leading case final icon?) RindeIcon(icon, size: 14, color: fg),
                   Flexible(
                     child: Text(
                       label,
                       semanticsLabel: semanticsLabel,
-                      style: RindeType.meta.w(FontWeight.w600).copyWith(color: fg),
+                      style: pill
+                          ? RindeType.small.w(FontWeight.w500).copyWith(color: fg)
+                          : RindeType.meta.w(FontWeight.w600).copyWith(color: fg),
                     ),
                   ),
                 ],
@@ -735,6 +754,7 @@ class MovementCategoryPicker extends ConsumerWidget {
           runSpacing: 6,
           children: [
             ChoiceChipButton(
+              leading: RindeIcons.sparkles,
               label: t('Que la elija la IA'),
               selected: value == null,
               onTap: () => onChanged(null),
@@ -782,9 +802,17 @@ class MovementCategoryPicker extends ConsumerWidget {
         if (editing && value == null)
           Padding(
             padding: const EdgeInsets.only(top: RindeSpace.s2),
-            child: Text(
-              t('La clasificamos por ti al guardar.'),
-              style: RindeType.small.copyWith(color: p.inkMuted),
+            child: Row(
+              spacing: RindeSpace.s1,
+              children: [
+                RindeIcon(RindeIcons.sparkles, size: 14, color: p.brand),
+                Expanded(
+                  child: Text(
+                    t('La clasificamos por ti al guardar.'),
+                    style: RindeType.small.copyWith(color: p.inkMuted),
+                  ),
+                ),
+              ],
             ),
           ),
         if (error != null) _ErrorText(error!),
@@ -821,12 +849,14 @@ class PaidWithPicker extends ConsumerWidget {
           runSpacing: 6,
           children: [
             ChoiceChipButton(
+              pill: true,
               label: t('Efectivo o débito'),
               selected: value == null,
               onTap: () => onChanged(null),
             ),
             for (final c in cards)
               ChoiceChipButton(
+                pill: true,
                 label: cardListLabel(t, network: c.network, name: c.name, last4: c.last4),
                 selected: value == c.id,
                 onTap: () => onChanged(c.id),
@@ -903,6 +933,7 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
           runSpacing: 6,
           children: [
             ChoiceChipButton(
+              pill: true,
               label: t('Hoy'),
               selected: mode == 'today',
               onTap: () {
@@ -911,6 +942,7 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
               },
             ),
             ChoiceChipButton(
+              pill: true,
               label: t('Ayer'),
               selected: mode == 'yesterday',
               onTap: () {
@@ -918,7 +950,7 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
                 widget.onChanged(_yesterday);
               },
             ),
-            ChoiceChipButton(label: t('Otra fecha'), selected: mode == 'other', onTap: _pick),
+            ChoiceChipButton(pill: true, label: t('Otra fecha'), selected: mode == 'other', onTap: _pick),
           ],
         ),
         if (mode == 'other')
@@ -957,15 +989,43 @@ class _KakeiboPicker extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Legend(t('¿Podías evitarlo?'), trailing: t('(opcional)')),
-        Wrap(
+        Row(
           spacing: 6,
-          runSpacing: 6,
           children: [
             for (final (key, label, _) in _kakeibo)
-              ChoiceChipButton(
-                label: t(label),
-                selected: value == key,
-                onTap: () => onChanged(toggleChoice(value, key)),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: value == key,
+                  child: Material(
+                    color: value == key ? p.brandSolid : p.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(RindeRadius.sm),
+                      side: value == key ? BorderSide.none : BorderSide(color: p.line),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onChanged(toggleChoice(value, key)),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s1),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                t(label),
+                                style: RindeType.caption
+                                    .w(FontWeight.w600)
+                                    .copyWith(color: value == key ? RindeBrand.white : p.ink),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -1049,6 +1109,57 @@ class _Details extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// «¿Seguro que son…?» (BigAmountWarning.jsx): precaución en amarillo con el triángulo.
+class _BigAmountWarning extends StatelessWidget {
+  const _BigAmountWarning({required this.question, required this.detail});
+
+  final String question;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.caution.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(RindeRadius.sm),
+          border: Border.all(color: p.caution.withValues(alpha: 0.4)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(RindeSpace.s3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: RindeSpace.s3,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: RindeIcon(RindeIcons.triangleAlert, size: 20, color: p.caution),
+              ),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: question,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      TextSpan(text: ' $detail'),
+                    ],
+                  ),
+                  style: RindeType.small.copyWith(color: p.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

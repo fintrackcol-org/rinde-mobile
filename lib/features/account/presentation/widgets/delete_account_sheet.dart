@@ -11,6 +11,7 @@ import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../application/account_writer.dart';
 import 'account_sheet.dart';
+import '../../../../design/widgets/rinde_icon.dart';
 
 /// DeleteAccount.jsx (FT-0017, exigido por Google Play y App Store): explica qué se borra, pide marcar
 /// que se entiende que no se puede deshacer y confirmar con la contraseña. Al terminar sale de la
@@ -161,8 +162,10 @@ class _DangerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return FilledButton(
+    // Con la papelera, como DeleteAccount.jsx.
+    return FilledButton.icon(
       onPressed: busy ? null : onPressed,
+      icon: const RindeIcon(RindeIcons.trash2, size: 18, color: RindeBrand.white),
       style: FilledButton.styleFrom(
         backgroundColor: p.negativeSolid,
         foregroundColor: RindeBrand.white,
@@ -172,7 +175,7 @@ class _DangerButton extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
         textStyle: RindeType.bodyMedium,
       ),
-      child: Text(busy ? busyLabel : label),
+      label: Text(busy ? busyLabel : label),
     );
   }
 }

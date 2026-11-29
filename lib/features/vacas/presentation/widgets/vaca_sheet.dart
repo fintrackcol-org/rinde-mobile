@@ -168,8 +168,9 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
     final region = ref.watch(appRegionProvider);
     final personal = _personal;
     final editing = widget.initial != null;
+    // Desde Metas la hoja pregunta para qué es (Metas.jsx); desde Vacas, «Nueva meta».
     final title = personal == true
-        ? (editing ? t('Editar meta') : t('Nueva meta'))
+        ? (editing ? t('Editar meta') : (widget.askWho ? t('Nueva meta') : t('¿Para qué quieres ahorrar?')))
         : (editing ? t('Editar vaca') : t('Nueva vaca'));
     return PopScope(
       canPop: !_saving,
@@ -346,23 +347,26 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
       ],
       if (_error case final error?) ...[const SizedBox(height: RindeSpace.s4), RindeBanner(message: error)],
       const SizedBox(height: RindeSpace.s5),
-      RindeButton(
-        label: widget.initial != null
-            ? t('Guardar cambios')
-            : personal
-            ? t('Crear meta')
-            : t('Crear vaca'),
-        loading: _saving,
-        loadingLabel: t('Guardando…'),
-        onPressed: _save,
-      ),
-      const SizedBox(height: RindeSpace.s2),
-      RindeButton(
-        label: t('Cancelar'),
-        variant: RindeButtonVariant.outline,
-        onPressed: _saving
-            ? null
-            : () => widget.askWho ? setState(() => _personal = null) : Navigator.of(context).pop(),
+      // Lado a lado, como VacaForm.jsx.
+      RindeButtonRow(
+        primary: RindeButton(
+          label: widget.initial != null
+              ? t('Guardar cambios')
+              : personal
+              ? t('Crear meta')
+              : t('Crear vaca'),
+          loading: _saving,
+          loadingLabel: t('Guardando…'),
+          onPressed: _save,
+        ),
+        secondary: RindeButton(
+          label: t('Cancelar'),
+          variant: RindeButtonVariant.outline,
+          expand: false,
+          onPressed: _saving
+              ? null
+              : () => widget.askWho ? setState(() => _personal = null) : Navigator.of(context).pop(),
+        ),
       ),
     ];
   }

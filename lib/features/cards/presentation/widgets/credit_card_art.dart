@@ -70,6 +70,11 @@ class CreditCardArt extends ConsumerWidget {
             padding: EdgeInsets.all(small ? RindeSpace.s3 : RindeSpace.s5),
             decoration: BoxDecoration(
               borderRadius: RindeRadius.brX2,
+              // shadow-md de CreditCardArt.jsx.
+              boxShadow: const [
+                BoxShadow(color: Color(0x1A000000), offset: Offset(0, 4), blurRadius: 6, spreadRadius: -1),
+                BoxShadow(color: Color(0x1A000000), offset: Offset(0, 2), blurRadius: 4, spreadRadius: -2),
+              ],
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -103,7 +108,10 @@ class CreditCardArt extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         '•••• $last4',
+                        // Letra de máquina de escribir, como font-mono de la web.
                         style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontFamilyFallback: const ['Menlo', 'Courier'],
                           color: colors.foreground,
                           fontSize: base + 4,
                           letterSpacing: 2,
@@ -124,7 +132,12 @@ class CreditCardArt extends ConsumerWidget {
                           ),
                           Text(
                             expiry,
-                            style: TextStyle(color: colors.foreground, fontSize: base),
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontFamilyFallback: const ['Menlo', 'Courier'],
+                              color: colors.foreground,
+                              fontSize: base,
+                            ),
                           ),
                         ],
                       ),

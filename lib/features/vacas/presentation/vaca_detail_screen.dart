@@ -149,11 +149,21 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
             ),
             const SizedBox(height: RindeSpace.s4),
             if (vaca.admin) ...[
-              RindeButton(
-                label: vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
-                variant: RindeButtonVariant.outline,
-                leading: RindeIcon(RindeIcons.pencil, size: 16, color: sheet.palette.ink),
-                onPressed: () => Navigator.of(sheet).pop('edit'),
+              // Sin borde y a la izquierda, como «Salirme» y «Eliminar» (VacaDetail.jsx).
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(sheet).pop('edit'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: sheet.palette.ink,
+                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.button),
+                    textStyle: RindeType.bodyMedium,
+                  ),
+                  icon: RindeIcon(RindeIcons.pencil, size: 18, color: sheet.palette.ink),
+                  label: Text(
+                    vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
+                  ),
+                ),
               ),
               const SizedBox(height: RindeSpace.s3),
             ],
@@ -475,23 +485,38 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 ],
               ),
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(
-                label: t('Aportar'),
-                leading: const RindeIcon(RindeIcons.handCoins, size: 16, color: RindeBrand.white),
-                onPressed: () => _contribute(vaca),
+              // Cada uno en media fila (grid-cols-2 de VacaDetail.jsx); con letra muy grande, apilados.
+              Builder(
+                builder: (context) {
+                  final buttons = [
+                    RindeButton(
+                      label: t('Aportar'),
+                      leading: const RindeIcon(RindeIcons.handCoins, size: 16, color: RindeBrand.white),
+                      onPressed: () => _contribute(vaca),
+                    ),
+                    if (!personal)
+                      RindeButton(
+                        label: t('Invitar'),
+                        variant: RindeButtonVariant.outline,
+                        leading: RindeIcon(RindeIcons.userPlus, size: 16, color: p.ink),
+                        onPressed: () {
+                          _setNotice(null);
+                          showInviteSheet(context, vacaId: vaca.id);
+                        },
+                      ),
+                  ];
+                  return MediaQuery.textScalerOf(context).scale(1) > 1.5
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: RindeSpace.s2,
+                          children: buttons,
+                        )
+                      : Row(
+                          spacing: RindeSpace.s2,
+                          children: [for (final b in buttons) Expanded(child: b)],
+                        );
+                },
               ),
-              if (!personal) ...[
-                const SizedBox(height: RindeSpace.s2),
-                RindeButton(
-                  label: t('Invitar'),
-                  variant: RindeButtonVariant.outline,
-                  leading: RindeIcon(RindeIcons.users, size: 16, color: p.ink),
-                  onPressed: () {
-                    _setNotice(null);
-                    showInviteSheet(context, vacaId: vaca.id);
-                  },
-                ),
-              ],
             ],
           ),
         ),

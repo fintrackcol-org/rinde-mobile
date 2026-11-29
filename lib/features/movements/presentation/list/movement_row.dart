@@ -34,7 +34,11 @@ class MovementRow extends StatelessWidget {
     required this.t,
     this.sync,
     this.onTap,
+    this.framed = true,
   });
+
+  /// false: sin borde propio, para ir dentro de una sola tarjeta con separadores (FilteredMovements.jsx).
+  final bool framed;
 
   final Movement movement;
   final String category;
@@ -99,11 +103,13 @@ class MovementRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: RindeRadius.brX2,
-          side: BorderSide(color: p.line),
-        ),
+        color: framed ? p.surface : Colors.transparent,
+        shape: framed
+            ? RoundedRectangleBorder(
+                borderRadius: RindeRadius.brX2,
+                side: BorderSide(color: p.line),
+              )
+            : null,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

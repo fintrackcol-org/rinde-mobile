@@ -216,7 +216,7 @@ void main() {
     final sent = repo.localIds.length;
     await c.read(pendingMovementsProvider.notifier).retryPending();
     expect(repo.localIds, hasLength(sent));
-    await c.read(pendingMovementsProvider.notifier).clearRejected();
+    await c.read(pendingMovementsProvider.notifier).discardRejected('m-1');
     expect(saved('a'), isEmpty);
   });
 
