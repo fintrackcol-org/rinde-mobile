@@ -11,6 +11,7 @@ import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
 import '../../../home/data/home_models.dart';
+import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 import '../../../home/presentation/widgets/load_error_notice.dart';
 import 'income_overview_card.dart' show moneyOf;
@@ -18,8 +19,8 @@ import 'income_overview_card.dart' show moneyOf;
 /// Cuántos presupuestos se ven en Mi plata; los demás, con «+ n presupuestos más».
 const _shown = 3;
 
-/// Los presupuestos que más se están usando (MiPlataMobile.jsx). Las filas y «Ver y editar» van a
-/// Presupuestos: la app aún no tiene el detalle de uno (`/app/presupuestos/{categoría}`).
+/// Los presupuestos que más se están usando (MiPlataMobile.jsx). Cada fila abre su detalle; «Ver y
+/// editar» y «+ n más», la lista.
 class TopBudgets extends ConsumerWidget {
   const TopBudgets({super.key});
 
@@ -77,7 +78,11 @@ class TopBudgets extends ConsumerWidget {
                 ),
               ),
             for (final (_, b) in top.take(_shown))
-              _BudgetRow(budget: b, label: names[b.category] ?? b.category, onTap: open),
+              _BudgetRow(
+                budget: b,
+                label: names[b.category] ?? b.category,
+                onTap: () => context.push(Routes.budget(b.category, isoMonth(ref.read(todayProvider)))),
+              ),
             if (more > 0)
               Align(
                 alignment: AlignmentDirectional.centerStart,

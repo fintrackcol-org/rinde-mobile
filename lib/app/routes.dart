@@ -22,6 +22,9 @@ abstract final class Routes {
   static const plan = '/app/planear';
   static const account = '/app/cuenta';
 
+  /// Yo con la hoja de WhatsApp ya abierta (el `/app/cuenta#whatsapp` de la web).
+  static const accountWhatsapp = '$account?abrir=whatsapp';
+
   // Ayuda de «Yo» (LINKS de Account.jsx).
   static const invite = '/app/invitar';
   static const plans = '/app/planes';

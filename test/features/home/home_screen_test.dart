@@ -909,7 +909,11 @@ void main() {
       await _tapAndExpectRoute(tester, find.text('O anota lo que te entró'), Routes.recordIncome);
       await tester.pumpWidget(const SizedBox());
       await pumpEmpty(tester);
-      await _tapAndExpectRoute(tester, find.text('O conecta WhatsApp y anota desde el chat'), Routes.account);
+      await _tapAndExpectRoute(
+        tester,
+        find.text('O conecta WhatsApp y anota desde el chat'),
+        Routes.accountWhatsapp,
+      );
     });
 
     testWidgets('con movimientos Rin no aparece en el Inicio', (tester) async {

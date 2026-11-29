@@ -21,6 +21,7 @@ import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../money/application/money_providers.dart';
 import '../../../money/data/money_models.dart';
+import '../../../period/application/period_providers.dart';
 import '../../../shell/presentation/rinde_tab_scaffold.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
@@ -175,6 +176,11 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
                   .value ??
               const <BalanceAdjustment>[];
     final loaded = s.total != null;
+    // Totales del periodo para la línea de resumen (los del servidor, no sumas del teléfono). Con un
+    // filtro o si fallan, la línea dice solo cuántos hay.
+    final sums = _filtered
+        ? null
+        : ref.watch(periodSummaryProvider((ref.watch(accountProvider), _period, isoDay(_date)))).value;
     // Sin la primera página no se sabe cuáles van: ni sueltos mientras carga ni junto al error (la web
     // tampoco pinta filas sin respuesta).
     final rows = withAdjustments(s.server, adjustments, complete: loaded && !s.hasMore);
@@ -243,15 +249,25 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
             style: RindeType.body.copyWith(color: p.inkMuted),
           ),
         ),
-      // Solo la cuenta: sumar montos en el teléfono daría cifras que el servidor no respalda.
+      // «7 movimientos · gastos $ 144.600 · ingresos $ 700.000» (summaryLine de la web).
       if (s.total case final total? when s.server.isNotEmpty)
-        () => Padding(
-          padding: const EdgeInsets.only(top: RindeSpace.s3),
-          child: Text(
-            total == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': total}),
-            style: RindeType.meta.copyWith(color: p.inkMuted),
-          ),
-        ),
+        () {
+          final count = total == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': total});
+          return Padding(
+            padding: const EdgeInsets.only(top: RindeSpace.s3),
+            child: MoneyText(
+              sums == null
+                  ? count
+                  : t('{count} · gastos {money} · ingresos {money2}', {
+                      'count': count,
+                      'money': money(sums.expense.total),
+                      'money2': money(sums.income.total),
+                    }),
+              money: money,
+              style: RindeType.meta.copyWith(color: p.inkMuted),
+            ),
+          );
+        },
       ..._groups(rows, now, region, t, names, money),
       if (s.hasMore && s.server.isNotEmpty)
         () => Padding(
@@ -394,9 +410,25 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
+        // Con letra grande en un teléfono angosto, «Exportar» baja a la línea siguiente.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: RindeSpace.s2,
+          runSpacing: RindeSpace.s2,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
+            ),
+            RindeButton(
+              label: t('Exportar'),
+              variant: RindeButtonVariant.soft,
+              expand: false,
+              leading: RindeIcon(RindeIcons.download, size: 16, color: p.brand),
+              onPressed: () => context.push(Routes.export),
+            ),
+          ],
         ),
         const SizedBox(height: RindeSpace.s4),
         PeriodBar(

@@ -10,6 +10,7 @@ import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
 import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/account/presentation/account_screen.dart';
+import 'package:rinde_mobile/features/account/presentation/widgets/whatsapp_sheet.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
@@ -33,18 +34,22 @@ Future<ProviderContainer> _pump(
   double textScale = 1,
   ThemeData? theme,
   List<Object> overrides = const [],
+  String location = Routes.account,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
-    initialLocation: Routes.account,
+    initialLocation: location,
     routes: [
       GoRoute(
         path: Routes.app,
         builder: (_, _) => const Scaffold(body: Text('INICIO')),
       ),
-      GoRoute(path: Routes.account, builder: (_, _) => const AccountScreen()),
+      GoRoute(
+        path: Routes.account,
+        builder: (_, state) => AccountScreen(openWhatsapp: state.uri.queryParameters['abrir'] == 'whatsapp'),
+      ),
       for (final route in [Routes.invite, Routes.plans, Routes.roadmap])
         GoRoute(
           path: route,
@@ -180,6 +185,15 @@ void main() {
     );
     expect(find.text('Anotar por WhatsApp'), findsOneWidget);
     expect(find.text('Conectar'), findsOneWidget);
+  });
+
+  testWidgets('desde «O conecta WhatsApp…» del Inicio llega con la hoja ya abierta, una sola vez', (
+    tester,
+  ) async {
+    await _pump(tester, location: Routes.accountWhatsapp);
+    expect(find.byType(WhatsappSheet), findsOneWidget);
+    await _pump(tester);
+    expect(find.byType(WhatsappSheet), findsNothing);
   });
 
   testWidgets('«Ver el tutorial otra vez» lo pide y va al Inicio', (tester) async {

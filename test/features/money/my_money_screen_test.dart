@@ -37,6 +37,8 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/domain/income_sources.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_draft.dart';
+import 'package:rinde_mobile/features/vacas/data/vaca_models.dart';
+import 'package:rinde_mobile/features/vacas/data/vacas_repository.dart';
 
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_money_repository.dart';
@@ -65,7 +67,48 @@ const _stale = 'Lo que ves puede estar desactualizado: es lo último que llegó.
 late FakeMoneyRepository repo;
 late FakeHomeRepository home;
 
+/// Solo lo que usa «Crear mi colchón»: listar (la foto previa) y crear.
+class _Vacas implements VacasRepository {
+  final created = <Map<String, dynamic>>[];
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<List<Vaca>> list() async => const [];
+
+  @override
+  Future<Vaca> create(Map<String, dynamic> body) async {
+    created.add(body);
+    return Vaca.fromJson({
+      ...body,
+      'id': 'm1',
+      'total': 0,
+      'percentage': 0,
+      'status': 'activa',
+      'membersCount': 1,
+      'myQuota': 0,
+      'myContributed': 0,
+      'myRemaining': 0,
+      'myStatus': 'al_dia',
+      'projection': {
+        'remaining': body['goal'],
+        'averagePerDay': 0,
+        'estimatedDate': null,
+        'daysLeft': null,
+        'neededPerDay': 0,
+        'neededPerWeek': 0,
+        'onTrack': false,
+      },
+    });
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 const _destinations = [
+  '/app/metas/m1',
   Routes.fixBalance,
   Routes.expenses,
   Routes.budgets,
@@ -88,6 +131,7 @@ Future<ProviderContainer> _pump(
   bool hidden = false,
   Region region = kDefaultRegion,
   DraftStore? drafts,
+  VacasRepository? vacas,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -122,6 +166,7 @@ Future<ProviderContainer> _pump(
         initialRegionProvider.overrideWithValue(region),
         translationsProvider.overrideWithValue(_translations()),
         draftStoreProvider.overrideWithValue(drafts ?? MemoryDraftStore()),
+        if (vacas != null) vacasRepositoryProvider.overrideWithValue(vacas),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -285,7 +330,7 @@ void main() {
   });
 
   group('la hoja en modo vista', () {
-    testWidgets('las fuentes, el sueldo propio, el colchón (sin botones) y salud y pensión', (tester) async {
+    testWidgets('las fuentes, el sueldo propio, el colchón y salud y pensión', (tester) async {
       repo.onIncome = () async => incomeOf(sources: const [_sueldo]);
       await _pump(tester);
       await _tap(tester, find.text('Ver más'));
@@ -307,8 +352,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Crear el colchón y aportarle son del módulo de metas: aquí no hay botones.
-      expect(find.text('Crear mi colchón'), findsNothing);
+      // Sin colchón se ofrece crearlo (IncomeOverview.jsx).
+      expect(find.text('Crear mi colchón'), findsOneWidget);
       expect(find.text('Aportar al colchón'), findsNothing);
       expect(
         find.text(
@@ -327,6 +372,25 @@ void main() {
       await _pump(tester);
       await _tap(tester, find.text('Ver más'));
       expect(find.text('Llevas ${_m(300000)} de ${_m(2250000)}.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Avance del colchón'), findsOneWidget);
+      expect(find.text('Crear mi colchón'), findsNothing);
+      // «Aportar al colchón» cierra la hoja y abre la meta.
+      await _tap(tester, find.text('Aportar al colchón'));
+      expect(find.text('RUTA /app/metas/m1'), findsOneWidget);
+    });
+
+    testWidgets('«Crear mi colchón» crea una sola meta personal con la meta sugerida', (tester) async {
+      final vacas = _Vacas();
+      repo.onIncome = () async => incomeOf(sources: const [_sueldo]);
+      await _pump(tester, vacas: vacas);
+      await _tap(tester, find.text('Ver más'));
+      await tester.ensureVisible(find.text('Crear mi colchón'));
+      await tester.tap(find.text('Crear mi colchón'));
+      await tester.tap(find.text('Crear mi colchón'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(vacas.created, [
+        {'name': 'Colchón para meses flacos', 'goal': 2250000, 'personal': true},
+      ]);
     });
 
     // El servidor redondea el sueldo propio a 50 000: un mes flaco chico da 0, no null.

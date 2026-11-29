@@ -106,7 +106,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.account,
-        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const AccountScreen()),
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: AccountScreen(openWhatsapp: state.uri.queryParameters['abrir'] == 'whatsapp'),
+        ),
       ),
       GoRoute(path: Routes.invite, builder: (_, _) => const InviteScreen()),
       GoRoute(path: Routes.plans, builder: (_, _) => const PlansScreen()),

@@ -60,7 +60,7 @@ class HomeEmpty extends ConsumerWidget {
           HomeLink(label: t('O anota lo que te entró'), onTap: () => context.push(Routes.recordIncome)),
           HomeLink(
             label: t('O conecta WhatsApp y anota desde el chat'),
-            onTap: () => context.push(Routes.account),
+            onTap: () => context.go(Routes.accountWhatsapp),
           ),
         ],
       ),

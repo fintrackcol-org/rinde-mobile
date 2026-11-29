@@ -79,16 +79,10 @@ void main() {
       expect(seen.seen, isEmpty);
     });
 
-    test('en una cuenta real está apagado: ni se abre ni se marca en el servidor', () async {
-      expect(kCoachTourForRealAccounts, isFalse);
+    test('también en una cuenta real, como la web (Dashboard.jsx useFirstTimeTour)', () async {
       final c = await container(_real);
       await tour(c).maybeStart();
-      expect(c.read(tourControllerProvider), isFalse);
-
-      // Tampoco el aviso callado de «ya se vio aquí».
-      seen.seen.add('u1');
-      await tour(c).maybeStart();
-      expect(c.read(tourControllerProvider), isFalse);
+      expect(c.read(tourControllerProvider), isTrue);
       expect(repo.calls, isEmpty);
     });
 

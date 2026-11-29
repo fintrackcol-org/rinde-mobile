@@ -25,6 +25,7 @@ import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
+import '../widgets/reflection_pickers.dart';
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
@@ -35,12 +36,7 @@ const _visibleCategories = 5;
 /// Campos del formulario que el servidor puede marcar en un 422.
 const _formFields = {'type', 'amount', 'description', 'date', 'category', 'kakeibo', 'card', 'installments'};
 
-const _kakeibo = [
-  ('necesidad', 'Necesidad', 'Lo que no puedes dejar: comida, arriendo, transporte.'),
-  ('deseo', 'Deseo', 'Gustos que podrías recortar: domicilios, ropa, salidas.'),
-  ('cultura', 'Cultura', 'Lo que te hace crecer: libros, cursos, museos.'),
-  ('imprevisto', 'Imprevisto', 'Lo que no estaba en los planes: un arreglo, una multa.'),
-];
+const _kakeibo = kKakeibo;
 
 /// Lo que falta o no cuadra, por campo, con los textos de la web (Anotar o TransactionForm al editar).
 /// La fecha futura solo cuenta si cambió: el servidor deja corregir uno viejo con fecha futura.
@@ -134,6 +130,7 @@ class MovementForm extends ConsumerStatefulWidget {
   const MovementForm({
     super.key,
     required this.onSave,
+    this.closeOnSave = true,
     this.initial,
     this.initialType = MovementType.expense,
     this.initialCard,
@@ -157,6 +154,9 @@ class MovementForm extends ConsumerStatefulWidget {
   /// [opened]: el movimiento con que se abrió el formulario (null al anotar). Editar manda solo lo que
   /// cambió respecto a él, aunque la pantalla de abajo se haya refrescado mientras tanto.
   final Future<String?> Function(MovementInput input, Movement? opened) onSave;
+
+  /// false: al guardar no cierra ni muestra el aviso corto (Anotar pasa a su pantalla de cierre).
+  final bool closeOnSave;
 
   @override
   ConsumerState<MovementForm> createState() => _MovementFormState();
@@ -312,7 +312,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     });
     try {
       final message = await widget.onSave(input, _saved);
-      if (mounted) _close(message);
+      if (mounted && widget.closeOnSave) _close(message);
     } on ApiException catch (e) {
       if (!mounted) return;
       // «Pagado con» y «Cuotas» solo se dibujan con la lista de tarjetas cargada: si no están a la
@@ -951,7 +951,7 @@ class _KakeiboPicker extends ConsumerWidget {
               ChoiceChipButton(
                 label: t(label),
                 selected: value == key,
-                onTap: () => onChanged(value == key ? null : key),
+                onTap: () => onChanged(toggleChoice(value, key)),
               ),
           ],
         ),

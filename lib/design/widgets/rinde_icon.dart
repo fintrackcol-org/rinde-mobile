@@ -63,6 +63,7 @@ enum RindeIcons {
   meh('meh'),
   messageCircle('message-circle'),
   mic('mic'),
+  octagonAlert('octagon-alert'),
   palette('palette'),
   pencil('pencil'),
   plus('plus'),

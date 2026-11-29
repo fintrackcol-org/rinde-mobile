@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/region/region.dart';
@@ -15,6 +17,8 @@ import '../../../auth/application/session_controller.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../onboarding/domain/income_sources.dart';
 import '../../../onboarding/presentation/income/income_source_tile.dart';
+import '../../../vacas/application/vacas_writer.dart';
+import '../../../vacas/presentation/widgets/vaca_widgets.dart' show VacaProgress;
 import '../../application/money_providers.dart';
 import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
@@ -34,8 +38,7 @@ Future<void> showIncomeSheet(BuildContext context, {bool edit = false}) => showM
 );
 
 /// El detalle de «Cómo te entra la plata» (la hoja de IncomeOverview.jsx). En modo vista: las fuentes,
-/// el sueldo propio, el colchón (solo lectura: crearlo y aportarle son del módulo de metas) y salud y
-/// pensión. En modo edición: las cinco casillas de la bienvenida. Al cerrarla se descarta lo editado.
+/// el sueldo propio, el colchón (con su barra, «Aportar» y «Crear mi colchón») y salud y pensión. En modo edición: las cinco casillas de la bienvenida. Al cerrarla se descarta lo editado.
 class IncomeSheet extends ConsumerStatefulWidget {
   const IncomeSheet({super.key, this.edit = false});
 
@@ -62,6 +65,13 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
   bool _pilaSaving = false;
   bool _pilaDone = false;
   String? _pilaError;
+
+  bool _cushionSaving = false;
+
+  /// Ya se creó: hasta que el refresco traiga la barra, el botón queda apagado (un segundo toque
+  /// crearía otro colchón; POST /vacas no es idempotente).
+  bool _cushionDone = false;
+  String? _cushionError;
 
   IncomeOverview? get _income => ref.read(incomeOverviewProvider(ref.read(accountProvider))).value;
 
@@ -186,6 +196,38 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
     }
   }
 
+  /// «Crear mi colchón»: una meta personal con el nombre que busca el servidor (`CUSHION_NAME`) y la
+  /// meta sugerida, como la web. Al refrescarse, el bloque pasa a mostrar la barra.
+  Future<void> _createCushion(num goal) async {
+    if (_cushionSaving || _cushionDone) return;
+    final t = ref.read(trProvider);
+    setState(() {
+      _cushionSaving = true;
+      _cushionError = null;
+    });
+    try {
+      await ref.read(vacasWriterProvider).create({
+        'name': t('Colchón para meses flacos'),
+        'goal': goal,
+        'personal': true,
+      });
+      if (mounted) setState(() => _cushionDone = true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _cushionError = _message(e));
+    } catch (_) {
+      if (mounted) setState(() => _cushionError = t(ApiMessages.generic));
+    } finally {
+      if (mounted) setState(() => _cushionSaving = false);
+    }
+  }
+
+  /// «Aportar al colchón»: cierra la hoja y abre la meta (el Link de la web).
+  void _openCushion(String id) {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push(Routes.goal(id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
@@ -205,7 +247,7 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
     }
     return PopScope(
       // Mientras guarda no se cierra: el resultado tiene que verse.
-      canPop: !_saving && !_pilaSaving,
+      canPop: !_saving && !_pilaSaving && !_cushionSaving,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(
@@ -246,11 +288,22 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
     final social = region.country == 'CO' && region.currency == 'COP' ? income.socialSecurity : null;
     final textStyle = RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.8));
     final List<Widget> cushionText = switch (cushion) {
-      Cushion(metaId: _?, saved: final saved?, goal: final goal?) => [
+      Cushion(metaId: final id?, saved: final saved?, goal: final goal?) => [
+        VacaProgress(
+          percentage: goal > 0 ? saved / goal * 100 : 0,
+          label: t('Avance del colchón'),
+          valueText: t('{saved} de {goal}', {'saved': money(saved), 'goal': money(goal)}),
+        ),
         _Rich(
           [('${t('Llevas')} ', false), (money(saved), true), (' ${t('de')} ${money(goal)}.', false)],
           money: money,
           style: textStyle,
+        ),
+        RindeButton(
+          label: t('Aportar al colchón'),
+          variant: RindeButtonVariant.soft,
+          size: RindeButtonSize.md,
+          onPressed: () => _openCushion(id),
         ),
       ],
       Cushion(metaId: null, suggestedGoal: final goal?) when goal > 0 => [
@@ -262,6 +315,13 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
           ],
           money: money,
           style: textStyle,
+        ),
+        RindeButton(
+          label: t('Crear mi colchón'),
+          variant: RindeButtonVariant.soft,
+          size: RindeButtonSize.md,
+          loading: _cushionSaving,
+          onPressed: _cushionDone ? null : () => _createCushion(goal),
         ),
       ],
       // Sugerir guardar 0 no dice nada: el bloque no sale.
@@ -348,7 +408,18 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
               ),
             ],
           ),
-        if (cushionText.isNotEmpty) _Block(title: t('Colchón para meses flacos'), children: cushionText),
+        if (cushionText.isNotEmpty)
+          _Block(
+            title: t('Colchón para meses flacos'),
+            children: [
+              ...cushionText,
+              if (_cushionError case final error?)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
+                ),
+            ],
+          ),
         if (social != null)
           _Block(
             title: t('Salud y pensión'),

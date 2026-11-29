@@ -55,7 +55,10 @@ String? accountName(WidgetRef ref) {
 /// diarios y el permiso de notificaciones de este dispositivo (solo llegan por push, que la app no
 /// tiene).
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({super.key, this.openWhatsapp = false});
+
+  /// Llega desde «O conecta WhatsApp…» del Inicio: abre la hoja de WhatsApp al entrar.
+  final bool openWhatsapp;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -64,6 +67,16 @@ class AccountScreen extends ConsumerStatefulWidget {
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _sheet(String title, Widget child) =>
       showAccountSheet<void>(context, title: title, child: child);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openWhatsapp) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _whatsapp(ref.read(trProvider));
+      });
+    }
+  }
 
   Future<void> _whatsapp(Tr t) async {
     await _sheet(t('Anotar por WhatsApp'), const WhatsappSheet());

@@ -158,7 +158,11 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '50000');
     await tester.enterText(find.byType(TextField).at(1), 'Mercado');
     await tap(tester, find.textContaining('Guardar gasto'));
-    expect(find.byType(CardDetailScreen), findsOneWidget, reason: 'Anotar vuelve al detalle');
+    // Primero el cierre «Gasto guardado» (Anotar.jsx); atrás vuelve al detalle.
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CardDetailScreen), findsOneWidget, reason: 'atrás vuelve al detalle');
     expect(find.text('Mercado'), findsOneWidget, reason: 'la compra ya está en el historial');
 
     router.go(Routes.movements);

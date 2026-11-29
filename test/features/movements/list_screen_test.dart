@@ -18,7 +18,10 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/list/movement_dates.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
+import 'package:rinde_mobile/features/period/data/period_models.dart';
+import 'package:rinde_mobile/features/period/data/period_repository.dart';
 
 import '../../support/fake_movements_repository.dart';
 
@@ -65,9 +68,29 @@ final _three = [
   movementOf('m3', date: '2026-11-20', description: 'Taxi', amount: 9000),
 ];
 
+/// Totales del periodo que manda el servidor (GET /transactions/summary).
+class _Summary implements PeriodRepository {
+  final asked = <(MovementPeriod, String)>[];
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<PeriodSummary> summary(MovementPeriod period, String date) async {
+    asked.add((period, date));
+    return PeriodSummary.fromJson({
+      'from': '2026-11-01',
+      'to': '2026-11-30',
+      'income': {'total': 700000, 'byCategory': const []},
+      'expense': {'total': 144600, 'byCategory': const []},
+    });
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   FakeMovementsRepository repo, {
+  PeriodRepository? period,
   MemoryJsonListStore? store,
   bool hidden = false,
   Size size = const Size(390, 844),
@@ -108,6 +131,7 @@ Future<void> _pump(
         initialRegionProvider.overrideWithValue(const Region(country: 'CO', currency: 'COP', language: 'es')),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
+        if (period != null) periodRepositoryProvider.overrideWithValue(period),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -148,6 +172,28 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.text('Alimentación'), findsNWidgets(2));
     expect(find.text('3 movimientos'), findsOneWidget);
+  });
+
+  testWidgets('la línea de resumen lleva los totales del periodo del servidor, como la web', (tester) async {
+    final summary = _Summary();
+    await _pump(tester, repo, period: summary);
+    expect(summary.asked.last, (MovementPeriod.month, '2026-11-22'));
+    expect(
+      find.textContaining(RegExp(r'^3 movimientos · gastos \$\s144\.600 · ingresos \$\s700\.000$')),
+      findsOneWidget,
+    );
+
+    // Con un filtro, los totales del periodo no corresponden: solo la cuenta.
+    await tester.enterText(find.byType(TextField), 'uber');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.textContaining('gastos'), findsNothing);
+  });
+
+  testWidgets('«Exportar» junto al título abre Exportar', (tester) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('Exportar'));
+    await tester.pumpAndSettle();
+    expect(find.text('RUTA ${Routes.export}'), findsOneWidget);
   });
 
   testWidgets('con montos ocultos no aparece ni un dígito de plata', (tester) async {

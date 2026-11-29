@@ -15,22 +15,7 @@ import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import 'movement_form.dart';
-
-/// Aviso corto al guardar uno nuevo (savedMessage de TransactionEdit.jsx).
-String savedMessage(Tr t, Movement saved, Map<String, String> names) {
-  if (saved.pending) return t('Guardado sin conexión. Se sincronizará cuando vuelva internet.');
-  if (saved.source == 'sin_clasificar') {
-    return t(
-      'Guardado sin clasificar: no pudimos sugerir una categoría. Puedes elegirla editando el movimiento.',
-    );
-  }
-  final key = saved.category;
-  if (key == null) return t(saved.isIncome ? 'Ingreso guardado' : 'Gasto guardado');
-  final name = names[key] ?? key;
-  return saved.source == 'ia'
-      ? t('Guardado en {name} (sugerida por IA).', {'name': name})
-      : t('Guardado en {name}.', {'name': name});
-}
+import 'saved_view.dart';
 
 /// `/app/anotar?tipo=ingreso|gasto&tarjeta=<id>&categoria=<clave>` (Anotar.jsx): anotar un movimiento nuevo.
 class RecordScreen extends ConsumerStatefulWidget {
@@ -55,8 +40,18 @@ class RecordScreen extends ConsumerStatefulWidget {
 
 class _RecordScreenState extends ConsumerState<RecordScreen> {
   // Uno por borrador: cada reintento del mismo formulario lo repite y el servidor no lo duplica.
-  final _localId = MovementSaver.newLocalId();
+  var _localId = MovementSaver.newLocalId();
   late MovementType _type = widget.initialType;
+
+  /// Lo recién guardado: se ve la pantalla de cierre en vez del formulario.
+  Movement? _saved;
+
+  /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco.
+  void _again() => setState(() {
+    _saved = null;
+    _localId = MovementSaver.newLocalId();
+    _type = widget.initialType;
+  });
 
   Future<String?> _save(MovementInput input, Movement? _) async {
     // La etiqueta de la tarjeta va con el pendiente, para que en la cola se vea con su tarjeta.
@@ -70,19 +65,21 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final saved = await ref
         .read(movementSaverProvider)
         .create(input, localId: _localId, cardName: card?.name, cardLast4: card?.last4);
-    final t = ref.read(trProvider);
-    final names = ref.read(movementCategoriesProvider(ref.read(accountProvider))).value?.names ?? const {};
-    return savedMessage(t, saved, {for (final e in names.entries) e.key: t(e.value)});
+    if (mounted) setState(() => _saved = saved);
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
+    if (_saved case final saved?) return SavedView(saved: saved, onAgain: _again);
     return PushedFrame(
       title: t(_type == MovementType.income ? 'Anotar un ingreso' : 'Anotar un gasto'),
       closeLabel: t('Cerrar sin anotar'),
       back: false,
       child: MovementForm(
+        key: ValueKey(_localId),
+        closeOnSave: false,
         initialType: widget.initialType,
         initialCard: widget.initialCard,
         initialCategory: widget.initialCategory,

@@ -12,9 +12,11 @@ import '../../../design/widgets/rinde_icon.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
+import 'rinde_tab_scaffold.dart';
 
-/// Marco de una pantalla que se abre encima de otra, sin barra de pestañas: franja demo, botón de
-/// salida de 48 y título. Abierta sin pantalla anterior (un enlace directo), atrás lleva a
+/// Marco de una pantalla que se abre encima de otra: franja demo, botón de salida de 48 y título.
+/// Las subpantallas de [subScreenTab] (Mi plata, Presupuestos, Tarjetas…) llevan además la barra de
+/// pestañas abajo, como la web en el celular. Abierta sin pantalla anterior (un enlace directo), atrás lleva a
 /// [fallback] en vez de cerrar la app (el `backPath` de la web).
 class PushedFrame extends ConsumerWidget {
   const PushedFrame({
@@ -43,6 +45,8 @@ class PushedFrame extends ConsumerWidget {
     final p = context.palette;
     final t = ref.watch(trProvider);
     final demo = ref.watch(sessionControllerProvider.select((s) => s.value?.session?.demo ?? false));
+    // Fuera del router (pruebas de un widget suelto) no hay ruta: sin barra.
+    final tab = GoRouter.maybeOf(context) == null ? null : subScreenTab(GoRouterState.of(context).uri.path);
     void leave() => context.canPop() ? context.pop() : context.go(fallback);
     final close = IconButton(
       onPressed: leave,
@@ -75,6 +79,7 @@ class PushedFrame extends ConsumerWidget {
               Expanded(
                 child: SafeArea(
                   top: !demo,
+                  bottom: tab == null,
                   child: Column(
                     children: [
                       Padding(
@@ -89,6 +94,11 @@ class PushedFrame extends ConsumerWidget {
                         ),
                       ),
                       Expanded(child: child),
+                      if (tab != null)
+                        Padding(
+                          padding: RindeTabBar.margin(context).copyWith(top: RindeSpace.s2),
+                          child: RindeTabBar(current: tab, atRoot: false),
+                        ),
                     ],
                   ),
                 ),

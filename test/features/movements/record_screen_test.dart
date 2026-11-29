@@ -16,6 +16,8 @@ import 'package:rinde_mobile/features/cards/application/cards_providers.dart';
 import 'package:rinde_mobile/features/cards/data/card_models.dart';
 import 'package:rinde_mobile/features/cards/data/cards_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
+import 'package:rinde_mobile/features/home/data/home_models.dart';
+import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
@@ -25,7 +27,9 @@ import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding
 
 import '../../support/card_fixtures.dart';
 import '../../support/fake_cards_repository.dart';
+import '../../support/fake_home_repository.dart';
 import '../../support/fake_movements_repository.dart';
+import '../../support/home_fixtures.dart';
 
 const _ana = Session(
   user: AuthUser(id: 'a', email: 'ana@rinde.co', name: 'Ana'),
@@ -66,6 +70,7 @@ Future<ProviderContainer> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   ThemeData? theme,
+  FakeHomeRepository? home,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -105,6 +110,7 @@ Future<ProviderContainer> _pump(
         cardsRepositoryProvider.overrideWithValue(cards),
         pendingStoreProvider.overrideWithValue(store),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
+        homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -173,7 +179,7 @@ void main() {
     expect(repo.calls.where((c) => c.startsWith('create')), isEmpty);
   });
 
-  testWidgets('guarda con la IA por defecto, hoy, vuelve atrás y avisa', (tester) async {
+  testWidgets('guarda con la IA por defecto, hoy, y abre el cierre «Gasto guardado»', (tester) async {
     await _pump(tester);
     await _fill(tester);
     expect(_save('Guardar gasto · '), findsOneWidget);
@@ -184,8 +190,74 @@ void main() {
     expect(input.description, 'Almuerzo');
     expect(input.date, '2026-11-22');
     expect(input.category, isNull);
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.textContaining('Almuerzo · '), findsOneWidget);
+    // Sin presupuesto de la categoría: la que eligió la IA.
+    expect(find.text('Categoría (sugerida por IA)'), findsOneWidget);
+    expect(find.text('Alimentación'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+    await _tap(tester, find.text('Volver al inicio'));
     expect(find.text('INICIO'), findsOneWidget);
-    expect(find.text('Guardado en Alimentación (sugerida por IA).'), findsOneWidget);
+  });
+
+  testWidgets('el cierre: saldo de ahora, lo que queda del presupuesto y la alerta del servidor', (
+    tester,
+  ) async {
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => planOf(money: 400000))
+      ..onBudgets = () async => [
+        budgetOf(
+          BudgetLevel.warning,
+          category: 'alimentacion',
+          amount: 450000,
+          consumed: 400000,
+          percentage: 88.89,
+        ),
+      ];
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(home.calls, contains('budgets 2026-11'));
+    expect(find.text('Tu saldo ahora'), findsOneWidget);
+    expect(find.textContaining('400.000'), findsOneWidget);
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    expect(find.textContaining('50.000'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Cerca del límite. Llevas el 88,89 % del presupuesto de Alimentación',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('«¿Cómo te sentiste?» del cierre guarda solo la emoción; «Ahora no» lo quita', (tester) async {
+    Map<String, dynamic>? body;
+    repo.onUpdate = (id, input) async {
+      body = input.changesFrom(repo.froms.last!);
+      return movementOf(id);
+    };
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Valió la pena'));
+    expect(body, {'emotion': 'valio_la_pena'});
+    expect(find.textContaining('Anotado como «Valió la pena»'), findsOneWidget);
+    await _tap(tester, find.text('Ahora no'));
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+  });
+
+  testWidgets('«Anotar otro» abre el formulario en blanco con un borrador nuevo', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Anotar otro'));
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsNothing);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(repo.localIds, hasLength(2));
+    expect(repo.localIds.toSet(), hasLength(2));
   });
 
   testWidgets('categoría elegida, «Ver todas», Kakeibo y «Ayer» viajan al servidor', (tester) async {
@@ -244,7 +316,7 @@ void main() {
     await _tap(tester, _save());
     expect(repo.localIds, hasLength(2));
     expect(repo.localIds.toSet(), hasLength(1));
-    expect(find.text('INICIO'), findsOneWidget);
+    expect(find.text('Gasto guardado'), findsOneWidget);
   });
 
   testWidgets('422: el problema va en su campo y no se cierra', (tester) async {
@@ -267,8 +339,10 @@ void main() {
     repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.text('INICIO'), findsOneWidget);
+    expect(find.text('Gasto guardado'), findsOneWidget);
     expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
+    // Sin id del servidor no hay cómo guardar la emoción.
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
     expect(store.data['a'], contains('Almuerzo'));
   });
 
@@ -309,7 +383,7 @@ void main() {
     expect(inputs, hasLength(1));
     done.complete(movementOf('srv-1'));
     await tester.pumpAndSettle();
-    expect(find.text('INICIO'), findsOneWidget);
+    expect(find.text('Gasto guardado'), findsOneWidget);
   });
 
   testWidgets('X cierra sin anotar', (tester) async {
