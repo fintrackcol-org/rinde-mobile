@@ -27,6 +27,7 @@ import '../../domain/movement.dart';
 import '../list/movement_dates.dart';
 import '../list/movement_row.dart';
 import '../widgets/reflection_pickers.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Un movimiento (TransactionDetail.jsx): tipo y categoría, descripción, monto, cuándo y con qué se
 /// pagó, en qué presupuesto cuenta, cómo se sintió y su grupo Kakeibo, y las acciones de editar y
@@ -54,12 +55,9 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
   }
 
   Future<void> _confirmDelete(Movement m, HomeMoney money) async {
-    final deleted = await showModalBottomSheet<bool>(
+    final deleted = await showRindeSheet<bool>(
       context: context,
       isScrollControlled: true,
-      // Sin arrastre: mientras borra, la hoja no se puede cerrar (Atrás y tocar fuera los frena PopScope).
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => DeleteMovementSheet(movement: m, money: money),
     );
     if (deleted == true && mounted) _back();

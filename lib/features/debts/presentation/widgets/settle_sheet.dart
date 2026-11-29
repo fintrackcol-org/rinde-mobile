@@ -15,15 +15,14 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_payment_sheet.dart' show DebtMovementBox;
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Ya me pagó todo» / «Ya pagué todo». Devuelve el aviso para la pantalla (la cuenta ya no
 /// existe) o null.
-Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showModalBottomSheet<String>(
+Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => SettleSheet(debt: debt),
 );
 

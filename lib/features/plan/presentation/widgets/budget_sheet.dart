@@ -20,6 +20,7 @@ import '../../../movements/application/movements_controller.dart' show movementC
 import '../../application/budgets_writer.dart';
 import '../../domain/plan_rules.dart';
 import '../../../movements/presentation/widgets/category_grid.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Lo que devuelve la hoja al cerrarse.
 enum BudgetSheetResult { created, updated, deleted }
@@ -33,13 +34,10 @@ Future<BudgetSheetResult?> showBudgetSheet(
   BudgetStatus? initial,
   List<String> used = const [],
   bool canDelete = false,
-}) => showModalBottomSheet<BudgetSheetResult>(
+}) => showRindeSheet<BudgetSheetResult>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => _BudgetSheet(month: month, initial: initial, used: used, canDelete: canDelete),
 );
 

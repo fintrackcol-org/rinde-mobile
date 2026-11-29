@@ -23,6 +23,7 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Nueva cuenta» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar cuenta».
 /// Devuelve el aviso que la pantalla debe mostrar al cerrarse (sin confirmar, ya saldada, ya no
@@ -34,13 +35,10 @@ Future<String?> showDebtSheet(
   DebtKind kind = DebtKind.receivable,
   ValueChanged<DebtKind>? onCreated,
   String? dueDate,
-}) => showModalBottomSheet<String>(
+}) => showRindeSheet<String>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => DebtSheet(initial: initial, kind: kind, onCreated: onCreated, dueDate: dueDate),
 );
 

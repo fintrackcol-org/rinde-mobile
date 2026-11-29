@@ -16,6 +16,7 @@ import '../../auth/application/session_controller.dart';
 import '../../home/presentation/tour_anchors.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
+import 'sync_banner.dart';
 
 /// Las 4 zonas de la app (MobileTabBar.jsx): Inicio es hoy, Movimientos lo que ya pasó, Planear lo
 /// que viene y Yo tu cuenta.
@@ -68,6 +69,14 @@ class RindeTabScaffold extends ConsumerWidget {
   static double bottomInset(BuildContext context) =>
       _barBottom(context) + _barHeight + _raise + RindeSpace.s4;
 
+  /// Lo anotado sin conexión que sigue en el teléfono, arriba del contenido (SyncStatus de AppShell).
+  static Widget _withSync(Widget child) => Column(
+    children: [
+      const SyncBanner(),
+      Expanded(child: child),
+    ],
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
@@ -99,9 +108,9 @@ class RindeTabScaffold extends ConsumerWidget {
                           ? MediaQuery.removePadding(
                               context: context,
                               removeTop: true,
-                              child: SafeArea(top: false, bottom: false, child: child),
+                              child: SafeArea(top: false, bottom: false, child: _withSync(child)),
                             )
-                          : SafeArea(bottom: false, child: child),
+                          : SafeArea(bottom: false, child: _withSync(child)),
                     ),
                   ],
                 ),

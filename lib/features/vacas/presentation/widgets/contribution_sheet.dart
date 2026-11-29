@@ -32,6 +32,7 @@ import '../../../movements/presentation/record/movement_form.dart' show ChoiceCh
 import '../../application/vacas_writer.dart';
 import '../../data/vaca_models.dart';
 import '../../domain/vaca_rules.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Categoría del gasto que deja el aporte si no se elige otra (la misma que usa el servidor).
 const kVacaCategory = 'ahorro_inversion';
@@ -46,12 +47,10 @@ Future<num?> showContributionSheet(
   bool quick = false,
   num? balance,
   num? monthExpense,
-}) => showModalBottomSheet<num>(
+}) => showRindeSheet<num>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => _ContributionSheet(vaca: vaca, quick: quick, balance: balance, monthExpense: monthExpense),
 );
 

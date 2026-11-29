@@ -13,6 +13,7 @@ import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
 import 'rinde_tab_scaffold.dart';
+import 'sync_banner.dart';
 
 /// Marco de una pantalla que se abre encima de otra: franja demo, botón de salida de 48 y título.
 /// Las subpantallas de [subScreenTab] (Mi plata, Presupuestos, Tarjetas…) llevan además la barra de
@@ -93,6 +94,7 @@ class PushedFrame extends ConsumerWidget {
                               : [const SizedBox(width: RindeSpace.s3), heading ?? const Spacer(), close],
                         ),
                       ),
+                      const SyncBanner(),
                       Expanded(child: child),
                       if (tab != null)
                         Padding(

@@ -34,6 +34,7 @@ enum RindeIcons {
   circleDollarSign('circle-dollar-sign'),
   clapperboard('clapperboard'),
   clock('clock'),
+  cloudUpload('cloud-upload'),
 
   coffee('coffee'),
   coins('coins'),

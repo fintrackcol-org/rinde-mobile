@@ -21,6 +21,7 @@ import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorTex
 import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
 import '../../domain/card_rules.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Lo que respondió «Actualizar con el banco»: el monto del gasto «Cargos del banco», o null.
 class BankSyncDone {
@@ -30,12 +31,10 @@ class BankSyncDone {
 
 /// Abre «Actualizar con el banco». Devuelve el resultado si se guardó.
 Future<BankSyncDone?> showBankSyncSheet(BuildContext context, {required CreditCard card}) =>
-    showModalBottomSheet<BankSyncDone>(
+    showRindeSheet<BankSyncDone>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => BankSyncSheet(card: card),
     );
 

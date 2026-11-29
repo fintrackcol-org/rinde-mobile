@@ -14,6 +14,7 @@ import '../../../../design/widgets/rinde_segmented.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/onboarding_flow.dart';
 import '../widgets/onboarding_shell.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Posición 1: país, idioma y moneda (components/onboarding/CountryStep.jsx). El país propone la
 /// moneda y el idioma; una vez la persona toca el idioma, cambiar de país ya no lo mueve (eso lo
@@ -238,15 +239,10 @@ class _SwapIn extends StatelessWidget {
 /// Hoja de países a casi pantalla completa, con buscador que ignora tildes («peru» → Perú).
 /// Devuelve el código elegido o null si se cerró sin elegir.
 Future<String?> showCountrySheet(BuildContext context, {required String selected, required String language}) {
-  final p = context.palette;
-  return showModalBottomSheet<String>(
+  return showRindeSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: p.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(RindeRadius.x3)),
-    ),
     builder: (_) => _CountrySheet(selected: selected, language: language),
   );
 }
@@ -288,31 +284,12 @@ class _CountrySheetState extends ConsumerState<_CountrySheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: RindeSpace.s2),
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: p.lineStrong, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
+            // La rayita y la X las pone la hoja (showRindeSheet).
             Padding(
-              padding: const EdgeInsets.fromLTRB(RindeSpace.s5, RindeSpace.s2, RindeSpace.s2, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(t('País'), style: RindeType.title.copyWith(color: p.ink)),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: t('Cerrar'),
-                    style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                    icon: RindeIcon(RindeIcons.chevronDown, color: p.ink.withValues(alpha: 0.7)),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(RindeSpace.s5, RindeSpace.s2, RindeSpace.s5, 0),
+              child: Semantics(
+                header: true,
+                child: Text(t('País'), style: RindeType.title.copyWith(color: p.ink)),
               ),
             ),
             Padding(

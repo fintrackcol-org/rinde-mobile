@@ -18,19 +18,17 @@ import '../../../home/domain/home_dates.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Ya pagué». true: el pago quedó registrado. false: quedó en duda y no se pudo confirmar; la
 /// hoja se cierra para dejar a la vista el historial, donde se borra un pago doble (plan §3.A), en
 /// vez de dejar «Registrar pago» a mano para repetirlo sin revisar.
-Future<bool?> showPayCardSheet(BuildContext context, {required CreditCard card}) =>
-    showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
-      builder: (_) => PayCardSheet(card: card),
-    );
+Future<bool?> showPayCardSheet(BuildContext context, {required CreditCard card}) => showRindeSheet<bool>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => PayCardSheet(card: card),
+);
 
 /// «Ya pagué» (PayCardForm.jsx): el monto viene sugerido (el extracto o lo usado) y la fecha es hoy,
 /// como máximo hoy. La etiqueta dice la moneda PRINCIPAL del usuario: la web la deja fija en COP.

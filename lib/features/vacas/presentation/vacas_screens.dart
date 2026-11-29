@@ -33,6 +33,7 @@ import '../domain/vaca_rules.dart';
 import 'widgets/contribution_sheet.dart';
 import 'widgets/vaca_sheet.dart';
 import 'widgets/vaca_widgets.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// Aviso que el detalle muestra al abrirse (el `state` de la navegación de la web).
 enum VacaArrival { created, joined, movedToMetas }
@@ -480,11 +481,10 @@ class _VacasScreenState extends ConsumerState<VacasScreen> with _VacasList {
 
   Future<void> _code() async {
     setNotice(null);
-    final code = await showModalBottomSheet<String>(
+    final code = await showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.palette.surface,
       builder: (_) => const _JoinByCode(),
     );
     if (code != null && mounted) unawaited(context.push(Routes.vacaJoin(code)));

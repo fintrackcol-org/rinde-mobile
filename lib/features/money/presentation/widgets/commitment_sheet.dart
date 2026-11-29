@@ -21,19 +21,16 @@ import '../../../onboarding/domain/commitments.dart';
 import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
 import 'paid_button.dart' show moneyErrorText;
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Nuevo pago» o, con [commitment], «Editar pago». Devuelve un aviso para la pantalla (el pago
 /// cambió en otro lado y se está recargando) o null. [day] y [month] precargan uno nuevo (el
 /// «Agregar a este día» del Calendario).
 Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitment, int? day, int? month}) =>
-    showModalBottomSheet<String>(
+    showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      // Sin arrastre ni asa (que también se arrastra): cerrarían la hoja mientras guarda, saltándose
-      // PopScope, y el resultado no se vería.
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => CommitmentSheet(commitment: commitment, day: day, month: month),
     );
 
@@ -153,12 +150,9 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   }
 
   Future<void> _delete() async {
-    final deleted = await showModalBottomSheet<bool>(
+    final deleted = await showRindeSheet<bool>(
       context: context,
       isScrollControlled: true,
-      // Sin arrastre: mientras borra no se cierra (Atrás lo frena PopScope).
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => DeleteCommitmentSheet(commitment: widget.commitment!),
     );
     if (deleted == true && mounted) Navigator.of(context).pop();

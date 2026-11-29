@@ -24,16 +24,13 @@ import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
 import '../../domain/income_rules.dart';
 import 'income_overview_card.dart' show moneyOf;
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Cómo te entra la plata». [edit]: directo a cambiar las fuentes (aún no hay nada que ver).
-Future<void> showIncomeSheet(BuildContext context, {bool edit = false}) => showModalBottomSheet<void>(
+Future<void> showIncomeSheet(BuildContext context, {bool edit = false}) => showRindeSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre ni asa (que también se arrastra): cerrarían la hoja mientras guarda, saltándose
-  // PopScope, y el resultado no se vería.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => IncomeSheet(edit: edit),
 );
 

@@ -30,6 +30,7 @@ import '../application/plan_providers.dart';
 import '../data/plan_models.dart';
 import '../domain/plan_rules.dart';
 import 'widgets/plan_widgets.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// Qué eligió la persona en la hoja de un día.
 enum _AddChoice { payment, debt }
@@ -56,11 +57,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _openDay(PaymentCalendar data, String day, Shortfall? shortfall) async {
-    final choice = await showModalBottomSheet<_AddChoice>(
+    final choice = await showRindeSheet<_AddChoice>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.palette.surface,
       builder: (_) => _DaySheet(data: data, day: day, shortfall: shortfall),
     );
     if (!mounted || choice == null) return;

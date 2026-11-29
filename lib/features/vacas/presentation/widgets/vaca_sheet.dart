@@ -23,6 +23,7 @@ import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorTex
 import '../../application/vacas_writer.dart';
 import '../../data/vaca_models.dart';
 import '../../domain/vaca_rules.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre el formulario (VacaForm.jsx) para crear o, con [initial], editar. [personal]: una meta (sin
 /// reparto). [askWho]: antes pregunta «¿Es solo para ti o con más personas?» (FT-0066, Vacas.jsx).
@@ -36,12 +37,10 @@ Future<Vaca?> showVacaSheet(
   String? prefillName,
   num? prefillGoal,
   num? weeklyIncome,
-}) => showModalBottomSheet<Vaca>(
+}) => showRindeSheet<Vaca>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => _VacaSheet(
     initial: initial,
     personal: personal,

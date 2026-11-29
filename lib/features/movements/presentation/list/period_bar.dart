@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
+import '../../../../core/region/region.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
 import 'movement_dates.dart';
+import 'period_jump_sheet.dart';
 
 /// PeriodSelector apilado de la web: Semana, Mes o Año y debajo las flechas con el nombre del periodo.
-/// No deja ir más allá del periodo actual. Lo usan Movimientos, Ingresos y Gastos.
+/// No deja ir más allá del periodo actual. Tocar el nombre abre «Ir a otro periodo» (PeriodJumpPicker).
+/// Lo usan Movimientos, Ingresos y Gastos.
 class PeriodBar extends StatelessWidget {
   const PeriodBar({
     super.key,
@@ -19,7 +22,19 @@ class PeriodBar extends StatelessWidget {
     required this.atCurrent,
     required this.onPeriod,
     required this.onShift,
+    required this.date,
+    required this.now,
+    required this.region,
+    required this.onJump,
   });
+
+  /// Un día del periodo que se ve.
+  final DateTime date;
+  final DateTime now;
+  final Region region;
+
+  /// Un día del periodo elegido en «Ir a otro periodo».
+  final ValueChanged<DateTime> onJump;
 
   final Tr t;
   final MovementPeriod period;
@@ -55,10 +70,43 @@ class PeriodBar extends StatelessWidget {
           children: [
             arrow(t('Periodo anterior'), RindeIcons.chevronLeft, () => onShift(-1)),
             Expanded(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
+              child: Center(
+                child: TextButton(
+                  onPressed: () async {
+                    final picked = await showPeriodJumpSheet(
+                      context,
+                      period: period,
+                      date: date,
+                      now: now,
+                      region: region,
+                      t: t,
+                    );
+                    if (picked != null) onJump(picked);
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(144, 44),
+                    shape: const StadiumBorder(),
+                    foregroundColor: p.ink,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: RindeSpace.s1,
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          liveRegion: true,
+                          hint: t('Ir a otro periodo'),
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
+                          ),
+                        ),
+                      ),
+                      RindeIcon(RindeIcons.chevronDown, size: 16, color: p.inkMuted),
+                    ],
+                  ),
+                ),
               ),
             ),
             arrow(t('Periodo siguiente'), RindeIcons.chevronRight, atCurrent ? null : () => onShift(1)),

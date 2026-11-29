@@ -9,6 +9,7 @@ import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../data/insights_repository.dart';
 import '../insights_screen.dart' show insightsErrorText;
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Preguntas para empezar: se tocan y se envían (AssistantChat.jsx).
 const _suggestions = [
@@ -29,11 +30,10 @@ const _sources = {
 
 /// «Pregúntale a Rinde» en una hoja (la variante de celular de la web). La conversación vive solo en
 /// la hoja: al cerrarla se borra.
-Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showAssistantSheet(BuildContext context) => showRindeSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: context.palette.surface,
   builder: (_) => const AssistantSheet(),
 );
 

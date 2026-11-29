@@ -20,6 +20,7 @@ import '../../../movements/presentation/list/movement_dates.dart' show relativeD
 import '../../application/vacas_providers.dart';
 import '../../application/vacas_writer.dart';
 import '../../data/vaca_models.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -27,11 +28,10 @@ final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 /// correo y, para quien administra, las invitaciones pendientes y cambiar el código. El enlace abre la
 /// web (`/app/vacas/unirse/:code`); en la app se entra con «Tengo un código». Lee el detalle vivo para
 /// mostrar el código nuevo y las invitaciones apenas cambian.
-Future<void> showInviteSheet(BuildContext context, {required String vacaId}) => showModalBottomSheet<void>(
+Future<void> showInviteSheet(BuildContext context, {required String vacaId}) => showRindeSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  backgroundColor: context.palette.surface,
   builder: (_) => _InviteSheet(vacaId: vacaId),
 );
 

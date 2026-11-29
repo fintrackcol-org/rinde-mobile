@@ -19,15 +19,13 @@ import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
 import '../../domain/card_rules.dart';
 import 'credit_card_art.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Agregar tarjeta» o, con [initial], «Editar tarjeta». Devuelve true si se guardó.
-Future<bool?> showCardSheet(BuildContext context, {CreditCard? initial}) => showModalBottomSheet<bool>(
+Future<bool?> showCardSheet(BuildContext context, {CreditCard? initial}) => showRindeSheet<bool>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => CardSheet(initial: initial),
 );
 

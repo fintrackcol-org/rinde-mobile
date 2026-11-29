@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -19,6 +21,7 @@ import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movement_dates.dart';
+import 'package:rinde_mobile/features/movements/presentation/list/movement_row.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/widgets/category_icon.dart';
 import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
@@ -107,6 +110,10 @@ Future<void> _pump(
       GoRoute(path: Routes.movements, builder: (_, _) => const MovementsScreen()),
       GoRoute(
         path: '/app/transacciones/:id',
+        builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
+      ),
+      GoRoute(
+        path: '/app/transacciones/:id/editar',
         builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
       ),
       GoRoute(
@@ -205,6 +212,102 @@ void main() {
     await tester.tap(find.text('Exportar'));
     await tester.pumpAndSettle();
     expect(find.text('RUTA ${Routes.export}'), findsOneWidget);
+  });
+
+  testWidgets('tocar el nombre del periodo salta directo a otro mes; los futuros no se eligen', (
+    tester,
+  ) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('noviembre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsOneWidget);
+    // Diciembre de 2026 todavía no llega.
+    await tester.tap(find.text('Dic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsOneWidget);
+    await tester.tap(find.text('Mar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsNothing);
+    final q = repo.queries.last;
+    expect((q.from, q.to), ('2026-03-01', '2026-03-31'));
+    expect(find.text('marzo'), findsOneWidget);
+  });
+
+  testWidgets('en Año salta a otro año', (tester) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('Año'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2024'));
+    await tester.pumpAndSettle();
+    expect((repo.queries.last.from, repo.queries.last.to), ('2024-01-01', '2024-12-31'));
+  });
+
+  group('deslizar una fila (SwipeRow.jsx)', () {
+    Future<void> swipe(WidgetTester tester, String row) async {
+      await tester.drag(find.text(row), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a la izquierda muestra Editar y Eliminar; Editar abre la edición', (tester) async {
+      await _pump(tester, repo);
+      expect(find.text('Desliza una fila a la izquierda para editarla o eliminarla.'), findsOneWidget);
+      expect(find.text('Editar'), findsNothing);
+      await swipe(tester, 'Almuerzo');
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Eliminar'), findsOneWidget);
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
+    });
+
+    testWidgets('Eliminar pide confirmar en la hoja de siempre', (tester) async {
+      await _pump(tester, repo);
+      await swipe(tester, 'Almuerzo');
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Eliminar este movimiento?'), findsOneWidget);
+      expect(repo.calls.where((c) => c.startsWith('delete')), isEmpty);
+    });
+
+    testWidgets('abierta, tocar la fila la cierra y no abre el detalle', (tester) async {
+      await _pump(tester, repo);
+      await swipe(tester, 'Almuerzo');
+      // El centro de la fila: el texto quedó corrido fuera de la pantalla.
+      await tester.tap(find.byType(MovementRow).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsNothing);
+      expect(find.textContaining('RUTA'), findsNothing);
+      // Cerrada, tocarla sí abre el detalle.
+      await tester.tap(find.text('Almuerzo'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/transacciones/m1'), findsOneWidget);
+    });
+
+    testWidgets('un deslizamiento corto vuelve a cerrarse', (tester) async {
+      await _pump(tester, repo);
+      await tester.timedDrag(find.text('Almuerzo'), const Offset(-40, 0), const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('el lector de pantalla tiene Editar y Eliminar como acciones de la fila', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, repo);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              {
+                for (final a in w.properties.customSemanticsActions?.keys ?? const <CustomSemanticsAction>[])
+                  a.label,
+              }.containsAll({'Editar Almuerzo', 'Eliminar Almuerzo'}),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
   });
 
   testWidgets('con montos ocultos no aparece ni un dígito de plata', (tester) async {
@@ -394,6 +497,37 @@ void main() {
     expect(find.text('Almuerzo · $kCardDroppedMessage'), findsOneWidget);
     expect(find.textContaining('No se pudo sincronizar'), findsNothing);
     expect(find.text('Descartar'), findsOneWidget);
+  });
+
+  testWidgets('la franja de arriba dice lo que sigue en el teléfono y lo rechazado (SyncStatus.jsx)', (
+    tester,
+  ) async {
+    final store = MemoryJsonListStore()
+      ..data['a'] = jsonEncode([
+        PendingMovement(localId: 'm-1', input: inputOf, queuedAt: _now).toJson(),
+        {
+          ...PendingMovement(localId: 'm-2', input: inputOf, queuedAt: _now).toJson(),
+          'rejected': 'Datos inválidos',
+        },
+      ]);
+    await _pump(tester, repo, store: store);
+    expect(
+      find.text('1 movimiento pendiente de sincronizar. Se reintentará automáticamente.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Un movimiento guardado sin conexión no se pudo sincronizar. Revisar',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sin nada en la cola no hay franja', (tester) async {
+    await _pump(tester, repo);
+    expect(find.textContaining('de sincronizar.'), findsNothing);
+    expect(find.textContaining('no se pud', findRichText: true), findsNothing);
   });
 
   testWidgets('320 de ancho con letra al doble: sin desbordes', (tester) async {

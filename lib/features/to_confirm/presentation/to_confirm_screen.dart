@@ -29,6 +29,7 @@ import '../../shell/presentation/pushed_frame.dart';
 import '../application/to_confirm_writer.dart';
 import '../data/to_confirm_repository.dart';
 import '../../movements/presentation/widgets/category_grid.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// `/app/por-confirmar` (PendingPayments.jsx): pagos con Apple Pay que esperan aprobación (FT-0047).
 /// Confirmar anota el gasto (hoja «Confirmar pago»); descartar no anota nada. Sin pantalla anterior,
@@ -50,13 +51,10 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
 
   Future<void> _confirm(IncomingPayment payment) async {
     setState(() => (_notice = null, _error = null));
-    final description = await showModalBottomSheet<String>(
+    final description = await showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => _ConfirmSheet(payment: payment),
     );
     if (description == null || !mounted) return;

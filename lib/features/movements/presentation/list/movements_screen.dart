@@ -31,6 +31,9 @@ import 'movement_dates.dart';
 import 'movement_row.dart';
 import 'period_bar.dart';
 import '../widgets/category_icon.dart';
+import '../detail/movement_detail_screen.dart' show DeleteMovementSheet;
+import 'swipe_row.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Pausa tras dejar de escribir antes de buscar (SEARCH_DELAY_MS de la web).
 const _searchDelay = Duration(milliseconds: 300);
@@ -196,6 +199,10 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
         atCurrent: isCurrentPeriod(_period, _date, now),
         onPeriod: (period) => _setPeriod(period, now),
         onShift: (delta) => _setPeriod(_period, shiftPeriod(_period, _date, delta)),
+        date: _date,
+        now: now,
+        region: region,
+        onJump: (date) => _setPeriod(_period, date),
         search: _search,
         onSearch: _onSearch,
         type: _type,
@@ -270,6 +277,15 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           );
         },
       ..._groups(rows, now, region, t, names, money),
+      if (rows.any((r) => r is Movement))
+        () => Padding(
+          padding: const EdgeInsets.only(top: RindeSpace.s2),
+          child: Text(
+            t('Desliza una fila a la izquierda para editarla o eliminarla.'),
+            textAlign: TextAlign.center,
+            style: RindeType.meta.copyWith(color: p.inkMuted),
+          ),
+        ),
       if (s.hasMore && s.server.isNotEmpty)
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s4),
@@ -339,12 +355,24 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           padding: const EdgeInsets.only(bottom: 6),
           child: switch (row) {
             final BalanceAdjustment a => AdjustmentRow(adjustment: a, money: money, t: t),
-            final m as Movement => MovementRow(
-              movement: m,
-              category: movementCategoryName(m, names, t),
-              money: money,
+            // Se desliza a la izquierda para editar o eliminar (MovementList.jsx con SwipeRow).
+            final m as Movement => SwipeRow(
+              key: ValueKey(m.id),
+              label: m.description,
               t: t,
-              onTap: () => context.push(Routes.movement(m.id)),
+              onEdit: () => context.push(Routes.editMovement(m.id)),
+              onDelete: () => showRindeSheet<bool>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => DeleteMovementSheet(movement: m, money: money),
+              ),
+              child: MovementRow(
+                movement: m,
+                category: movementCategoryName(m, names, t),
+                money: money,
+                t: t,
+                onTap: () => context.push(Routes.movement(m.id)),
+              ),
             ),
           },
         ),
@@ -353,11 +381,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
     return out;
   }
 
-  Future<void> _openCategories() => showModalBottomSheet<void>(
+  Future<void> _openCategories() => showRindeSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: context.palette.surface,
     builder: (sheet) => _CategorySheet(type: _type, selected: _category, onPick: _pickCategory),
   );
 }
@@ -384,6 +410,10 @@ class _Header extends StatelessWidget {
     required this.atCurrent,
     required this.onPeriod,
     required this.onShift,
+    required this.date,
+    required this.now,
+    required this.region,
+    required this.onJump,
     required this.search,
     required this.onSearch,
     required this.type,
@@ -398,6 +428,10 @@ class _Header extends StatelessWidget {
   final bool atCurrent;
   final ValueChanged<MovementPeriod> onPeriod;
   final ValueChanged<int> onShift;
+  final DateTime date;
+  final DateTime now;
+  final Region region;
+  final ValueChanged<DateTime> onJump;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final MovementType? type;
@@ -439,6 +473,10 @@ class _Header extends StatelessWidget {
           atCurrent: atCurrent,
           onPeriod: onPeriod,
           onShift: onShift,
+          date: date,
+          now: now,
+          region: region,
+          onJump: onJump,
         ),
         const SizedBox(height: RindeSpace.s2),
         Semantics(

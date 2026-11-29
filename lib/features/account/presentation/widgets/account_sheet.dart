@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre una hoja de «Yo» (Sheet de la web) con su título.
 Future<T?> showAccountSheet<T>(BuildContext context, {required String title, required Widget child}) =>
-    showModalBottomSheet<T>(
+    showRindeSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.palette.surface,
       builder: (_) => AccountSheet(title: title, child: child),
     );
 

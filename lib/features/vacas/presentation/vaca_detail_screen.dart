@@ -36,6 +36,7 @@ import 'widgets/contribution_sheet.dart';
 import 'widgets/invite_sheet.dart';
 import 'widgets/vaca_sheet.dart';
 import 'widgets/vaca_widgets.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// `/app/vacas/:id` (FT-0015) y `/app/metas/:id` (VacaDetail.jsx, variante de celular): el avance con
 /// «Aportar» e «Invitar», miembros y aportes en pestañas, «¿Van a tiempo?» y las opciones. Una meta
@@ -130,11 +131,10 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
     // TEXTO NUEVO: «la meta» y «la vaca» (la web los deja sin traducir dentro de «Opciones de {noun}»).
     final noun = vaca.personal ? t('la meta') : t('la vaca');
     final writer = ref.read(vacasWriterProvider);
-    final result = await showModalBottomSheet<String>(
+    final result = await showRindeSheet<String>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: context.palette.surface,
       builder: (sheet) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s6, RindeSpace.s4, RindeSpace.s6),
         child: Column(
