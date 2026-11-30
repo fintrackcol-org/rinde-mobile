@@ -70,6 +70,13 @@ class SessionController extends AsyncNotifier<SessionState> {
     state = AsyncData(SessionState(session: session));
   }
 
+  /// Con el id_token de Google: el servidor entra a la cuenta o la crea (SocialAuth.jsx).
+  Future<void> signInWithGoogle(String credential) async {
+    final session = await _repo.google(credential);
+    await _holder.save(session);
+    state = AsyncData(SessionState(session: session));
+  }
+
   /// MODO DEMOSTRACIÓN: entra con una cuenta sintética que no sale a la red. Solo existe en
   /// compilaciones de desarrollo con DEMO_MODE=true; en cualquier otra lanza error.
   Future<void> signInDemo(String scenario) async {

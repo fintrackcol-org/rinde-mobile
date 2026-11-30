@@ -52,6 +52,8 @@ Hecho en la estabilización 1 (25-nov-2026): suite completa, revisión de códig
 
 ## Bloqueos y decisiones abiertas (de David)
 
+- Google (78), PAUSADO por David (30-nov): el botón ya está hecho y se enciende con `GOOGLE_SERVER_CLIENT_ID` (cliente web) y `GOOGLE_IOS_CLIENT_ID`. Falta crear en Google Cloud (proyecto rinde-514719, con la cuenta de Rinde, que pide verificación en 2 pasos) el cliente Android (paquete online.rindecol.app y la huella SHA-1 de cada llave) y el de iOS (online.rindecol.app); en iOS además GIDClientID y el esquema de URL en Info.plist.
+
 - PR #2 sin fusionar. Textos nuevos de 5A y 5B sin aprobar; 6 decisiones del 5B y la pregunta 5 (etiqueta de la tarjeta) tomadas con la recomendación del plan.
 - Backend: B1/B2, B4, Por confirmar con tarjeta y versión del perfil HECHOS en fintrack#240 (fusionada 25-nov; migración 039). Falta confirmar en Render que el despliegue y la 039 quedaron bien, y pasar main a develop para QA. La bienvenida de la app no manda `expectedVersion` (necesita la opción E de la propuesta).
 - Traducciones de la web que se leen mal en inglés: «Paid {v1}», «Delete account», «· share», «the».
