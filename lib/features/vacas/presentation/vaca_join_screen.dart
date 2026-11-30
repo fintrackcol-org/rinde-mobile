@@ -217,7 +217,7 @@ class _VacaJoinScreenState extends ConsumerState<VacaJoinScreen> {
                 padding: const EdgeInsets.all(RindeSpace.s5),
                 child: Column(
                   children: [
-                    RindeIcon(RindeIcons.users, size: 48, color: p.brand),
+                    RindeIcon(RindeIcons.piggyBank, size: 48, color: p.brand),
                     const SizedBox(height: RindeSpace.s4),
                     body,
                   ],

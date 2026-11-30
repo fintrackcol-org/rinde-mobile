@@ -32,7 +32,11 @@ class RindeTextField extends StatelessWidget {
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.suffix,
+    this.leading,
   });
+
+  /// Ícono al principio, dentro de la caja (la chispa de «¿En qué fue?» en Anotar).
+  final Widget? leading;
 
   final String label;
   final TextEditingController? controller;
@@ -108,8 +112,15 @@ class RindeTextField extends StatelessWidget {
               // La ayuda y el error empiezan donde el padding izquierdo; con 0 quedan alineados con
               // el label, como en la web. Los 16 de adentro los pone el prefijo vacío.
               contentPadding: const EdgeInsetsDirectional.fromSTEB(0, 14, RindeSpace.s4, 14),
-              prefixIcon: const SizedBox(width: RindeSpace.s4),
-              prefixIconConstraints: const BoxConstraints.tightFor(width: RindeSpace.s4),
+              prefixIcon: leading == null
+                  ? const SizedBox(width: RindeSpace.s4)
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 14, end: RindeSpace.s2),
+                      child: leading,
+                    ),
+              prefixIconConstraints: leading == null
+                  ? const BoxConstraints.tightFor(width: RindeSpace.s4)
+                  : const BoxConstraints(minWidth: RindeSpace.s4),
             ),
           ),
         ),

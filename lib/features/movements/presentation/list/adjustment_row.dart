@@ -13,6 +13,7 @@ import '../../../home/presentation/widgets/home_money.dart';
 import '../../../money/data/money_models.dart';
 import '../../domain/movement.dart';
 import 'movement_dates.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Mete las correcciones de saldo entre los movimientos, cada una al inicio de su día
 /// (`withAdjustments` de MovementList.jsx). Con páginas por cargar ([complete] false) solo entran las
@@ -76,11 +77,9 @@ class AdjustmentRow extends StatelessWidget {
       subtitle,
       '${diff >= 0 ? t('El saldo subió ') : t('El saldo bajó ')}${money.hidden ? money.hiddenLabel : money(diff.abs())}',
     ].join(', ');
-    void open() => showModalBottomSheet<void>(
+    void open() => showRindeSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: p.surface,
       builder: (_) => AdjustmentSheet(adjustment: adjustment),
     );
     return Semantics(

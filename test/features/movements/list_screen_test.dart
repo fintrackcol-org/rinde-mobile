@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -18,7 +20,13 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/list/movement_dates.dart';
+import 'package:rinde_mobile/features/movements/presentation/list/movement_row.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/category_icon.dart';
+import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
+import 'package:rinde_mobile/features/period/data/period_models.dart';
+import 'package:rinde_mobile/features/period/data/period_repository.dart';
 
 import '../../support/fake_movements_repository.dart';
 
@@ -65,9 +73,29 @@ final _three = [
   movementOf('m3', date: '2026-11-20', description: 'Taxi', amount: 9000),
 ];
 
+/// Totales del periodo que manda el servidor (GET /transactions/summary).
+class _Summary implements PeriodRepository {
+  final asked = <(MovementPeriod, String)>[];
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<PeriodSummary> summary(MovementPeriod period, String date) async {
+    asked.add((period, date));
+    return PeriodSummary.fromJson({
+      'from': '2026-11-01',
+      'to': '2026-11-30',
+      'income': {'total': 700000, 'byCategory': const []},
+      'expense': {'total': 144600, 'byCategory': const []},
+    });
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   FakeMovementsRepository repo, {
+  PeriodRepository? period,
   MemoryJsonListStore? store,
   bool hidden = false,
   Size size = const Size(390, 844),
@@ -82,6 +110,10 @@ Future<void> _pump(
       GoRoute(path: Routes.movements, builder: (_, _) => const MovementsScreen()),
       GoRoute(
         path: '/app/transacciones/:id',
+        builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
+      ),
+      GoRoute(
+        path: '/app/transacciones/:id/editar',
         builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
       ),
       GoRoute(
@@ -108,6 +140,7 @@ Future<void> _pump(
         initialRegionProvider.overrideWithValue(const Region(country: 'CO', currency: 'COP', language: 'es')),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
+        if (period != null) periodRepositoryProvider.overrideWithValue(period),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -148,6 +181,133 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.text('Alimentación'), findsNWidgets(2));
     expect(find.text('3 movimientos'), findsOneWidget);
+    // Cada fila con el ícono de su categoría (CategoryIcon.jsx): alimentación lleva cubiertos.
+    expect(find.byType(CategoryIcon), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(CategoryIcon).first,
+        matching: find.byWidgetPredicate((w) => w is RindeIcon && w.icon == RindeIcons.utensilsCrossed),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('la línea de resumen lleva los totales del periodo del servidor, como la web', (tester) async {
+    final summary = _Summary();
+    await _pump(tester, repo, period: summary);
+    expect(summary.asked.last, (MovementPeriod.month, '2026-11-22'));
+    expect(
+      find.textContaining(RegExp(r'^3 movimientos · gastos \$\s144\.600 · ingresos \$\s700\.000$')),
+      findsOneWidget,
+    );
+
+    // Con un filtro, los totales del periodo no corresponden: solo la cuenta.
+    await tester.enterText(find.byType(TextField), 'uber');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.textContaining('gastos'), findsNothing);
+  });
+
+  testWidgets('«Exportar» junto al título abre Exportar', (tester) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('Exportar'));
+    await tester.pumpAndSettle();
+    expect(find.text('RUTA ${Routes.export}'), findsOneWidget);
+  });
+
+  testWidgets('tocar el nombre del periodo salta directo a otro mes; los futuros no se eligen', (
+    tester,
+  ) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('noviembre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsOneWidget);
+    // Diciembre de 2026 todavía no llega.
+    await tester.tap(find.text('Dic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsOneWidget);
+    await tester.tap(find.text('Mar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ir a otro periodo'), findsNothing);
+    final q = repo.queries.last;
+    expect((q.from, q.to), ('2026-03-01', '2026-03-31'));
+    expect(find.text('marzo'), findsOneWidget);
+  });
+
+  testWidgets('en Año salta a otro año', (tester) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('Año'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2024'));
+    await tester.pumpAndSettle();
+    expect((repo.queries.last.from, repo.queries.last.to), ('2024-01-01', '2024-12-31'));
+  });
+
+  group('deslizar una fila (SwipeRow.jsx)', () {
+    Future<void> swipe(WidgetTester tester, String row) async {
+      await tester.drag(find.text(row), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a la izquierda muestra Editar y Eliminar; Editar abre la edición', (tester) async {
+      await _pump(tester, repo);
+      expect(find.text('Desliza una fila a la izquierda para editarla o eliminarla.'), findsOneWidget);
+      expect(find.text('Editar'), findsNothing);
+      await swipe(tester, 'Almuerzo');
+      expect(find.text('Editar'), findsOneWidget);
+      expect(find.text('Eliminar'), findsOneWidget);
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
+    });
+
+    testWidgets('Eliminar pide confirmar en la hoja de siempre', (tester) async {
+      await _pump(tester, repo);
+      await swipe(tester, 'Almuerzo');
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Eliminar este movimiento?'), findsOneWidget);
+      expect(repo.calls.where((c) => c.startsWith('delete')), isEmpty);
+    });
+
+    testWidgets('abierta, tocar la fila la cierra y no abre el detalle', (tester) async {
+      await _pump(tester, repo);
+      await swipe(tester, 'Almuerzo');
+      // El centro de la fila: el texto quedó corrido fuera de la pantalla.
+      await tester.tap(find.byType(MovementRow).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsNothing);
+      expect(find.textContaining('RUTA'), findsNothing);
+      // Cerrada, tocarla sí abre el detalle.
+      await tester.tap(find.text('Almuerzo'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/transacciones/m1'), findsOneWidget);
+    });
+
+    testWidgets('un deslizamiento corto vuelve a cerrarse', (tester) async {
+      await _pump(tester, repo);
+      await tester.timedDrag(find.text('Almuerzo'), const Offset(-40, 0), const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsNothing);
+    });
+
+    testWidgets('el lector de pantalla tiene Editar y Eliminar como acciones de la fila', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, repo);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              {
+                for (final a in w.properties.customSemanticsActions?.keys ?? const <CustomSemanticsAction>[])
+                  a.label,
+              }.containsAll({'Editar Almuerzo', 'Eliminar Almuerzo'}),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
   });
 
   testWidgets('con montos ocultos no aparece ni un dígito de plata', (tester) async {
@@ -293,6 +453,32 @@ void main() {
     arrived.complete(movementOf('srv'));
     await tester.pumpAndSettle();
     expect(find.text('Pendientes de sincronizar (1)'), findsNothing);
+    // Como la web: avisa que llegó.
+    expect(find.text('Se sincronizó 1 movimiento guardado sin conexión.'), findsOneWidget);
+  });
+
+  testWidgets('cada rechazado se descarta solo, no todos de una vez', (tester) async {
+    Map<String, dynamic> rejected(String id, String description) => {
+      ...PendingMovement(
+        localId: id,
+        input: MovementInput(
+          type: MovementType.expense,
+          amount: 1000,
+          description: description,
+          date: '2026-11-22',
+        ),
+        queuedAt: _now,
+      ).toJson(),
+      'rejected': 'Datos inválidos',
+    };
+    final store = MemoryJsonListStore()
+      ..data['a'] = jsonEncode([rejected('m-1', 'Pan'), rejected('m-2', 'Leche')]);
+    await _pump(tester, repo, store: store);
+    expect(find.text('Descartar'), findsNWidgets(2));
+    await tester.tap(find.bySemanticsLabel('Descartar Pan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Pan ·'), findsNothing);
+    expect(find.textContaining('Leche ·'), findsOneWidget);
   });
 
   testWidgets('deslizar para recargar también envía los pendientes, con el mismo localId', (tester) async {
@@ -337,6 +523,37 @@ void main() {
     expect(find.text('Almuerzo · $kCardDroppedMessage'), findsOneWidget);
     expect(find.textContaining('No se pudo sincronizar'), findsNothing);
     expect(find.text('Descartar'), findsOneWidget);
+  });
+
+  testWidgets('la franja de arriba dice lo que sigue en el teléfono y lo rechazado (SyncStatus.jsx)', (
+    tester,
+  ) async {
+    final store = MemoryJsonListStore()
+      ..data['a'] = jsonEncode([
+        PendingMovement(localId: 'm-1', input: inputOf, queuedAt: _now).toJson(),
+        {
+          ...PendingMovement(localId: 'm-2', input: inputOf, queuedAt: _now).toJson(),
+          'rejected': 'Datos inválidos',
+        },
+      ]);
+    await _pump(tester, repo, store: store);
+    expect(
+      find.text('1 movimiento pendiente de sincronizar. Se reintentará automáticamente.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Un movimiento guardado sin conexión no se pudo sincronizar. Revisar',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sin nada en la cola no hay franja', (tester) async {
+    await _pump(tester, repo);
+    expect(find.textContaining('de sincronizar.'), findsNothing);
+    expect(find.textContaining('no se pud', findRichText: true), findsNothing);
   });
 
   testWidgets('320 de ancho con letra al doble: sin desbordes', (tester) async {

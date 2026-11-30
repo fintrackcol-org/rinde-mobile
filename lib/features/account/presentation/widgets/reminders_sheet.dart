@@ -93,6 +93,10 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
           SheetNote(t('Cargando…')),
         ],
         if (_error case final error?) ...[const SizedBox(height: RindeSpace.s3), RindeBanner(message: error)],
+        // La app no tiene avisos push: los recordatorios diarios siguen en la web (decisión del 29-nov).
+        const SizedBox(height: RindeSpace.s4),
+        // TEXTO NUEVO
+        SheetNote(t('Los recordatorios diarios para anotar se configuran en la web.')),
       ],
     );
   }

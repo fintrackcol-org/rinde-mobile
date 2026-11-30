@@ -12,6 +12,8 @@ class AppConfig {
     required this.environment,
     this.webUrl = 'https://www.rindecol.online',
     this.demoMode = false,
+    this.googleServerClientId = '',
+    this.googleIosClientId = '',
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -20,7 +22,18 @@ class AppConfig {
     webUrl: String.fromEnvironment('WEB_URL', defaultValue: 'https://www.rindecol.online'),
     // Nunca en una versión de tienda: kReleaseMode lo apaga aunque se compile con DEMO_MODE=true.
     demoMode: bool.fromEnvironment('DEMO_MODE') && !kReleaseMode,
+    googleServerClientId: String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
+    googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
   );
+
+  /// Entrar con Google: el cliente OAuth web del servidor (`GOOGLE_CLIENT_ID` del backend). El token
+  /// se pide para él, que es la audiencia que el servidor acepta. Vacío: el botón dice «Próximamente».
+  final String googleServerClientId;
+
+  /// El cliente OAuth de iOS (en Android basta con que exista el cliente con el paquete y la huella).
+  final String googleIosClientId;
+
+  bool get hasGoogle => googleServerClientId.trim().isNotEmpty;
 
   /// MODO DEMOSTRACIÓN / SIN BACKEND (solo desarrollo). Permite entrar con una cuenta sintética
   /// que no sale a la red y recorrer la bienvenida con datos simulados.

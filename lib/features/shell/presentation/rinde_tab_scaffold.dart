@@ -16,10 +16,31 @@ import '../../auth/application/session_controller.dart';
 import '../../home/presentation/tour_anchors.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
+import 'sync_banner.dart';
 
 /// Las 4 zonas de la app (MobileTabBar.jsx): Inicio es hoy, Movimientos lo que ya pasó, Planear lo
 /// que viene y Yo tu cuenta.
 enum RindeTab { home, movements, plan, account }
+
+/// Subpantallas que también llevan la barra (WITH_TABS de MobileTabBar.jsx) y la pestaña que queda
+/// marcada en cada una (`inside`). Formularios y detalles no la llevan: tienen «Volver».
+const _subScreenTabs = {
+  Routes.myMoney: RindeTab.home,
+  Routes.income: RindeTab.home,
+  Routes.expenses: RindeTab.home,
+  Routes.renta: RindeTab.home,
+  Routes.toConfirm: RindeTab.movements,
+  Routes.calendar: RindeTab.plan,
+  Routes.budgets: RindeTab.plan,
+  Routes.goals: RindeTab.plan,
+  Routes.vacas: RindeTab.plan,
+  Routes.debts: RindeTab.plan,
+  Routes.cards: RindeTab.plan,
+};
+
+/// La pestaña de la subpantalla en [path], o null si esa pantalla va sin barra.
+RindeTab? subScreenTab(String path) =>
+    _subScreenTabs[path.length > 1 ? path.replaceAll(RegExp(r'/+$'), '') : path];
 
 /// Marco de las pantallas con barra de pestañas: el contenido debajo de la barra de estado y la
 /// barra flotando abajo, con «Anotar» en el centro. El contenido se desplaza por debajo de la barra:
@@ -47,6 +68,14 @@ class RindeTabScaffold extends ConsumerWidget {
   /// (104 sin zona segura, como el `6.5rem` de AppShell).
   static double bottomInset(BuildContext context) =>
       _barBottom(context) + _barHeight + _raise + RindeSpace.s4;
+
+  /// Lo anotado sin conexión que sigue en el teléfono, arriba del contenido (SyncStatus de AppShell).
+  static Widget _withSync(Widget child) => Column(
+    children: [
+      const SyncBanner(),
+      Expanded(child: child),
+    ],
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,9 +108,9 @@ class RindeTabScaffold extends ConsumerWidget {
                           ? MediaQuery.removePadding(
                               context: context,
                               removeTop: true,
-                              child: SafeArea(top: false, bottom: false, child: child),
+                              child: SafeArea(top: false, bottom: false, child: _withSync(child)),
                             )
-                          : SafeArea(bottom: false, child: child),
+                          : SafeArea(bottom: false, child: _withSync(child)),
                     ),
                   ],
                 ),
@@ -90,7 +119,7 @@ class RindeTabScaffold extends ConsumerWidget {
                 left: math.max(safe.left, _margin),
                 right: math.max(safe.right, _margin),
                 bottom: _barBottom(context),
-                child: _TabBar(current: current, anchors: anchors),
+                child: RindeTabBar(current: current, anchors: anchors),
               ),
               if (overlay != null) Positioned.fill(child: overlay!),
             ],
@@ -101,11 +130,26 @@ class RindeTabScaffold extends ConsumerWidget {
   }
 }
 
-class _TabBar extends ConsumerWidget {
-  const _TabBar({required this.current, required this.anchors});
+/// La barra flotante con las 4 pestañas y «Anotar» en el centro.
+class RindeTabBar extends ConsumerWidget {
+  const RindeTabBar({super.key, required this.current, this.anchors, this.atRoot = true});
 
   final RindeTab current;
   final TourAnchors? anchors;
+
+  /// false en una subpantalla: tocar la pestaña marcada lleva a ella (como el NavLink de la web).
+  final bool atRoot;
+
+  /// Margen que la barra deja a los lados y abajo (encima de la zona del gesto de inicio).
+  static EdgeInsets margin(BuildContext context) {
+    final safe = MediaQuery.viewPaddingOf(context);
+    return EdgeInsets.fromLTRB(
+      math.max(safe.left, RindeTabScaffold._margin),
+      0,
+      math.max(safe.right, RindeTabScaffold._margin),
+      RindeTabScaffold._barBottom(context),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -132,7 +176,7 @@ class _TabBar extends ConsumerWidget {
           icon: icon,
           selected: tab == current,
           onTap: () {
-            if (tab != current) context.go(route);
+            if (tab != current || !atRoot) context.go(route);
           },
         ),
       ),

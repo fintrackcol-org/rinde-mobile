@@ -1,36 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/routes.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../design/tokens/rinde_colors.dart';
+import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
+import '../../../home/data/home_models.dart' show BudgetLevel;
 import '../../../shell/presentation/pushed_frame.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import 'movement_form.dart';
-
-/// Aviso corto al guardar uno nuevo (savedMessage de TransactionEdit.jsx).
-String savedMessage(Tr t, Movement saved, Map<String, String> names) {
-  if (saved.pending) return t('Guardado sin conexión. Se sincronizará cuando vuelva internet.');
-  if (saved.source == 'sin_clasificar') {
-    return t(
-      'Guardado sin clasificar: no pudimos sugerir una categoría. Puedes elegirla editando el movimiento.',
-    );
-  }
-  final key = saved.category;
-  if (key == null) return t(saved.isIncome ? 'Ingreso guardado' : 'Gasto guardado');
-  final name = names[key] ?? key;
-  return saved.source == 'ia'
-      ? t('Guardado en {name} (sugerida por IA).', {'name': name})
-      : t('Guardado en {name}.', {'name': name});
-}
+import 'saved_view.dart';
+import '../widgets/attachments_panel.dart';
+import '../../data/attachments_repository.dart';
 
 /// `/app/anotar?tipo=ingreso|gasto&tarjeta=<id>&categoria=<clave>` (Anotar.jsx): anotar un movimiento nuevo.
 class RecordScreen extends ConsumerStatefulWidget {
@@ -39,9 +31,13 @@ class RecordScreen extends ConsumerStatefulWidget {
     this.initialType = MovementType.expense,
     this.initialCard,
     this.initialCategory,
+    this.typeChosen = false,
   });
 
   final MovementType initialType;
+
+  /// `?tipo=` venía en el enlace.
+  final bool typeChosen;
 
   /// `?tarjeta=`: llega desde el detalle de una tarjeta, con esa tarjeta elegida.
   final String? initialCard;
@@ -55,8 +51,24 @@ class RecordScreen extends ConsumerStatefulWidget {
 
 class _RecordScreenState extends ConsumerState<RecordScreen> {
   // Uno por borrador: cada reintento del mismo formulario lo repite y el servidor no lo duplica.
-  final _localId = MovementSaver.newLocalId();
+  var _localId = MovementSaver.newLocalId();
   late MovementType _type = widget.initialType;
+
+  /// Lo recién guardado: se ve la pantalla de cierre en vez del formulario.
+  Movement? _saved;
+
+  /// Los soportes elegidos y cómo quedó su subida (null: no se eligió ninguno).
+  List<PendingFile> _files = const [];
+  ({int uploaded, List<String> failed})? _attached;
+
+  /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco.
+  void _again() => setState(() {
+    _saved = null;
+    _files = const [];
+    _attached = null;
+    _localId = MovementSaver.newLocalId();
+    _type = widget.initialType;
+  });
 
   Future<String?> _save(MovementInput input, Movement? _) async {
     // La etiqueta de la tarjeta va con el pendiente, para que en la cola se vea con su tarjeta.
@@ -70,23 +82,39 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final saved = await ref
         .read(movementSaverProvider)
         .create(input, localId: _localId, cardName: card?.name, cardLast4: card?.last4);
-    final t = ref.read(trProvider);
-    final names = ref.read(movementCategoriesProvider(ref.read(accountProvider))).value?.names ?? const {};
-    return savedMessage(t, saved, {for (final e in names.entries) e.key: t(e.value)});
+    // Los soportes van después del movimiento: necesitan su id. Sin conexión no se pueden subir.
+    final files = _files;
+    final attached = files.isEmpty
+        ? null
+        : saved.pending
+        ? (uploaded: 0, failed: [for (final f in files) f.name])
+        : await uploadPending(ref.read(attachmentsRepositoryProvider), saved.id, files);
+    if (mounted) {
+      setState(() {
+        _saved = saved;
+        _attached = attached;
+      });
+    }
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
+    if (_saved case final saved?) return SavedView(saved: saved, onAgain: _again, attached: _attached);
     return PushedFrame(
       title: t(_type == MovementType.income ? 'Anotar un ingreso' : 'Anotar un gasto'),
       closeLabel: t('Cerrar sin anotar'),
       back: false,
       child: MovementForm(
+        key: ValueKey(_localId),
+        closeOnSave: false,
+        typeChosen: widget.typeChosen,
         initialType: widget.initialType,
         initialCard: widget.initialCard,
         initialCategory: widget.initialCategory,
         onSave: _save,
+        onFilesChanged: (files) => _files = files,
         onTypeChanged: (type) => setState(() => _type = type),
       ),
     );
@@ -94,25 +122,63 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 }
 
 /// `/app/transacciones/:id/editar` (TransactionEdit.jsx): el mismo formulario con lo guardado.
-class EditMovementScreen extends ConsumerWidget {
+/// Al guardar cambios muestra «Cambios guardados.», la alerta del presupuesto si la categoría llegó
+/// al 80 % o se pasó, y «Listo» (TransactionEdit.jsx). Sin cambios, cierra de una vez.
+class EditMovementScreen extends ConsumerStatefulWidget {
   const EditMovementScreen({super.key, required this.movementId});
 
   final String movementId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EditMovementScreen> createState() => _EditMovementScreenState();
+}
+
+class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
+  /// Lo que respondió el servidor al guardar: se ve el «listo» en vez del formulario.
+  Movement? _done;
+
+  void _leave() => context.canPop() ? context.pop() : context.go(Routes.movements);
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    final key = (ref.watch(accountProvider), movementId);
+    final key = (ref.watch(accountProvider), widget.movementId);
     final movement = ref.watch(movementDetailProvider(key));
     final p = context.palette;
 
     final Widget body;
-    if (movement.value case final m?) {
+    if (_done case final done?) {
+      final budget = movementBudget(ref, done);
+      final names = ref.watch(movementCategoriesProvider(key.$1)).value?.names ?? const <String, String>{};
+      body = ListView(
+        padding: const EdgeInsets.all(RindeSpace.s4),
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
+                child: Text(t('Cambios guardados.'), style: RindeType.control.copyWith(color: p.ink)),
+              ),
+            ),
+          ),
+          if (budget != null && budget.level != BudgetLevel.none) ...[
+            const SizedBox(height: RindeSpace.s4),
+            BudgetAlertNote(budget: budget, categoryName: t(names[budget.category] ?? budget.category)),
+          ],
+          const SizedBox(height: RindeSpace.s4),
+          RindeButton(label: t('Listo'), size: RindeButtonSize.lg, onPressed: _leave),
+        ],
+      );
+    } else if (movement.value case final m?) {
       body = MovementForm(
         initial: m,
+        closeOnSave: false,
         onSave: (input, opened) async {
-          await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
-          return t('Cambios guardados.');
+          final saved = await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
+          if (mounted) setState(() => _done = saved);
+          return null;
         },
       );
     } else if (movement.hasError) {

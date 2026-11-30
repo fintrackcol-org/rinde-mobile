@@ -27,10 +27,6 @@ void main() {
         "You've reached the limit of {max} payments. Remove one to add another.",
         'Você chegou ao limite de {max} pagamentos. Remova um para adicionar outro.',
       ),
-      'Se activa por cuenta: pídelo en Cuenta.': (
-        "It's turned on per account: ask for it in Account.",
-        'É ativado por conta: peça em Conta.',
-      ),
       'Tus pagos ya quedaron guardados. Si quieres cambiarlos, hazlo luego en Mi plata.': (
         'Your payments are already saved. To change them, do it later in My money.',
         'Seus pagamentos já foram salvos. Se quiser mudá-los, faça isso depois em Meu dinheiro.',
@@ -42,6 +38,11 @@ void main() {
       ),
       // En la web es la parte de una vaca («Share»); aquí es la cuota de un crédito.
       'Cuota': ('Loan payment', 'Prestação'),
+      // Del backend (tope de ideas por día de «Lo que viene»).
+      'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
+        'You already sent several ideas today. Thanks: come back tomorrow.',
+        'Você já enviou várias ideias hoje. Obrigado: volte amanhã.',
+      ),
     };
     for (final MapEntry(key: spanish, value: (en, pt)) in expected.entries) {
       expect(assets['en']![spanish], en, reason: spanish);

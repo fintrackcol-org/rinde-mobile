@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- La API de Rinde. Sin esto, la versión de tienda no se conecta (la plantilla solo lo pone en debug). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Dictar en Anotar: el audio se vuelve texto en el servidor y no se guarda. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Rinde"
         android:name="${applicationName}"

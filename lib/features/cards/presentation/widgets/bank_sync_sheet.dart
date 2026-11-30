@@ -21,6 +21,8 @@ import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorTex
 import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
 import '../../domain/card_rules.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
+import '../../../../design/widgets/rinde_date_box.dart';
 
 /// Lo que respondió «Actualizar con el banco»: el monto del gasto «Cargos del banco», o null.
 class BankSyncDone {
@@ -30,12 +32,10 @@ class BankSyncDone {
 
 /// Abre «Actualizar con el banco». Devuelve el resultado si se guardó.
 Future<BankSyncDone?> showBankSyncSheet(BuildContext context, {required CreditCard card}) =>
-    showModalBottomSheet<BankSyncDone>(
+    showRindeSheet<BankSyncDone>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => BankSyncSheet(card: card),
     );
 
@@ -224,18 +224,15 @@ class _BankSyncSheetState extends ConsumerState<BankSyncSheet> {
               ExcludeSemantics(
                 child: Text(t('Fecha límite (opcional)'), style: RindeType.label.copyWith(color: p.inkLabel)),
               ),
+              const SizedBox(height: RindeSpace.s2),
               Row(
                 children: [
-                  Semantics(
-                    label: t('Fecha límite (opcional)'),
-                    child: TextButton.icon(
-                      onPressed: _saving ? null : _pickDate,
-                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                      icon: RindeIcon(RindeIcons.calendarRange, size: 18, color: p.brand),
-                      label: Text(
-                        _statementDueDate == null ? '—' : dayAndMonth(_statementDueDate!, region),
-                        style: RindeType.bodyMedium.copyWith(color: p.brand),
-                      ),
+                  // Caja de campo como las demás (BankSyncForm.jsx).
+                  Expanded(
+                    child: RindeDateBox(
+                      semanticLabel: t('Fecha límite (opcional)'),
+                      text: _statementDueDate == null ? '—' : dayAndMonth(_statementDueDate!, region),
+                      onTap: _saving ? null : _pickDate,
                     ),
                   ),
                   if (_statementDueDate != null)

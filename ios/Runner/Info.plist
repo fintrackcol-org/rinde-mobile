@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Rinde usa la cámara solo cuando tomas la foto de un soporte de pago.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Rinde abre tus fotos solo cuando eliges un soporte de pago.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Rinde usa el micrófono solo cuando tocas Dictar en Anotar: tu voz se convierte en texto y no se guarda.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

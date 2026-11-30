@@ -19,6 +19,7 @@ import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../shell/presentation/pushed_frame.dart';
 import '../application/insights_providers.dart';
 import 'widgets/assistant_sheet.dart';
+import 'widgets/month_numbers.dart';
 import 'widgets/weekly_reflection.dart';
 
 /// Texto de un error de Consejos: [offline] sin conexión, [unavailable] si la IA no respondió y, en
@@ -69,7 +70,7 @@ class InsightsScreen extends ConsumerWidget {
     if (data == null && error == null) {
       insights = Text(t('Analizando tus movimientos…'), style: RindeType.body.copyWith(color: p.inkMuted));
     } else if (noHistory) {
-      insights = _NoHistory(message: error.serverMessage ?? '');
+      insights = MonthHighlights(message: error.serverMessage ?? '');
     } else if (error != null) {
       insights = Semantics(
         liveRegion: true,
@@ -129,6 +130,7 @@ class InsightsScreen extends ConsumerWidget {
             onRefresh: () async {
               ref
                 ..invalidate(insightsProvider(account))
+                ..invalidate(analyticsProvider(account))
                 ..invalidate(reflectionProvider(account));
               await ref.read(insightsProvider(account).future).then((_) {}, onError: (_) {});
             },
@@ -137,6 +139,9 @@ class InsightsScreen extends ConsumerWidget {
               // Abajo queda libre la caja para preguntar.
               padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, 96),
               children: [
+                // Salud financiera: abre «Tu mes en números».
+                const HealthCard(),
+                const SizedBox(height: RindeSpace.s6),
                 Semantics(
                   container: true,
                   child: Column(
@@ -230,43 +235,6 @@ class InsightsScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Sin una semana de historial no hay consejos con IA (estado vacío de MonthHighlights.jsx).
-class _NoHistory extends ConsumerWidget {
-  const _NoHistory({required this.message});
-  final String message;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
-      child: Column(
-        children: [
-          Text(
-            t('Todavía no hay suficiente historial'),
-            textAlign: TextAlign.center,
-            style: RindeType.bodyMedium.copyWith(color: p.ink),
-          ),
-          const SizedBox(height: RindeSpace.s1),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: RindeSpace.s4),
-          RindeButton(
-            label: t('Registrar un movimiento'),
-            expand: false,
-            size: RindeButtonSize.md,
-            onPressed: () => context.push(Routes.record),
           ),
         ],
       ),

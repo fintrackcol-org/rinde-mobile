@@ -544,7 +544,9 @@ void main() {
   });
 
   group('este mes', () {
-    testWidgets('ingresos con «+» y en verde, gastos sin signo; cada uno lleva a su detalle', (tester) async {
+    testWidgets('ingresos con «+» y en verde, gastos con «−» y en rojo; cada uno lleva a su detalle', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, _Server());
 
@@ -552,9 +554,10 @@ void main() {
       final income = tester.widget<Text>(find.text('+ ${_m(700000)}'));
       expect(income.style!.color, RindePalette.light.positive);
       expect(income.style!.fontFeatures, contains(const FontFeature.tabularFigures()));
-      expect(find.text(_m(287700)), findsOneWidget);
+      final expense = tester.widget<Text>(find.text('− ${_m(287700)}'));
+      expect(expense.style!.color, RindePalette.light.negative);
       expect(find.bySemanticsLabel('Ingresos: + ${_m(700000)}, ver ingresos de noviembre'), findsOneWidget);
-      expect(find.bySemanticsLabel('Gastos: ${_m(287700)}, ver gastos de noviembre'), findsOneWidget);
+      expect(find.bySemanticsLabel('Gastos: − ${_m(287700)}, ver gastos de noviembre'), findsOneWidget);
 
       await _tapAndExpectRoute(tester, find.text('INGRESOS'), Routes.income);
       handle.dispose();
@@ -600,8 +603,8 @@ void main() {
       expect(income.style!.fontSize, 15);
       expect(income.overflow, isNull);
       expect(income.maxLines, 1);
-      // «$ 12.345.678» tiene 12 caracteres: tamaño medio.
-      expect(tester.widget<Text>(find.text(_m(12345678))).style!.fontSize, 18);
+      // «− $ 12.345.678» se achica igual que la cifra de ingresos con su signo.
+      expect(tester.widget<Text>(find.text('− ${_m(12345678)}')).style!.fontSize, lessThanOrEqualTo(18));
     });
 
     testWidgets('por confirmar: singular, plural, lleva a la lista y no sale en cero ni si falla', (
@@ -906,7 +909,11 @@ void main() {
       await _tapAndExpectRoute(tester, find.text('O anota lo que te entró'), Routes.recordIncome);
       await tester.pumpWidget(const SizedBox());
       await pumpEmpty(tester);
-      await _tapAndExpectRoute(tester, find.text('O conecta WhatsApp y anota desde el chat'), Routes.account);
+      await _tapAndExpectRoute(
+        tester,
+        find.text('O conecta WhatsApp y anota desde el chat'),
+        Routes.accountWhatsapp,
+      );
     });
 
     testWidgets('con movimientos Rin no aparece en el Inicio', (tester) async {
@@ -1261,12 +1268,12 @@ void main() {
       await tester.fling(find.byType(SingleChildScrollView), const Offset(0, 320), 1200);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text(_m(287700)), findsOneWidget);
+      expect(find.text('− ${_m(287700)}'), findsOneWidget);
       expect(_inside(find.byType(MonthSection), find.byType(RindeSkeleton)), findsNothing);
       next.complete(totalsOf(expense: 300000));
       await _settle(tester);
       await tester.pumpAndSettle();
-      expect(find.text(_m(300000)), findsOneWidget);
+      expect(find.text('− ${_m(300000)}'), findsOneWidget);
     });
 
     testWidgets('al volver a la app: recarga si pasaron más de 5 minutos; si no, no', (tester) async {

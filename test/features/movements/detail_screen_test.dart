@@ -15,13 +15,17 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
+import 'package:rinde_mobile/features/home/data/home_models.dart';
+import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/detail/movement_detail_screen.dart';
 
+import '../../support/fake_home_repository.dart';
 import '../../support/fake_movements_repository.dart';
+import '../../support/home_fixtures.dart';
 
 const _ana = Session(
   user: AuthUser(id: 'a', email: 'ana@rinde.co', name: 'Ana'),
@@ -59,6 +63,7 @@ Future<GoRouter> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   bool dark = false,
+  FakeHomeRepository? home,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -80,6 +85,10 @@ Future<GoRouter> _pump(
         builder: (_, state) => MovementDetailScreen(movementId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/app/presupuestos/:categoria',
+        builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
+      ),
+      GoRoute(
         path: '/app/transacciones/:id/editar',
         builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
       ),
@@ -99,6 +108,7 @@ Future<GoRouter> _pump(
         initialRegionProvider.overrideWithValue(const Region(country: 'CO', currency: 'COP', language: 'es')),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
+        if (home != null) homeRepositoryProvider.overrideWithValue(home),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -137,10 +147,85 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.textContaining('· sugerida por la IA', findRichText: true), findsOneWidget);
     expect(find.text('Hoy, 22 nov 2026'), findsOneWidget);
+    // A lado y lado, como la web: cada fila ocupa todo el ancho del cuadro (si no, quedan centradas).
+    final row = find.ancestor(of: find.text('Cuándo'), matching: find.byType(Wrap)).first;
+    expect(tester.getSize(row).width, 390 - 2 * (16 + 20));
     expect(find.text('Mi Visa ••4242'), findsOneWidget);
     expect(find.text('Cuotas'), findsOneWidget);
     expect(find.text('Editar gasto'), findsOneWidget);
     expect(find.text('Eliminar gasto'), findsOneWidget);
+  });
+
+  group('reflexión y presupuesto (TransactionDetail.jsx)', () {
+    testWidgets('tocar una cara guarda solo la emoción y dice «Guardado.»', (tester) async {
+      final bodies = <Map<String, dynamic>>[];
+      repo.onUpdate = (id, input) async {
+        bodies.add(input.changesFrom(repo.froms.last!));
+        return _lunch;
+      };
+      await _pump(tester, repo);
+      expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+      expect(find.text('¿Podías evitarlo?'), findsOneWidget);
+      await tester.ensureVisible(find.text('Normal'));
+      await tester.tap(find.text('Normal'));
+      await tester.pumpAndSettle();
+      expect(bodies, [
+        {'emotion': 'normal'},
+      ]);
+      expect(find.text('Guardado.'), findsOneWidget);
+
+      await tester.tap(find.text('Deseo'));
+      await tester.pumpAndSettle();
+      expect(bodies.last, {'kakeibo': 'deseo'});
+    });
+
+    testWidgets('si falla, vuelve a como estaba y dice por qué', (tester) async {
+      repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+      await _pump(tester, repo);
+      await tester.ensureVisible(find.text('Necesidad'));
+      await tester.tap(find.text('Necesidad'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guardado.'), findsNothing);
+      expect(find.text(const ApiException(code: ApiCodes.network).messageFor(fallback: '')), findsOneWidget);
+      // Volvió a «ninguno»: tocarla otra vez la vuelve a pedir (si se hubiera quedado, la quitaría).
+      final sent = <String?>[];
+      repo.onUpdate = (_, input) async {
+        sent.add(input.kakeibo);
+        return _lunch;
+      };
+      await tester.tap(find.text('Necesidad'));
+      await tester.pumpAndSettle();
+      expect(sent, ['necesidad']);
+    });
+
+    testWidgets('un ingreso no lleva la reflexión', (tester) async {
+      repo.onGet = (_) async => const Movement(
+        id: 'm1',
+        type: MovementType.income,
+        amount: 700000,
+        description: 'Salario',
+        source: 'manual',
+        date: '2026-11-01',
+      );
+      await _pump(tester, repo);
+      expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    });
+
+    testWidgets('«Cuenta en el presupuesto» con su avance lleva a ese presupuesto', (tester) async {
+      final home = FakeHomeRepository()
+        ..onBudgets = () async => [budgetOf(BudgetLevel.none, category: 'alimentacion', percentage: 61.6)];
+      await _pump(tester, repo, home: home);
+      expect(home.calls, contains('budgets 2026-11'));
+      expect(find.text('Cuenta en el presupuesto'), findsOneWidget);
+      await tester.tap(find.text('Alimentación · 62 %'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/presupuestos/alimentacion?mes=2026-11'), findsOneWidget);
+    });
+
+    testWidgets('sin presupuesto de esa categoría no sale la fila', (tester) async {
+      await _pump(tester, repo, home: FakeHomeRepository());
+      expect(find.text('Cuenta en el presupuesto'), findsNothing);
+    });
   });
 
   testWidgets('un ingreso no muestra con qué se pagó y va en positivo', (tester) async {
@@ -164,6 +249,7 @@ void main() {
   testWidgets('con montos ocultos no sale ni un dígito', (tester) async {
     await _pump(tester, repo, hidden: true);
     expect(find.textContaining('12.500'), findsNothing);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
     await tester.tap(find.text('Eliminar gasto'));
     await tester.pumpAndSettle();
     expect(find.textContaining('12.500'), findsNothing);
@@ -198,6 +284,7 @@ void main() {
 
   testWidgets('Editar abre la ruta de edición', (tester) async {
     await _pump(tester, repo);
+    await tester.ensureVisible(find.text('Editar gasto'));
     await tester.tap(find.text('Editar gasto'));
     await tester.pumpAndSettle();
     expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
@@ -205,6 +292,7 @@ void main() {
 
   testWidgets('eliminar pide confirmación; Cancelar no borra nada', (tester) async {
     await _pump(tester, repo);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
     await tester.tap(find.text('Eliminar gasto'));
     await tester.pumpAndSettle();
     expect(find.text('¿Eliminar este movimiento?'), findsOneWidget);
@@ -220,6 +308,7 @@ void main() {
     final done = Completer<void>();
     repo.onDelete = (_) => done.future;
     await _pump(tester, repo);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
     await tester.tap(find.text('Eliminar gasto'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sí, eliminar'));
@@ -237,6 +326,7 @@ void main() {
   testWidgets('si eliminar falla, el movimiento se queda y se dice por qué', (tester) async {
     repo.onDelete = (_) async => throw const ApiException(code: ApiCodes.network);
     await _pump(tester, repo);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
     await tester.tap(find.text('Eliminar gasto'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sí, eliminar'));
@@ -251,6 +341,7 @@ void main() {
   testWidgets('320 de ancho con letra al doble y tema oscuro: sin desbordes', (tester) async {
     await _pump(tester, repo, size: const Size(320, 640), textScale: 2, dark: true);
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
     await tester.tap(find.text('Eliminar gasto'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -55,7 +55,10 @@ class _CountrySheetState extends ConsumerState<CountrySheet> {
     final language = ref.watch(displayLanguageProvider);
     final current = ref.watch(appRegionProvider);
     String name(String code) => findCountry(code)?.name(language) ?? code;
-    final currencyName = findCountry(current.country)?.currencyName(language) ?? current.currency;
+    // La moneda de las cuentas, no la del país donde se está (currencyName(current.currency) de la web).
+    final currencyName =
+        kCountries.where((c) => c.currency == current.currency).firstOrNull?.currencyName(language) ??
+        current.currency;
 
     return PopScope(
       canPop: !_saving,

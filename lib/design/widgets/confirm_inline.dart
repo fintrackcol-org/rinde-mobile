@@ -21,6 +21,9 @@ class ConfirmInline extends StatefulWidget {
     this.questionSemantics,
     this.labelSemantics,
     this.icon = RindeIcons.trash2,
+    this.startConfirming = false,
+    this.onCancel,
+    this.alignment = AlignmentDirectional.centerStart,
   });
 
   /// El ícono del botón inicial: la papelera para borrar; otro cuando la acción no borra.
@@ -41,6 +44,15 @@ class ConfirmInline extends StatefulWidget {
   /// true: el botón inicial es pequeño (el de una fila del historial).
   final bool compact;
 
+  /// true: abre ya con la pregunta (el botón que la pidió está en otra parte, p. ej. al lado del lápiz).
+  final bool startConfirming;
+
+  /// Al tocar «No»: quien la abrió la quita. Sin él, vuelve al botón inicial.
+  final VoidCallback? onCancel;
+
+  /// Dónde va el botón inicial (a la derecha, bajo un monto: «Eliminar pago» de CardDetail.jsx).
+  final AlignmentGeometry alignment;
+
   /// Lo que oye el lector en vez de [question] (con montos ocultos: «Monto oculto», no la máscara).
   final String? questionSemantics;
 
@@ -49,7 +61,7 @@ class ConfirmInline extends StatefulWidget {
 }
 
 class _ConfirmInlineState extends State<ConfirmInline> {
-  bool _confirming = false;
+  late bool _confirming = widget.startConfirming;
   bool _busy = false;
   String? _error;
 
@@ -82,7 +94,7 @@ class _ConfirmInlineState extends State<ConfirmInline> {
     final p = context.palette;
     if (!_confirming) {
       return Align(
-        alignment: AlignmentDirectional.centerStart,
+        alignment: widget.alignment,
         child: TextButton.icon(
           onPressed: () => setState(() => _confirming = true),
           style: TextButton.styleFrom(
@@ -143,7 +155,7 @@ class _ConfirmInlineState extends State<ConfirmInline> {
                     variant: RindeButtonVariant.ghost,
                     size: RindeButtonSize.sm,
                     expand: false,
-                    onPressed: _busy ? null : () => setState(() => _confirming = false),
+                    onPressed: _busy ? null : (widget.onCancel ?? () => setState(() => _confirming = false)),
                   ),
                 ),
               ],

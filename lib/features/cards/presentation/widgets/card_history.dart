@@ -152,6 +152,7 @@ class _HistoryRow extends ConsumerWidget {
           if (m.kind == CardMovementKind.payment)
             ConfirmInline(
               compact: true,
+              alignment: AlignmentDirectional.centerEnd,
               label: t('Eliminar pago'),
               question: t('¿Eliminar este pago? Lo usado vuelve a subir.'),
               confirmLabel: t('Sí, eliminar'),

@@ -24,6 +24,7 @@ import '../data/demo_onboarding_repository.dart';
 import '../data/draft_store.dart';
 import '../data/onboarding_repository.dart';
 import '../domain/onboarding_flow.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MODO DEMOSTRACIÓN / SIN BACKEND — solo desarrollo.
@@ -42,16 +43,10 @@ Future<void> showDemoPanel(BuildContext context, {OnboardingMode? mode}) =>
 Future<DemoScenario?> showDemoScenarioSheet(BuildContext context) =>
     _showDemoSheet<DemoScenario>(context, const _ScenarioSheet());
 
-Future<T?> _showDemoSheet<T>(BuildContext context, Widget body) => showModalBottomSheet<T>(
+Future<T?> _showDemoSheet<T>(BuildContext context, Widget body) => showRindeSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // El fondo lo pinta el contenido con el tema del momento: el panel cambia el tema estando abierto.
-  backgroundColor: Colors.transparent,
-  clipBehavior: Clip.antiAlias,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(RindeRadius.x3)),
-  ),
   builder: (context) => ColoredBox(
     // Canvas y no surface: en la pantalla pública surface es casi transparente.
     color: context.palette.canvas,
@@ -148,11 +143,15 @@ class _DemoPanel extends ConsumerWidget {
       'Cuentas: guardar',
       'POST, PUT y DELETE /debts · POST /debts/:id/settle · POST y DELETE /debts/:id/payments',
     ),
-    (DemoAccountOperation.read, 'Yo: leer', 'GET /users/me/reminder-settings · GET /whatsapp/link'),
+    (
+      DemoAccountOperation.read,
+      'Yo: leer',
+      'GET /users/me/reminder-settings · GET /whatsapp/link · GET /ideas',
+    ),
     (
       DemoAccountOperation.write,
       'Yo: guardar',
-      'PATCH /users/me · PUT /users/me/reminder-settings · /whatsapp/link · /categories',
+      'PATCH /users/me · PUT /users/me/reminder-settings · /whatsapp/link · /categories · /ideas',
     ),
   ];
 

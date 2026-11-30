@@ -38,6 +38,17 @@ void main() {
     expect(money('CO', -0.005), '-${money('CO', 0.01)}');
   });
 
+  test('compactMoney: el corto de los ejes, como Intl compact (mil, M, mi, K)', () {
+    final co = findCountry('CO')!.format;
+    String plain(String s) => s.replaceAll(' ', ' ');
+    expect(plain(co.compactMoney(850000, 'es')), r'$ 850 mil');
+    expect(plain(co.compactMoney(1250000, 'es')), r'$ 1,3 M');
+    expect(plain(co.compactMoney(1200000, 'pt')), r'$ 1,2 mi');
+    expect(plain(co.compactMoney(850000, 'en')), r'$ 850K');
+    expect(plain(co.compactMoney(500, 'es')), r'$ 500');
+    expect(plain(co.compactMoney(-850000, 'es')), '-${plain(co.compactMoney(850000, 'es'))}');
+  });
+
   test('regionForCountry: desconocido → CO; idioma sin traducción → inglés', () {
     expect(regionForCountry('BR'), const Region(country: 'BR', currency: 'BRL', language: 'pt'));
     expect(regionForCountry('CN').language, 'en');

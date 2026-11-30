@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/auth/presentation/login_screen.dart';
+import 'package:rinde_mobile/core/config/app_config.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/features/auth/presentation/widgets/google_section.dart';
 
 import 'login_forgot_harness.dart';
 
@@ -89,5 +92,65 @@ void main() {
     await submit(tester);
     await tester.pumpAndSettle();
     expect(find.text(ApiMessages.network), findsOneWidget);
+  });
+
+  group('Continuar con Google', () {
+    const config = AppConfig(
+      apiBaseUrl: '',
+      environment: 'local',
+      googleServerClientId: 'web.apps.googleusercontent.com',
+    );
+
+    Future<FakeAuthRepository> open(WidgetTester tester, GoogleCredential credential) async {
+      final repo = FakeAuthRepository();
+      await pumpAuthScreen(
+        tester,
+        const LoginScreen(),
+        repo,
+        overrides: [
+          appConfigProvider.overrideWithValue(config),
+          googleCredentialProvider.overrideWithValue(credential),
+        ],
+      );
+      await tester.ensureVisible(find.text('Continuar con Google'));
+      await tester.tap(find.text('Continuar con Google'));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('sin el cliente de Google se ve apagado con «Próximamente»', (tester) async {
+      await pumpAuthScreen(tester, const LoginScreen(), FakeAuthRepository());
+      expect(find.text('Próximamente'), findsOneWidget);
+    });
+
+    testWidgets('con el cliente, manda el token de Google al servidor', (tester) async {
+      final repo = await open(tester, () async => 'token-de-google');
+      expect(repo.calls, ['google:token-de-google']);
+      expect(find.text('Próximamente'), findsNothing);
+    });
+
+    testWidgets('cerrar la ventana de Google no hace nada', (tester) async {
+      final repo = await open(tester, () async => null);
+      expect(repo.calls, isEmpty);
+      expect(find.byType(RindeBanner), findsNothing);
+    });
+
+    testWidgets('si el servidor no tiene Google, lo dice como la web', (tester) async {
+      final repo = FakeAuthRepository()
+        ..onGoogle = () async => throw const ApiException(code: ApiCodes.googleNotConfigured, status: 503);
+      await pumpAuthScreen(
+        tester,
+        const LoginScreen(),
+        repo,
+        overrides: [
+          appConfigProvider.overrideWithValue(config),
+          googleCredentialProvider.overrideWithValue(() async => 'token'),
+        ],
+      );
+      await tester.ensureVisible(find.text('Continuar con Google'));
+      await tester.tap(find.text('Continuar con Google'));
+      await tester.pumpAndSettle();
+      expect(find.text('El inicio de sesión con Google no está disponible por ahora.'), findsOneWidget);
+    });
   });
 }

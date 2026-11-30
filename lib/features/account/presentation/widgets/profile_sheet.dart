@@ -7,6 +7,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../auth/application/session_controller.dart';
@@ -89,7 +90,7 @@ class _ProfileSheetState extends ConsumerState<ProfileSheet> {
         children: [
           Row(
             children: [
-              ProfileInitial(name: shown, email: email),
+              ProfileInitial(name: shown, email: email, soft: true),
               const SizedBox(width: RindeSpace.s4),
               Expanded(
                 child: Column(
@@ -110,21 +111,27 @@ class _ProfileSheetState extends ConsumerState<ProfileSheet> {
                   ],
                 ),
               ),
+              // Pequeño, con lápiz y al lado del nombre (el size="sm" de ProfileCard.jsx).
+              if (!_editing) ...[
+                const SizedBox(width: RindeSpace.s2),
+                RindeButton(
+                  label: name != null ? t('Editar nombre') : t('Agregar nombre'),
+                  variant: RindeButtonVariant.outline,
+                  size: RindeButtonSize.sm,
+                  expand: false,
+                  leading: RindeIcon(RindeIcons.pencil, size: 16, color: p.ink),
+                  onPressed: () => _start(name),
+                ),
+              ],
             ],
           ),
           if (!_editing) ...[
-            const SizedBox(height: RindeSpace.s4),
             if (name == null) ...[
+              const SizedBox(height: RindeSpace.s4),
               SheetNote(
                 t('Agrega tu nombre para que te saludemos por él. Por ahora usamos el de tu correo.'),
               ),
-              const SizedBox(height: RindeSpace.s4),
             ],
-            RindeButton(
-              label: name != null ? t('Editar nombre') : t('Agregar nombre'),
-              variant: RindeButtonVariant.outline,
-              onPressed: () => _start(name),
-            ),
           ] else ...[
             const SizedBox(height: RindeSpace.s5),
             RindeTextField(

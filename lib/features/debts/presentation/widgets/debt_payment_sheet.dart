@@ -15,25 +15,22 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
-import '../../../home/presentation/widgets/home_money.dart';
 import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Registrar abono». Devuelve el aviso para la pantalla (en duda sin confirmar, ya saldada, ya
 /// no existe) o null.
-Future<String?> showDebtPaymentSheet(BuildContext context, {required Debt debt}) =>
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
-      builder: (_) => DebtPaymentSheet(debt: debt),
-    );
+Future<String?> showDebtPaymentSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => DebtPaymentSheet(debt: debt),
+);
 
 /// «Registrar abono» (PaymentForm.jsx): propone la próxima cuota (o lo pendiente) y ofrece «Todo lo que
 /// falta»; no deja pasar de lo pendiente; la fecha es hoy por defecto y como máximo; la casilla de
@@ -130,15 +127,15 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
     final debt = widget.debt;
     final receivable = debt.kind == DebtKind.receivable;
     final next = debt.nextInstallment;
-    final header = [
-      receivable
-          ? t('{person} te debe ', {'person': debt.person})
-          : t('Le debes a {person} ', {'person': debt.person}),
-      money(debt.pending),
+    final lead = receivable
+        ? t('{person} te debe ', {'person': debt.person})
+        : t('Le debes a {person} ', {'person': debt.person});
+    final tail = [
       if (next != null && debt.installments != null)
         ' ${t('· cuota')} ${next.number} ${t('de')} ${debt.installments}',
       '.',
     ].join();
+    final header = '$lead${money(debt.pending)}$tail';
     final all = '${t('Todo lo que falta (')}${money(debt.pending)})';
 
     return PopScope(
@@ -155,10 +152,20 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
                 child: Text(t('Registrar abono'), style: RindeType.title.copyWith(color: p.ink)),
               ),
               const SizedBox(height: RindeSpace.s3),
-              MoneyText(
-                header,
-                money: money,
-                style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
+              // El monto en negrita y oscuro (PaymentForm.jsx).
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: lead),
+                    TextSpan(
+                      text: money(debt.pending),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
+                    ),
+                    TextSpan(text: tail),
+                  ],
+                ),
+                semanticsLabel: money.spoken(header),
+                style: RindeType.small.tabular.copyWith(color: p.ink.withValues(alpha: 0.7)),
               ),
               const SizedBox(height: RindeSpace.s4),
               RindeMoneyField(

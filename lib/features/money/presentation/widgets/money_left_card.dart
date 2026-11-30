@@ -63,12 +63,18 @@ class MoneyLeftSection extends ConsumerWidget {
         gap: RindeSpace.s3,
         children: [
           HeroEyebrow(title, color: RindeBrand.white),
+          // Verde si te queda plata, rojo si estás en negativo (pedido de David, 28-nov-2026). Tonos claros
+          // para que se lean sobre el violeta; el signo «−» también lo dice, sin depender del color.
           MoneyText(
             money(value),
             money: money,
             fit: true,
-            style: RindeType.amount.copyWith(color: RindeBrand.white),
+            style: RindeType.amount.copyWith(
+              color: value < 0 ? RindeBrand.onVioletNegative : RindeBrand.success,
+            ),
           ),
+          // Dentro de la tarjeta, en blanco, como MiPlataMobile.jsx.
+          if (view.negative) const NegativeBalanceNote(onBrand: true),
           if (runway != null) ...[
             RindeLine(
               value: (today.day + math.min(runway.days, lastDay - today.day)) / lastDay,
@@ -113,7 +119,15 @@ class MoneyLeftSection extends ConsumerWidget {
         children: [
           HeroEyebrow(title, color: RindeBrand.white),
           dash,
-          muted(t('Anota tu primer ingreso para saber hasta cuándo te alcanza.')),
+          // Lo que falta es el saldo, no un ingreso (el mismo texto del Inicio). Los totales del mes sí
+          // se saben: van como en la web.
+          muted(t('Todavía no sabemos cuánta plata tienes.')),
+          if (view.totals case final totals?)
+            MoneyText(
+              '${t('Ingresos')} ${money(totals.income)} ${t('· Gastos')} ${money(totals.expense)}.',
+              money: money,
+              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
+            ),
         ],
       ),
       MoneyLeftUnknown(:final reason) => HeroFrame(
@@ -142,7 +156,6 @@ class MoneyLeftSection extends ConsumerWidget {
         ),
         const SizedBox(height: RindeSpace.s4),
         card,
-        if (view.negative) ...[const SizedBox(height: 6), const NegativeBalanceNote()],
         if (view.loadError) ...[const SizedBox(height: RindeSpace.s3), LoadErrorNotice(onRetry: onRetry)],
         if (view.stale)
           Padding(

@@ -11,7 +11,6 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
@@ -28,10 +27,13 @@ import '../../domain/vaca_rules.dart';
 
 /// Pastilla de estado (chip de VACA_STATUS y MEMBER_STATUS de la web).
 class VacaChip extends StatelessWidget {
-  const VacaChip(this.label, {super.key, required this.color});
+  const VacaChip(this.label, {super.key, required this.color, this.icon});
 
   final String label;
   final Color color;
+
+  /// Ícono antes del texto (la corona de «Admin»).
+  final RindeIcons? icon;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -41,7 +43,16 @@ class VacaChip extends StatelessWidget {
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      child: Text(label, style: RindeType.caption.w(FontWeight.w600).copyWith(color: color)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: RindeSpace.s1,
+        children: [
+          if (icon case final i?) RindeIcon(i, size: 12, color: color),
+          Flexible(
+            child: Text(label, style: RindeType.caption.w(FontWeight.w600).copyWith(color: color)),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -59,20 +70,120 @@ Color memberStatusColor(RindePalette p, MemberStatus s) => switch (s) {
   MemberStatus.pending => p.inkMuted,
 };
 
-/// La barra de avance con lo que oye el lector («62,5 %: $ 650.000 de $ 1.200.000»).
+/// Alto de la barra (sm, md y lg de VacaProgress.jsx): miembro, tarjeta y detalle.
+enum VacaBarSize {
+  sm(6),
+  md(10),
+  lg(16);
+
+  const VacaBarSize(this.height);
+  final double height;
+}
+
+/// La barra de avance (VacaProgress.jsx) con lo que oye el lector («62,5 %: $ 650.000 de $ 1.200.000»).
+/// Toma el color del estado (violeta activa, verde cumplida, rojo vencida); pasado el 100 % queda llena.
 class VacaProgress extends StatelessWidget {
-  const VacaProgress({super.key, required this.percentage, required this.label, required this.valueText});
+  const VacaProgress({
+    super.key,
+    required this.percentage,
+    required this.label,
+    required this.valueText,
+    this.color,
+    this.size = VacaBarSize.md,
+  });
 
   final num percentage;
   final String label;
   final String valueText;
 
+  /// null: violeta (bg-brand).
+  final Color? color;
+  final VacaBarSize size;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    value: valueText,
-    child: RindeLine(value: percentage / 100),
-  );
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final filled = (percentage / 100).clamp(0.0, 1.0).toDouble();
+    return Semantics(
+      label: label,
+      value: valueText,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size.height),
+        child: SizedBox(
+          height: size.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: p.ink.withValues(alpha: 0.1)),
+              FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: filled,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color ?? p.brand,
+                    borderRadius: BorderRadius.circular(size.height),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Color de la barra de un miembro: el de su estado; «Le falta» va en violeta (bar de la web).
+Color memberBarColor(RindePalette p, MemberStatus s) =>
+    s == MemberStatus.pending ? p.brand : memberStatusColor(p, s);
+
+/// Lo ahorrado en grande y «de $meta» al lado, pequeño y en gris (Metas.jsx, Vacas.jsx, VacaDetail.jsx):
+/// así lo que se lleva resalta. [onBrand]: sobre el violeta del colchón.
+class VacaAmount extends ConsumerWidget {
+  const VacaAmount({
+    super.key,
+    required this.saved,
+    required this.goal,
+    required this.money,
+    required this.size,
+    this.weight = FontWeight.w800,
+    this.onBrand = false,
+  });
+
+  final num saved;
+  final num goal;
+  final HomeMoney money;
+  final double size;
+  final FontWeight weight;
+  final bool onBrand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final big = pesos(money, saved);
+    final rest = '${t('de')} ${pesos(money, goal)}';
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: big,
+            style: TextStyle(fontSize: size, fontWeight: weight, letterSpacing: -0.025 * size),
+          ),
+          const TextSpan(text: '  '),
+          TextSpan(
+            text: rest,
+            style: RindeType.small.copyWith(
+              color: onBrand ? RindeBrand.white.withValues(alpha: 0.7) : p.inkMuted,
+            ),
+          ),
+        ],
+      ),
+      semanticsLabel: money.spoken('$big $rest'),
+      style: RindeType.body.tabular.copyWith(color: onBrand ? RindeBrand.white : p.ink, height: 1.2),
+    );
+  }
 }
 
 /// Miembros con su cuota y su avance (MemberList.jsx). Las acciones de administrador (cuota, rol,
@@ -154,146 +265,163 @@ class _MemberRowState extends ConsumerState<_MemberRow> {
     final format = formatFor(ref.watch(appRegionProvider));
     final custom = widget.vaca.split == 'personalizado';
     final canManage = widget.vaca.admin && (custom || !m.isMe);
+    // La inicial a la izquierda, como MemberList.jsx.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: RindeSpace.s3),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: RindeSpace.s3,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  m.isMe ? '${m.name} ${t('(tú)')}' : m.name,
-                  style: RindeType.bodyMedium.copyWith(color: p.ink),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (canManage)
-                IconButton(
-                  onPressed: () => setState(() => _managing = !_managing),
-                  tooltip: t('Gestionar a {name}', {'name': m.name}),
-                  style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                  icon: RindeIcon(
-                    _managing ? RindeIcons.chevronDown : RindeIcons.pencil,
-                    size: 18,
-                    color: p.inkMuted,
-                  ),
-                ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              if (m.admin) VacaChip(t('Admin'), color: p.inkMuted),
-              VacaChip(memberStatusLabel(t, m.status), color: memberStatusColor(p, m.status)),
-            ],
-          ),
-          const SizedBox(height: RindeSpace.s2),
-          MoneyText(
-            '${pesos(money, m.contributed)} ${t('de')} ${pesos(money, m.quota)}'
-            '${m.customQuota != null ? t(' (a medida)') : ''}',
-            money: money,
-            style: RindeType.small.tabular.copyWith(color: p.ink),
-          ),
-          if (m.remaining > 0)
-            MoneyText(
-              '${t('Le faltan')} ${pesos(money, m.remaining)}',
-              money: money,
-              style: RindeType.small.tabular.copyWith(color: p.inkMuted),
-            ),
-          const SizedBox(height: RindeSpace.s2),
-          VacaProgress(
-            percentage: m.percentage,
-            label: t('Avance de {name}', {'name': m.name}),
-            valueText: t('{percentage} de su cuota', {'percentage': formatPercent(m.percentage, format)}),
-          ),
-          if (_managing) ...[
-            const SizedBox(height: RindeSpace.s2),
-            Wrap(
-              spacing: RindeSpace.s2,
-              runSpacing: RindeSpace.s2,
+          _Initial(m.name),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (custom && !_editing)
-                  RindeButton(
-                    // TEXTO ajustado: la web dice «Cuota», que en la app ya es la cuota de un crédito.
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        m.isMe ? '${m.name} ${t('(tú)')}' : m.name,
+                        style: RindeType.bodyMedium.copyWith(color: p.ink),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (canManage)
+                      IconButton(
+                        onPressed: () => setState(() => _managing = !_managing),
+                        tooltip: t('Gestionar a {name}', {'name': m.name}),
+                        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                        // Los tres puntos de la web; abierto, la flecha que lo cierra.
+                        icon: RindeIcon(
+                          _managing ? RindeIcons.chevronDown : RindeIcons.ellipsisVertical,
+                          size: 18,
+                          color: p.inkMuted,
+                        ),
+                      ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (m.admin) VacaChip(t('Admin'), color: p.inkMuted, icon: RindeIcons.crown),
+                    VacaChip(memberStatusLabel(t, m.status), color: memberStatusColor(p, m.status)),
+                  ],
+                ),
+                const SizedBox(height: RindeSpace.s2),
+                MoneyText(
+                  '${pesos(money, m.contributed)} ${t('de')} ${pesos(money, m.quota)}'
+                  '${m.customQuota != null ? t(' (a medida)') : ''}',
+                  money: money,
+                  style: RindeType.small.tabular.copyWith(color: p.ink),
+                ),
+                if (m.remaining > 0)
+                  MoneyText(
+                    '${t('Le faltan')} ${pesos(money, m.remaining)}',
+                    money: money,
+                    style: RindeType.small.tabular.copyWith(color: p.inkMuted),
+                  ),
+                const SizedBox(height: RindeSpace.s2),
+                VacaProgress(
+                  percentage: m.percentage,
+                  size: VacaBarSize.sm,
+                  color: memberBarColor(p, m.status),
+                  label: t('Avance de {name}', {'name': m.name}),
+                  valueText: t('{percentage} de su cuota', {
+                    'percentage': formatPercent(m.percentage, format),
+                  }),
+                ),
+                if (_managing) ...[
+                  const SizedBox(height: RindeSpace.s2),
+                  Wrap(
+                    spacing: RindeSpace.s2,
+                    runSpacing: RindeSpace.s2,
+                    children: [
+                      if (custom && !_editing)
+                        RindeButton(
+                          // TEXTO ajustado: la web dice «Cuota», que en la app ya es la cuota de un crédito.
+                          label: '${t('Cuota de')} ${m.name}',
+                          variant: RindeButtonVariant.outline,
+                          size: RindeButtonSize.sm,
+                          expand: false,
+                          onPressed: !_busy ? () => setState(() => _editing = true) : null,
+                        ),
+                      if (!m.isMe)
+                        RindeButton(
+                          label: m.admin ? t('Quitar admin') : t('Hacer admin'),
+                          variant: RindeButtonVariant.outline,
+                          size: RindeButtonSize.sm,
+                          expand: false,
+                          onPressed: !_busy ? () => _update({'role': m.admin ? 'miembro' : 'admin'}) : null,
+                        ),
+                    ],
+                  ),
+                  if (!m.isMe) ...[
+                    const SizedBox(height: RindeSpace.s2),
+                    ConfirmInline(
+                      compact: true,
+                      label: t('Sacar'),
+                      question: t('¿Sacar de la vaca?'),
+                      confirmLabel: t('Sí, sacar'),
+                      cancelLabel: t('No'),
+                      errorText: (e) => moneyErrorText(e, t),
+                      onConfirm: () async {
+                        await ref.read(vacasWriterProvider).removeMember(widget.vaca.id, m.userId);
+                        widget.onNotice(t('Miembro retirado de la vaca. Sus aportes siguen contando.'));
+                      },
+                    ),
+                  ],
+                ],
+                if (_editing) ...[
+                  const SizedBox(height: RindeSpace.s2),
+                  RindeMoneyField(
+                    value: _quota,
+                    format: format,
                     label: '${t('Cuota de')} ${m.name}',
-                    variant: RindeButtonVariant.outline,
-                    size: RindeButtonSize.sm,
-                    expand: false,
-                    onPressed: !_busy ? () => setState(() => _editing = true) : null,
+                    semanticLabel: '${t('Cuota de')} ${m.name}',
+                    enabled: !_busy,
+                    onChanged: (raw) => setState(() => _quota = raw),
                   ),
-                if (!m.isMe)
-                  RindeButton(
-                    label: m.admin ? t('Quitar admin') : t('Hacer admin'),
-                    variant: RindeButtonVariant.outline,
-                    size: RindeButtonSize.sm,
-                    expand: false,
-                    onPressed: !_busy ? () => _update({'role': m.admin ? 'miembro' : 'admin'}) : null,
+                  const SizedBox(height: RindeSpace.s2),
+                  Wrap(
+                    spacing: RindeSpace.s2,
+                    runSpacing: RindeSpace.s2,
+                    children: [
+                      RindeButton(
+                        label: t('Guardar cuota'),
+                        size: RindeButtonSize.sm,
+                        expand: false,
+                        loading: _busy,
+                        onPressed: moneyValue(_quota) == null
+                            ? null
+                            : () => _update({'quota': moneyValue(_quota)}),
+                      ),
+                      if (m.customQuota != null)
+                        RindeButton(
+                          label: t('Usar la calculada'),
+                          variant: RindeButtonVariant.outline,
+                          size: RindeButtonSize.sm,
+                          expand: false,
+                          onPressed: _busy ? null : () => _update({'quota': null}),
+                        ),
+                      RindeButton(
+                        label: t('Cancelar'),
+                        variant: RindeButtonVariant.ghost,
+                        size: RindeButtonSize.sm,
+                        expand: false,
+                        onPressed: _busy ? null : () => setState(() => _editing = false),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_error case final error?)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
                   ),
               ],
             ),
-            if (!m.isMe) ...[
-              const SizedBox(height: RindeSpace.s2),
-              ConfirmInline(
-                compact: true,
-                label: t('Sacar'),
-                question: t('¿Sacar de la vaca?'),
-                confirmLabel: t('Sí, sacar'),
-                cancelLabel: t('No'),
-                errorText: (e) => moneyErrorText(e, t),
-                onConfirm: () async {
-                  await ref.read(vacasWriterProvider).removeMember(widget.vaca.id, m.userId);
-                  widget.onNotice(t('Miembro retirado de la vaca. Sus aportes siguen contando.'));
-                },
-              ),
-            ],
-          ],
-          if (_editing) ...[
-            const SizedBox(height: RindeSpace.s2),
-            RindeMoneyField(
-              value: _quota,
-              format: format,
-              label: '${t('Cuota de')} ${m.name}',
-              semanticLabel: '${t('Cuota de')} ${m.name}',
-              enabled: !_busy,
-              onChanged: (raw) => setState(() => _quota = raw),
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            Wrap(
-              spacing: RindeSpace.s2,
-              runSpacing: RindeSpace.s2,
-              children: [
-                RindeButton(
-                  label: t('Guardar cuota'),
-                  size: RindeButtonSize.sm,
-                  expand: false,
-                  loading: _busy,
-                  onPressed: moneyValue(_quota) == null ? null : () => _update({'quota': moneyValue(_quota)}),
-                ),
-                if (m.customQuota != null)
-                  RindeButton(
-                    label: t('Usar la calculada'),
-                    variant: RindeButtonVariant.outline,
-                    size: RindeButtonSize.sm,
-                    expand: false,
-                    onPressed: _busy ? null : () => _update({'quota': null}),
-                  ),
-                RindeButton(
-                  label: t('Cancelar'),
-                  variant: RindeButtonVariant.ghost,
-                  size: RindeButtonSize.sm,
-                  expand: false,
-                  onPressed: _busy ? null : () => setState(() => _editing = false),
-                ),
-              ],
-            ),
-          ],
-          if (_error case final error?)
-            Semantics(
-              liveRegion: true,
-              child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
-            ),
+          ),
         ],
       ),
     );
@@ -336,42 +464,61 @@ class VacaContributionList extends ConsumerWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: RindeSpace.s3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: RindeSpace.s3,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            c.isMe ? t('Tú') : c.name,
-                            style: RindeType.bodyMedium.copyWith(color: p.ink),
-                            overflow: TextOverflow.ellipsis,
+                    _Initial(c.name, size: 36),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  c.isMe ? t('Tú') : c.name,
+                                  style: RindeType.bodyMedium.copyWith(color: p.ink),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              MoneyText(
+                                '+${pesos(money, c.amount)}',
+                                money: money,
+                                style: RindeType.bodyMedium
+                                    .w(FontWeight.w600)
+                                    .tabular
+                                    .copyWith(color: p.positive),
+                              ),
+                            ],
                           ),
-                        ),
-                        MoneyText(
-                          '+${pesos(money, c.amount)}',
-                          money: money,
-                          style: RindeType.bodyMedium.w(FontWeight.w600).tabular.copyWith(color: p.positive),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      [relativeDay(c.date, now, region, t), ?c.note].join(' · '),
-                      style: RindeType.small.copyWith(color: p.inkMuted),
-                    ),
-                    if (c.isMe)
-                      ConfirmInline(
-                        compact: true,
-                        label: t('Borrar aporte de {amount}', {'amount': pesos(money, c.amount)}),
-                        labelSemantics: money.spoken(
-                          t('Borrar aporte de {amount}', {'amount': pesos(money, c.amount)}),
-                        ),
-                        question: t('¿Borrar el aporte y su gasto?'),
-                        confirmLabel: t('Sí, borrar'),
-                        cancelLabel: t('No'),
-                        errorText: (e) => moneyErrorText(e, t),
-                        onConfirm: () => onDelete(c.id),
+                          // La papelera pequeña a la derecha de la fecha (ContributionList.jsx); la pregunta
+                          // sale debajo.
+                          _DateWithDelete(
+                            date: Text(
+                              [relativeDay(c.date, now, region, t), ?c.note].join(' · '),
+                              style: RindeType.small.copyWith(color: p.inkMuted),
+                            ),
+                            label: money.spoken(
+                              t('Borrar aporte de {amount}', {'amount': pesos(money, c.amount)}),
+                            ),
+                            confirm: !c.isMe
+                                ? null
+                                : (onCancel) => ConfirmInline(
+                                    startConfirming: true,
+                                    onCancel: onCancel,
+                                    compact: true,
+                                    label: t('Borrar aporte de {amount}', {'amount': pesos(money, c.amount)}),
+                                    question: t('¿Borrar el aporte y su gasto?'),
+                                    confirmLabel: t('Sí, borrar'),
+                                    cancelLabel: t('No'),
+                                    errorText: (e) => moneyErrorText(e, t),
+                                    onConfirm: () => onDelete(c.id),
+                                  ),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -550,6 +697,83 @@ class _VacaAdviceCardState extends ConsumerState<VacaAdviceCard> {
               child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
             ),
         ],
+      ],
+    );
+  }
+}
+
+/// Círculo violeta claro con la inicial del nombre (MemberList.jsx y ContributionList.jsx).
+class _Initial extends StatelessWidget {
+  const _Initial(this.name, {this.size = 40});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final trimmed = name.trim();
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: p.brandSoft, shape: BoxShape.circle),
+        child: Text(
+          trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase(),
+          style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.brand),
+        ),
+      ),
+    );
+  }
+}
+
+/// La fecha de un aporte con la papelera a la derecha; al tocarla, la pregunta debajo.
+class _DateWithDelete extends StatefulWidget {
+  const _DateWithDelete({required this.date, required this.label, required this.confirm});
+
+  final Widget date;
+
+  /// Lo que oye el lector en la papelera.
+  final String label;
+
+  /// null: no se puede borrar (no es tuyo).
+  final ConfirmInline Function(VoidCallback onCancel)? confirm;
+
+  @override
+  State<_DateWithDelete> createState() => _DateWithDeleteState();
+}
+
+class _DateWithDeleteState extends State<_DateWithDelete> {
+  bool _asking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final confirm = widget.confirm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: widget.date),
+            if (confirm != null && !_asking)
+              Semantics(
+                button: true,
+                label: widget.label,
+                excludeSemantics: true,
+                onTap: () => setState(() => _asking = true),
+                child: IconButton(
+                  onPressed: () => setState(() => _asking = true),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.tapTarget),
+                  ),
+                  icon: RindeIcon(RindeIcons.trash2, size: 16, color: p.ink.withValues(alpha: 0.5)),
+                ),
+              ),
+          ],
+        ),
+        if (confirm != null && _asking) confirm(() => setState(() => _asking = false)),
       ],
     );
   }

@@ -181,7 +181,8 @@ void main() {
       expect(find.text(_m(1116000.5)), findsOneWidget);
       // La web: dueText(next).replace('Se paga', 'Próximo pago').
       expect(find.text('Próximo pago en 2 días'), findsOneWidget);
-      expect(find.bySemanticsLabel('Anotar'), findsOneWidget);
+      // El de la pantalla y el de la barra de pestañas (como la web en el celular).
+      expect(find.bySemanticsLabel('Anotar'), findsNWidgets(2));
       expect(find.bySemanticsLabel('Agregar tarjeta'), findsOneWidget);
       expect(find.text('Mis tarjetas'), findsOneWidget);
       // «{Franquicia} ••{last4}», no el nombre elegido (Cards.jsx:25).
@@ -208,7 +209,8 @@ void main() {
 
     testWidgets('«Anotar» va a Anotar sin tarjeta', (tester) async {
       await _pump(tester);
-      await _tap(tester, find.bySemanticsLabel('Anotar'));
+      // El primero es el de la pantalla; el otro, el de la barra de pestañas.
+      await _tap(tester, find.bySemanticsLabel('Anotar').first);
       expect(find.text('ANOTAR -'), findsOneWidget);
     });
 

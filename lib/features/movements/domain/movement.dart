@@ -205,6 +205,20 @@ class MovementInput {
     this.original,
   });
 
+  /// Lo que ya está guardado, tal cual: base para cambiar un solo campo (la emoción del detalle).
+  factory MovementInput.of(Movement saved) => MovementInput(
+    type: saved.type,
+    amount: saved.amount,
+    description: saved.description,
+    date: saved.date,
+    category: saved.category,
+    card: saved.card == null || saved.card!.deleted ? null : saved.card!.id,
+    installments: saved.installments,
+    emotion: saved.emotion,
+    kakeibo: saved.kakeibo,
+    original: saved.original,
+  );
+
   factory MovementInput.fromJson(Object? data) {
     final json = readMap(data);
     final type = MovementType.fromWire(json['type']);
@@ -249,22 +263,25 @@ class MovementInput {
   final String? kakeibo;
   final OriginalAmount? original;
 
+  /// La misma entrada con otra emoción y otro grupo Kakeibo (null los quita).
+  MovementInput withReflection({required String? emotion, required String? kakeibo}) => MovementInput(
+    type: type,
+    amount: amount,
+    description: description,
+    date: date,
+    category: category,
+    card: card,
+    installments: installments,
+    emotion: emotion,
+    kakeibo: kakeibo,
+    original: original,
+  );
+
   /// Cuerpo de PUT con solo lo que cambió respecto a [saved] (changedFields de la web). Con otra
   /// tarjeta van también las cuotas: sin ellas el servidor guarda 1 (transactions.service.js:299-300)
   /// aunque el formulario muestre otras. La web, al pasar de una tarjeta a otra, las pierde.
   Map<String, dynamic> changesFrom(Movement saved) {
-    final before = MovementInput(
-      type: saved.type,
-      amount: saved.amount,
-      description: saved.description,
-      date: saved.date,
-      category: saved.category,
-      card: saved.card == null || saved.card!.deleted ? null : saved.card!.id,
-      installments: saved.installments,
-      emotion: saved.emotion,
-      kakeibo: saved.kakeibo,
-      original: saved.original,
-    ).toJson(update: true);
+    final before = MovementInput.of(saved).toJson(update: true);
     final now = toJson(update: true);
     final changes = {
       for (final MapEntry(:key, :value) in now.entries)

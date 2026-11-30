@@ -18,6 +18,7 @@ import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../onboarding/presentation/demo_panel.dart';
+import '../../../plan/application/plan_providers.dart';
 import '../../../onboarding/presentation/widgets/onboarding_shell.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
@@ -25,9 +26,13 @@ import '../../../../core/network/api_exception.dart';
 import '../../domain/movement.dart';
 import '../list/movement_dates.dart';
 import '../list/movement_row.dart';
+import '../widgets/reflection_pickers.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
+import '../widgets/attachments_panel.dart';
 
 /// Un movimiento (TransactionDetail.jsx): tipo y categoría, descripción, monto, cuándo y con qué se
-/// pagó, y las acciones de editar y eliminar. Siempre pide la versión del servidor; si falla y la
+/// pagó, en qué presupuesto cuenta, cómo se sintió y su grupo Kakeibo, y las acciones de editar y
+/// eliminar. Siempre pide la versión del servidor; si falla y la
 /// lista ya lo traía, muestra esa copia marcada como posiblemente desactualizada.
 class MovementDetailScreen extends ConsumerStatefulWidget {
   const MovementDetailScreen({super.key, required this.movementId});
@@ -51,12 +56,9 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
   }
 
   Future<void> _confirmDelete(Movement m, HomeMoney money) async {
-    final deleted = await showModalBottomSheet<bool>(
+    final deleted = await showRindeSheet<bool>(
       context: context,
       isScrollControlled: true,
-      // Sin arrastre: mientras borra, la hoja no se puede cerrar (Atrás y tocar fuera los frena PopScope).
-      enableDrag: false,
-      backgroundColor: context.palette.surface,
       builder: (_) => DeleteMovementSheet(movement: m, money: money),
     );
     if (deleted == true && mounted) _back();
@@ -211,8 +213,18 @@ class _Body extends ConsumerWidget {
     final category = movementCategoryName(m, names, t);
     final kind = income ? t('Ingreso') : (m.category == 'ahorro_inversion' ? t('Ahorro') : t('Gasto'));
 
-    final rows = <(String, String)>[
-      (t('Cuándo'), longDay(m.date, now, region, t)),
+    // El presupuesto del mes del gasto, si su categoría tiene uno.
+    final month = m.date.substring(0, 7);
+    final budget = income || m.category == null
+        ? null
+        : ref
+              .watch(budgetsMonthProvider((ref.watch(accountProvider), month)))
+              .value
+              ?.where((b) => b.category == m.category)
+              .firstOrNull;
+
+    final rows = <(String, String, VoidCallback?)>[
+      (t('Cuándo'), longDay(m.date, now, region, t), null),
       if (!income)
         (
           t('Pagado con'),
@@ -222,13 +234,22 @@ class _Body extends ConsumerWidget {
             // cardMark de la web: el nombre ya puede traer «••1234».
             final c => c.name.contains('••${c.last4}') ? c.name : '${c.name} ••${c.last4}',
           },
+          null,
         ),
-      if (m.card != null && (m.installments ?? 0) > 1) (t('Cuotas'), '${m.installments}'),
+      if (m.card != null && (m.installments ?? 0) > 1) (t('Cuotas'), '${m.installments}', null),
       if (m.original case final o?)
         (
           income ? t('Recibido allá') : t('Pagado allá'),
           '${money.hidden ? money(o.amount) : _inCurrency(o.amount, o.currency, region)}'
               ' · 1 ${o.currency} = ${money.format.money(o.rate)}',
+          null,
+        ),
+      // En qué presupuesto cuenta el gasto y cómo va, con enlace al presupuesto.
+      if (budget != null)
+        (
+          t('Cuenta en el presupuesto'),
+          '$category · ${budget.percentage.round()} %',
+          () => context.push(Routes.budget(budget.category, month)),
         ),
     ];
 
@@ -257,7 +278,7 @@ class _Body extends ConsumerWidget {
           signedAmount(m, money, gap: ' '),
           money: money,
           fit: true,
-          style: RindeType.amount.copyWith(color: income ? p.positive : p.ink),
+          style: RindeType.amount.copyWith(color: income ? p.positive : p.negative),
         ),
         if (m.category != null) ...[
           const SizedBox(height: RindeSpace.s2),
@@ -293,9 +314,11 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: RindeSpace.s6),
         RindeCard(
           padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s5),
+          // stretch: el nombre a la izquierda y el valor a la derecha (justify-between de la web).
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (i, (label, value)) in rows.indexed) ...[
+              for (final (i, (label, value, onTap)) in rows.indexed) ...[
                 if (i > 0) Divider(height: 1, color: p.line),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
@@ -307,12 +330,15 @@ class _Body extends ConsumerWidget {
                       spacing: RindeSpace.s4,
                       children: [
                         Text(label, style: RindeType.control.copyWith(color: p.inkMuted)),
-                        Text(
-                          value,
-                          textAlign: TextAlign.end,
-                          semanticsLabel: money.spoken(value),
-                          style: RindeType.control.tabular.copyWith(color: p.ink),
-                        ),
+                        if (onTap == null)
+                          Text(
+                            value,
+                            textAlign: TextAlign.end,
+                            semanticsLabel: money.spoken(value),
+                            style: RindeType.control.tabular.copyWith(color: p.ink),
+                          )
+                        else
+                          RindeTextLink(label: value, onPressed: onTap),
                       ],
                     ),
                   ),
@@ -321,8 +347,18 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ),
+        if (!income) ...[
+          const SizedBox(height: RindeSpace.s6),
+          _Reflection(key: ValueKey(m.id), movement: m),
+        ],
+        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
+        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
         const SizedBox(height: RindeSpace.s6),
-        RindeButton(label: income ? t('Editar ingreso') : t('Editar gasto'), onPressed: onEdit),
+        RindeButton(
+          label: income ? t('Editar ingreso') : t('Editar gasto'),
+          leading: const RindeIcon(RindeIcons.pencil, size: 18, color: RindeBrand.white),
+          onPressed: onEdit,
+        ),
         const SizedBox(height: RindeSpace.s2),
         _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
       ],
@@ -337,6 +373,114 @@ class _Body extends ConsumerWidget {
   }
 }
 
+/// «¿Cómo te sentiste?» y «¿Podías evitarlo?» de un gasto (FT-0070), ambos opcionales. El cambio se
+/// ve al instante y se guarda solo con lo que cambió; si falla, vuelve a como estaba. Necesita
+/// conexión, como Editar (la web lo deja en su cola).
+class _Reflection extends ConsumerStatefulWidget {
+  const _Reflection({super.key, required this.movement});
+
+  final Movement movement;
+
+  @override
+  ConsumerState<_Reflection> createState() => _ReflectionState();
+}
+
+class _ReflectionState extends ConsumerState<_Reflection> {
+  late String? _emotion = widget.movement.emotion;
+  late String? _kakeibo = widget.movement.kakeibo;
+  bool _saving = false;
+  String? _notice;
+  String? _error;
+
+  @override
+  void didUpdateWidget(_Reflection old) {
+    super.didUpdateWidget(old);
+    // Llegó la versión del servidor (tras guardar o al recargar): manda ella.
+    if (!_saving) {
+      _emotion = widget.movement.emotion;
+      _kakeibo = widget.movement.kakeibo;
+    }
+  }
+
+  Future<void> _save({required String? emotion, required String? kakeibo}) async {
+    if (_saving) return;
+    final t = ref.read(trProvider);
+    final before = (_emotion, _kakeibo);
+    final m = widget.movement;
+    setState(() {
+      _emotion = emotion;
+      _kakeibo = kakeibo;
+      _saving = true;
+      _notice = _error = null;
+    });
+    try {
+      await ref
+          .read(movementSaverProvider)
+          .update(
+            m.id,
+            MovementInput.of(m).withReflection(emotion: emotion, kakeibo: kakeibo),
+            from: m,
+          );
+      if (mounted) setState(() => _notice = t('Guardado.'));
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _emotion = before.$1;
+          _kakeibo = before.$2;
+          _error = movementErrorText(e, t);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final heading = RindeType.control.w(FontWeight.w600).copyWith(color: p.ink);
+    return Semantics(
+      container: true,
+      label: t('Reflexión del gasto'),
+      child: RindeCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(header: true, child: Text(t('¿Cómo te sentiste?'), style: heading)),
+            const SizedBox(height: RindeSpace.s3),
+            EmotionPicker(
+              value: _emotion,
+              enabled: !_saving,
+              onChanged: (e) => _save(emotion: e, kakeibo: _kakeibo),
+            ),
+            const SizedBox(height: RindeSpace.s5),
+            Semantics(header: true, child: Text(t('¿Podías evitarlo?'), style: heading)),
+            Text(
+              t('El grupo Kakeibo del gasto. Cámbialo cuando quieras.'),
+              style: RindeType.meta.copyWith(color: p.inkMuted),
+            ),
+            const SizedBox(height: RindeSpace.s3),
+            KakeiboCards(
+              value: _kakeibo,
+              enabled: !_saving,
+              onChanged: (k) => _save(emotion: _emotion, kakeibo: k),
+            ),
+            const SizedBox(height: RindeSpace.s3),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error ?? _notice ?? '',
+                style: RindeType.meta.copyWith(color: _error == null ? p.inkMuted : p.negative),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Borde y texto en rojo (outline de la web con border-negative/30).
 class _DangerButton extends StatelessWidget {
   const _DangerButton({required this.label, required this.onPressed});
@@ -347,8 +491,9 @@ class _DangerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return OutlinedButton(
+    return OutlinedButton.icon(
       onPressed: onPressed,
+      icon: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(RindeSize.buttonLg),
         foregroundColor: p.negative,
@@ -356,7 +501,7 @@ class _DangerButton extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
         textStyle: RindeType.buttonLg,
       ),
-      child: Text(label, textAlign: TextAlign.center),
+      label: Text(label, textAlign: TextAlign.center),
     );
   }
 }

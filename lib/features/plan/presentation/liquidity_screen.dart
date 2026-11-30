@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/i18n/tr.dart';
+import '../../../core/region/region.dart';
 import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
@@ -231,18 +232,7 @@ class _Detail extends ConsumerWidget {
             label: shortfall != null
                 ? t('El {date} la plata queda en negativo.', {'date': shortCardDate(shortfall.date, region)})
                 : t('La plata no baja de cero hasta el {until}.', {'until': until}),
-            child: SizedBox(
-              height: 200,
-              child: CustomPaint(
-                painter: _LiquidityChart(
-                  days: data.days,
-                  shortfallDate: shortfall?.date,
-                  line: p.brand,
-                  zero: p.negative,
-                  surface: p.surface,
-                ),
-              ),
-            ),
+            child: _DayByDay(days: data.days, shortfallDate: shortfall?.date, money: home),
           ),
         ]),
         if (shortfall != null) ...[
@@ -349,35 +339,209 @@ String _kindText(Tr t, String kind) => switch (kind) {
   _ => t('Pago'),
 };
 
-/// La gráfica de LiquidityChart.jsx, sin cifras (las dice el resumen): la línea de la plata al final
-/// de cada día con su área, la línea del 0 punteada en rojo, un punto en cada día con pagos y el del
-/// hueco en rojo y más grande.
+/// La gráfica de LiquidityChart.jsx: fechas abajo, montos cortos a la izquierda (sin ellos si los
+/// montos van ocultos) y, al tocar o arrastrar sobre un día, cuánto queda y qué entra y sale ese día.
+class _DayByDay extends ConsumerStatefulWidget {
+  const _DayByDay({required this.days, required this.shortfallDate, required this.money});
+
+  final List<LiquidityDay> days;
+  final String? shortfallDate;
+  final HomeMoney money;
+
+  @override
+  ConsumerState<_DayByDay> createState() => _DayByDayState();
+}
+
+class _DayByDayState extends ConsumerState<_DayByDay> {
+  int? _selected;
+
+  void _pick(Offset at, double width) {
+    final n = widget.days.length;
+    if (n == 0) return;
+    final geo = _ChartGeometry(width: width, height: 0, showY: !widget.money.hidden);
+    final i = n == 1 ? 0 : ((at.dx - geo.left) / (geo.plotWidth / (n - 1))).round().clamp(0, n - 1);
+    setState(() => _selected = i);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final region = ref.watch(appRegionProvider);
+    final format = formatFor(region);
+    final money = widget.money;
+    String amount(num v) => money(v.round());
+    final selected = _selected == null || _selected! >= widget.days.length ? null : widget.days[_selected!];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 220,
+          child: LayoutBuilder(
+            builder: (context, box) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => _pick(d.localPosition, box.maxWidth),
+              onHorizontalDragUpdate: (d) => _pick(d.localPosition, box.maxWidth),
+              child: CustomPaint(
+                size: Size(box.maxWidth, 220),
+                painter: _LiquidityChart(
+                  days: widget.days,
+                  shortfallDate: widget.shortfallDate,
+                  selected: _selected,
+                  line: p.brand,
+                  zero: p.negative,
+                  surface: p.surface,
+                  label: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.55)),
+                  // Ocultos, el eje va sin cifras (como la web).
+                  yLabel: money.hidden ? null : (v) => v == 0 ? '0' : format.compactMoney(v, region.language),
+                  xLabel: (d) => shortCardDate(d.date, region),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // El cuadro del día tocado (DayTooltip): cuánto queda y lo que entra y sale.
+        if (selected != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Container(
+              margin: const EdgeInsets.only(top: RindeSpace.s2),
+              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s2),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: RindeRadius.brXl,
+                border: Border.all(color: p.line),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    shortCardDate(selected.date, region),
+                    style: RindeType.small.w(FontWeight.w500).copyWith(color: p.ink),
+                  ),
+                  MoneyText(
+                    '${selected.end < 0 ? t('Te faltan ') : t('Te quedan ')}${amount(selected.end.abs())}',
+                    money: money,
+                    style: RindeType.small.tabular.copyWith(
+                      color: selected.end < 0 ? p.negative : p.ink.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  for (final e in selected.events)
+                    MoneyText(
+                      e.kind == 'esperado'
+                          ? '${e.name} ${t('(esperado): +')}${amount(e.amount)}'
+                          : '${e.name}: -${amount(e.amount)}',
+                      money: money,
+                      style: RindeType.caption.copyWith(
+                        color: e.kind == 'esperado' ? p.positive : p.ink.withValues(alpha: 0.6),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Dónde va cada cosa en la gráfica: margen izquierdo para los montos, abajo para las fechas.
+class _ChartGeometry {
+  _ChartGeometry({required this.width, required this.height, required this.showY});
+
+  final double width;
+  final double height;
+  final bool showY;
+
+  double get left => showY ? 60 : 8;
+  static const right = 8.0;
+  static const top = 12.0;
+  static const bottom = 24.0;
+  double get plotWidth => width - left - right;
+  double get plotHeight => height - top - bottom;
+}
+
+/// La línea de la plata al final de cada día con su área, la línea del 0 punteada en rojo, un punto en
+/// cada día con pagos y el del hueco en rojo y más grande; el día elegido con una raya vertical.
 class _LiquidityChart extends CustomPainter {
   _LiquidityChart({
     required this.days,
     required this.shortfallDate,
+    required this.selected,
     required this.line,
     required this.zero,
     required this.surface,
+    required this.label,
+    required this.yLabel,
+    required this.xLabel,
   });
 
   final List<LiquidityDay> days;
   final String? shortfallDate;
+  final int? selected;
   final Color line;
   final Color zero;
   final Color surface;
+  final TextStyle label;
+  final String Function(double value)? yLabel;
+  final String Function(LiquidityDay day) xLabel;
+
+  void _text(Canvas canvas, String text, Offset at, {TextAlign align = TextAlign.left, double? maxWidth}) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: label),
+      textDirection: TextDirection.ltr,
+      textAlign: align,
+      maxLines: 1,
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+    final dx = switch (align) {
+      TextAlign.right => at.dx - tp.width,
+      TextAlign.center => at.dx - tp.width / 2,
+      _ => at.dx,
+    };
+    tp.paint(canvas, Offset(dx, at.dy - tp.height / 2));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (days.isEmpty) return;
+    final geo = _ChartGeometry(width: size.width, height: size.height, showY: yLabel != null);
     final values = [for (final d in days) d.end.toDouble()];
     final top = math.max(0.0, values.reduce(math.max));
     final bottom = math.min(0.0, values.reduce(math.min));
     final range = top - bottom == 0 ? 1.0 : top - bottom;
-    const pad = 8.0;
+    final pad = geo.left;
     double x(int i) =>
-        days.length == 1 ? size.width / 2 : pad + i * (size.width - 2 * pad) / (days.length - 1);
-    double y(double v) => pad + (top - v) / range * (size.height - 2 * pad);
+        days.length == 1 ? pad + geo.plotWidth / 2 : pad + i * geo.plotWidth / (days.length - 1);
+    double y(double v) => _ChartGeometry.top + (top - v) / range * geo.plotHeight;
+
+    // Líneas guía y montos del eje (arriba, el 0 y abajo), como el CartesianGrid de la web.
+    final grid = Paint()
+      ..color = label.color!.withValues(alpha: 0.12)
+      ..strokeWidth = 1;
+    for (final v in {top, 0.0, bottom}) {
+      canvas.drawLine(Offset(pad, y(v)), Offset(size.width - _ChartGeometry.right, y(v)), grid);
+      if (yLabel case final format?) _text(canvas, format(v), Offset(pad - 6, y(v)), align: TextAlign.right);
+    }
+    // Fechas: la primera, la del medio y la última.
+    for (final i in {0, days.length ~/ 2, days.length - 1}) {
+      final align = i == 0
+          ? TextAlign.left
+          : i == days.length - 1
+          ? TextAlign.right
+          : TextAlign.center;
+      _text(canvas, xLabel(days[i]), Offset(x(i), size.height - _ChartGeometry.bottom / 2), align: align);
+    }
+    if (selected case final s? when s < days.length) {
+      canvas.drawLine(
+        Offset(x(s), _ChartGeometry.top),
+        Offset(x(s), _ChartGeometry.top + geo.plotHeight),
+        Paint()
+          ..color = label.color!.withValues(alpha: 0.25)
+          ..strokeWidth = 1,
+      );
+    }
 
     final path = Path()..moveTo(x(0), y(values[0]));
     for (var i = 1; i < values.length; i++) {
@@ -394,8 +558,12 @@ class _LiquidityChart extends CustomPainter {
     final dash = Paint()
       ..color = zero
       ..strokeWidth = 1;
-    for (var dx = 0.0; dx < size.width; dx += 8) {
-      canvas.drawLine(Offset(dx, zeroY), Offset(math.min(dx + 4, size.width), zeroY), dash);
+    for (var dx = pad; dx < size.width - _ChartGeometry.right; dx += 8) {
+      canvas.drawLine(
+        Offset(dx, zeroY),
+        Offset(math.min(dx + 4, size.width - _ChartGeometry.right), zeroY),
+        dash,
+      );
     }
 
     canvas.drawPath(
@@ -410,14 +578,21 @@ class _LiquidityChart extends CustomPainter {
     for (var i = 0; i < days.length; i++) {
       final d = days[i];
       final hole = d.date == shortfallDate;
-      if (!hole && !d.events.any((e) => e.kind != 'esperado')) continue;
+      final picked = i == selected;
+      if (!hole && !picked && !d.events.any((e) => e.kind != 'esperado')) continue;
       final center = Offset(x(i), y(values[i]));
       canvas.drawCircle(center, hole ? 8 : 6, Paint()..color = surface);
-      canvas.drawCircle(center, hole ? 6 : 4, Paint()..color = hole ? zero : line);
+      canvas.drawCircle(center, hole ? 6 : (picked ? 5 : 4), Paint()..color = hole ? zero : line);
     }
   }
 
   @override
   bool shouldRepaint(_LiquidityChart old) =>
-      old.days != days || old.shortfallDate != shortfallDate || old.line != line || old.surface != surface;
+      old.days != days ||
+      old.shortfallDate != shortfallDate ||
+      old.selected != selected ||
+      old.line != line ||
+      old.surface != surface ||
+      old.label != label ||
+      (old.yLabel == null) != (yLabel == null);
 }

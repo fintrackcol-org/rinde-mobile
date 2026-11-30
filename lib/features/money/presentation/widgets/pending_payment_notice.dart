@@ -6,6 +6,7 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
@@ -65,6 +66,7 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Como la web: la X arriba a la derecha y «Ya lo pagué» al lado del texto, debajo de la X.
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -91,31 +93,35 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
-                    tooltip: t('Cerrar el aviso de {name}', {'name': payment.name}),
-                    style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
-                    icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
+                        tooltip: t('Cerrar el aviso de {name}', {'name': payment.name}),
+                        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+                        icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
+                      ),
+                      // El del mes siguiente (fecha fija) no se marca: solo se avisa.
+                      if (payableNow(payment.date, today))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
+                          child: PaidButton(
+                            key: ValueKey(key),
+                            id: payment.id,
+                            name: payment.name,
+                            amount: payment.amount,
+                            date: payment.date,
+                            variant: RindeButtonVariant.surface,
+                            onError: (error) {
+                              if (mounted) setState(() => _error = error == null ? null : (key, error));
+                            },
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
-              // El del mes siguiente (fecha fija) no se marca: solo se avisa.
-              if (payableNow(payment.date, today)) ...[
-                const SizedBox(height: RindeSpace.s2),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: PaidButton(
-                    key: ValueKey(key),
-                    id: payment.id,
-                    name: payment.name,
-                    amount: payment.amount,
-                    date: payment.date,
-                    onError: (error) {
-                      if (mounted) setState(() => _error = error == null ? null : (key, error));
-                    },
-                  ),
-                ),
-              ],
               if (_error case (final of, final error) when of == key) ...[
                 const SizedBox(height: RindeSpace.s2),
                 Padding(

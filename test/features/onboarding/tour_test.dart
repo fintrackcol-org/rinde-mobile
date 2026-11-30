@@ -263,12 +263,10 @@ void main() {
     expect(find.text('hice 38 mil'), findsOneWidget);
   });
 
-  testWidgets('la nota de WhatsApp sale solo en la escena 5', (tester) async {
+  testWidgets('la escena 5 va solo con título y texto, como la web: sin la nota de más', (tester) async {
     await tester.pumpWidget(_host(4));
     await tester.pumpAndSettle();
-    expect(find.text(_whatsappNote), findsOneWidget);
-    await tester.pumpWidget(_host(3));
-    await tester.pumpAndSettle();
+    expect(find.text('También por WhatsApp'), findsOneWidget);
     expect(find.text(_whatsappNote), findsNothing);
   });
 

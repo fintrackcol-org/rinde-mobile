@@ -105,8 +105,10 @@ class IncomeOverviewCard extends ConsumerWidget {
             spacing: RindeSpace.s2,
             children: [
               title,
+              // Gris, como el botón ghost de IncomeOverview.jsx.
               HomeLink(
                 label: headline != null ? t('Ver más') : t('Configurar'),
+                style: RindeType.meta.w(FontWeight.w500).copyWith(color: p.inkMuted),
                 onTap: () => showIncomeSheet(context, edit: headline == null),
               ),
             ],

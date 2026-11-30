@@ -15,19 +15,14 @@ import '../../../home/domain/home_dates.dart' show dayAndMonth;
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/home_tap.dart' show HomeSurface, HomeTap;
 import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
+import '../../../movements/presentation/widgets/reflection_pickers.dart' show kEmotions;
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../../period/data/period_models.dart' show kakeiboGroups;
 import '../../../period/presentation/period_screen.dart' show kakeiboColors, kakeiboLabels;
 import '../../application/insights_providers.dart';
 import '../../data/insights_repository.dart';
 
-/// Las 4 emociones de un gasto (reflection.js de la web), en su orden.
-const _emotions = [
-  ('valio_la_pena', 'Valió la pena', RindeIcons.laugh),
-  ('normal', 'Normal', RindeIcons.meh),
-  ('no_lo_necesitaba', 'No lo necesitaba', RindeIcons.annoyed),
-  ('me_arrepiento', 'Me arrepiento', RindeIcons.frown),
-];
+const _emotions = kEmotions;
 
 /// --app-chart-other de la web: «Sin grupo» en la barra.
 Color _otherColor(Brightness b) => b == Brightness.dark ? const Color(0xFF6C6A78) : const Color(0xFFA3A1AE);

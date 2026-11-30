@@ -72,9 +72,10 @@ class _PaymentsStepState extends ConsumerState<PaymentsStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        StepTitle(t('¿Qué pagas cada mes?')),
-        const SizedBox(height: RindeSpace.s3),
-        RinNote(text: t('Apartamos esa plata antes de decirte cuánto puedes gastar. Toca los que tengas.')),
+        StepTitle(
+          t('¿Qué pagas cada mes?'),
+          subtitle: t('Apartamos esa plata antes de decirte cuánto puedes gastar. Toca los que tengas.'),
+        ),
         if (state.paymentsLocked) ...[
           const SizedBox(height: RindeSpace.s3),
           // TEXTO NUEVO: la etapa 1 ya salió; el servidor no pisa ni borra pagos con el mismo nombre.

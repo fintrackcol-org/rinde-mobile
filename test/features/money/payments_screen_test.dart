@@ -546,6 +546,12 @@ void main() {
         'kind': 'subscription',
         'frequency': 'yearly',
         'month': 3,
+        // Nace con «1 día antes» por WhatsApp, como en la web (allá por notificación).
+        'reminder': {
+          'daysBefore': [1],
+          'time': null,
+          'channel': 'whatsapp',
+        },
       });
       expect(find.text('Nuevo pago'), findsNothing);
       handle.dispose();
@@ -568,6 +574,53 @@ void main() {
       await _type(tester, 'Día', '5');
       await _tap(tester, find.text('Guardar pago'));
     }
+
+    testWidgets('«Avisarme»: se cambian los días y la hora; sin días el pago va sin aviso', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar pago'));
+      expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.'), findsOneWidget);
+      await _tap(tester, find.text('7 días antes'));
+      expect(
+        find.text('Te avisamos 7 días antes y 1 día antes, a tu hora de avisos, por WhatsApp.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Otra hora'));
+      await _tap(tester, find.text('OK'));
+      expect(find.text('08:00'), findsOneWidget);
+      // Quitar todos los días esconde la hora y deja el pago sin aviso.
+      await _tap(tester, find.text('1 día antes'));
+      await _tap(tester, find.text('7 días antes'));
+      expect(find.text('No te avisaremos.'), findsOneWidget);
+      expect(find.text('¿A qué hora?'), findsNothing);
+      await _type(tester, 'Nombre', 'Arriendo');
+      await _type(tester, 'Monto', '900000');
+      await _type(tester, 'Día', '5');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentCommitments.single['reminder'], isNull);
+    });
+
+    testWidgets('«Avisarme»: un aviso hecho en la web se ve y conserva su canal', (tester) async {
+      repo.onProfile = () async => _profile(
+        commitments: const [
+          Commitment(
+            id: 'c1',
+            name: 'Arriendo',
+            amount: 900000,
+            dayOfMonth: 5,
+            reminder: (daysBefore: [3], time: '19:30', channel: 'push'),
+          ),
+        ],
+      );
+      await _pump(tester);
+      await _tap(tester, find.byTooltip('Editar Arriendo'));
+      expect(find.text('Te avisamos 3 días antes, a las 19:30, por notificación.'), findsOneWidget);
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentUpdates.single.$2['reminder'], {
+        'daysBefore': [3],
+        'time': '19:30',
+        'channel': 'push',
+      });
+    });
 
     testWidgets('409 COMMITMENT_EXISTS: en el campo «Nombre»', (tester) async {
       repo.onCreateCommitment = (_) async => throw const ApiException(
@@ -628,6 +681,8 @@ void main() {
         'kind': 'fixed',
         'frequency': 'monthly',
         'month': null,
+        // No tenía aviso y sigue sin él.
+        'reminder': null,
       });
       expect(find.text('Editar pago'), findsNothing);
       expect((repo.count('profile') >= 3, repo.count('calendar')), (true, 2));

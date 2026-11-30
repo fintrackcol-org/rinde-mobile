@@ -19,15 +19,13 @@ import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
 import '../../domain/card_rules.dart';
 import 'credit_card_art.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Agregar tarjeta» o, con [initial], «Editar tarjeta». Devuelve true si se guardó.
-Future<bool?> showCardSheet(BuildContext context, {CreditCard? initial}) => showModalBottomSheet<bool>(
+Future<bool?> showCardSheet(BuildContext context, {CreditCard? initial}) => showRindeSheet<bool>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => CardSheet(initial: initial),
 );
 
@@ -350,17 +348,20 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                 RindeBanner(message: error),
               ],
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(
-                label: _editing ? t('Guardar cambios') : t('Agregar tarjeta'),
-                loading: _saving,
-                loadingLabel: t('Guardando…'),
-                onPressed: _save,
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              RindeButton(
-                label: t('Cancelar'),
-                variant: RindeButtonVariant.ghost,
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              // El principal y «Cancelar» con borde al lado (CardForm.jsx).
+              RindeButtonRow(
+                primary: RindeButton(
+                  label: _editing ? t('Guardar cambios') : t('Agregar tarjeta'),
+                  loading: _saving,
+                  loadingLabel: t('Guardando…'),
+                  onPressed: _save,
+                ),
+                secondary: RindeButton(
+                  label: t('Cancelar'),
+                  variant: RindeButtonVariant.outline,
+                  expand: false,
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                ),
               ),
             ],
           ),

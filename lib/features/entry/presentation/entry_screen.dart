@@ -85,7 +85,8 @@ class _TermsGateState extends ConsumerState<_TermsGate> {
     final t = ref.watch(trProvider);
     final config = ref.read(appConfigProvider);
     return RindeStateView(
-      icon: RindeIcons.shieldAlert,
+      // Documento, como TermsGate.jsx: un escudo de alerta asustaba sin motivo.
+      icon: RindeIcons.fileText,
       title: t('Publicamos nuestros términos y la política de privacidad'),
       message: t(
         'Explican qué hace Rinde con tus datos, con qué servicios los procesamos y cómo pedir que los veamos, corrijamos o borremos. Para seguir usando la app necesitamos que los aceptes.',

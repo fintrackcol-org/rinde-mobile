@@ -113,7 +113,7 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
                 : '${total > 0 && !money.hidden ? (income ? '+ ' : '− ') : ''}${money(total)}',
             money: money,
             fit: true,
-            style: RindeType.amount.copyWith(color: income ? p.positive : p.ink),
+            style: RindeType.amount.copyWith(color: income ? p.positive : p.negative),
           ),
           if (days != null && total != null && total > 0) ...[
             const SizedBox(height: RindeSpace.s1),
@@ -182,20 +182,26 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
     } else if (list.value!.items.isEmpty) {
       movements = Text(empty, style: RindeType.small.copyWith(color: p.inkMuted));
     } else {
-      movements = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
-        children: [
-          for (final m in list.value!.items)
-            MovementRow(
-              movement: m,
-              // withDay de la web: el día va junto a la categoría.
-              category: '${movementCategoryName(m, names, t)} · ${relativeDay(m.date, today, region, t)}',
-              money: money,
-              t: t,
-              onTap: () => context.push(Routes.movement(m.id)),
-            ),
-        ],
+      // Una sola tarjeta con líneas entre filas (FilteredMovements.jsx).
+      movements = RindeCard(
+        padding: const EdgeInsets.symmetric(vertical: RindeSpace.s1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, m) in list.value!.items.indexed) ...[
+              if (i > 0) Divider(height: 1, indent: RindeSpace.s3, endIndent: RindeSpace.s3, color: p.line),
+              MovementRow(
+                movement: m,
+                framed: false,
+                // withDay de la web: el día va junto a la categoría.
+                category: '${movementCategoryName(m, names, t)} · ${relativeDay(m.date, today, region, t)}',
+                money: money,
+                t: t,
+                onTap: () => context.push(Routes.movement(m.id)),
+              ),
+            ],
+          ],
+        ),
       );
     }
 
@@ -234,6 +240,10 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
               atCurrent: isCurrentPeriod(_period, _date, today),
               onPeriod: (period) => _setPeriod(period, today),
               onShift: (delta) => _setPeriod(_period, shiftPeriod(_period, _date, delta)),
+              date: _date,
+              now: today,
+              region: region,
+              onJump: (date) => _setPeriod(_period, date),
             ),
             const SizedBox(height: RindeSpace.s4),
             figures,

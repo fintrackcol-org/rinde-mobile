@@ -19,6 +19,10 @@ class AuthRepository {
     return Session.fromJson(_asMap(data));
   }
 
+  /// POST /auth/google `{ credential }` (el id_token de Google): entra o crea la cuenta.
+  Future<Session> google(String credential) async =>
+      Session.fromJson(_asMap(await _api.post('/auth/google', body: {'credential': credential})));
+
   /// POST /auth/register → 201 `{ email, verificationRequired: true }`. No abre sesión.
   /// A diferencia de la web, sí envía `name`: el backend lo acepta y el formulario lo pide.
   Future<String> register({required String name, required String email, required String password}) async {

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/account/presentation/account_screen.dart';
+import '../features/account/presentation/invite_screen.dart';
+import '../features/account/presentation/plans_screen.dart';
+import '../features/account/presentation/roadmap_screen.dart';
 import '../features/auth/application/session_controller.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
@@ -38,6 +41,7 @@ import '../features/vacas/presentation/vaca_join_screen.dart';
 import '../features/vacas/presentation/vacas_screens.dart';
 import '../features/welcome/presentation/welcome_screen.dart';
 import 'routes.dart';
+import 'error_screens.dart';
 
 /// Decide adónde va la persona según la sesión. Es una función pura para poder probarla.
 String? sessionRedirect({required AsyncValue<SessionState> session, required String location}) {
@@ -59,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: Routes.boot,
     refreshListenable: refresh,
+    // Ruta desconocida: la pantalla propia en español, no la de go_router.
+    errorBuilder: (_, _) => const NotFoundScreen(),
     redirect: (context, state) =>
         sessionRedirect(session: ref.read(sessionControllerProvider), location: state.matchedLocation),
     routes: [
@@ -99,12 +105,19 @@ final routerProvider = Provider<GoRouter>((ref) {
               : MovementType.expense,
           initialCard: state.uri.queryParameters['tarjeta'],
           initialCategory: state.uri.queryParameters['categoria'],
+          typeChosen: state.uri.queryParameters.containsKey('tipo'),
         ),
       ),
       GoRoute(
         path: Routes.account,
-        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const AccountScreen()),
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: AccountScreen(openWhatsapp: state.uri.queryParameters['abrir'] == 'whatsapp'),
+        ),
       ),
+      GoRoute(path: Routes.invite, builder: (_, _) => const InviteScreen()),
+      GoRoute(path: Routes.plans, builder: (_, _) => const PlansScreen()),
+      GoRoute(path: Routes.roadmap, builder: (_, _) => const RoadmapScreen()),
       GoRoute(path: Routes.myMoney, builder: (_, _) => const MyMoneyScreen()),
       GoRoute(path: Routes.fixBalance, builder: (_, _) => const FixBalanceScreen()),
       GoRoute(path: Routes.payments, builder: (_, _) => const MoneyPaymentsScreen()),

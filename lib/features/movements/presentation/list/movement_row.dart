@@ -7,6 +7,7 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../domain/movement.dart';
+import '../widgets/category_icon.dart';
 
 /// Mensaje de un fallo como lo muestra la web: el del servidor o el genérico, traducido.
 String movementErrorText(Object? error, Tr t) =>
@@ -22,7 +23,8 @@ String signedAmount(Movement m, HomeMoney money, {String gap = ''}) =>
 
 enum MovementSync { pending, rejected }
 
-/// Un movimiento en la lista (MovementRow.jsx en tarjeta, como la pestaña Movimientos de la web).
+/// Un movimiento en la lista (MovementRow.jsx en tarjeta, como la pestaña Movimientos de la web), con
+/// el ícono de su categoría a la izquierda.
 class MovementRow extends StatelessWidget {
   const MovementRow({
     super.key,
@@ -32,7 +34,11 @@ class MovementRow extends StatelessWidget {
     required this.t,
     this.sync,
     this.onTap,
+    this.framed = true,
   });
+
+  /// false: sin borde propio, para ir dentro de una sola tarjeta con separadores (FilteredMovements.jsx).
+  final bool framed;
 
   final Movement movement;
   final String category;
@@ -54,7 +60,10 @@ class MovementRow extends StatelessWidget {
     };
     final amount = Text(
       signedAmount(m, money),
-      style: RindeType.bodyMedium.w(FontWeight.w600).tabular.copyWith(color: m.isIncome ? p.positive : p.ink),
+      style: RindeType.bodyMedium
+          .w(FontWeight.w600)
+          .tabular
+          .copyWith(color: m.isIncome ? p.positive : p.negative),
     );
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,11 +103,13 @@ class MovementRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: RindeRadius.brX2,
-          side: BorderSide(color: p.line),
-        ),
+        color: framed ? p.surface : Colors.transparent,
+        shape: framed
+            ? RoundedRectangleBorder(
+                borderRadius: RindeRadius.brX2,
+                side: BorderSide(color: p.line),
+              )
+            : null,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -106,21 +117,29 @@ class MovementRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
-              child: big
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        texts,
-                        Align(alignment: AlignmentDirectional.centerEnd, child: amount),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        Expanded(child: texts),
-                        const SizedBox(width: RindeSpace.s3),
-                        amount,
-                      ],
-                    ),
+              child: Row(
+                children: [
+                  CategoryIcon(category: m.category),
+                  const SizedBox(width: RindeSpace.s3),
+                  Expanded(
+                    child: big
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              texts,
+                              Align(alignment: AlignmentDirectional.centerEnd, child: amount),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(child: texts),
+                              const SizedBox(width: RindeSpace.s3),
+                              amount,
+                            ],
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

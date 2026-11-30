@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ class FakeAuthRepository implements AuthRepository {
   Future<Session> Function()? onLogin;
   Future<void> Function()? onForgot;
   Future<void> Function()? onResend;
+  Future<Session> Function()? onGoogle;
 
   static const session = Session(
     user: AuthUser(id: 'u1', email: 'ana@correo.com'),
@@ -38,11 +40,22 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Session> google(String credential) {
+    calls.add('google:$credential');
+    return onGoogle?.call() ?? Future.value(session);
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 /// Monta [screen] con un router mínimo (AuthScaffold lee GoRouterState) y el repositorio falso.
-Future<void> pumpAuthScreen(WidgetTester tester, Widget screen, FakeAuthRepository repo) async {
+Future<void> pumpAuthScreen(
+  WidgetTester tester,
+  Widget screen,
+  FakeAuthRepository repo, {
+  List<Override> overrides = const [],
+}) async {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => screen),
@@ -57,6 +70,7 @@ Future<void> pumpAuthScreen(WidgetTester tester, Widget screen, FakeAuthReposito
       overrides: [
         authRepositoryProvider.overrideWithValue(repo),
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        ...overrides,
       ],
       child: MaterialApp.router(routerConfig: router),
     ),

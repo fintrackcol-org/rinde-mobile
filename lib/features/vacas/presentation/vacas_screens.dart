@@ -33,6 +33,7 @@ import '../domain/vaca_rules.dart';
 import 'widgets/contribution_sheet.dart';
 import 'widgets/vaca_sheet.dart';
 import 'widgets/vaca_widgets.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// Aviso que el detalle muestra al abrirse (el `state` de la navegación de la web).
 enum VacaArrival { created, joined, movedToMetas }
@@ -241,14 +242,16 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
           const SizedBox(height: RindeSpace.s4),
           RindeButton(
             label: t('Nueva meta'),
+            pill: true,
             leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
             onPressed: _create,
           ),
           const SizedBox(height: RindeSpace.s8),
-          // Negocios (el otro acceso de la web) todavía no está en la app.
+          // Negocios no está en la app (decisión de David, 29-nov): Vacas ocupa todo el ancho.
           ShortcutGrid(
+            stretchLone: true,
             title: t('En grupo'),
-            items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.users)],
+            items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.piggyBank)],
           ),
         ];
       },
@@ -325,11 +328,7 @@ class _CushionCard extends ConsumerWidget {
         ],
       ),
       const SizedBox(height: RindeSpace.s3),
-      MoneyText(
-        '${pesos(money, saved)} ${t('de')} ${pesos(money, goal)}',
-        money: money,
-        style: RindeType.figure.tabular.copyWith(color: white),
-      ),
+      VacaAmount(saved: saved, goal: goal, money: money, size: 28, onBrand: true),
       const SizedBox(height: RindeSpace.s2),
       RindeLine(value: goal > 0 ? saved / goal : 0, tone: RindeLineTone.brand),
       const SizedBox(height: RindeSpace.s3),
@@ -385,7 +384,7 @@ class _MetaCard extends ConsumerWidget {
         ? t('Para el {deadline}{v2}', {
             'deadline': vacaDate(meta.deadline!, today, region),
             'v2': days > 0
-                ? ' · ${days == 1 ? t('Falta 1 día') : t('Faltan {days} días', {'days': days})}'
+                ? ' · ${_lower(days == 1 ? t('Falta 1 día') : t('Faltan {days} días', {'days': days}))}'
                 : '',
           })
         : deadlineText(t, meta, today, region, withDate: false);
@@ -424,16 +423,13 @@ class _MetaCard extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: RindeSpace.s4),
-                  MoneyText(
-                    '${pesos(money, meta.total)} ${t('de')} ${pesos(money, meta.goal)}',
-                    money: money,
-                    style: RindeType.figure.tabular.copyWith(color: p.ink),
-                  ),
+                  VacaAmount(saved: meta.total, goal: meta.goal, money: money, size: 26),
                   const SizedBox(height: RindeSpace.s2),
-                  VacaProgress(
-                    percentage: meta.goal > 0 ? meta.total / meta.goal * 100 : 0,
+                  // La meta lleva la línea de Rinde, como Metas.jsx (RindeLine tone="surface").
+                  Semantics(
                     label: t('Avance:'),
-                    valueText: formatPercent(meta.percentage, formatFor(region)),
+                    value: formatPercent(meta.percentage, formatFor(region)),
+                    child: RindeLine(value: meta.goal > 0 ? meta.total / meta.goal : 0),
                   ),
                   const SizedBox(height: RindeSpace.s3),
                   MoneyText(
@@ -487,11 +483,10 @@ class _VacasScreenState extends ConsumerState<VacasScreen> with _VacasList {
 
   Future<void> _code() async {
     setNotice(null);
-    final code = await showModalBottomSheet<String>(
+    final code = await showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.palette.surface,
       builder: (_) => const _JoinByCode(),
     );
     if (code != null && mounted) unawaited(context.push(Routes.vacaJoin(code)));
@@ -535,7 +530,7 @@ class _VacasScreenState extends ConsumerState<VacasScreen> with _VacasList {
               padding: const EdgeInsets.all(RindeSpace.s5),
               child: Column(
                 children: [
-                  RindeIcon(RindeIcons.users, size: 40, color: p.brand),
+                  RindeIcon(RindeIcons.piggyBank, size: 40, color: p.brand),
                   const SizedBox(height: RindeSpace.s3),
                   Text(
                     t('Aún no tienes vacas'),
@@ -611,9 +606,29 @@ class _VacaCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
                       ),
-                      Text(
-                        '${vaca.membersCount} · ${deadlineText(t, vaca, today, region, withDate: false)}',
-                        style: RindeType.small.copyWith(color: p.inkMuted),
+                      // Íconos de personas y de calendario, como Vacas.jsx: el número dice que son miembros.
+                      Wrap(
+                        spacing: RindeSpace.s3,
+                        runSpacing: 2,
+                        children: [
+                          for (final (icon, text) in [
+                            (RindeIcons.users, '${vaca.membersCount}'),
+                            (RindeIcons.calendarClock, deadlineText(t, vaca, today, region, withDate: false)),
+                          ])
+                            // El ícono va dentro del texto: con letra grande el plazo se parte, no se corta.
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: RindeIcon(icon, size: 14, color: p.inkMuted),
+                                  ),
+                                  TextSpan(text: ' $text'),
+                                ],
+                              ),
+                              style: RindeType.small.copyWith(color: p.inkMuted),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -622,14 +637,11 @@ class _VacaCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: RindeSpace.s4),
-            MoneyText(
-              '${pesos(money, vaca.total)} ${t('de')} ${pesos(money, vaca.goal)}',
-              money: money,
-              style: RindeType.figureMd.tabular.copyWith(color: p.ink),
-            ),
+            VacaAmount(saved: vaca.total, goal: vaca.goal, money: money, size: 24, weight: FontWeight.w600),
             const SizedBox(height: RindeSpace.s2),
             VacaProgress(
               percentage: vaca.percentage,
+              color: vacaStatusColor(p, vaca.status),
               label: t('Avance de {name}', {'name': vaca.name}),
               valueText: formatPercent(vaca.percentage, format),
             ),
@@ -718,3 +730,6 @@ class _JoinByCodeState extends ConsumerState<_JoinByCode> {
     );
   }
 }
+
+/// A mitad de frase va en minúscula («Para el 12 dic · faltan 3 días», Metas.jsx).
+String _lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

@@ -53,9 +53,12 @@ String? accountName(WidgetRef ref) {
 ///
 /// No se portan: instalar la app (PWA), «Pagos con Apple Pay» (atajo de iOS), los recordatorios
 /// diarios y el permiso de notificaciones de este dispositivo (solo llegan por push, que la app no
-/// tiene) ni los enlaces de Ayuda a pantallas que la app no tiene (invitar, planes, lo que viene).
+/// tiene).
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({super.key, this.openWhatsapp = false});
+
+  /// Llega desde «O conecta WhatsApp…» del Inicio: abre la hoja de WhatsApp al entrar.
+  final bool openWhatsapp;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -64,6 +67,16 @@ class AccountScreen extends ConsumerStatefulWidget {
 class _AccountScreenState extends ConsumerState<AccountScreen> {
   Future<void> _sheet(String title, Widget child) =>
       showAccountSheet<void>(context, title: title, child: child);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openWhatsapp) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _whatsapp(ref.read(trProvider));
+      });
+    }
+  }
 
   Future<void> _whatsapp(Tr t) async {
     await _sheet(t('Anotar por WhatsApp'), const WhatsappSheet());
@@ -107,16 +120,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           _RowGroup(
             label: t('Tu app'),
             children: [
-              // Si el bot no está para esta cuenta, la fila no sale (WhatsappLink.jsx no se muestra).
-              if (whatsapp.value?.available ?? true)
-                _Row(
-                  icon: RindeIcons.messageCircle,
-                  label: t('Anotar por WhatsApp'),
-                  end: whatsapp.hasValue
-                      ? _StatusChip(linked: linked, label: linked ? t('Conectado') : t('Conectar'))
-                      : null,
-                  onTap: () => _whatsapp(t),
-                ),
+              // Siempre, como MobileAccount de la web: `available` solo cambia lo que trae la hoja.
+              _Row(
+                icon: RindeIcons.messageCircle,
+                label: t('Anotar por WhatsApp'),
+                end: whatsapp.hasValue
+                    ? _StatusChip(linked: linked, label: linked ? t('Conectado') : t('Conectar'))
+                    : null,
+                onTap: () => _whatsapp(t),
+              ),
               _AppearanceRow(
                 label: t('Apariencia'),
                 options: {
@@ -179,12 +191,24 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   context.go(Routes.app);
                 },
               ),
+              _Row(
+                icon: RindeIcons.userPlus,
+                label: t('Invitar amigos'),
+                onTap: () => context.push(Routes.invite),
+              ),
+              _Row(icon: RindeIcons.crown, label: t('Planes'), onTap: () => context.push(Routes.plans)),
+              _Row(
+                icon: RindeIcons.lightbulb,
+                label: t('Lo que viene'),
+                onTap: () => context.push(Routes.roadmap),
+              ),
             ],
           ),
           const SizedBox(height: RindeSpace.s6),
           RindeButton(
             label: t('Cerrar sesión'),
             pill: true,
+            variant: RindeButtonVariant.dark,
             leading: const RindeIcon(RindeIcons.logOut, size: 18, color: RindeBrand.white),
             onPressed: () => _sheet(t('¿Cerrar sesión?'), const SignOutSheet()),
           ),
@@ -199,6 +223,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
               child: Text(t('Eliminar cuenta')),
             ),
+          ),
+          Text(
+            t('Rinde v2.0 · USCO · INNOVASOFT IX'),
+            textAlign: TextAlign.center,
+            style: RindeType.caption.copyWith(color: p.inkMuted),
           ),
         ],
       ),
@@ -259,27 +288,30 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// Círculo con la inicial (getInitial de la web), en orquídea.
+/// Círculo con la inicial (getInitial de la web): orquídea en Yo; [soft], violeta claro con la letra
+/// violeta, como la tarjeta de perfil (ProfileCard.jsx).
 class ProfileInitial extends StatelessWidget {
-  const ProfileInitial({super.key, required this.name, required this.email});
+  const ProfileInitial({super.key, required this.name, required this.email, this.soft = false});
   final String name;
   final String email;
+  final bool soft;
 
   @override
   Widget build(BuildContext context) {
     final source = name.isNotEmpty ? name : (email.isNotEmpty ? email : '?');
+    final p = context.palette;
     return ExcludeSemantics(
       child: Container(
         width: 56,
         height: 56,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: RindeBrand.orchid, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: soft ? p.brandSoft : RindeBrand.orchid, shape: BoxShape.circle),
         child: Text(
           source.characters.first.toUpperCase(),
           style: RindeType.headline.copyWith(
             fontSize: 22,
             fontWeight: FontWeight.w700,
-            color: RindeBrand.obsidian,
+            color: soft ? p.brand : RindeBrand.obsidian,
           ),
         ),
       ),
@@ -513,8 +545,10 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
               ),
               const SizedBox(width: RindeSpace.s3),
               Expanded(
+                // Negro, como el botón de la pantalla Yo (Account.jsx, variant="dark").
                 child: RindeButton(
                   label: t('Cerrar sesión'),
+                  variant: RindeButtonVariant.dark,
                   loading: _leaving,
                   loadingLabel: t('Cerrando sesión…'),
                   onPressed: _signOut,

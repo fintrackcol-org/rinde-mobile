@@ -17,9 +17,10 @@ import '../../../auth/application/session_controller.dart';
 import '../../../home/data/home_models.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../../movements/application/movements_controller.dart' show movementCategoriesProvider;
-import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import '../../application/budgets_writer.dart';
 import '../../domain/plan_rules.dart';
+import '../../../movements/presentation/widgets/category_grid.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Lo que devuelve la hoja al cerrarse.
 enum BudgetSheetResult { created, updated, deleted }
@@ -33,13 +34,10 @@ Future<BudgetSheetResult?> showBudgetSheet(
   BudgetStatus? initial,
   List<String> used = const [],
   bool canDelete = false,
-}) => showModalBottomSheet<BudgetSheetResult>(
+}) => showRindeSheet<BudgetSheetResult>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // Sin arrastre: cerraría la hoja mientras guarda, saltándose PopScope.
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => _BudgetSheet(month: month, initial: initial, used: used, canDelete: canDelete),
 );
 
@@ -174,20 +172,17 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
                 ),
               )
             else
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final c in available)
-                    ChoiceChipButton(
-                      label: c.custom ? c.name : t(c.name),
-                      selected: c.key == _category,
-                      onTap: () => setState(() {
-                        _category = c.key;
-                        _errors = {..._errors}..remove('category');
-                      }),
-                    ),
-                ],
+              // Cuadros con ícono y «Nueva» para crear una propia (BudgetForm.jsx).
+              CategoryGrid(
+                options: available,
+                value: _category,
+                createType: 'gasto',
+                enabled: !_saving,
+                hasError: _errors.containsKey('category'),
+                onChanged: (key) => setState(() {
+                  _category = key;
+                  _errors = {..._errors}..remove('category');
+                }),
               ),
             if (_errors['category'] case final error?)
               Padding(
@@ -221,17 +216,20 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
             RindeBanner(message: error),
           ],
           const SizedBox(height: RindeSpace.s5),
-          RindeButton(
-            label: _editing ? t('Guardar límite') : t('Crear presupuesto'),
-            loading: _saving,
-            loadingLabel: t('Guardando…'),
-            onPressed: _deleting ? null : _save,
-          ),
-          const SizedBox(height: RindeSpace.s2),
-          RindeButton(
-            label: t('Cancelar'),
-            variant: RindeButtonVariant.outline,
-            onPressed: _saving || _deleting ? null : () => Navigator.of(context).pop(),
+          // Lado a lado, como BudgetForm.jsx.
+          RindeButtonRow(
+            primary: RindeButton(
+              label: _editing ? t('Guardar límite') : t('Crear presupuesto'),
+              loading: _saving,
+              loadingLabel: t('Guardando…'),
+              onPressed: _deleting ? null : _save,
+            ),
+            secondary: RindeButton(
+              label: t('Cancelar'),
+              variant: RindeButtonVariant.outline,
+              expand: false,
+              onPressed: _saving || _deleting ? null : () => Navigator.of(context).pop(),
+            ),
           ),
           if (initial != null && widget.canDelete) ...[
             const SizedBox(height: RindeSpace.s3),

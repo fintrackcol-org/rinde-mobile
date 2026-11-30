@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -125,9 +126,31 @@ final pendingStoreProvider = Provider<JsonListStore>((ref) => const SecureJsonLi
 class PendingMovements extends AsyncNotifier<PendingState> {
   Future<void> _lock = Future.value();
   Future<int>? _retrying;
+  Timer? _timer;
+
+  /// Cada cuánto se reintenta sola la cola mientras tenga pendientes.
+  @visibleForTesting
+  static Duration retryEvery = const Duration(seconds: 30);
+
+  /// «Se sincronizará cuando vuelva internet»: mientras haya pendientes se reintenta sola, también
+  /// si la persona se queda en la misma pantalla (se vio en un teléfono real, 28-nov-2026).
+  // shortcut: reintenta por tiempo, sin detectar la red; cambiar por un aviso de conexión si se agrega esa dependencia.
+  void _schedule() {
+    if (!ref.mounted || (state.value?.items.isEmpty ?? true)) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer(retryEvery, () {
+      _timer = null;
+      if (!ref.mounted) return;
+      unawaited(retryPending().then((_) => _schedule(), onError: (_) => _schedule()));
+    });
+  }
 
   @override
   Future<PendingState> build() async {
+    ref.onDispose(() => _timer?.cancel());
     final account = ref.watch(accountProvider);
     if (account == null) return const PendingState();
     final raw = await ref.read(pendingStoreProvider).read(account.user.id);
@@ -152,7 +175,9 @@ class PendingMovements extends AsyncNotifier<PendingState> {
         // Uno dañado no tumba la cola entera.
       }
     }
-    return PendingState(items: items, rejected: rejected);
+    final loaded = PendingState(items: items, rejected: rejected);
+    if (items.isNotEmpty) scheduleMicrotask(_schedule);
+    return loaded;
   }
 
   /// Cambia la cola de a una operación a la vez y la guarda. Lo hace sobre el usuario con que
@@ -172,7 +197,10 @@ class PendingMovements extends AsyncNotifier<PendingState> {
             {...r.movement.toJson(), 'rejected': r.message, if (r.cardDropped) 'cardDropped': true},
         ]);
       }
-      if (owner.mounted) state = AsyncData(next);
+      if (owner.mounted) {
+        state = AsyncData(next);
+        _schedule();
+      }
       return true;
     });
     _lock = run.then<void>((_) {}, onError: (_) {});
@@ -208,7 +236,9 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   });
 
   /// La pantalla ya mostró los rechazos.
-  Future<void> clearRejected() => _change((s) => s.copyWith(rejected: const []));
+  /// Descarta uno solo de los rechazados (el «Descartar» de cada fila en SyncNotices.jsx).
+  Future<void> discardRejected(String localId) =>
+      _change((s) => s.copyWith(rejected: s.rejected.where((r) => r.movement.localId != localId).toList()));
 
   /// Reintenta la cola en orden con el mismo localId de cada uno. Se detiene en el primer error
   /// de red, del servidor (5xx), 401, 408 o 429; otro 4xx lo saca de la cola y guarda el mensaje. Devuelve cuántos
@@ -289,6 +319,12 @@ void afterMovementChange(ProviderContainer container) {
     unawaited(container.read(movementsControllerProvider.notifier).refresh());
   }
   container.invalidate(movementDetailProvider);
+  // Si los nombres de las categorías fallaron sin señal, se vuelven a pedir: si no, las filas muestran la
+  // clave («otros» en vez de «Otros»; se vio en un teléfono real tras el modo avión).
+  final categories = movementCategoriesProvider(container.read(accountProvider));
+  if (container.read(categories.exists) && container.read(categories).hasError) {
+    container.invalidate(categories);
+  }
   // Una compra con tarjeta cambia lo usado de esa tarjeta (y el servidor lo recalcula).
   container.invalidate(cardsProvider);
   container.invalidate(cardDetailProvider);

@@ -248,6 +248,23 @@ void main() {
     expect(find.text('No contamos ingresos futuros: solo la plata que ya tienes.'), findsOneWidget);
   });
 
+  testWidgets('Próximos días: tocar un día de la gráfica dice cuánto queda y qué se paga (DayTooltip)', (
+    tester,
+  ) async {
+    await _pump(tester, Routes.liquidity);
+    expect(find.textContaining('Te faltan '), findsNothing);
+    final chart = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter?.runtimeType.toString() == '_LiquidityChart',
+    );
+    await tester.ensureVisible(chart);
+    await tester.pumpAndSettle();
+    // El último día, a la derecha: el del hueco.
+    await tester.tapAt(tester.getTopRight(chart) + const Offset(-10, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('Te faltan ${_m(93000)}'), findsOneWidget);
+    expect(find.text('PILA: -${_m(228000)}'), findsOneWidget);
+  });
+
   for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
     testWidgets('320 de ancho y letra al doble, tema $name: nada se desborda', (tester) async {
       for (final route in [

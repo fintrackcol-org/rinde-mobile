@@ -17,7 +17,6 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
-import '../../../design/widgets/rinde_segmented.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
@@ -32,6 +31,7 @@ import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../movements/presentation/list/movement_dates.dart' show MovementPeriod, periodRange;
 import '../../shell/presentation/pushed_frame.dart';
 import '../data/export_repository.dart';
+import '../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Para qué sirve cada formato (FORMATS de Export.jsx; en el celular la web oculta la lista de qué trae).
 const _purpose = {
@@ -276,15 +276,27 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _StepTitle(number: 2, title: t('Elige el periodo')),
-                RindeSegmented<_Period>(
-                  semanticLabel: t('Periodo'),
-                  options: {for (final e in _periodLabel.entries) e.key: t(e.value)},
-                  value: _period,
-                  onChanged: (v) => _change(() {
-                    _period = v;
-                    // Personalizado empieza en el mes hasta hoy, como la web.
-                    _from = _to = null;
-                  }),
+                // Chips que bajan de línea si no caben (ChipGroup de Export.jsx).
+                Semantics(
+                  container: true,
+                  label: t('Periodo'),
+                  child: Wrap(
+                    spacing: RindeSpace.s2,
+                    runSpacing: RindeSpace.s2,
+                    children: [
+                      for (final e in _periodLabel.entries)
+                        ChoiceChipButton(
+                          pill: true,
+                          label: t(e.value),
+                          selected: _period == e.key,
+                          onTap: () => _change(() {
+                            _period = e.key;
+                            // Personalizado empieza en el mes hasta hoy, como la web.
+                            _from = _to = null;
+                          }),
+                        ),
+                    ],
+                  ),
                 ),
                 if (_period == _Period.custom) ...[
                   const SizedBox(height: RindeSpace.s4),

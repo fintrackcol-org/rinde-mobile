@@ -45,9 +45,10 @@ class MonthSection extends ConsumerWidget {
     final expense = _Total(
       label: t('Gastos'),
       more: t(', ver gastos de {period}', {'period': period}),
-      text: value == null ? null : money(value.expense),
+      // Como Ingresos en verde con «+», Gastos en rojo con «−» (pedido de David, 28-nov-2026).
+      text: value == null ? null : '− ${money(value.expense)}',
       failed: totals.failed,
-      color: p.ink,
+      color: p.negative,
       money: money,
       onTap: () => context.push(Routes.expenses),
     );

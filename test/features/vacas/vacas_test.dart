@@ -400,6 +400,8 @@ void main() {
         ),
     });
 
+    var detailReads = 0;
+
     Future<void> pump(WidgetTester tester, String route, {ThemeData? theme}) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -425,7 +427,10 @@ void main() {
             vacasProvider.overrideWith(
               (ref, _) async => [Vaca.fromJson(_vaca(personal: true)), Vaca.fromJson(_vaca())],
             ),
-            vacaDetailProvider.overrideWith((ref, _) async => Vaca.fromJson(_vaca())),
+            vacaDetailProvider.overrideWith((ref, _) async {
+              detailReads++;
+              return Vaca.fromJson(_vaca());
+            }),
             vacaAdviceProvider.overrideWith((ref, _) => Completer<VacaAdvice>().future),
             moneyRepositoryProvider.overrideWithValue(FakeMoneyRepository()),
             homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
@@ -448,6 +453,25 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
+
+    testWidgets('al volver a la app el detalle se pide otra vez (los demás pudieron aportar)', (
+      tester,
+    ) async {
+      await pump(tester, Routes.vaca(_id));
+      final before = detailReads;
+      // Como el teléfono: se pasa por los estados de en medio al salir y al volver.
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(detailReads, before);
+      for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      await tester.pump();
+      expect(detailReads, before + 1);
+    });
 
     for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
       testWidgets('Metas, Vacas y el detalle a 320 con la letra al doble, tema $name: nada se desborda', (

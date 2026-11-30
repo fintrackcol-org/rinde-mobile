@@ -39,7 +39,11 @@ class PaidButton extends ConsumerWidget {
     required this.date,
     required this.onError,
     this.compact = false,
+    this.variant = RindeButtonVariant.soft,
   });
+
+  /// `surface` en el aviso violeta de Mi plata (blanco con letra violeta, como la web).
+  final RindeButtonVariant variant;
 
   /// Letra y relleno del botón pequeño (el size="sm" de la fila en la web), con el mismo alto de toque.
   final bool compact;
@@ -96,7 +100,7 @@ class PaidButton extends ConsumerWidget {
         constraints: const BoxConstraints(minHeight: RindeSize.button),
         child: RindeButton(
           label: t('Ya lo pagué'),
-          variant: RindeButtonVariant.soft,
+          variant: variant,
           size: compact ? RindeButtonSize.sm : RindeButtonSize.md,
           expand: false,
           loading: paying == key,

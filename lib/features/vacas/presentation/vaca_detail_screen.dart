@@ -36,6 +36,7 @@ import 'widgets/contribution_sheet.dart';
 import 'widgets/invite_sheet.dart';
 import 'widgets/vaca_sheet.dart';
 import 'widgets/vaca_widgets.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 
 /// `/app/vacas/:id` (FT-0015) y `/app/metas/:id` (VacaDetail.jsx, variante de celular): el avance con
 /// «Aportar» e «Invitar», miembros y aportes en pestañas, «¿Van a tiempo?» y las opciones. Una meta
@@ -64,9 +65,24 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
   late bool _stale = ref.read(vacaDetailProvider(_key).exists);
   String get _home => widget.inMetas ? Routes.goals : Routes.vacas;
 
+  /// Al volver a la app se pide la vaca otra vez: los demás pudieron aportar mientras tanto (la web la
+  /// pide cada 15 s; aquí basta al regresar, decisión de David del 29-nov).
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (mounted) ref.invalidate(vacaDetailProvider(_key), asReload: true);
+      },
+    );
     final t = ref.read(trProvider);
     _notice = switch (widget.arrival) {
       VacaArrival.created when widget.inMetas => t(
@@ -130,11 +146,10 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
     // TEXTO NUEVO: «la meta» y «la vaca» (la web los deja sin traducir dentro de «Opciones de {noun}»).
     final noun = vaca.personal ? t('la meta') : t('la vaca');
     final writer = ref.read(vacasWriterProvider);
-    final result = await showModalBottomSheet<String>(
+    final result = await showRindeSheet<String>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: context.palette.surface,
       builder: (sheet) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s6, RindeSpace.s4, RindeSpace.s6),
         child: Column(
@@ -149,11 +164,21 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
             ),
             const SizedBox(height: RindeSpace.s4),
             if (vaca.admin) ...[
-              RindeButton(
-                label: vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
-                variant: RindeButtonVariant.outline,
-                leading: RindeIcon(RindeIcons.pencil, size: 16, color: sheet.palette.ink),
-                onPressed: () => Navigator.of(sheet).pop('edit'),
+              // Sin borde y a la izquierda, como «Salirme» y «Eliminar» (VacaDetail.jsx).
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(sheet).pop('edit'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: sheet.palette.ink,
+                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.button),
+                    textStyle: RindeType.bodyMedium,
+                  ),
+                  icon: RindeIcon(RindeIcons.pencil, size: 18, color: sheet.palette.ink),
+                  label: Text(
+                    vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
+                  ),
+                ),
               ),
               const SizedBox(height: RindeSpace.s3),
             ],
@@ -408,10 +433,12 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: MoneyText(
-                      '${pesos(money, vaca.total)} ${t('de')} ${pesos(money, vaca.goal)}',
+                    child: VacaAmount(
+                      saved: vaca.total,
+                      goal: vaca.goal,
                       money: money,
-                      style: RindeType.figure.tabular.copyWith(color: p.ink),
+                      size: 30,
+                      weight: FontWeight.w600,
                     ),
                   ),
                   Text(
@@ -423,6 +450,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
               const SizedBox(height: RindeSpace.s3),
               VacaProgress(
                 percentage: vaca.percentage,
+                size: VacaBarSize.lg,
+                color: vacaStatusColor(p, vaca.status),
                 label: t('Avance de {name}', {'name': vaca.name}),
                 valueText: formatPercent(vaca.percentage, format),
               ),
@@ -471,23 +500,38 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 ],
               ),
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(
-                label: t('Aportar'),
-                leading: const RindeIcon(RindeIcons.handCoins, size: 16, color: RindeBrand.white),
-                onPressed: () => _contribute(vaca),
+              // Cada uno en media fila (grid-cols-2 de VacaDetail.jsx); con letra muy grande, apilados.
+              Builder(
+                builder: (context) {
+                  final buttons = [
+                    RindeButton(
+                      label: t('Aportar'),
+                      leading: const RindeIcon(RindeIcons.handCoins, size: 16, color: RindeBrand.white),
+                      onPressed: () => _contribute(vaca),
+                    ),
+                    if (!personal)
+                      RindeButton(
+                        label: t('Invitar'),
+                        variant: RindeButtonVariant.outline,
+                        leading: RindeIcon(RindeIcons.userPlus, size: 16, color: p.ink),
+                        onPressed: () {
+                          _setNotice(null);
+                          showInviteSheet(context, vacaId: vaca.id);
+                        },
+                      ),
+                  ];
+                  return MediaQuery.textScalerOf(context).scale(1) > 1.5
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: RindeSpace.s2,
+                          children: buttons,
+                        )
+                      : Row(
+                          spacing: RindeSpace.s2,
+                          children: [for (final b in buttons) Expanded(child: b)],
+                        );
+                },
               ),
-              if (!personal) ...[
-                const SizedBox(height: RindeSpace.s2),
-                RindeButton(
-                  label: t('Invitar'),
-                  variant: RindeButtonVariant.outline,
-                  leading: RindeIcon(RindeIcons.users, size: 16, color: p.ink),
-                  onPressed: () {
-                    _setNotice(null);
-                    showInviteSheet(context, vacaId: vaca.id);
-                  },
-                ),
-              ],
             ],
           ),
         ),

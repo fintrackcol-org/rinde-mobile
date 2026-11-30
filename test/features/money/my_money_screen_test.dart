@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/design/tokens/rinde_colors.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/i18n/tr.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
@@ -36,6 +37,8 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/domain/income_sources.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_draft.dart';
+import 'package:rinde_mobile/features/vacas/data/vaca_models.dart';
+import 'package:rinde_mobile/features/vacas/data/vacas_repository.dart';
 
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_money_repository.dart';
@@ -64,7 +67,48 @@ const _stale = 'Lo que ves puede estar desactualizado: es lo último que llegó.
 late FakeMoneyRepository repo;
 late FakeHomeRepository home;
 
+/// Solo lo que usa «Crear mi colchón»: listar (la foto previa) y crear.
+class _Vacas implements VacasRepository {
+  final created = <Map<String, dynamic>>[];
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<List<Vaca>> list() async => const [];
+
+  @override
+  Future<Vaca> create(Map<String, dynamic> body) async {
+    created.add(body);
+    return Vaca.fromJson({
+      ...body,
+      'id': 'm1',
+      'total': 0,
+      'percentage': 0,
+      'status': 'activa',
+      'membersCount': 1,
+      'myQuota': 0,
+      'myContributed': 0,
+      'myRemaining': 0,
+      'myStatus': 'al_dia',
+      'projection': {
+        'remaining': body['goal'],
+        'averagePerDay': 0,
+        'estimatedDate': null,
+        'daysLeft': null,
+        'neededPerDay': 0,
+        'neededPerWeek': 0,
+        'onTrack': false,
+      },
+    });
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 const _destinations = [
+  '/app/metas/m1',
   Routes.fixBalance,
   Routes.expenses,
   Routes.budgets,
@@ -82,10 +126,12 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   double textScale = 1,
+  TextScaler? scaler,
   ThemeData? theme,
   bool hidden = false,
   Region region = kDefaultRegion,
   DraftStore? drafts,
+  VacasRepository? vacas,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -120,13 +166,14 @@ Future<ProviderContainer> _pump(
         initialRegionProvider.overrideWithValue(region),
         translationsProvider.overrideWithValue(_translations()),
         draftStoreProvider.overrideWithValue(drafts ?? MemoryDraftStore()),
+        if (vacas != null) vacasRepositoryProvider.overrideWithValue(vacas),
       ],
       child: MaterialApp.router(
         routerConfig: router,
         theme: theme ?? RindeTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: true),
+              .copyWith(textScaler: scaler ?? TextScaler.linear(textScale), disableAnimations: true),
           child: child!,
         ),
       ),
@@ -283,7 +330,7 @@ void main() {
   });
 
   group('la hoja en modo vista', () {
-    testWidgets('las fuentes, el sueldo propio, el colchón (sin botones) y salud y pensión', (tester) async {
+    testWidgets('las fuentes, el sueldo propio, el colchón y salud y pensión', (tester) async {
       repo.onIncome = () async => incomeOf(sources: const [_sueldo]);
       await _pump(tester);
       await _tap(tester, find.text('Ver más'));
@@ -305,8 +352,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Crear el colchón y aportarle son del módulo de metas: aquí no hay botones.
-      expect(find.text('Crear mi colchón'), findsNothing);
+      // Sin colchón se ofrece crearlo (IncomeOverview.jsx).
+      expect(find.text('Crear mi colchón'), findsOneWidget);
       expect(find.text('Aportar al colchón'), findsNothing);
       expect(
         find.text(
@@ -325,6 +372,25 @@ void main() {
       await _pump(tester);
       await _tap(tester, find.text('Ver más'));
       expect(find.text('Llevas ${_m(300000)} de ${_m(2250000)}.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Avance del colchón'), findsOneWidget);
+      expect(find.text('Crear mi colchón'), findsNothing);
+      // «Aportar al colchón» cierra la hoja y abre la meta.
+      await _tap(tester, find.text('Aportar al colchón'));
+      expect(find.text('RUTA /app/metas/m1'), findsOneWidget);
+    });
+
+    testWidgets('«Crear mi colchón» crea una sola meta personal con la meta sugerida', (tester) async {
+      final vacas = _Vacas();
+      repo.onIncome = () async => incomeOf(sources: const [_sueldo]);
+      await _pump(tester, vacas: vacas);
+      await _tap(tester, find.text('Ver más'));
+      await tester.ensureVisible(find.text('Crear mi colchón'));
+      await tester.tap(find.text('Crear mi colchón'));
+      await tester.tap(find.text('Crear mi colchón'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(vacas.created, [
+        {'name': 'Colchón para meses flacos', 'goal': 2250000, 'personal': true},
+      ]);
     });
 
     // El servidor redondea el sueldo propio a 50 000: un mes flaco chico da 0, no null.
@@ -682,6 +748,7 @@ void main() {
       expect(find.text('¿Hasta cuándo te alcanza?'), findsOneWidget);
       expect(find.text('LO QUE TE QUEDA · NOVIEMBRE'), findsOneWidget);
       expect(inMoney(find.text(_m(412300))), findsOneWidget);
+      expect(tester.widget<Text>(inMoney(find.text(_m(412300)))).style!.color, RindeBrand.success);
       expect(find.text(_m(400000)), findsNothing);
       expect(find.text('Alcanza todo el mes'), findsOneWidget);
       expect(find.text('1 nov'), findsOneWidget);
@@ -769,7 +836,9 @@ void main() {
       home.onPlan = () async => const MoneyPlan.notReady();
       await _pump(tester);
       expect(inMoney(find.text('—')), findsOneWidget);
-      expect(find.text('Anota tu primer ingreso para saber hasta cuándo te alcanza.'), findsOneWidget);
+      // Lo que falta es el saldo (como el Inicio), y los totales del mes sí salen (MiPlataMobile.jsx).
+      expect(find.text('Todavía no sabemos cuánta plata tienes.'), findsOneWidget);
+      expect(inMoney(find.textContaining(RegExp(r'^Ingresos .* · Gastos .*\.$'))), findsOneWidget);
       expect(inMoney(find.text(_m(0))), findsNothing);
     });
 
@@ -813,6 +882,8 @@ void main() {
       home.onPlan = () async => planOf(money: -35000);
       await _pump(tester);
       expect(inMoney(find.text(_m(-35000))), findsOneWidget);
+      // En negativo, en rojo claro (legible sobre el violeta); con plata, en verde (pedido de David).
+      expect(tester.widget<Text>(inMoney(find.text(_m(-35000)))).style!.color, RindeBrand.onVioletNegative);
       await _tap(tester, find.textContaining('Tus gastos superan lo que tienes. ¿Anotaste algo mal?'));
       expect(find.text('RUTA ${Routes.expenses}'), findsOneWidget);
     });
@@ -950,36 +1021,39 @@ void main() {
       }
     });
 
-    testWidgets('«Más de tu plata»: dos columnas solo si cada palabra cabe entera; ninguna se parte', (
-      tester,
-    ) async {
-      final grid = find.byType(MoneyShortcuts);
-      for (final (size, scale, twoColumns) in [
-        (const Size(800, 1200), 1.0, true),
-        (const Size(800, 1200), 1.3, false),
-        (const Size(320, 568), 1.0, null),
-        (const Size(360, 640), 1.3, null),
-        (const Size(390, 844), 1.15, null),
-      ]) {
-        final at = '$size ×$scale';
-        await _pump(tester, size: size, textScale: scale);
-        await tester.ensureVisible(find.text('Más de tu plata'));
-        await tester.pumpAndSettle();
-        if (twoColumns != null) {
+    testWidgets(
+      '«Más de tu plata»: siempre dos columnas como la web, también con letra grande; ninguna palabra se parte',
+      (tester) async {
+        final grid = find.byType(MoneyShortcuts);
+        for (final (size, scaler) in [
+          (const Size(800, 1200), TextScaler.linear(1.0)),
+          (const Size(800, 1200), TextScaler.linear(1.3)),
+          (const Size(320, 568), TextScaler.linear(1.0)),
+          (const Size(360, 640), TextScaler.linear(1.3)),
+          (const Size(390, 844), TextScaler.linear(1.15)),
+          // El Galaxy A36 de David: 411 de ancho y la letra al 170 %, que Android 14+ aplica sin proporción.
+          (const Size(411, 891), const _AndroidScaler()),
+          (const Size(411, 891), TextScaler.linear(1.7)),
+          (const Size(320, 568), TextScaler.linear(2.0)),
+        ]) {
+          final at = '$size ×${scaler.scale(16) / 16}';
+          await _pump(tester, size: size, scaler: scaler);
+          await tester.ensureVisible(find.text('Más de tu plata'));
+          await tester.pumpAndSettle();
           double top(String label) =>
               tester.getTopLeft(find.descendant(of: grid, matching: find.text(label))).dy;
-          expect(top('Calendario') == top('Presupuestos'), twoColumns, reason: at);
+          expect(top('Calendario'), top('Presupuestos'), reason: '$at: dos por fila');
+          for (final element in find.descendant(of: grid, matching: find.byType(RichText)).evaluate()) {
+            final text = element.renderObject! as RenderParagraph;
+            expect(
+              text.getMinIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
+              reason: '$at: ${text.text.toPlainText()}',
+            );
+          }
         }
-        for (final element in find.descendant(of: grid, matching: find.byType(RichText)).evaluate()) {
-          final text = element.renderObject! as RenderParagraph;
-          expect(
-            text.getMinIntrinsicWidth(double.infinity),
-            lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
-            reason: '$at: ${text.text.toPlainText()}',
-          );
-        }
-      }
-    });
+      },
+    );
 
     testWidgets('montos ocultos: la plata, el ritmo y los presupuestos sin un dígito', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1036,4 +1110,19 @@ void main() {
       });
     }
   });
+}
+
+/// La letra grande de Android 14+: no lineal, los textos pequeños crecen más que los grandes (con «170 %»,
+/// 12 → ×1,7 pero 18 → ×1,35). Con ella se vio «Presupuesto/s» partido en el teléfono de David.
+class _AndroidScaler extends TextScaler {
+  const _AndroidScaler();
+
+  @override
+  double scale(double fontSize) => fontSize * (fontSize <= 14 ? 1.7 : 1.35);
+
+  @override
+  double get textScaleFactor => 1.7;
+
+  @override
+  TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) => this;
 }

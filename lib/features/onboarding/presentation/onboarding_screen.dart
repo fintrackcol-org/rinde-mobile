@@ -76,14 +76,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ref.listen(_provider.select((s) => s.alreadyDone), (_, done) {
       if (done) _leave();
     });
+    // «Ahora no»: directo al Inicio, como la web; celebrar solo cuando se terminó de verdad.
+    ref.listen(_provider.select((s) => s.outcome), (_, outcome) {
+      if (outcome == OnboardingOutcome.skipped) _leave();
+    });
 
     if (!state.ready) {
       return const Scaffold(body: Center(child: RindeSpinner(size: 28)));
     }
 
     final outcome = state.outcome;
-    if (outcome == OnboardingOutcome.saved || outcome == OnboardingOutcome.skipped) {
-      return CelebrationView(onDone: _leave);
+    if (outcome == OnboardingOutcome.saved) return CelebrationView(onDone: _leave);
+    if (outcome == OnboardingOutcome.skipped) {
+      return const Scaffold(body: Center(child: RindeSpinner(size: 28)));
     }
     if (outcome == OnboardingOutcome.demoSaved || outcome == OnboardingOutcome.demoSkipped) {
       final repo = ref.read(onboardingRepositoryProvider);

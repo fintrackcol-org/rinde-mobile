@@ -8,22 +8,20 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
-import '../../../home/presentation/widgets/home_money.dart';
 import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_payment_sheet.dart' show DebtMovementBox;
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Ya me pagó todo» / «Ya pagué todo». Devuelve el aviso para la pantalla (la cuenta ya no
 /// existe) o null.
-Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showModalBottomSheet<String>(
+Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  enableDrag: false,
-  backgroundColor: context.palette.surface,
   builder: (_) => SettleSheet(debt: debt),
 );
 
@@ -76,13 +74,10 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
     final debt = widget.debt;
     final words = debtWords(t, debt.kind);
     final receivable = debt.kind == DebtKind.receivable;
-    final text = [
-      receivable
-          ? t('{person} te pagó lo que faltaba: ', {'person': debt.person})
-          : t('Le pagaste a {person} lo que faltaba: ', {'person': debt.person}),
-      money(debt.pending),
-      '.',
-    ].join();
+    final lead = receivable
+        ? t('{person} te pagó lo que faltaba: ', {'person': debt.person})
+        : t('Le pagaste a {person} lo que faltaba: ', {'person': debt.person});
+    final text = '$lead${money(debt.pending)}.';
 
     return PopScope(
       canPop: !_busy,
@@ -96,10 +91,20 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
               child: Text(words.settleAll, style: RindeType.title.copyWith(color: p.ink)),
             ),
             const SizedBox(height: RindeSpace.s4),
-            MoneyText(
-              text,
-              money: money,
-              style: RindeType.body.copyWith(color: p.ink),
+            // El monto en negrita (Debts.jsx).
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: lead),
+                  TextSpan(
+                    text: money(debt.pending),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const TextSpan(text: '.'),
+                ],
+              ),
+              semanticsLabel: money.spoken(text),
+              style: RindeType.body.tabular.copyWith(color: p.ink),
             ),
             const SizedBox(height: RindeSpace.s4),
             DebtMovementBox(

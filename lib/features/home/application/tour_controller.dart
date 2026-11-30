@@ -6,12 +6,6 @@ import '../../auth/data/auth_models.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 import '../data/home_repository.dart';
 
-/// Si el tutorial de primera vez se abre solo en cuentas reales. Apagado a propósito mientras faltaban
-/// módulos que tour_steps.dart promete; desde la etapa 10 (Metas y Vacas) ya existen todos, pero
-/// encenderlo es decisión aparte: cerrarlo lo marca como visto en el servidor, también para la web.
-/// En una sesión de demostración sí se abre, y desde «Yo» siempre.
-const kCoachTourForRealAccounts = false;
-
 /// Marca local «el tutorial ya se vio aquí aunque el servidor aún no lo sepa» (TOUR_SEEN_KEY de la
 /// web). Una por usuario: la de la web es del dispositivo y le esconde el tutorial a una segunda cuenta.
 abstract class TourSeenStore {
@@ -98,7 +92,6 @@ class TourController extends Notifier<bool> {
     if (state || _checking || session == null || status.isLoading || status.hasError) return;
     final profile = status.value;
     if (profile == null || !profile.welcomeDone || profile.tutorialDone) return;
-    if (!session.demo && !kCoachTourForRealAccounts) return;
 
     _checking = true;
     try {

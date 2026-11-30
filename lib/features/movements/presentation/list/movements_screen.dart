@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../app/routes.dart';
 
 import 'dart:async';
@@ -13,6 +15,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
@@ -21,6 +24,7 @@ import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../money/application/money_providers.dart';
 import '../../../money/data/money_models.dart';
+import '../../../period/application/period_providers.dart';
 import '../../../shell/presentation/rinde_tab_scaffold.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
@@ -29,6 +33,10 @@ import 'adjustment_row.dart';
 import 'movement_dates.dart';
 import 'movement_row.dart';
 import 'period_bar.dart';
+import '../widgets/category_icon.dart';
+import '../detail/movement_detail_screen.dart' show DeleteMovementSheet;
+import 'swipe_row.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Pausa tras dejar de escribir antes de buscar (SEARCH_DELAY_MS de la web).
 const _searchDelay = Duration(milliseconds: 300);
@@ -52,6 +60,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
   String? _category;
   bool _retrying = false;
   bool _retryLeftItems = false;
+
+  /// Cuántos de la cola acaban de llegar al servidor (el aviso «Se sincronizó…» de la web).
+  int _synced = 0;
 
   /// La consulta que esta pantalla pidió por última vez.
   MovementQuery? _wanted;
@@ -150,6 +161,14 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       if (_wanted != null && query != _wanted) _reapply();
     });
     final pending = ref.watch(pendingMovementsProvider).value;
+    // Lo que salió de la cola sin pasar a rechazados llegó: se avisa, también si fue el reintento solo.
+    ref.listen(pendingMovementsProvider, (before, now) {
+      final a = before?.value, b = now.value;
+      if (a == null || b == null) return;
+      final synced =
+          a.items.length - b.items.length - math.max<int>(0, b.rejected.length - a.rejected.length);
+      if (synced > 0) setState(() => _synced = synced);
+    });
     final categories = ref.watch(movementCategoriesProvider(ref.watch(accountProvider)));
     final names = categories.value?.names ?? const <String, String>{};
     // El único camino de un monto a la pantalla y al lector: oculto, no sale ni un dígito.
@@ -175,6 +194,11 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
                   .value ??
               const <BalanceAdjustment>[];
     final loaded = s.total != null;
+    // Totales del periodo para la línea de resumen (los del servidor, no sumas del teléfono). Con un
+    // filtro o si fallan, la línea dice solo cuántos hay.
+    final sums = _filtered
+        ? null
+        : ref.watch(periodSummaryProvider((ref.watch(accountProvider), _period, isoDay(_date)))).value;
     // Sin la primera página no se sabe cuáles van: ni sueltos mientras carga ni junto al error (la web
     // tampoco pinta filas sin respuesta).
     final rows = withAdjustments(s.server, adjustments, complete: loaded && !s.hasMore);
@@ -189,6 +213,10 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
         atCurrent: isCurrentPeriod(_period, _date, now),
         onPeriod: (period) => _setPeriod(period, now),
         onShift: (delta) => _setPeriod(_period, shiftPeriod(_period, _date, delta)),
+        date: _date,
+        now: now,
+        region: region,
+        onJump: (date) => _setPeriod(_period, date),
         search: _search,
         onSearch: _onSearch,
         type: _type,
@@ -206,7 +234,17 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           retrying: _retrying,
           retryLeftItems: _retryLeftItems,
           onRetry: _retryPending,
-          onDiscard: () => ref.read(pendingMovementsProvider.notifier).clearRejected(),
+          onDiscard: (localId) => ref.read(pendingMovementsProvider.notifier).discardRejected(localId),
+        ),
+      if (_synced > 0)
+        () => Padding(
+          padding: const EdgeInsets.only(top: RindeSpace.s3),
+          child: RindeBanner(
+            tone: RindeBannerTone.success,
+            message: _synced == 1
+                ? t('Se sincronizó 1 movimiento guardado sin conexión.')
+                : t('Se sincronizaron {synced} movimientos guardados sin conexión.', {'synced': _synced}),
+          ),
         ),
       if (s.error != null)
         () => _ErrorNote(
@@ -243,16 +281,35 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
             style: RindeType.body.copyWith(color: p.inkMuted),
           ),
         ),
-      // Solo la cuenta: sumar montos en el teléfono daría cifras que el servidor no respalda.
+      // «7 movimientos · gastos $ 144.600 · ingresos $ 700.000» (summaryLine de la web).
       if (s.total case final total? when s.server.isNotEmpty)
+        () {
+          final count = total == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': total});
+          return Padding(
+            padding: const EdgeInsets.only(top: RindeSpace.s3),
+            child: MoneyText(
+              sums == null
+                  ? count
+                  : t('{count} · gastos {money} · ingresos {money2}', {
+                      'count': count,
+                      'money': money(sums.expense.total),
+                      'money2': money(sums.income.total),
+                    }),
+              money: money,
+              style: RindeType.meta.copyWith(color: p.inkMuted),
+            ),
+          );
+        },
+      ..._groups(rows, now, region, t, names, money),
+      if (rows.any((r) => r is Movement))
         () => Padding(
-          padding: const EdgeInsets.only(top: RindeSpace.s3),
+          padding: const EdgeInsets.only(top: RindeSpace.s2),
           child: Text(
-            total == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': total}),
+            t('Desliza una fila a la izquierda para editarla o eliminarla.'),
+            textAlign: TextAlign.center,
             style: RindeType.meta.copyWith(color: p.inkMuted),
           ),
         ),
-      ..._groups(rows, now, region, t, names, money),
       if (s.hasMore && s.server.isNotEmpty)
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s4),
@@ -322,12 +379,24 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           padding: const EdgeInsets.only(bottom: 6),
           child: switch (row) {
             final BalanceAdjustment a => AdjustmentRow(adjustment: a, money: money, t: t),
-            final m as Movement => MovementRow(
-              movement: m,
-              category: movementCategoryName(m, names, t),
-              money: money,
+            // Se desliza a la izquierda para editar o eliminar (MovementList.jsx con SwipeRow).
+            final m as Movement => SwipeRow(
+              key: ValueKey(m.id),
+              label: m.description,
               t: t,
-              onTap: () => context.push(Routes.movement(m.id)),
+              onEdit: () => context.push(Routes.editMovement(m.id)),
+              onDelete: () => showRindeSheet<bool>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => DeleteMovementSheet(movement: m, money: money),
+              ),
+              child: MovementRow(
+                movement: m,
+                category: movementCategoryName(m, names, t),
+                money: money,
+                t: t,
+                onTap: () => context.push(Routes.movement(m.id)),
+              ),
             ),
           },
         ),
@@ -336,11 +405,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
     return out;
   }
 
-  Future<void> _openCategories() => showModalBottomSheet<void>(
+  Future<void> _openCategories() => showRindeSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: context.palette.surface,
     builder: (sheet) => _CategorySheet(type: _type, selected: _category, onPick: _pickCategory),
   );
 }
@@ -367,6 +434,10 @@ class _Header extends StatelessWidget {
     required this.atCurrent,
     required this.onPeriod,
     required this.onShift,
+    required this.date,
+    required this.now,
+    required this.region,
+    required this.onJump,
     required this.search,
     required this.onSearch,
     required this.type,
@@ -381,6 +452,10 @@ class _Header extends StatelessWidget {
   final bool atCurrent;
   final ValueChanged<MovementPeriod> onPeriod;
   final ValueChanged<int> onShift;
+  final DateTime date;
+  final DateTime now;
+  final Region region;
+  final ValueChanged<DateTime> onJump;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final MovementType? type;
@@ -394,9 +469,25 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
+        // Con letra grande en un teléfono angosto, «Exportar» baja a la línea siguiente.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: RindeSpace.s2,
+          runSpacing: RindeSpace.s2,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
+            ),
+            RindeButton(
+              label: t('Exportar'),
+              variant: RindeButtonVariant.soft,
+              expand: false,
+              leading: RindeIcon(RindeIcons.download, size: 16, color: p.brand),
+              onPressed: () => context.push(Routes.export),
+            ),
+          ],
         ),
         const SizedBox(height: RindeSpace.s4),
         PeriodBar(
@@ -406,6 +497,10 @@ class _Header extends StatelessWidget {
           atCurrent: atCurrent,
           onPeriod: onPeriod,
           onShift: onShift,
+          date: date,
+          now: now,
+          region: region,
+          onJump: onJump,
         ),
         const SizedBox(height: RindeSpace.s2),
         Semantics(
@@ -491,7 +586,8 @@ class _CategorySheet extends ConsumerWidget {
         ? const <CategoryOption>[]
         : (type == null ? [...lists.expense, ...lists.income] : lists.of(type!));
 
-    Widget option(String text, String? key) => Semantics(
+    // Cada categoría con su ícono; «Todas las categorías» sin él (MovementList.jsx).
+    Widget option(String text, String? key, {bool icon = true}) => Semantics(
       button: true,
       selected: selected == key,
       label: text,
@@ -503,12 +599,17 @@ class _CategorySheet extends ConsumerWidget {
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s2),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                text,
-                style: RindeType.bodyMedium.copyWith(color: selected == key ? p.brand : p.ink),
-              ),
+            child: Row(
+              spacing: RindeSpace.s3,
+              children: [
+                if (icon) CategoryIcon(category: key),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: RindeType.bodyMedium.copyWith(color: selected == key ? p.brand : p.ink),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -528,7 +629,7 @@ class _CategorySheet extends ConsumerWidget {
                 child: Text(t('Categoría'), style: RindeType.title.copyWith(color: p.ink)),
               ),
             ),
-            option(t('Todas las categorías'), null),
+            option(t('Todas las categorías'), null, icon: false),
             if (lists == null && async.hasError)
               Padding(
                 padding: const EdgeInsets.all(RindeSpace.s4),
@@ -628,7 +729,9 @@ class _PendingPanel extends StatelessWidget {
   final bool retrying;
   final bool retryLeftItems;
   final VoidCallback onRetry;
-  final VoidCallback onDiscard;
+
+  /// Descarta un rechazado por su localId.
+  final ValueChanged<String> onDiscard;
 
   @override
   Widget build(BuildContext context) {
@@ -676,24 +779,38 @@ class _PendingPanel extends StatelessWidget {
                     ),
                   ),
               ],
+              // Cada rechazado con su «Descartar» (SyncNotices.jsx), no todos de una vez.
               for (final r in rejected)
-                Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(
-                    // cardDropped NO es un rechazo: el gasto quedó guardado, solo que sin tarjeta.
-                    r.cardDropped
-                        ? '${r.movement.input.description} · ${t(r.message)}'
-                        : '${r.movement.input.description} · ${t('No se pudo sincronizar:')} ${t(r.message)}',
-                    style: RindeType.small.copyWith(color: r.cardDropped ? p.ink : p.negative),
-                  ),
-                ),
-              if (rejected.isNotEmpty)
-                RindeButton(
-                  label: t('Descartar'),
-                  variant: RindeButtonVariant.outline,
-                  size: RindeButtonSize.md,
-                  onPressed: onDiscard,
+                Row(
+                  spacing: RindeSpace.s3,
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: Text(
+                          // cardDropped NO es un rechazo: el gasto quedó guardado, solo que sin tarjeta.
+                          r.cardDropped
+                              ? '${r.movement.input.description} · ${t(r.message)}'
+                              : '${r.movement.input.description} · ${t('No se pudo sincronizar:')} ${t(r.message)}',
+                          style: RindeType.small.copyWith(color: r.cardDropped ? p.ink : p.negative),
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      label: '${t('Descartar')} ${r.movement.input.description}',
+                      excludeSemantics: true,
+                      button: true,
+                      onTap: () => onDiscard(r.movement.localId),
+                      child: RindeButton(
+                        label: t('Descartar'),
+                        variant: RindeButtonVariant.outline,
+                        size: RindeButtonSize.sm,
+                        expand: false,
+                        onPressed: () => onDiscard(r.movement.localId),
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),

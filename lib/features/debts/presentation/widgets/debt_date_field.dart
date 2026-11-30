@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
+import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
 import '../../domain/debt_rules.dart' show debtShortDate;
+import '../../../../design/widgets/rinde_date_box.dart';
 
 /// Un campo de fecha de las hojas de Cuentas (el `<input type="date">` de la web): la etiqueta, la
 /// fecha elegida (o «—») que abre el calendario y, si es opcional, la X que la quita. [lastIsToday]:
@@ -70,23 +72,20 @@ class DebtDateField extends ConsumerWidget {
         ExcludeSemantics(
           child: Text(label, style: RindeType.label.copyWith(color: p.inkLabel)),
         ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
+        const SizedBox(height: RindeSpace.s2),
+        Row(
           children: [
-            // Un solo nodo: el lector oye «¿Cuándo?, 23 nov, botón», no la fecha suelta.
-            MergeSemantics(
-              child: Semantics(
-                label: label,
-                child: TextButton.icon(
-                  focusNode: focusNode,
-                  onPressed: enabled ? () => _pick(context, ref) : null,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  icon: RindeIcon(RindeIcons.calendarRange, size: 18, color: p.brand),
-                  label: Text(
-                    // Con el año si no es este (una primera cuota puede caer el otro año).
-                    value == null ? '—' : debtShortDate(value!, isoDay(ref.watch(clockProvider)()), region),
-                    style: RindeType.bodyMedium.copyWith(color: p.brand),
-                  ),
+            // Caja de campo como las demás (el input de fecha de DebtForm.jsx).
+            Expanded(
+              child: Focus(
+                focusNode: focusNode,
+                child: RindeDateBox(
+                  semanticLabel: label,
+                  // Con el año si no es este (una primera cuota puede caer el otro año).
+                  text: value == null
+                      ? '—'
+                      : debtShortDate(value!, isoDay(ref.watch(clockProvider)()), region),
+                  onTap: enabled ? () => _pick(context, ref) : null,
                 ),
               ),
             ),
