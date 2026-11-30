@@ -73,6 +73,17 @@ class _TermsGateState extends ConsumerState<_TermsGate> {
       await ref.read(authRepositoryProvider).acceptTerms();
       if (!mounted) return;
       ref.invalidate(profileProvider);
+      // Si la recarga falla, el bloqueo sigue con lo último que se supo: se dice, no queda en silencio.
+      try {
+        await ref.read(profileProvider(ref.read(accountProvider)).future);
+      } on Object {
+        if (mounted) {
+          // TEXTO NUEVO
+          setState(
+            () => _error = 'Aceptaste los términos, pero no pudimos cargar tu cuenta. Revisa tu conexión y toca de nuevo.',
+          );
+        }
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       // 422 en «version»: el servidor publicó términos nuevos que esta versión de la app no conoce

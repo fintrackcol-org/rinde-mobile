@@ -13,7 +13,9 @@ import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show clockProvider;
+import '../../home/presentation/widgets/home_money.dart' show HomeMoney;
 import '../../home/presentation/widgets/home_tap.dart' show HomeSurface, HomeTap;
+import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../movements/presentation/list/movement_dates.dart' show shortDate;
 import '../../shell/presentation/pushed_frame.dart';
 import '../application/notifications_writer.dart';
@@ -193,6 +195,9 @@ class _Item extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final when = timeAgo(item.createdAt, ref.watch(clockProvider)(), ref.watch(appRegionProvider), t);
+    final money = moneyOf(ref);
+    final title = hideAmounts(item.title, money);
+    final body = hideAmounts(item.body, money);
     final content = ColoredBox(
       color: fresh ? p.brandSoft : Colors.transparent,
       child: Padding(
@@ -205,7 +210,8 @@ class _Item extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    item.title,
+                    title,
+                    semanticsLabel: money.spoken(title),
                     style: RindeType.body.w(fresh ? FontWeight.w600 : FontWeight.w500).copyWith(color: p.ink),
                   ),
                 ),
@@ -214,7 +220,11 @@ class _Item extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 2),
-            Text(item.body, style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7))),
+            Text(
+              body,
+              semanticsLabel: money.spoken(body),
+              style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
+            ),
           ],
         ),
       ),
@@ -227,4 +237,17 @@ class _Item extends ConsumerWidget {
     }
     return HomeTap(onTap: () => context.push(url!), radius: BorderRadius.zero, scale: 1, child: content);
   }
+}
+
+/// Con los montos ocultos, cada cifra que el servidor escribió en el aviso («Debes $ 450.000.») pasa a
+/// la máscara del país: el símbolo de la moneda seguido del número (o el número y el símbolo, «12,50 €»).
+String hideAmounts(String text, HomeMoney money) {
+  if (!money.hidden) return text;
+  final prefix = money.format.prefix.trim();
+  final suffix = money.format.suffix.trim();
+  const number = r'\d(?:[\d.,\u00a0 ]*\d)?';
+  final pattern = prefix.isNotEmpty
+      ? RegExp('${RegExp.escape(prefix)}[\\s\\u00a0]?$number')
+      : RegExp('$number[\\s\\u00a0]?${RegExp.escape(suffix)}');
+  return text.replaceAll(pattern, money.mask);
 }

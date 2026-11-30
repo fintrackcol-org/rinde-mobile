@@ -198,6 +198,28 @@ void main() {
       expect(find.text(ApiMessages.network), findsOneWidget);
       expect(entry.statusCalls, 0);
     });
+
+    testWidgets('si aceptar sale bien pero la recarga del perfil falla, lo dice y no queda en silencio', (
+      tester,
+    ) async {
+      var down = false;
+      final entry = _Entry()
+        ..profile = (() async => down ? throw offlineError : _profile(termsAccepted: false));
+      entry.auth.onAccept = () async {
+        down = true;
+        return _profile();
+      };
+      await entry.open(tester);
+
+      await tester.ensureVisible(find.text(_accept));
+      await tester.tap(find.text(_accept));
+      await entry.settle(tester);
+
+      expect(entry.auth.accepted, 1);
+      expect(_showing(), 'términos');
+      expect(find.textContaining('Aceptaste los términos'), findsOneWidget);
+      expect(entry.statusCalls, 0);
+    });
   });
 
   testWidgets('términos: ni recargar ni que la recarga falle levanta el bloqueo', (tester) async {

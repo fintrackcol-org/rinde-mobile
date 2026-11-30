@@ -124,6 +124,11 @@ void main() {
       expect(formatPrice(1234567), r'$ 1.234.567');
       expect(yearlySavings(proMonthly, proYearly), 27);
     });
+
+    test('con otra moneda el precio dice COP y no un «\$» que parezca de ese país', () {
+      expect(formatPrice(9000), r'$ 9.000');
+      expect(formatPrice(9000, currency: 'USD'), 'COP 9.000');
+    });
   });
 
   group('Lo que viene', () {

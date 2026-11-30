@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/i18n/tr.dart';
+import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
@@ -27,9 +28,11 @@ const _proIdeas = [
   'Alertas de gastos inusuales',
 ];
 
-/// Precio en pesos, sin decimales, con el formato es-CO de la web en cualquier idioma: «$ 79.000».
-String formatPrice(int value) =>
-    '\$ ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
+/// Precio en pesos colombianos, sin decimales, con el formato es-CO de la web en cualquier idioma:
+/// «$ 79.000». A quien usa otra moneda se le dice cuál es («COP 79.000»): en dólares, «$ 9.000» se
+/// leería como 9 dólares.
+String formatPrice(int value, {String currency = 'COP'}) =>
+    '${currency == 'COP' ? r'$' : 'COP'} ${value.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.')}';
 
 /// Cuánto se ahorra al pagar el año frente a doce meses, en porcentaje entero.
 int yearlySavings(int monthly, int yearly) => ((1 - yearly / (monthly * 12)) * 100).round();
@@ -43,6 +46,7 @@ class PlansScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
+    final currency = ref.watch(appRegionProvider).currency;
     return PushedFrame(
       title: t('Planes'),
       fallback: Routes.account,
@@ -90,7 +94,7 @@ class PlansScreen extends ConsumerWidget {
             price: Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: '${formatPrice(proMonthly)} '),
+                  TextSpan(text: '${formatPrice(proMonthly, currency: currency)} '),
                   TextSpan(
                     text: t('al mes'),
                     style: RindeType.small.copyWith(color: p.inkMuted),
@@ -100,7 +104,7 @@ class PlansScreen extends ConsumerWidget {
               style: _priceStyle(p).copyWith(fontFeatures: RindeType.tabular),
             ),
             note:
-                '${t('O')} ${formatPrice(proYearly)} ${t('al año: ahorras')} ${yearlySavings(proMonthly, proYearly)} %.',
+                '${t('O')} ${formatPrice(proYearly, currency: currency)} ${t('al año: ahorras')} ${yearlySavings(proMonthly, proYearly)} %.',
             features: [for (final f in _proIdeas) t(f)],
             footnote: t('Lo nuevo de este plan aún no existe: son ideas.'),
           ),

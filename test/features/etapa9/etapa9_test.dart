@@ -628,6 +628,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Exportar con los montos ocultos: el CSV tapa el monto y el texto, el PDF no muestra el detalle',
+    (tester) async {
+      final http = FakeHttpAdapter(
+        (_) => jsonBody(200, {
+          'totals': {'income': 700000, 'expense': 390000, 'balance': 310000, 'count': 3},
+          'expenseByCategory': [
+            {'name': 'Alimentación', 'amount': 390000, 'count': 2, 'share': 1},
+          ],
+          'insights': [
+            {
+              'kind': 'balance',
+              'title': 'Te sobró plata',
+              'detail': 'Ingresaste 310.000 más de lo que gastaste.',
+            },
+          ],
+          'csv': {
+            'columns': ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto', 'Origen'],
+            'rows': [
+              ['2026-11-05', 'Gasto', 'Alimentación', 'Almuerzo', 45000, 'Manual'],
+              ['2026-11-06', 'Gasto', 'Alimentación', 'Mercado', 345000, 'Manual'],
+            ],
+            'text': 'Fecha;Tipo;Categoría;Descripción;Monto;Origen\n2026-11-05;Gasto;Alimentación;Almuerzo;45000;Manual',
+          },
+        }),
+      );
+      final api = await _api(http);
+      await _pump(tester, Routes.export, [
+        exportRepositoryProvider.overrideWithValue(ExportRepository(api)),
+        initialHiddenAmountsProvider.overrideWithValue(true),
+      ]);
+      Future<void> tap(String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      // PDF: el título del hallazgo se ve; su detalle (con montos del servidor) no.
+      await tap('Entiende y comparte');
+      expect(find.text('Te sobró plata'), findsOneWidget);
+      expect(find.textContaining('Ingresaste 310.000'), findsNothing);
+
+      // CSV: la columna del monto con la máscara, y el texto del archivo no se muestra.
+      await tap('Lleva tus datos');
+      expect(find.text('2026-11-05'), findsOneWidget);
+      for (final amount in ['45000', '345000']) {
+        expect(find.textContaining(amount), findsNothing, reason: amount);
+      }
+      expect(find.textContaining('••••••'), findsNWidgets(2));
+      await tap('Texto');
+      expect(find.text('Con los montos ocultos, el texto del archivo no se muestra.'), findsOneWidget);
+      expect(find.textContaining('Almuerzo;45000'), findsNothing);
+    },
+  );
+
   testWidgets('Exportar: las tres vistas previas caben a 320 de ancho', (tester) async {
     final http = FakeHttpAdapter(
       (_) => jsonBody(200, {

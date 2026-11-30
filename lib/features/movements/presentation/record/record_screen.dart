@@ -61,6 +61,9 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   List<PendingFile> _files = const [];
   ({int uploaded, List<String> failed})? _attached;
 
+  /// Guardando: no se puede salir (el envío sigue aunque la pantalla se cierre).
+  bool _saving = false;
+
   /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco.
   void _again() => setState(() {
     _saved = null;
@@ -71,6 +74,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   });
 
   Future<String?> _save(MovementInput input, Movement? _) async {
+    // Antes de esperar: con la pantalla cerrada, ref ya no se puede leer y los soportes no subirían.
+    final attachments = ref.read(attachmentsRepositoryProvider);
+    setState(() => _saving = true);
+    try {
+      return await _create(input, attachments);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<String?> _create(MovementInput input, AttachmentsRepository attachments) async {
     // La etiqueta de la tarjeta va con el pendiente, para que en la cola se vea con su tarjeta.
     final card = input.card == null
         ? null
@@ -88,7 +102,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         ? null
         : saved.pending
         ? (uploaded: 0, failed: [for (final f in files) f.name])
-        : await uploadPending(ref.read(attachmentsRepositoryProvider), saved.id, files);
+        : await uploadPending(attachments, saved.id, files);
     if (mounted) {
       setState(() {
         _saved = saved;
@@ -106,6 +120,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       title: t(_type == MovementType.income ? 'Anotar un ingreso' : 'Anotar un gasto'),
       closeLabel: t('Cerrar sin anotar'),
       back: false,
+      busy: _saving,
       child: MovementForm(
         key: ValueKey(_localId),
         closeOnSave: false,

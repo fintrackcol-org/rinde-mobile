@@ -7,6 +7,7 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_button.dart';
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
@@ -15,7 +16,7 @@ import '../../../../design/widgets/confirm_inline.dart';
 
 /// «Compras y pagos» del detalle (CardDetail.jsx:28-71,102-106): compras con su descripción, pagos
 /// en verde con «−» (y «Eliminar pago» en línea) y «Ajuste con el banco −{x}». Lo arma el servidor.
-class CardHistory extends ConsumerWidget {
+class CardHistory extends ConsumerStatefulWidget {
   const CardHistory({
     super.key,
     required this.movements,
@@ -31,11 +32,22 @@ class CardHistory extends ConsumerWidget {
   final Future<void> Function(String paymentId) onDeletePayment;
   final String Function(Object error) errorText;
 
+  /// Cuántos se dibujan de a vez: con un año de compras serían cientos de filas dentro de la lista.
+  static const page = 30;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CardHistory> createState() => _CardHistoryState();
+}
+
+class _CardHistoryState extends ConsumerState<CardHistory> {
+  var _shown = CardHistory.page;
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
+    final movements = widget.movements;
 
     if (movements.isEmpty) {
       return Text(t('Aún no hay movimientos.'), style: RindeType.body.copyWith(color: p.inkMuted));
@@ -48,7 +60,7 @@ class CardHistory extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, m) in movements.indexed)
+            for (final (i, m) in movements.take(_shown).indexed)
               DecoratedBox(
                 // Como key={`${m.kind}-${m.id}`} de la web (CardDetail.jsx:107): si la lista cambia con
                 // una confirmación abierta, esta sigue con SU pago y no borra el de al lado.
@@ -58,10 +70,19 @@ class CardHistory extends ConsumerWidget {
                 ),
                 child: _HistoryRow(
                   movement: m,
-                  money: money,
+                  money: widget.money,
                   region: region,
-                  onDeletePayment: onDeletePayment,
-                  errorText: errorText,
+                  onDeletePayment: widget.onDeletePayment,
+                  errorText: widget.errorText,
+                ),
+              ),
+            if (movements.length > _shown)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RindeTextLink(
+                  // TEXTO NUEVO
+                  label: t('Ver más ({count})', {'count': movements.length - _shown}),
+                  onPressed: () => setState(() => _shown += CardHistory.page),
                 ),
               ),
           ],

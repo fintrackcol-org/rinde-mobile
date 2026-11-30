@@ -793,7 +793,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
               [
                 if (_date == _today())
                   t('Hoy')
-                else if (_date == isoDay(ref.read(clockProvider)().subtract(const Duration(days: 1))))
+                else if (_date == _dayBefore(_today()))
                   t('Ayer')
                 else
                   dayAndMonth(_date, region),
@@ -1196,7 +1196,7 @@ class _DateQuickPick extends ConsumerStatefulWidget {
 class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
   bool _other = false;
 
-  String get _yesterday => isoDay(DateTime.parse(widget.today).subtract(const Duration(days: 1)));
+  String get _yesterday => _dayBefore(widget.today);
 
   Future<void> _pick() async {
     final last = DateTime.parse(widget.today);
@@ -1467,4 +1467,11 @@ class _BigAmountWarning extends StatelessWidget {
       ),
     );
   }
+}
+
+/// El día anterior a [iso] (AAAA-MM-DD), en días de calendario: restar 24 horas falla el día después
+/// del cambio de hora (en Nueva York, el 9 de marzo menos 24 h cae el 7 a las 23:00).
+String _dayBefore(String iso) {
+  final d = parseIsoDay(iso);
+  return isoDay(DateTime(d.year, d.month, d.day - 1));
 }

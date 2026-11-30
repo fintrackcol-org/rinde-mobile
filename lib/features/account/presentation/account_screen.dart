@@ -108,8 +108,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           RindeTabScaffold.bottomInset(context),
         ),
         children: [
-          // El h1 sr-only de la web.
-          Semantics(header: true, label: t('Tu cuenta'), child: const SizedBox.shrink()),
+          // El h1 sr-only de la web. Con alto: un nodo vacío (SizedBox.shrink) se cae del árbol del lector.
+          Semantics(header: true, label: t('Tu cuenta'), child: const SizedBox(height: 1)),
           _ProfileHeader(
             name: name.isEmpty ? t('Tu cuenta') : name,
             email: email,
