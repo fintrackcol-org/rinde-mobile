@@ -782,6 +782,7 @@ class ChoiceChipButton extends StatelessWidget {
         ? StadiumBorder(side: BorderSide(color: selected ? p.brand : p.ink.withValues(alpha: 0.12)))
         : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RindeRadius.sm));
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
       child: Material(

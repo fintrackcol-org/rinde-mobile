@@ -73,7 +73,8 @@ class RindeTextField extends StatelessWidget {
         ),
         const SizedBox(height: RindeSpace.s2),
         Semantics(
-          label: label,
+          // Sin el « *» de obligatorio: TalkBack lo leería «asterisco».
+          label: label.endsWith(' *') ? label.substring(0, label.length - 2) : label,
           child: TextFormField(
             controller: controller,
             focusNode: focusNode,

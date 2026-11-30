@@ -27,6 +27,7 @@ import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
+import 'package:flutter/semantics.dart' show SemanticsAction;
 
 /// «Yo» con una cuenta de demostración (no sale a la red) y un router mínimo.
 Future<ProviderContainer> _pump(
@@ -133,6 +134,14 @@ void main() {
     for (final hidden in ['Pagos con Apple Pay', 'Instalar Rinde', 'Notificaciones en este dispositivo']) {
       expect(find.text(hidden), findsNothing, reason: hidden);
     }
+  });
+
+  testWidgets('TalkBack: el encabezado del perfil se lee entero y se puede tocar', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, size: const Size(390, 1400));
+    final node = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Ana, demo@rinde\.test\. Editar$')));
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
   });
 
   testWidgets('«Cerrar sesión» pide confirmación: «Cancelar» se queda, confirmar sale', (tester) async {
