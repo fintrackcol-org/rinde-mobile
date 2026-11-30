@@ -57,6 +57,30 @@ Reglas:
 - Las llaves de firma (`*.jks`, `*.keystore`, `key.properties`) y los certificados de iOS
   nunca se suben.
 
+### Notificaciones push (Firebase)
+
+La app compila y funciona sin Firebase: las notificaciones quedan apagadas. Para activarlas:
+
+1. En la consola de Firebase del proyecto de Rinde, agrega (o abre) la app Android
+   `online.rindecol.app` y descarga su `google-services.json`.
+2. Déjalo en `android/app/google-services.json`. **No se sube**: está en `.gitignore` (también
+   `ios/Runner/GoogleService-Info.plist`). Con el archivo presente, Gradle aplica el plugin
+   `com.google.gms.google-services`; sin él, lo omite.
+3. El servidor necesita la variable `FIREBASE_SERVICE_ACCOUNT` (la cuenta de servicio de ese mismo
+   proyecto de Firebase) para poder enviar los avisos.
+
+Cómo se comporta la app:
+
+- La primera vez que alguien entra al Inicio después de iniciar sesión, el teléfono pregunta si permite
+  notificaciones (una sola vez por instalación). Con permiso, registra el token del teléfono en
+  `POST /push/devices` en cada apertura y cuando Firebase lo renueva.
+- Al cerrar sesión, quita el token con `DELETE /push/devices` antes de salir. Si falla, la sesión se
+  cierra igual.
+- Tocar un aviso abre la ruta de su `data.url` (por ejemplo `/app/tarjetas/{id}`) cuando la app la
+  conoce; si no, abre la bandeja de notificaciones. Con la app abierta, un aviso nuevo actualiza la campana.
+- Los avisos de Android usan el canal `avisos` («Avisos de Rinde»), que crea `MainActivity`.
+- En modo demostración no se pide ni se registra nada.
+
 ## Ejecutar en Android
 
 ```bash

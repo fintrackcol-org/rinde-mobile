@@ -9,6 +9,7 @@ import '../../../core/i18n/tr.dart';
 import '../../../core/network/session_holder.dart';
 import '../../../core/region/region.dart';
 import '../../../core/region/region_provider.dart';
+import '../../notifications/application/push_controller.dart';
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import '../data/auth_models.dart';
 import '../data/auth_repository.dart';
@@ -106,6 +107,8 @@ class SessionController extends AsyncNotifier<SessionState> {
   Future<void> _signOut() async {
     final current = _holder.current;
     if (current != null && !current.demo) {
+      // Antes del logout: después ya no hay sesión con qué quitar este teléfono de los avisos push.
+      await ref.read(pushControllerProvider).unregister();
       try {
         // Tope corto: cerrar sesión en el dispositivo no puede esperar a un servidor dormido.
         await _repo.logout(current.refreshToken).timeout(const Duration(seconds: 5));

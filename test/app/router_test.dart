@@ -216,6 +216,17 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
 
+  testWidgets('la invitación tocada con la app cerrada abre su pantalla al cargar la sesión, no el Inicio', (
+    tester,
+  ) async {
+    // Como Android con un App Link: la ruta llega como la primera de la app, antes de saber si hay sesión.
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = Routes.vacaJoin('K7M2QX');
+    addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+    final router = await _pumpApp(tester, session: _session);
+    expect(_location(router), Routes.vacaJoin('K7M2QX'));
+    expect(find.byType(VacaJoinScreen), findsOneWidget);
+  });
+
   testWidgets('con sesión, Metas, Vacas, su detalle y la invitación abren su pantalla sin barra y «Volver» '
       'regresa', (tester) async {
     final router = await _pumpApp(tester, session: _session);

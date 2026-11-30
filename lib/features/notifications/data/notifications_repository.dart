@@ -43,7 +43,7 @@ class AppNotification {
   final DateTime createdAt;
 }
 
-/// Bandeja de avisos. No hay push en la app: solo se leen los que guarda el servidor.
+/// Bandeja de avisos: los que guarda el servidor (los mismos que llegan como push, ver PushController).
 /// - [ApiNotificationsRepository]: la real.
 /// - [DemoNotificationsRepository]: MODO DEMOSTRACIÓN, los avisos sintéticos del Inicio demo, sin red.
 abstract interface class NotificationsRepository {

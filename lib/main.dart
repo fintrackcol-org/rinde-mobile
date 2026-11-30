@@ -11,6 +11,7 @@ import 'core/i18n/tr.dart';
 import 'core/region/region.dart';
 import 'core/region/region_provider.dart';
 import 'features/home/application/home_providers.dart';
+import 'features/notifications/data/push_messaging.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,12 +19,14 @@ Future<void> main() async {
   if (kReleaseMode) ErrorWidget.builder = (_) => const BuildErrorView();
   // Antes de dibujar: traducciones y la región guardada (o la que sugieren los idiomas del sistema),
   // para abrir con el idioma y el formato de dinero correctos. También si los montos van ocultos:
-  // así ninguna cifra alcanza a verse antes de saberlo.
+  // así ninguna cifra alcanza a verse antes de saberlo. A la par arranca Firebase (avisos push): sin
+  // google-services.json quedan apagados y la app sigue igual.
   final translations = await Translations.load(rootBundle);
-  final (saved, hidden, theme) = await (
+  final (saved, hidden, theme, push) = await (
     RegionStore().read(),
     const HiddenAmountsStore().read(),
     ThemeStore().read(),
+    FirebasePushMessaging.start(),
   ).wait;
   final locales = PlatformDispatcher.instance.locales;
   // Sin región guardada (como la web): país sugerido y el idioma del sistema si la app lo tiene.
@@ -43,6 +46,7 @@ Future<void> main() async {
         initialRegionProvider.overrideWithValue(region),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         initialThemeModeProvider.overrideWithValue(theme),
+        pushMessagingProvider.overrideWithValue(push),
       ],
       child: const RindeApp(),
     ),
