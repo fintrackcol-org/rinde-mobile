@@ -159,127 +159,135 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       children.addAll([
         Opacity(
           opacity: async.isLoading ? 0.6 : 1,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _Figure(
-                        label: t('Por pagar este mes'),
-                        child: MoneyText(
-                          money(data.pending),
-                          money: money,
-                          fit: true,
-                          style: RindeType.figure.copyWith(color: p.ink),
+          // Cada texto, su propio nodo: si no, «No hay pagos este mes» se lee antes que el calendario.
+          child: Semantics(
+            explicitChildNodes: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _Figure(
+                          label: t('Por pagar este mes'),
+                          child: MoneyText(
+                            money(data.pending),
+                            money: money,
+                            fit: true,
+                            style: RindeType.figure.copyWith(color: p.ink),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: RindeSpace.s3),
-                    Expanded(
-                      child: _Figure(
-                        label: t('Tienes hoy'),
-                        child: data.money == null
-                            ? HomeLink(
-                                label: t('Dinos cuánto tienes'),
-                                onTap: () => context.push(Routes.myMoney),
-                              )
-                            : MoneyText(
-                                money(data.money!),
-                                money: money,
-                                fit: true,
-                                style: RindeType.figure.copyWith(color: p.ink),
-                              ),
+                      const SizedBox(width: RindeSpace.s3),
+                      Expanded(
+                        child: _Figure(
+                          label: t('Tienes hoy'),
+                          child: data.money == null
+                              ? HomeLink(
+                                  label: t('Dinos cuánto tienes'),
+                                  onTap: () => context.push(Routes.myMoney),
+                                )
+                              : MoneyText(
+                                  money(data.money!),
+                                  money: money,
+                                  fit: true,
+                                  style: RindeType.figure.copyWith(color: p.ink),
+                                ),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: RindeSpace.s4),
-              RindeSegmented<CalendarFilter>(
-                semanticLabel: t('Qué pagos mostrar'),
-                options: {
-                  CalendarFilter.all: t('Todo'),
-                  CalendarFilter.mine: t('Míos'),
-                  CalendarFilter.vacas: t('Vacas'),
-                },
-                value: _filter,
-                onChanged: (f) => setState(() => _filter = f),
-              ),
-              if (shortfallHere != null) ...[
-                const SizedBox(height: RindeSpace.s4),
-                PlanAlert(
-                  negative: true,
-                  icon: RindeIcons.circleAlert,
-                  message: money.spoken(
-                    '${t('El')} ${shortCardDate(shortfallHere.date, region)} ${t('te faltan')} '
-                    '${money(shortfallHere.missing)}${t('. Ver qué pasa')}',
-                  ),
-                  onTap: () => context.push(Routes.liquidity),
-                ),
-              ],
-              const SizedBox(height: RindeSpace.s4),
-              _MonthGrid(
-                month: data.month,
-                today: data.today,
-                events: events,
-                shortfallDate: shortfallHere?.date,
-                region: region,
-                onSelect: (date) => _openDay(data, date, shortfallHere),
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              Text(
-                t('Toca un día para ver lo que tiene o agregarle algo.'),
-                textAlign: TextAlign.center,
-                style: RindeType.caption.copyWith(color: p.inkMuted),
-              ),
-              const SizedBox(height: RindeSpace.s4),
-              if (events.isEmpty)
-                HomeSurface(
-                  padding: const EdgeInsets.all(RindeSpace.s5),
-                  child: Column(
-                    children: [
-                      Text(
-                        t('No hay pagos este mes.'),
-                        textAlign: TextAlign.center,
-                        style: RindeType.bodyMedium.copyWith(color: p.ink),
-                      ),
-                      const SizedBox(height: RindeSpace.s1),
-                      Text(
-                        t('Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes en'),
-                        textAlign: TextAlign.center,
-                        style: RindeType.small.copyWith(color: p.inkMuted),
-                      ),
-                      HomeLink(label: '${t('Mi plata')}.', onTap: () => context.push(Routes.myMoney)),
                     ],
                   ),
-                )
-              else
-                for (final (date, group) in groupByDate(events)) ...[
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      dayName(date),
-                      style: RindeType.small.w(FontWeight.w600).copyWith(color: p.ink.withValues(alpha: 0.7)),
+                ),
+                const SizedBox(height: RindeSpace.s4),
+                RindeSegmented<CalendarFilter>(
+                  semanticLabel: t('Qué pagos mostrar'),
+                  options: {
+                    CalendarFilter.all: t('Todo'),
+                    CalendarFilter.mine: t('Míos'),
+                    CalendarFilter.vacas: t('Vacas'),
+                  },
+                  value: _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                ),
+                if (shortfallHere != null) ...[
+                  const SizedBox(height: RindeSpace.s4),
+                  PlanAlert(
+                    negative: true,
+                    icon: RindeIcons.circleAlert,
+                    message: money.spoken(
+                      '${t('El')} ${shortCardDate(shortfallHere.date, region)} ${t('te faltan')} '
+                      '${money(shortfallHere.missing)}${t('. Ver qué pasa')}',
                     ),
+                    onTap: () => context.push(Routes.liquidity),
                   ),
-                  const SizedBox(height: RindeSpace.s2),
-                  for (final e in group) ...[
-                    _EventRow(event: e, money: money),
-                    const SizedBox(height: RindeSpace.s2),
-                  ],
-                  const SizedBox(height: RindeSpace.s2),
                 ],
-              if (unknownAfter)
+                const SizedBox(height: RindeSpace.s4),
+                _MonthGrid(
+                  month: data.month,
+                  today: data.today,
+                  events: events,
+                  shortfallDate: shortfallHere?.date,
+                  region: region,
+                  onSelect: (date) => _openDay(data, date, shortfallHere),
+                ),
+                const SizedBox(height: RindeSpace.s2),
                 Text(
-                  '${t('Después del')} ${shortCardDate(projectedUntil, region)} '
-                  '${t('no calculamos cuánto te queda: todavía no sabemos cuánto te van a pagar.')}',
+                  t('Toca un día para ver lo que tiene o agregarle algo.'),
                   textAlign: TextAlign.center,
                   style: RindeType.caption.copyWith(color: p.inkMuted),
                 ),
-            ],
+                const SizedBox(height: RindeSpace.s4),
+                if (events.isEmpty)
+                  HomeSurface(
+                    padding: const EdgeInsets.all(RindeSpace.s5),
+                    child: Column(
+                      children: [
+                        Text(
+                          t('No hay pagos este mes.'),
+                          textAlign: TextAlign.center,
+                          style: RindeType.bodyMedium.copyWith(color: p.ink),
+                        ),
+                        const SizedBox(height: RindeSpace.s1),
+                        Text(
+                          t(
+                            'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes en',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: RindeType.small.copyWith(color: p.inkMuted),
+                        ),
+                        HomeLink(label: '${t('Mi plata')}.', onTap: () => context.push(Routes.myMoney)),
+                      ],
+                    ),
+                  )
+                else
+                  for (final (date, group) in groupByDate(events)) ...[
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        dayName(date),
+                        style: RindeType.small
+                            .w(FontWeight.w600)
+                            .copyWith(color: p.ink.withValues(alpha: 0.7)),
+                      ),
+                    ),
+                    const SizedBox(height: RindeSpace.s2),
+                    for (final e in group) ...[
+                      _EventRow(event: e, money: money),
+                      const SizedBox(height: RindeSpace.s2),
+                    ],
+                    const SizedBox(height: RindeSpace.s2),
+                  ],
+                if (unknownAfter)
+                  Text(
+                    '${t('Después del')} ${shortCardDate(projectedUntil, region)} '
+                    '${t('no calculamos cuánto te queda: todavía no sabemos cuánto te van a pagar.')}',
+                    textAlign: TextAlign.center,
+                    style: RindeType.caption.copyWith(color: p.inkMuted),
+                  ),
+              ],
+            ),
           ),
         ),
       ]);
@@ -314,16 +322,19 @@ class _Figure extends StatelessWidget {
   final String label;
   final Widget child;
 
+  // Nombre y cifra juntos: lado a lado, el lector leería los dos nombres y luego las dos cifras.
   @override
-  Widget build(BuildContext context) => HomeSurface(
-    padding: const EdgeInsets.all(RindeSpace.s4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: RindeType.caption.copyWith(color: context.palette.inkMuted)),
-        const SizedBox(height: RindeSpace.s1),
-        child,
-      ],
+  Widget build(BuildContext context) => MergeSemantics(
+    child: HomeSurface(
+      padding: const EdgeInsets.all(RindeSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: RindeType.caption.copyWith(color: context.palette.inkMuted)),
+          const SizedBox(height: RindeSpace.s1),
+          child,
+        ],
+      ),
     ),
   );
 }
@@ -391,6 +402,8 @@ class _MonthGrid extends ConsumerWidget {
       return Semantics(
         button: true,
         label: '${shortCardDate(c.date, region)}, $what${tone == null ? '' : ', ${_toneSpoken(t, tone)}'}',
+        // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+        onTap: () => onSelect(c.date),
         excludeSemantics: true,
         child: InkWell(
           onTap: () => onSelect(c.date),

@@ -582,6 +582,9 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
       await _pump(tester);
+      // Cada cifra con su nombre, no «Falta por pagar, Ya pagaste, $ 0, $ 0».
+      expect(find.bySemanticsLabel(RegExp(r'^Falta por pagar\n')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Ya pagaste\n')), findsOneWidget);
       final node = tester.getSemantics(find.text('Agregar pago'));
       expect(node.label, 'Agregar pago');
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);

@@ -124,7 +124,12 @@ class _MoneyPaymentsScreenState extends ConsumerState<MoneyPaymentsScreen> {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                // Cada texto, su propio nodo: si no, la lista los junta en uno y TalkBack los lee antes que
+                // los títulos y botones de arriba.
+                child: Semantics(
+                  explicitChildNodes: true,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
               ),
             ),
           ],
@@ -206,17 +211,20 @@ class _MonthPayments extends ConsumerWidget {
     final open = onEdit;
     VoidCallback? edit(Commitment c) => open == null ? null : () => open(c);
 
-    Widget total(String label, num value, Color color) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: RindeType.meta.copyWith(color: p.ink.withValues(alpha: 0.7))),
-        MoneyText(
-          money(value),
-          money: money,
-          fit: true,
-          style: RindeType.title.w(FontWeight.w600).copyWith(color: color),
-        ),
-      ],
+    // Nombre y cifra juntos: lado a lado, el lector leería los dos nombres y luego las dos cifras.
+    Widget total(String label, num value, Color color) => MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: RindeType.meta.copyWith(color: p.ink.withValues(alpha: 0.7))),
+          MoneyText(
+            money(value),
+            money: money,
+            fit: true,
+            style: RindeType.title.w(FontWeight.w600).copyWith(color: color),
+          ),
+        ],
+      ),
     );
     final pending = total(t('Falta por pagar'), totals.pending, p.ink);
     final paid = total(t('Ya pagaste'), totals.paid, p.positive);

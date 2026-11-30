@@ -183,6 +183,8 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
           Semantics(
             container: true,
             label: t('Pagos por confirmar'),
+            // Cada pago con sus botones: si no, TalkBack lee todos los pagos y después todos los «Confirmar».
+            explicitChildNodes: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: RindeSpace.s2,

@@ -180,16 +180,13 @@ class _HelloStepState extends ConsumerState<HelloStep> {
                               ],
                               RindeButton(label: t('Empezar'), onPressed: busy ? null : controller.start),
                               const SizedBox(height: RindeSpace.s1),
-                              // Ghost de 16 px como la web (h-11), pero con el área táctil de 48.
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-                                child: RindeButton(
-                                  label: t('Ahora no'),
-                                  variant: RindeButtonVariant.ghost,
-                                  size: RindeButtonSize.md,
-                                  loading: state.busy == OnboardingBusy.later,
-                                  onPressed: busy ? null : controller.later,
-                                ),
+                              // Ghost de 16 px como la web (h-11); el área táctil de 48 la pone RindeButton.
+                              RindeButton(
+                                label: t('Ahora no'),
+                                variant: RindeButtonVariant.ghost,
+                                size: RindeButtonSize.md,
+                                loading: state.busy == OnboardingBusy.later,
+                                onPressed: busy ? null : controller.later,
                               ),
                               // Si guardar falla, esta pantalla no puede ser una trampa: sin pestañas, es
                               // la única salida.

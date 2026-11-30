@@ -70,18 +70,24 @@ class MyMoneyScreen extends ConsumerWidget {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const WelcomePendingBanner(),
-                    for (final (i, section) in sections.indexed) ...[
-                      if (i > 0) const SizedBox(height: RindeSpace.s5),
-                      section,
-                      // El aviso de pagos pendientes, bajo «Ojo con el…» (los `children` de la web).
-                      // Sin aviso no ocupa nada: su espacio de arriba va dentro.
-                      if (i == 0) const PendingPaymentNotice(),
+                // Cada texto es su propio nodo: si no, la lista junta en uno todos los textos sueltos de la
+                // pantalla y TalkBack los lee antes que sus títulos («Aún no tienes presupuestos» antes de
+                // «Presupuestos»).
+                child: Semantics(
+                  explicitChildNodes: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const WelcomePendingBanner(),
+                      for (final (i, section) in sections.indexed) ...[
+                        if (i > 0) const SizedBox(height: RindeSpace.s5),
+                        section,
+                        // El aviso de pagos pendientes, bajo «Ojo con el…» (los `children` de la web).
+                        // Sin aviso no ocupa nada: su espacio de arriba va dentro.
+                        if (i == 0) const PendingPaymentNotice(),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

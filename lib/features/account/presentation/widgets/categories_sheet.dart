@@ -504,8 +504,9 @@ class _IconChoice extends ConsumerWidget {
         const SizedBox(height: RindeSpace.s2),
         LayoutBuilder(
           builder: (context, constraints) {
-            // grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] con gap-2.
-            const gap = RindeSpace.s2, min = 44.0;
+            // grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] con gap-2, pero de 48 y no de 44: el
+            // mínimo que Android pide para tocar.
+            const gap = RindeSpace.s2, min = RindeSize.tapTarget;
             final columns = ((constraints.maxWidth + gap) / (min + gap)).floor().clamp(1, 20);
             final side = (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
@@ -537,7 +538,7 @@ class _IconChoice extends ConsumerWidget {
                           onTap: onChanged == null ? null : () => onChanged!(key),
                           child: SizedBox(
                             width: side,
-                            height: 44,
+                            height: RindeSize.tapTarget,
                             child: Center(
                               child: RindeIcon(
                                 icon,
@@ -574,7 +575,8 @@ class _ColorChoice extends ConsumerWidget {
       children: [
         Text(t('Color'), style: RindeType.label.copyWith(color: p.inkLabel)),
         const SizedBox(height: RindeSpace.s2),
-        // Los 8 en un renglón: cada uno toma un octavo del ancho (44 px como máximo, 36 como mínimo).
+        // Los 8 en un renglón: cada uno toma un octavo del ancho (44 px como máximo, 36 como mínimo) y
+        // 48 de alto, el mínimo que Android pide para tocar.
         LayoutBuilder(
           builder: (context, constraints) {
             final side = (constraints.maxWidth / 8).floorToDouble().clamp(36.0, 44.0);
@@ -594,8 +596,9 @@ class _ColorChoice extends ConsumerWidget {
                       child: InkResponse(
                         onTap: onChanged == null ? null : () => onChanged!(key),
                         radius: side / 2,
-                        child: SizedBox.square(
-                          dimension: side,
+                        child: SizedBox(
+                          width: side,
+                          height: RindeSize.tapTarget,
                           child: Center(
                             child: Container(
                               width: side - 6,

@@ -8,6 +8,7 @@ import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/i18n/tr.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
+import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_segmented.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -114,7 +115,7 @@ void main() {
       expect(find.bySemanticsLabel('Rin, la mascota de Rinde, te saluda'), findsOneWidget);
       expect(find.bySemanticsLabel('Rinde'), findsOneWidget);
       for (final label in ['Empezar', 'Ahora no']) {
-        expect(tester.getSize(find.widgetWithText(InkWell, label)).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(find.widgetWithText(RindeButton, label)).height, greaterThanOrEqualTo(48));
       }
       semantics.dispose();
       await _finish(tester);

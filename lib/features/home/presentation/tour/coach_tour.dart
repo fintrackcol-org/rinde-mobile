@@ -242,16 +242,13 @@ class _CoachTourState extends ConsumerState<CoachTour> with SingleTickerProvider
     };
     final tone = step.section == TourSection.largo ? RindeBrand.success : p.brand;
 
-    // Los botones de la tarjeta miden 44 en la web; aquí 48, el área táctil mínima.
+    // Los botones de la tarjeta miden 44 como en la web; el área táctil de 48 la pone RindeButton.
     Widget button(
       String label,
       VoidCallback onPressed, [
       RindeButtonVariant variant = RindeButtonVariant.primary,
       RindeButtonSize size = RindeButtonSize.md,
-    ]) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-      child: RindeButton(label: label, onPressed: onPressed, variant: variant, size: size, expand: false),
-    );
+    ]) => RindeButton(label: label, onPressed: onPressed, variant: variant, size: size, expand: false);
     void next() => last ? _close(true) : _go(_index + 1);
 
     final dots = Row(

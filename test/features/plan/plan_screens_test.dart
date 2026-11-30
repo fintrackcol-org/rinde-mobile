@@ -2,6 +2,7 @@
 // que calcula el servidor tal cual), a dónde llevan y que nada se desborde a 320 de ancho con la
 // letra al doble, en los dos temas.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,7 +228,9 @@ void main() {
     );
     expect(find.textContaining('te faltan ${_m(93000)}. Ver qué pasa'), findsOneWidget);
 
-    // Tocar un día abre lo que tiene y deja agregarle algo.
+    // Tocar un día abre lo que tiene y deja agregarle algo; con TalkBack, con doble toque.
+    final day = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')));
+    expect(day.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     await tester.tap(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')));
     await tester.pumpAndSettle();
     expect(find.text('Agregar a este día'), findsOneWidget);

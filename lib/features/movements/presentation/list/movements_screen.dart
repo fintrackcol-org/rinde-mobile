@@ -372,7 +372,8 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       if (date != last) {
         last = date;
         final day = relativeDay(date, now, region, t);
-        out.add(() => _DayHeader(day));
+        final spoken = relativeDay(date, now, region, t, spoken: true);
+        out.add(() => _DayHeader(day, spoken: spoken));
       }
       out.add(
         () => Padding(
@@ -413,15 +414,22 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader(this.day);
+  const _DayHeader(this.day, {required this.spoken});
   final String day;
+
+  /// Lo que oye el lector: «24 de noviembre» (en mayúsculas, «24 NOV» lo deletrea).
+  final String spoken;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: RindeSpace.s4, bottom: RindeSpace.s1),
     child: Semantics(
       header: true,
-      child: Text(day.toUpperCase(), style: RindeType.eyebrow.copyWith(color: context.palette.inkMuted)),
+      child: Text(
+        day.toUpperCase(),
+        semanticsLabel: spoken,
+        style: RindeType.eyebrow.copyWith(color: context.palette.inkMuted),
+      ),
     ),
   );
 }
@@ -466,47 +474,50 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Con letra grande en un teléfono angosto, «Exportar» baja a la línea siguiente.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: RindeSpace.s2,
-          runSpacing: RindeSpace.s2,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
-            ),
-            RindeButton(
-              label: t('Exportar'),
-              variant: RindeButtonVariant.soft,
-              expand: false,
-              leading: RindeIcon(RindeIcons.download, size: 16, color: p.brand),
-              onPressed: () => context.push(Routes.export),
-            ),
-          ],
-        ),
-        const SizedBox(height: RindeSpace.s4),
-        PeriodBar(
-          t: t,
-          period: period,
-          label: label,
-          atCurrent: atCurrent,
-          onPeriod: onPeriod,
-          onShift: onShift,
-          date: date,
-          now: now,
-          region: region,
-          onJump: onJump,
-        ),
-        const SizedBox(height: RindeSpace.s2),
-        Semantics(
-          textField: true,
-          label: t('Buscar movimiento'),
-          child: TextField(
+    // Cada pieza, su propio nodo: si no, la lista junta el título con el buscador y TalkBack anuncia todo
+    // el encabezado (Exportar, periodo) como si fuera el campo de búsqueda.
+    return Semantics(
+      explicitChildNodes: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Con letra grande en un teléfono angosto, «Exportar» baja a la línea siguiente.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: RindeSpace.s2,
+            runSpacing: RindeSpace.s2,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(t('¿En qué se te fue?'), style: RindeType.headline.copyWith(color: p.ink)),
+              ),
+              RindeButton(
+                label: t('Exportar'),
+                variant: RindeButtonVariant.soft,
+                expand: false,
+                leading: RindeIcon(RindeIcons.download, size: 16, color: p.brand),
+                onPressed: () => context.push(Routes.export),
+              ),
+            ],
+          ),
+          const SizedBox(height: RindeSpace.s4),
+          PeriodBar(
+            t: t,
+            period: period,
+            label: label,
+            atCurrent: atCurrent,
+            onPeriod: onPeriod,
+            onShift: onShift,
+            date: date,
+            now: now,
+            region: region,
+            onJump: onJump,
+          ),
+          const SizedBox(height: RindeSpace.s2),
+          // Sin Semantics encima: el campo ya se llama por su pista, y uno sin `container` subía al
+          // encabezado y lo volvía entero un «campo» para TalkBack.
+          TextField(
             controller: search,
             onChanged: onSearch,
             textInputAction: TextInputAction.search,
@@ -540,29 +551,29 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        const SizedBox(height: RindeSpace.s3),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 6,
-            children: [
-              for (final (value, text) in [
-                (null, t('Todos')),
-                (MovementType.expense, t('Gastos')),
-                (MovementType.income, t('Ingresos')),
-              ])
-                FilterPill(label: text, selected: type == value, onTap: () => onType(value)),
-              FilterPill(
-                label: categoryName ?? t('Categoría'),
-                selected: categoryName != null,
-                trailing: RindeIcons.chevronDown,
-                onTap: onCategory,
-              ),
-            ],
+          const SizedBox(height: RindeSpace.s3),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 6,
+              children: [
+                for (final (value, text) in [
+                  (null, t('Todos')),
+                  (MovementType.expense, t('Gastos')),
+                  (MovementType.income, t('Ingresos')),
+                ])
+                  FilterPill(label: text, selected: type == value, onTap: () => onType(value)),
+                FilterPill(
+                  label: categoryName ?? t('Categoría'),
+                  selected: categoryName != null,
+                  trailing: RindeIcons.chevronDown,
+                  onTap: onCategory,
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

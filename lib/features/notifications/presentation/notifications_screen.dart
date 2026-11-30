@@ -149,9 +149,9 @@ class _Group extends StatelessWidget {
     final p = context.palette;
     return Padding(
       padding: const EdgeInsets.only(top: RindeSpace.s5),
+      // Agrupa sin repetir el nombre: el título ya es el encabezado («Nuevas, Nuevas»).
       child: Semantics(
         container: true,
-        label: title,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

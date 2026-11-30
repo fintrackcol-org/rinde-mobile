@@ -49,13 +49,17 @@ String shortDate(DateTime d, Region region, {bool withYear = true}) {
   return en ? '$dayMonth, ${d.year}' : '$dayMonth ${d.year}';
 }
 
-/// formatRelativeDay: «Hoy», «Ayer» o «12 oct» (con año solo si no es el actual).
-String relativeDay(String iso, DateTime now, Region region, Tr t) {
+/// formatRelativeDay: «Hoy», «Ayer» o «12 oct» (con año solo si no es el actual). [spoken], para el
+/// lector: «12 de octubre», que no deletrea como «12 OCT».
+String relativeDay(String iso, DateTime now, Region region, Tr t, {bool spoken = false}) {
   final date = parseIsoDay(iso);
   final days = _daysBetween(date, now);
   if (days == 0) return t('Hoy');
   if (days == 1) return t('Ayer');
-  return shortDate(date, region, withYear: date.year != now.year);
+  if (!spoken) return shortDate(date, region, withYear: date.year != now.year);
+  final day = dayAndMonth(iso, region);
+  if (date.year == now.year) return day;
+  return region.language == 'en' ? '$day, ${date.year}' : '$day de ${date.year}';
 }
 
 /// longDay del detalle: «Hoy, 4 nov 2026» o solo la fecha.

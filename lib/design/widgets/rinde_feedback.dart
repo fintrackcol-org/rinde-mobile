@@ -79,7 +79,12 @@ class RindeCard extends StatelessWidget {
         borderRadius: RindeRadius.brX2,
         border: Border.all(color: p.line),
       ),
-      child: Padding(padding: padding, child: child),
+      // Cada texto, su propio nodo: si no, la lista junta los textos sueltos de la tarjeta en uno y
+      // TalkBack los lee antes que los botones de arriba (lo que va debajo de un botón, primero).
+      child: Semantics(
+        explicitChildNodes: true,
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }
