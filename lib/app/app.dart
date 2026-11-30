@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n/tr.dart';
 import '../design/theme/rinde_theme.dart';
+import '../features/notifications/application/push_controller.dart';
 import 'router.dart';
 
 /// Tema elegido en «Yo» → Apariencia (ThemeProvider de la web, localStorage `rinde.tema`): uno por
@@ -62,10 +63,13 @@ class RindeApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+    // Los avisos push se escuchan desde que abre la app, también el que la abrió (una sola vez).
+    ref.read(pushControllerProvider).listen(router);
     return MaterialApp.router(
       title: 'Rinde',
       debugShowCheckedModeBanner: false,
-      routerConfig: ref.watch(routerProvider),
+      routerConfig: router,
       theme: RindeTheme.light,
       darkTheme: RindeTheme.dark,
       themeMode: ref.watch(themeModeProvider),

@@ -56,17 +56,34 @@ String? sessionRedirect({required AsyncValue<SessionState> session, required Str
   return null;
 }
 
+/// Enlaces que abren la app desde afuera (la invitación a una vaca): si llegan mientras la sesión carga
+/// o sin sesión, se recuerdan y se abren al entrar, en vez de caer en el Inicio.
+bool isAppLink(String location) => location.startsWith('${Routes.vacas}/unirse/');
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(sessionControllerProvider, (_, _) => refresh.value++);
+  String? pendingLink;
 
   final router = GoRouter(
     initialLocation: Routes.boot,
     refreshListenable: refresh,
     // Ruta desconocida: la pantalla propia en español, no la de go_router.
     errorBuilder: (_, _) => const NotFoundScreen(),
-    redirect: (context, state) =>
-        sessionRedirect(session: ref.read(sessionControllerProvider), location: state.matchedLocation),
+    redirect: (context, state) {
+      final session = ref.read(sessionControllerProvider);
+      final target = sessionRedirect(session: session, location: state.matchedLocation);
+      if (target != null && !(session.value?.signedIn ?? false) && isAppLink(state.matchedLocation)) {
+        pendingLink = state.uri.toString();
+      }
+      // Ya con sesión, en vez del Inicio, el enlace que esperaba.
+      if (target == Routes.app && pendingLink != null) {
+        final link = pendingLink;
+        pendingLink = null;
+        return link;
+      }
+      return target;
+    },
     routes: [
       GoRoute(path: Routes.boot, builder: (_, _) => const BootScreen()),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),

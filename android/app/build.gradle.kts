@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Avisos push (Firebase): google-services.json no se sube (el repositorio es público). Sin él la app
+// compila igual y los avisos quedan apagados (ver README).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "online.rindecol.app"
     compileSdk = flutter.compileSdkVersion

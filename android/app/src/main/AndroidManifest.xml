@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Dictar en Anotar: el audio se vuelve texto en el servidor y no se guarda. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Avisos push (Android 13+ los muestra solo con este permiso; la app lo pide al entrar al Inicio). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Rinde"
         android:name="${applicationName}"
@@ -28,7 +30,27 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Los enlaces de invitación a una vaca abren la app en esa pantalla (App Links). Android los
+                 verifica con /.well-known/assetlinks.json de la web; sin la app instalada abren la web. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="www.rindecol.online"/>
+                <data android:host="qa.rindecol.online"/>
+                <data android:pathPrefix="/app/vacas/unirse/"/>
+            </intent-filter>
+            <!-- go_router recibe la ruta del enlace. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
         </activity>
+        <!-- Avisos push de Firebase: canal «avisos» (lo crea MainActivity) e ícono de la barra de estado. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="avisos" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
