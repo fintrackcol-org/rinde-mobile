@@ -1,7 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/tr.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+import '../../auth/application/session_controller.dart';
+import '../../home/application/home_providers.dart' show clockProvider;
 import '../../home/data/home_models.dart' show readList, readMap, readMoney;
+import 'month_analytics.dart';
 
 /// Un consejo de la IA (insightService.js de la web, FT-0007).
 class Insight {
@@ -136,15 +141,18 @@ String _clip(String text) {
 /// Consejos, reflexión de la semana y asistente (insightService, transactionService.getReflection y
 /// assistantService de la web). Solo endpoints del servidor: la app no llama a ningún proveedor de IA.
 ///
-/// MODO DEMOSTRACIÓN: no hay repositorio demo. Los consejos y el chat son de la IA del servidor y la
-/// reflexión la cuenta el servidor; una sesión demo no saca peticiones del dispositivo (ApiClient
-/// responde demoNoBackend) y la pantalla dice que es una demostración.
+/// MODO DEMOSTRACIÓN: ver [DemoInsightsRepository]. El chat y la reflexión los hace el servidor: una
+/// sesión demo no saca peticiones del dispositivo (ApiClient responde demoNoBackend) y la pantalla
+/// dice que es una demostración.
 class InsightsRepository {
   InsightsRepository(this._api);
   final ApiClient _api;
 
   /// GET /insights. Errores con `code`: INSUFFICIENT_HISTORY, AI_UNAVAILABLE o RATE_LIMITED.
   Future<InsightsResult> insights() async => InsightsResult.fromJson(await _api.get('/insights'));
+
+  /// GET /analytics (FT-0019): salud financiera, proyección y gastos hormiga del mes, sin IA.
+  Future<MonthAnalytics> analytics() async => MonthAnalytics.fromJson(await _api.get('/analytics'));
 
   /// GET /transactions/reflection: la semana de hoy.
   Future<WeekReflection> reflection() async =>
@@ -172,6 +180,81 @@ class InsightsRepository {
   }
 }
 
-final insightsRepositoryProvider = Provider<InsightsRepository>(
-  (ref) => InsightsRepository(ref.watch(apiClientProvider)),
-);
+/// MODO DEMOSTRACIÓN: los consejos son de la IA del servidor, así que la demo cuenta que aún falta
+/// historial (se ve «tu mes hasta hoy» con sus datos); la analítica es la de ejemplo de la web
+/// simulada (mocks/handlers.js), con el mes de hoy.
+class DemoInsightsRepository extends InsightsRepository {
+  DemoInsightsRepository(super.api, this._clock, this._t);
+  final DateTime Function() _clock;
+  final Tr _t;
+
+  @override
+  Future<InsightsResult> insights() async => throw ApiException(
+    code: ApiCodes.insufficientHistory,
+    status: 422,
+    // TEXTO NUEVO: en la web lo manda el servidor.
+    serverMessage: _t(
+      'Aún no hay suficiente historial. Registra movimientos durante al menos una semana para recibir consejos.',
+    ),
+  );
+
+  @override
+  Future<MonthAnalytics> analytics() async {
+    final now = _clock();
+    final day = now.day, days = DateTime(now.year, now.month + 1, 0).day;
+    return MonthAnalytics.fromJson({
+      'month': '${now.year}-${'${now.month}'.padLeft(2, '0')}',
+      'day': day,
+      'daysInMonth': days,
+      'empty': false,
+      // Gasto acumulado que llega a $ 1.840.000 hoy, con un arriendo el día 1.
+      'daily': [
+        for (var i = 1; i <= day; i++) {'day': i, 'total': (900000 + 940000 * i / day).round()},
+      ],
+      'previousScore': 60,
+      'projection': {
+        'available': day >= 3,
+        'spent': 1840000,
+        'projected': 2310000,
+        'pendingFixed': 0,
+        'oneOff': 0,
+        'saved': 0,
+        'income': 2800000,
+        'possibleIncome': 0,
+        'balance': 490000,
+      },
+      'smallExpenses': {
+        'threshold': 20000,
+        'count': 14,
+        'total': 142000,
+        'share': 7.7,
+        'yearly': 1704000,
+        'flagged': true,
+        'top': [
+          {'description': 'Café', 'count': 6, 'total': 33000},
+          {'description': 'Snacks', 'count': 4, 'total': 26000},
+          {'description': 'Bus', 'count': 3, 'total': 9000},
+        ],
+      },
+      'health': {
+        'score': 68,
+        'level': 'good',
+        'parts': [
+          {'key': 'savings', 'points': 21.9, 'value': 17.5},
+          {'key': 'budgets', 'points': 16.7, 'value': 2},
+          {'key': 'stability', 'points': 13.3, 'value': 14},
+          {'key': 'small_expenses', 'points': 15.5, 'value': 7.7},
+        ],
+      },
+    });
+  }
+}
+
+final insightsRepositoryProvider = Provider<InsightsRepository>((ref) {
+  final api = ref.watch(apiClientProvider);
+  final session = ref.watch(accountProvider);
+  if (session != null && session.demo) {
+    return DemoInsightsRepository(api, ref.watch(clockProvider), ref.watch(trProvider));
+  }
+  return InsightsRepository(api);
+});

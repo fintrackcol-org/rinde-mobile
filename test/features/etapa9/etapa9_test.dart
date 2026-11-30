@@ -29,13 +29,17 @@ import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/export/data/export_repository.dart';
 import 'package:rinde_mobile/features/export/presentation/export_screen.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
+import 'package:rinde_mobile/features/home/data/home_models.dart' show BudgetLevel, BudgetStatus;
 import 'package:rinde_mobile/features/insights/application/insights_providers.dart';
+import 'package:rinde_mobile/features/insights/data/month_analytics.dart';
 import 'package:rinde_mobile/features/insights/data/insights_repository.dart';
 import 'package:rinde_mobile/features/insights/presentation/insights_screen.dart';
 import 'package:rinde_mobile/features/notifications/application/notifications_writer.dart';
 import 'package:rinde_mobile/features/notifications/data/notifications_repository.dart';
 import 'package:rinde_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/period/application/period_providers.dart';
+import 'package:rinde_mobile/features/period/data/period_models.dart';
 import 'package:rinde_mobile/features/renta/presentation/renta_screen.dart';
 
 import '../../support/fake_http.dart';
@@ -396,6 +400,12 @@ void main() {
         await _pump(tester, Routes.insights, [
           insightsProvider.overrideWith((ref, _) => Future<InsightsResult>.error(error)),
           reflectionProvider.overrideWith((ref, _) async => reflection),
+          // Sin historial y sin poder leer el mes: queda el aviso del servidor y el botón de anotar.
+          periodSummaryProvider.overrideWith(
+            (ref, _) => Future<PeriodSummary>.error(const ApiException(code: ApiCodes.network)),
+          ),
+          homeBudgetsProvider.overrideWith((ref, _) async => const <BudgetStatus>[]),
+          homeCategoryNamesProvider.overrideWith((ref, _) async => const <String, String>{}),
         ]);
         expect(find.text(expected), findsOneWidget);
         if (error.code == ApiCodes.insufficientHistory) {
@@ -406,6 +416,117 @@ void main() {
         }
       });
     }
+
+    testWidgets('Salud financiera: el puntaje abre «Tu mes en números» con la acción y las fórmulas', (
+      tester,
+    ) async {
+      await _pump(tester, Routes.insights, [
+        insightsProvider.overrideWith(
+          (ref, _) => Future<InsightsResult>.error(const ApiException(code: ApiCodes.aiUnavailable)),
+        ),
+        reflectionProvider.overrideWith((ref, _) async => reflection),
+        analyticsProvider.overrideWith(
+          (ref, _) async => MonthAnalytics.fromJson({
+            'month': '2026-11',
+            'day': 24,
+            'daysInMonth': 30,
+            'empty': false,
+            'daily': [
+              for (var d = 1; d <= 24; d++) {'day': d, 'total': 900000 + 40000 * d},
+            ],
+            'previousScore': 60,
+            'projection': {
+              'available': true,
+              'spent': 1860000,
+              'projected': 2310000,
+              'income': 2800000,
+              'balance': 490000,
+            },
+            'smallExpenses': {
+              'threshold': 20000,
+              'count': 14,
+              'total': 142000,
+              'share': 7.7,
+              'yearly': 1704000,
+              'flagged': true,
+              'top': [
+                {'description': 'Café', 'count': 6, 'total': 33000},
+              ],
+            },
+            'health': {
+              'score': 68,
+              'level': 'good',
+              'parts': [
+                {'key': 'savings', 'points': 21.9, 'value': 17.5},
+                {'key': 'budgets', 'points': 16.7, 'value': 2},
+                {'key': 'stability', 'points': 13.3, 'value': 14},
+                {'key': 'small_expenses', 'points': 15.5, 'value': 7.7},
+              ],
+            },
+          }),
+        ),
+      ]);
+      expect(find.text('68'), findsOneWidget);
+      expect(find.text('Bien'), findsOneWidget);
+      await tester.tap(find.text('Salud financiera'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu mes en números'), findsOneWidget);
+      expect(find.text('Subió 8 puntos frente a octubre'), findsOneWidget);
+      expect(find.text('Vuelve a tu ritmo normal'), findsOneWidget);
+      expect(find.text('Hasta +12 puntos'), findsOneWidget);
+      expect(find.textContaining('te sobrarían'), findsOneWidget);
+      expect(find.textContaining('Café', findRichText: true), findsOneWidget);
+      expect(find.text('Ahorras el 17,5 % de tus ingresos'), findsOneWidget);
+      expect(find.textContaining('promedio de tus 3 meses'), findsNothing);
+      await tester.ensureVisible(find.text('Estabilidad'));
+      await tester.tap(find.text('Estabilidad'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('promedio de tus 3 meses'), findsOneWidget);
+    });
+
+    testWidgets('sin una semana de historial muestra «tu mes hasta hoy» con el resumen y los presupuestos', (
+      tester,
+    ) async {
+      await _pump(tester, Routes.insights, [
+        insightsProvider.overrideWith(
+          (ref, _) => Future<InsightsResult>.error(
+            const ApiException(code: ApiCodes.insufficientHistory, serverMessage: 'Necesitas una semana.'),
+          ),
+        ),
+        reflectionProvider.overrideWith((ref, _) async => reflection),
+        periodSummaryProvider.overrideWith(
+          (ref, _) async => PeriodSummary.fromJson({
+            'from': '2026-11-01',
+            'to': '2026-11-30',
+            'income': {'total': 1500000, 'byCategory': const <Object>[]},
+            'expense': {
+              'total': 425000,
+              'byCategory': [
+                {'category': 'alimentacion', 'total': 425000, 'percentage': 100},
+              ],
+            },
+            'savings': {'total': 0},
+          }),
+        ),
+        homeBudgetsProvider.overrideWith(
+          (ref, _) async => const [
+            BudgetStatus(
+              category: 'alimentacion',
+              amount: 500000,
+              consumed: 425000,
+              percentage: 85,
+              level: BudgetLevel.warning,
+            ),
+          ],
+        ),
+        homeCategoryNamesProvider.overrideWith((ref, _) async => {'alimentacion': 'Alimentación'}),
+      ]);
+      expect(find.text('Alimentación va al 85 %'), findsOneWidget);
+      expect(find.text('Tu mayor gasto: Alimentación'), findsOneWidget);
+      expect(find.textContaining('Te quedan'), findsNWidgets(2));
+      expect(find.text('Necesitas una semana.'), findsNothing);
+      expect(find.textContaining('Los consejos con IA llegan'), findsOneWidget);
+    });
   });
 
   testWidgets('Exportar: sin movimientos en el periodo lo dice y no deja descargar', (tester) async {
