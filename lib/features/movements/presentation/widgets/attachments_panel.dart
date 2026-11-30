@@ -40,10 +40,12 @@ final pickPhotoProvider = Provider<PickPhoto>(
   },
 );
 
-/// La cámara nombra la foto con un código («scaled_64c1b041-….jpg»): se llama por la hora,
-/// «foto-130412.jpg». De la galería se deja el nombre sin el «scaled_» que pone al reducirla.
+/// La cámara nombra la foto con un código («scaled_64c1b041-….jpg») y el selector de fotos de Android
+/// con un número («1000461368.jpg»): esas se llaman por la hora, «foto-130412.jpg». Una de la galería
+/// con nombre propio lo conserva, sin el «scaled_» que pone al reducirla.
 String photoName(String original, {required bool camera, required DateTime now}) {
-  if (!camera) return original.replaceFirst('scaled_', '');
+  final name = original.replaceFirst('scaled_', '');
+  if (!camera && !RegExp(r'^\d+\.\w+$').hasMatch(name)) return name;
   String two(int n) => '$n'.padLeft(2, '0');
   return 'foto-${two(now.hour)}${two(now.minute)}${two(now.second)}.jpg';
 }
@@ -522,8 +524,8 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
   }
 }
 
-/// «Tomar foto» y «Galería» en dos mitades iguales (grid-cols-2 de la web): lado a lado caben en un
-/// teléfono de 320 px.
+/// «Tomar foto» y «Galería» en dos mitades iguales (grid-cols-2 de la web). Si no caben lado a lado
+/// sin partir el texto (la tarjeta del detalle en un teléfono de 360 dp), van uno debajo del otro.
 class _PhotoButtons extends ConsumerWidget {
   const _PhotoButtons({required this.busy, required this.onPick});
   final bool busy;
@@ -533,30 +535,36 @@ class _PhotoButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final ink = context.palette.ink;
-    return Row(
-      spacing: RindeSpace.s2,
-      children: [
-        Expanded(
-          child: RindeButton(
-            label: t('Tomar foto'),
-            variant: RindeButtonVariant.outline,
-            size: RindeButtonSize.md,
-            loading: busy,
-            leading: RindeIcon(RindeIcons.camera, size: 18, color: ink),
-            onPressed: busy ? null : () => onPick(true),
-          ),
-        ),
-        Expanded(
-          child: RindeButton(
-            // TEXTO NUEVO: la web dice «Subir archivo» (acepta PDF); aquí es la galería de fotos.
-            label: t('Galería'),
-            variant: RindeButtonVariant.outline,
-            size: RindeButtonSize.md,
-            leading: RindeIcon(RindeIcons.image, size: 18, color: ink),
-            onPressed: busy ? null : () => onPick(false),
-          ),
-        ),
-      ],
+    final camera = RindeButton(
+      label: t('Tomar foto'),
+      variant: RindeButtonVariant.outline,
+      size: RindeButtonSize.md,
+      loading: busy,
+      leading: RindeIcon(RindeIcons.camera, size: 18, color: ink),
+      onPressed: busy ? null : () => onPick(true),
+    );
+    final gallery = RindeButton(
+      // TEXTO NUEVO: la web dice «Subir archivo» (acepta PDF); aquí es la galería de fotos.
+      label: t('Galería'),
+      variant: RindeButtonVariant.outline,
+      size: RindeButtonSize.md,
+      leading: RindeIcon(RindeIcons.image, size: 18, color: ink),
+      onPressed: busy ? null : () => onPick(false),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth < 320
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: RindeSpace.s2,
+              children: [camera, gallery],
+            )
+          : Row(
+              spacing: RindeSpace.s2,
+              children: [
+                Expanded(child: camera),
+                Expanded(child: gallery),
+              ],
+            ),
     );
   }
 }

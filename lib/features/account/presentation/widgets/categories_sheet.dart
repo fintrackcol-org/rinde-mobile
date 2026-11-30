@@ -572,47 +572,52 @@ class _ColorChoice extends ConsumerWidget {
       children: [
         Text(t('Color'), style: RindeType.label.copyWith(color: p.inkLabel)),
         const SizedBox(height: RindeSpace.s2),
-        // Los 8 de 44 px caben en un renglón desde 352 px de ancho, como en la web.
-        Wrap(
-          runSpacing: RindeSpace.s1,
-          children: [
-            for (final MapEntry(:key, value: color) in kCategoryColors.entries)
-              Semantics(
-                label: t(_colorLabels[key]!),
-                button: true,
-                selected: key == value,
-                inMutuallyExclusiveGroup: true,
-                excludeSemantics: true,
-                child: Tooltip(
-                  message: t(_colorLabels[key]!),
-                  child: InkResponse(
-                    onTap: onChanged == null ? null : () => onChanged!(key),
-                    radius: 22,
-                    child: SizedBox.square(
-                      dimension: 44,
-                      child: Center(
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: key == value
-                                ? Border.all(color: p.ink.withValues(alpha: 0.7), width: 2)
-                                : null,
-                          ),
-                          alignment: Alignment.center,
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        // Los 8 en un renglón: cada uno toma un octavo del ancho (44 px como máximo, 36 como mínimo).
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final side = (constraints.maxWidth / 8).floorToDouble().clamp(36.0, 44.0);
+            return Wrap(
+              runSpacing: RindeSpace.s1,
+              children: [
+                for (final MapEntry(:key, value: color) in kCategoryColors.entries)
+                  Semantics(
+                    label: t(_colorLabels[key]!),
+                    button: true,
+                    selected: key == value,
+                    inMutuallyExclusiveGroup: true,
+                    excludeSemantics: true,
+                    child: Tooltip(
+                      message: t(_colorLabels[key]!),
+                      child: InkResponse(
+                        onTap: onChanged == null ? null : () => onChanged!(key),
+                        radius: side / 2,
+                        child: SizedBox.square(
+                          dimension: side,
+                          child: Center(
+                            child: Container(
+                              width: side - 6,
+                              height: side - 6,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: key == value
+                                    ? Border.all(color: p.ink.withValues(alpha: 0.7), width: 2)
+                                    : null,
+                              ),
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: side - 16,
+                                height: side - 16,
+                                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ],
     );
