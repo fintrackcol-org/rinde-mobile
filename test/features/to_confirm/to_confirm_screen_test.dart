@@ -18,6 +18,8 @@ import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/to_confirm/application/to_confirm_writer.dart';
 import 'package:rinde_mobile/features/to_confirm/data/to_confirm_repository.dart';
 import 'package:rinde_mobile/features/to_confirm/presentation/to_confirm_screen.dart';
+import 'package:rinde_mobile/core/network/online.dart';
+import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 
 import '../../support/card_fixtures.dart';
 
@@ -52,6 +54,7 @@ Future<List<String>> _pump(
   bool hidden = false,
   List<IncomingPayment> items = const [_taxi, _cafe],
   List<CreditCard> cards = const [],
+  bool online = true,
 }) async {
   tester.view.physicalSize = const Size(390, 2000);
   tester.view.devicePixelRatio = 1;
@@ -70,6 +73,7 @@ Future<List<String>> _pump(
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
+        onlineProvider.overrideWith((ref) => Stream.value(online)),
         // La recarga tras escribir no llega (red lenta): queda el valor anterior.
         toConfirmListProvider.overrideWith(
           (ref, _) => lists++ == 0 ? Future.value(items) : Completer<List<IncomingPayment>>().future,
@@ -150,6 +154,22 @@ void main() {
       expect(sent, ['confirm p3 visa', 'confirm p1 master']);
     },
   );
+
+  testWidgets('sin red avisa y apaga «Confirmar» y «Descartar» antes de que fallen (PendingPayments.jsx)', (
+    tester,
+  ) async {
+    final sent = await _pump(tester, online: false);
+    expect(find.text('Necesitas conexión para ver o confirmar tus pagos.'), findsOneWidget);
+    final confirm = tester.widget<RindeButton>(find.widgetWithText(RindeButton, 'Confirmar').first);
+    expect(confirm.onPressed, isNull);
+    // Apagado, no «cargando».
+    final discard = tester.widget<RindeButton>(find.widgetWithText(RindeButton, 'Descartar').first);
+    expect(discard.onPressed, isNull);
+    expect(discard.loading, isFalse);
+    await tester.tap(find.text('Descartar').first, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
 
   testWidgets('sin tarjetas, «Pagado con» no aparece y se anota en efectivo', (tester) async {
     final sent = await _pump(tester, items: const [_rappi]);

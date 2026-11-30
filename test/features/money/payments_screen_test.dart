@@ -828,6 +828,20 @@ void main() {
       expect(jsonDecode(dismissed.data['a']!), ['pila-2026-11-13']);
     });
 
+    testWidgets('la pila: con 3 asoman dos tarjetas detrás; con 2, una; con 1, ninguna', (tester) async {
+      await _pump(tester, route: Routes.myMoney);
+      // Las dos capas de atrás: 85 % y 93 % del ancho.
+      List<double> layers() => [
+        for (final width in [0.85, 0.93])
+          tester.widget<AnimatedOpacity>(find.byKey(ValueKey('pila-$width'))).opacity,
+      ];
+      expect(layers(), [1, 1]);
+      await _tap(tester, inNotice(find.byTooltip('Cerrar el aviso de PILA')));
+      expect(layers(), [0, 1]);
+      await _tap(tester, inNotice(find.byTooltip('Cerrar el aviso de Plan celular')));
+      expect(layers(), [0, 0]);
+    });
+
     testWidgets('montos ocultos: ni el aviso ni los pagos fijos muestran un dígito', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, route: Routes.myMoney, hidden: true);
