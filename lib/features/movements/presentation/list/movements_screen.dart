@@ -372,7 +372,8 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       if (date != last) {
         last = date;
         final day = relativeDay(date, now, region, t);
-        out.add(() => _DayHeader(day));
+        final spoken = relativeDay(date, now, region, t, spoken: true);
+        out.add(() => _DayHeader(day, spoken: spoken));
       }
       out.add(
         () => Padding(
@@ -413,15 +414,22 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader(this.day);
+  const _DayHeader(this.day, {required this.spoken});
   final String day;
+
+  /// Lo que oye el lector: «24 de noviembre» (en mayúsculas, «24 NOV» lo deletrea).
+  final String spoken;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: RindeSpace.s4, bottom: RindeSpace.s1),
     child: Semantics(
       header: true,
-      child: Text(day.toUpperCase(), style: RindeType.eyebrow.copyWith(color: context.palette.inkMuted)),
+      child: Text(
+        day.toUpperCase(),
+        semanticsLabel: spoken,
+        style: RindeType.eyebrow.copyWith(color: context.palette.inkMuted),
+      ),
     ),
   );
 }

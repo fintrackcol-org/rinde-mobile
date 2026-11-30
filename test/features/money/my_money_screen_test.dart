@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -974,6 +974,24 @@ void main() {
       expect(find.text('+ 1 presupuesto más'), findsOneWidget);
       await _tap(tester, find.text('Ver y editar'));
       expect(find.text('RUTA ${Routes.budgets}'), findsOneWidget);
+    });
+
+    testWidgets('TalkBack: lee en el orden de la pantalla, cada título antes de lo suyo', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, size: const Size(390, 2400));
+      // Como TalkBack: cada nodo y luego sus hijos, en el orden de recorrido.
+      final labels = <String>[];
+      void read(SemanticsNode node) {
+        if (node.label.isNotEmpty) labels.add(node.label);
+        node.debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder).forEach(read);
+      }
+
+      read(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+      int at(String text) => labels.indexWhere((label) => label.contains(text));
+      expect(at('¿Hasta cuándo te alcanza?'), lessThan(at('LO QUE TE QUEDA')), reason: '$labels');
+      expect(at('Presupuestos'), lessThan(at('Aún no tienes presupuestos')), reason: '$labels');
+      expect(at('Cómo te entra la plata'), lessThan(at('En un mes normal te entran')), reason: '$labels');
+      handle.dispose();
     });
 
     testWidgets('sin presupuestos: la invitación; si fallan: el aviso con «Reintentar», nunca «Cargando…»', (

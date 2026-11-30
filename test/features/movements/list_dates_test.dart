@@ -51,4 +51,12 @@ void main() {
     expect(longDay('2026-11-22', now, _es, _t), 'Hoy, 22 nov 2026');
     expect(longDay('2026-11-04', now, _en, _t), 'Nov 4, 2026');
   });
+
+  test('día relativo para el lector: el mes entero («12 OCT» lo deletrearía)', () {
+    expect(relativeDay('2026-11-21', now, _es, _t, spoken: true), 'Ayer');
+    expect(relativeDay('2026-10-12', now, _es, _t, spoken: true), '12 de octubre');
+    expect(relativeDay('2025-10-12', now, _es, _t, spoken: true), '12 de octubre de 2025');
+    expect(relativeDay('2026-10-12', now, _en, _t, spoken: true), 'October 12');
+    expect(relativeDay('2025-10-12', now, _en, _t, spoken: true), 'October 12, 2025');
+  });
 }

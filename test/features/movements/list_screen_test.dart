@@ -176,6 +176,11 @@ void main() {
     expect(find.text('HOY'), findsOneWidget);
     expect(find.text('AYER'), findsOneWidget);
     expect(find.text('20 NOV'), findsOneWidget);
+    // El lector oye el mes entero: «20 NOV» lo deletrearía.
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    expect(find.bySemanticsLabel('20 de noviembre'), findsOneWidget);
+    handle.dispose();
     expect(find.textContaining('−'), findsNWidgets(2));
     expect(find.textContaining('+'), findsOneWidget);
     expect(find.textContaining('12.500'), findsOneWidget);

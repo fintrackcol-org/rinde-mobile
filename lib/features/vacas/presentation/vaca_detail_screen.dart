@@ -314,7 +314,12 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 672),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                // Cada texto, su propio nodo: si no, la lista los junta en uno y TalkBack los lee antes que
+                // los títulos y botones de arriba.
+                child: Semantics(
+                  explicitChildNodes: true,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
               ),
             ),
           ],

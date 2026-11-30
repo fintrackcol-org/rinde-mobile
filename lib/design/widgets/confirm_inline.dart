@@ -135,28 +135,22 @@ class _ConfirmInlineState extends State<ConfirmInline> {
             Wrap(
               spacing: RindeSpace.s2,
               runSpacing: RindeSpace.s2,
-              // El aspecto del size="sm" de la web con el área táctil mínima, como «Ya lo pagué» (4B).
+              // El aspecto del size="sm" de la web; el área táctil de 48 la pone RindeButton.
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-                  child: RindeButton(
-                    label: widget.confirmLabel,
-                    variant: RindeButtonVariant.outline,
-                    size: RindeButtonSize.sm,
-                    expand: false,
-                    loading: _busy,
-                    onPressed: _run,
-                  ),
+                RindeButton(
+                  label: widget.confirmLabel,
+                  variant: RindeButtonVariant.outline,
+                  size: RindeButtonSize.sm,
+                  expand: false,
+                  loading: _busy,
+                  onPressed: _run,
                 ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-                  child: RindeButton(
-                    label: widget.cancelLabel,
-                    variant: RindeButtonVariant.ghost,
-                    size: RindeButtonSize.sm,
-                    expand: false,
-                    onPressed: _busy ? null : (widget.onCancel ?? () => setState(() => _confirming = false)),
-                  ),
+                RindeButton(
+                  label: widget.cancelLabel,
+                  variant: RindeButtonVariant.ghost,
+                  size: RindeButtonSize.sm,
+                  expand: false,
+                  onPressed: _busy ? null : (widget.onCancel ?? () => setState(() => _confirming = false)),
                 ),
               ],
             ),

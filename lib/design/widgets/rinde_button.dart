@@ -149,32 +149,42 @@ class _RindeButtonState extends State<RindeButton> {
       // El lector anuncia el estado de carga, no solo el texto.
       label: widget.loading ? label : null,
       excludeSemantics: widget.loading,
-      child: AnimatedOpacity(
-        opacity: widget.onPressed == null && !widget.loading ? 0.5 : 1,
-        duration: RindeMotion.fast,
-        child: AnimatedScale(
-          scale: _pressed && !reduceMotion ? 0.98 : 1,
-          duration: RindeMotion.fast,
-          curve: RindeMotion.standard,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: widget.size.height),
-            child: Material(
-              color: bg,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: border == null ? BorderSide.none : BorderSide(color: border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _enabled ? widget.onPressed : null,
-                onHighlightChanged: (v) => setState(() => _pressed = v),
-                hoverColor: fg.withValues(alpha: 0.05),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: widget.size == RindeButtonSize.sm ? RindeSpace.s4 : RindeSpace.s6,
-                    vertical: RindeSpace.s2,
+      // Se ve de 36 o 44 como en la web, pero el toque responde en 48 (el mínimo de Android): el margen
+      // invisible de arriba y abajo también lo activa.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _enabled ? widget.onPressed : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: (RindeSize.tapTarget - widget.size.height) / 2),
+          child: AnimatedOpacity(
+            opacity: widget.onPressed == null && !widget.loading ? 0.5 : 1,
+            duration: RindeMotion.fast,
+            child: AnimatedScale(
+              scale: _pressed && !reduceMotion ? 0.98 : 1,
+              duration: RindeMotion.fast,
+              curve: RindeMotion.standard,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: widget.size.height),
+                child: Material(
+                  color: bg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: border == null ? BorderSide.none : BorderSide(color: border),
                   ),
-                  child: Center(widthFactor: widget.expand ? null : 1, child: content),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _enabled ? widget.onPressed : null,
+                    onHighlightChanged: (v) => setState(() => _pressed = v),
+                    hoverColor: fg.withValues(alpha: 0.05),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: widget.size == RindeButtonSize.sm ? RindeSpace.s4 : RindeSpace.s6,
+                        vertical: RindeSpace.s2,
+                      ),
+                      child: Center(widthFactor: widget.expand ? null : 1, child: content),
+                    ),
+                  ),
                 ),
               ),
             ),
