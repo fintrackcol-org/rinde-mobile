@@ -171,6 +171,8 @@ class _IdeaRow extends ConsumerWidget {
               toggled: idea.voted,
               enabled: !busy,
               label: t('Votar por {title}. {votes} votos', {'title': idea.title, 'votes': '${idea.votes}'}),
+              // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+              onTap: busy ? null : onVote,
               excludeSemantics: true,
               child: Opacity(
                 opacity: busy ? 0.6 : 1,

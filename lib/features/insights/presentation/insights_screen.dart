@@ -98,21 +98,27 @@ class InsightsScreen extends ConsumerWidget {
         spacing: 10,
         children: [
           for (final insight in data!.insights)
-            HomeSurface(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      insight.title,
-                      style: RindeType.control.w(FontWeight.w600).copyWith(color: p.ink),
+            // Título y explicación se leen juntos (antes, TalkBack leía las explicaciones y luego los títulos).
+            MergeSemantics(
+              child: HomeSurface(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        insight.title,
+                        style: RindeType.control.w(FontWeight.w600).copyWith(color: p.ink),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: RindeSpace.s1),
-                  Text(insight.detail, style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7))),
-                ],
+                    const SizedBox(height: RindeSpace.s1),
+                    Text(
+                      insight.detail,
+                      style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

@@ -47,6 +47,10 @@ class HealthCard extends ConsumerWidget {
     final health = data != null && !data.empty ? data : null;
     final level = health == null ? null : levelOf(health.level, t);
     return HomeTap(
+      // En orden, aunque en pantalla el número va primero.
+      label: level == null
+          ? '${t('Salud financiera')}. ${t('Tu mes en números')}'
+          : '${t('Salud financiera')}: ${health!.score} ${t('de 100')}, ${level.label}',
       onTap: () =>
           showAccountSheet<void>(context, title: t('Tu mes en números'), child: const MonthNumbers()),
       child: HomeSurface(
@@ -201,61 +205,69 @@ class _Score extends ConsumerWidget {
       -1 => p.negative,
       _ => p.inkMuted,
     };
-    return HomeSurface(
-      padding: const EdgeInsets.all(RindeSpace.s4),
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: 96,
-            child: CustomPaint(
-              painter: _Ring(score: data.score, track: p.line, color: _tone(p, level.tone)),
-              child: Center(
-                child: Text(
-                  '${data.score}',
-                  semanticsLabel: '${data.score} ${t('de 100')}',
-                  style: RindeType.headline.tabular.copyWith(color: p.ink),
+    // En orden, aunque en pantalla el anillo va primero.
+    return Semantics(
+      container: true,
+      label:
+          '${t('Salud financiera')}: ${data.score} ${t('de 100')}, ${level.label}'
+          '${change == null ? '' : '. ${change.text}'}',
+      excludeSemantics: true,
+      child: HomeSurface(
+        padding: const EdgeInsets.all(RindeSpace.s4),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 96,
+              child: CustomPaint(
+                painter: _Ring(score: data.score, track: p.line, color: _tone(p, level.tone)),
+                child: Center(
+                  child: Text(
+                    '${data.score}',
+                    semanticsLabel: '${data.score} ${t('de 100')}',
+                    style: RindeType.headline.tabular.copyWith(color: p.ink),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: RindeSpace.s4),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _BlockTitle(RindeIcons.heartPulse, t('Salud financiera')),
-                const SizedBox(height: RindeSpace.s1),
-                Text(
-                  level.label,
-                  style: RindeType.headline.copyWith(fontSize: 20, color: _tone(p, level.tone)),
-                ),
-                if (change != null) ...[
+            const SizedBox(width: RindeSpace.s4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _BlockTitle(RindeIcons.heartPulse, t('Salud financiera')),
                   const SizedBox(height: RindeSpace.s1),
-                  Row(
-                    children: [
-                      RindeIcon(
-                        switch (change.direction) {
-                          1 => RindeIcons.arrowUpRight,
-                          -1 => RindeIcons.arrowDownRight,
-                          _ => RindeIcons.minus,
-                        },
-                        size: 14,
-                        color: changeColor,
-                      ),
-                      const SizedBox(width: RindeSpace.s1),
-                      Flexible(
-                        child: Text(
-                          change.text,
-                          style: RindeType.caption.w(FontWeight.w500).copyWith(color: changeColor),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    level.label,
+                    style: RindeType.headline.copyWith(fontSize: 20, color: _tone(p, level.tone)),
                   ),
+                  if (change != null) ...[
+                    const SizedBox(height: RindeSpace.s1),
+                    Row(
+                      children: [
+                        RindeIcon(
+                          switch (change.direction) {
+                            1 => RindeIcons.arrowUpRight,
+                            -1 => RindeIcons.arrowDownRight,
+                            _ => RindeIcons.minus,
+                          },
+                          size: 14,
+                          color: changeColor,
+                        ),
+                        const SizedBox(width: RindeSpace.s1),
+                        Flexible(
+                          child: Text(
+                            change.text,
+                            style: RindeType.caption.w(FontWeight.w500).copyWith(color: changeColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -371,6 +383,7 @@ class _Action extends ConsumerWidget {
                     if (action.to case final to?)
                       RindeTextLink(
                         label: '${action.cta} →',
+                        semanticsLabel: action.cta,
                         color: p.brand,
                         onPressed: () {
                           Navigator.of(context).pop();

@@ -39,6 +39,8 @@ import '../../support/fake_home_repository.dart';
 import '../../support/fake_movements_repository.dart';
 import '../../support/home_fixtures.dart';
 
+import 'package:flutter/semantics.dart' show SemanticsAction;
+
 const _ana = Session(
   user: AuthUser(id: 'a', email: 'ana@rinde.co', name: 'Ana'),
   accessToken: 'a',
@@ -569,6 +571,26 @@ void main() {
     final first = tester.getCenter(find.byTooltip('Naranja'));
     final last = tester.getCenter(find.byTooltip('Esmeralda'));
     expect(last.dy, first.dy);
+  });
+
+  testWidgets('TalkBack: íconos y colores se eligen con doble toque; «¿En qué fue?» sin asterisco', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, accounts: _Accounts());
+    final fields = [
+      for (final e in find.byType(EditableText).evaluate())
+        // El nombre y, en la línea siguiente, el texto de ejemplo.
+        tester.getSemantics(find.byWidget(e.widget)).label.split('\n').first,
+    ];
+    expect(fields, ['Monto', '¿En qué fue?']);
+    await _fill(tester);
+    await _tap(tester, find.text('Nueva'));
+    for (final label in ['Gimnasio', 'Celeste']) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue, reason: label);
+    }
+    handle.dispose();
   });
 
   testWidgets('cambiar a ingreso cambia título y categorías y vuelve a la IA', (tester) async {

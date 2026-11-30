@@ -42,6 +42,8 @@ import '../../support/fake_money_repository.dart';
 import '../../support/fake_movements_repository.dart';
 import '../../support/home_fixtures.dart';
 
+import 'package:flutter/semantics.dart' show SemanticsAction;
+
 const _ana = Session(
   user: AuthUser(id: 'a', email: 'ana@rinde.co', name: 'Ana'),
   accessToken: 'a',
@@ -574,6 +576,17 @@ void main() {
       await _type(tester, 'Día', '5');
       await _tap(tester, find.text('Guardar pago'));
     }
+
+    testWidgets('TalkBack: «Agregar pago» es su propio botón, no arrastra los textos de la pantalla', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      final node = tester.getSemantics(find.text('Agregar pago'));
+      expect(node.label, 'Agregar pago');
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
 
     testWidgets('«Avisarme»: se cambian los días y la hora; sin días el pago va sin aviso', (tester) async {
       await _pump(tester);

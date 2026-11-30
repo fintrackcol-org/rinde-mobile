@@ -159,6 +159,8 @@ class _GoogleSectionState extends ConsumerState<GoogleSection> {
             button: true,
             enabled: !_signingIn,
             label: t('Continuar con Google'),
+            // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+            onTap: _signingIn ? null : _signIn,
             excludeSemantics: true,
             child: Material(
               color: Colors.transparent,

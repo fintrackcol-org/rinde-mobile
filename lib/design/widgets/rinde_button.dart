@@ -141,6 +141,9 @@ class _RindeButtonState extends State<RindeButton> {
     );
 
     return Semantics(
+      // Su propio nodo: sin esto, si es lo único tocable de un bloque, TalkBack lee todo el bloque como
+      // este botón (Pagos del mes entero era un solo botón).
+      container: true,
       button: true,
       enabled: _enabled,
       // El lector anuncia el estado de carga, no solo el texto.
@@ -205,6 +208,7 @@ class RindeTextLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? context.palette.brand;
     return Semantics(
+      container: true,
       link: true,
       child: InkWell(
         onTap: onPressed,

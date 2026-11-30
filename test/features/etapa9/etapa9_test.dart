@@ -368,6 +368,8 @@ void main() {
       ]);
       expect(find.text('Esta semana'), findsOneWidget);
       expect(find.text('Vas bien'), findsOneWidget);
+      // Título y explicación juntos, como los lee TalkBack.
+      expect(tester.getSemantics(find.text('Vas bien')).label, contains('Gastaste 10 % menos.'));
       expect(find.text('Del 23 al 29 de noviembre · cómo gastaste y cómo te sentiste'), findsOneWidget);
       expect(
         find.text('1 de 2 gastos tienen emoción. Puedes ponerla desde el detalle de cada gasto.'),
@@ -468,9 +470,14 @@ void main() {
       ]);
       expect(find.text('68'), findsOneWidget);
       expect(find.text('Bien'), findsOneWidget);
+      expect(find.bySemanticsLabel('Salud financiera: 68 de 100, Bien'), findsOneWidget);
       await tester.tap(find.text('Salud financiera'));
       await tester.pumpAndSettle();
       expect(find.text('Tu mes en números'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Salud financiera: 68 de 100, Bien. Subió 8 puntos frente a octubre'),
+        findsOneWidget,
+      );
       expect(find.text('Subió 8 puntos frente a octubre'), findsOneWidget);
       expect(find.text('Vuelve a tu ritmo normal'), findsOneWidget);
       expect(find.text('Hasta +12 puntos'), findsOneWidget);

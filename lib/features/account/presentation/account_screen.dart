@@ -249,6 +249,8 @@ class _ProfileHeader extends StatelessWidget {
     return Semantics(
       button: true,
       label: '$name, $email. $edit',
+      // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

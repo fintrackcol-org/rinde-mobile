@@ -518,6 +518,8 @@ class _IconChoice extends ConsumerWidget {
                     button: true,
                     selected: key == value,
                     inMutuallyExclusiveGroup: true,
+                    // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+                    onTap: onChanged == null ? null : () => onChanged!(key),
                     excludeSemantics: true,
                     child: Tooltip(
                       message: t(_iconLabels[key]!),
@@ -585,6 +587,7 @@ class _ColorChoice extends ConsumerWidget {
                     button: true,
                     selected: key == value,
                     inMutuallyExclusiveGroup: true,
+                    onTap: onChanged == null ? null : () => onChanged!(key),
                     excludeSemantics: true,
                     child: Tooltip(
                       message: t(_colorLabels[key]!),
