@@ -85,9 +85,8 @@ class EmotionPicker extends ConsumerWidget {
                               spacing: 6,
                               children: [
                                 RindeIcon(icon, size: 24, color: fg),
-                                Text(
+                                WholeWordsText(
                                   t(label),
-                                  textAlign: TextAlign.center,
                                   style: RindeType.caption
                                       .w(FontWeight.w500)
                                       .copyWith(color: fg, height: 1.2),
@@ -178,4 +177,38 @@ class KakeiboCards extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Texto centrado que nunca parte una palabra: si la más larga no cabe en el ancho (los 4 botones de
+/// «¿Cómo te sentiste?» en un teléfono de 360 dp), la letra se achica lo justo para que quepa entera.
+class WholeWordsText extends StatelessWidget {
+  const WholeWordsText(this.text, {super.key, required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scaler = MediaQuery.textScalerOf(context);
+      var widest = 0.0;
+      for (final word in text.split(' ')) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > widest) widest = painter.width;
+        painter.dispose();
+      }
+      final fits = !constraints.hasBoundedWidth || widest <= constraints.maxWidth;
+      return Text(
+        text,
+        textAlign: TextAlign.center,
+        style: fits
+            ? style
+            : style.copyWith(fontSize: (style.fontSize ?? 12) * constraints.maxWidth / widest),
+      );
+    },
+  );
 }

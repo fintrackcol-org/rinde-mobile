@@ -198,6 +198,20 @@ void main() {
     expect(find.byType(InteractiveViewer), findsNothing);
   });
 
+  testWidgets(
+    'en una tarjeta angosta «Tomar foto» y «Galería» van uno debajo del otro, sin partir el texto',
+    (tester) async {
+      tester.view.physicalSize = const Size(300, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _Repo());
+      final camera = tester.getTopLeft(find.text('Tomar foto'));
+      final gallery = tester.getTopLeft(find.text('Galería'));
+      expect(gallery.dy, greaterThan(camera.dy));
+      expect(tester.getSize(find.text('Tomar foto')).height, lessThan(30), reason: 'un solo renglón');
+    },
+  );
+
   testWidgets('sin soportes activos no se muestra nada', (tester) async {
     await _pump(tester, _Repo(disabled: true));
     expect(find.text('Soportes'), findsNothing);
@@ -206,7 +220,9 @@ void main() {
   test('la foto de la cámara se llama por la hora; la de la galería, sin «scaled_»', () {
     final now = DateTime(2026, 11, 30, 13, 4, 7);
     expect(photoName('scaled_64c1b041-a71d.jpg', camera: true, now: now), 'foto-130407.jpg');
-    expect(photoName('scaled_1000000033.jpg', camera: false, now: now), '1000000033.jpg');
+    // El selector de fotos de Android da un número: también se llama por la hora.
+    expect(photoName('scaled_1000000033.jpg', camera: false, now: now), 'foto-130407.jpg');
+    expect(photoName('recibo-taxi.jpg', camera: false, now: now), 'recibo-taxi.jpg');
   });
 
   test('subir al guardar: no lanza y nombra los que fallaron', () async {

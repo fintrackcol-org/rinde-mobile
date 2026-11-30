@@ -560,6 +560,17 @@ void main() {
     expect(inputs.single.category, 'mascotas');
   });
 
+  testWidgets('en un teléfono de 360 los 8 colores de la categoría nueva caben en un renglón', (
+    tester,
+  ) async {
+    await _pump(tester, accounts: _Accounts(), size: const Size(360, 800));
+    await _fill(tester);
+    await _tap(tester, find.text('Nueva'));
+    final first = tester.getCenter(find.byTooltip('Naranja'));
+    final last = tester.getCenter(find.byTooltip('Esmeralda'));
+    expect(last.dy, first.dy);
+  });
+
   testWidgets('cambiar a ingreso cambia título y categorías y vuelve a la IA', (tester) async {
     await _pump(tester);
     await _tap(tester, find.text('Alimentación'));
