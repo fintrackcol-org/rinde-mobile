@@ -167,6 +167,16 @@ void main() {
       );
   });
 
+  testWidgets('TalkBack: el buscador es su propio campo, no todo el encabezado', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, repo);
+    final field = tester.getSemantics(find.bySemanticsLabel('Buscar movimiento')).getSemanticsData();
+    expect(field.flagsCollection.isTextField, isTrue);
+    final title = tester.getSemantics(find.text('¿En qué se te fue?')).getSemanticsData();
+    expect(title.flagsCollection.isTextField, isFalse);
+    handle.dispose();
+  });
+
   testWidgets('arranca en el mes actual y agrupa por día con signo y categoría', (tester) async {
     await _pump(tester, repo);
     final q = repo.queries.last;
@@ -236,6 +246,17 @@ void main() {
     final q = repo.queries.last;
     expect((q.from, q.to), ('2026-03-01', '2026-03-31'));
     expect(find.text('marzo'), findsOneWidget);
+  });
+
+  testWidgets('TalkBack: en Semana cada semana del salto se elige con doble toque y mide 48', (tester) async {
+    await _pump(tester, repo);
+    await tester.tap(find.text('Semana'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('esta semana'));
+    await tester.pumpAndSettle();
+    final week = find.bySemanticsLabel(RegExp(r'^Semana del 16 nov al 22 nov'));
+    expect(tester.getSemantics(week).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(tester.getSize(week).height, 48);
   });
 
   testWidgets('en Año salta a otro año', (tester) async {

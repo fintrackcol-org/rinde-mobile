@@ -294,6 +294,8 @@ class DemoStrip extends StatelessWidget {
           child: Semantics(
             button: true,
             label: 'Modo demostración, sin servidor. Abrir panel de demostración',
+            // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+            onTap: onTap,
             excludeSemantics: true,
             child: InkWell(
               onTap: onTap,

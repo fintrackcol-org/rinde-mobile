@@ -322,16 +322,19 @@ class _Figure extends StatelessWidget {
   final String label;
   final Widget child;
 
+  // Nombre y cifra juntos: lado a lado, el lector leería los dos nombres y luego las dos cifras.
   @override
-  Widget build(BuildContext context) => HomeSurface(
-    padding: const EdgeInsets.all(RindeSpace.s4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: RindeType.caption.copyWith(color: context.palette.inkMuted)),
-        const SizedBox(height: RindeSpace.s1),
-        child,
-      ],
+  Widget build(BuildContext context) => MergeSemantics(
+    child: HomeSurface(
+      padding: const EdgeInsets.all(RindeSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: RindeType.caption.copyWith(color: context.palette.inkMuted)),
+          const SizedBox(height: RindeSpace.s1),
+          child,
+        ],
+      ),
     ),
   );
 }
@@ -399,6 +402,8 @@ class _MonthGrid extends ConsumerWidget {
       return Semantics(
         button: true,
         label: '${shortCardDate(c.date, region)}, $what${tone == null ? '' : ', ${_toneSpoken(t, tone)}'}',
+        // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+        onTap: () => onSelect(c.date),
         excludeSemantics: true,
         child: InkWell(
           onTap: () => onSelect(c.date),

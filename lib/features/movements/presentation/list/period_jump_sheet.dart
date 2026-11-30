@@ -225,6 +225,8 @@ class _JumpSheetState extends State<_JumpSheet> {
                       'toLocaleDateString': shortDate(days.first, widget.region, withYear: false),
                       'toLocaleDateString2': shortDate(days.last, widget.region, withYear: false),
                     }),
+                    // excludeSemantics quita también el toque del InkWell: va aquí para TalkBack.
+                    onTap: enabled ? () => _pick(monday) : null,
                     excludeSemantics: true,
                     child: Material(
                       color: on ? p.brandSolid : Colors.transparent,
@@ -233,7 +235,8 @@ class _JumpSheetState extends State<_JumpSheet> {
                       child: InkWell(
                         onTap: enabled ? () => _pick(monday) : null,
                         child: SizedBox(
-                          height: 40,
+                          // 48, el mínimo de Android para tocar (la web: h-10).
+                          height: RindeSize.tapTarget,
                           child: Row(
                             children: [
                               for (final d in days)
