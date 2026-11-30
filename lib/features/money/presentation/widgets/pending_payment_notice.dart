@@ -10,6 +10,7 @@ import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
+import '../../../home/data/home_models.dart' show PendingPayment;
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../application/money_providers.dart';
@@ -21,7 +22,8 @@ import 'paid_button.dart';
 /// `plan.pending` que no se cerró, con «1 de {N}», «Ya lo pagué» y la X. Solo con un plan listo y
 /// vigente (sin conexión estaría viejo), como la web. Lo cerrado se guarda por cuenta y solo en este
 /// teléfono; el mes siguiente vuelve a avisar (la clave lleva la fecha). Sin aviso no ocupa espacio:
-/// el espacio de arriba va dentro.
+/// el espacio de arriba va dentro. Con 2 o más, debajo asoman los siguientes como una pila; al
+/// cerrarlo sale a la derecha, el siguiente sube y, al irse el último, el espacio se cierra.
 class PendingPaymentNotice extends ConsumerStatefulWidget {
   const PendingPaymentNotice({super.key});
 
@@ -35,20 +37,34 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
 
   @override
   Widget build(BuildContext context) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    final region = ref.watch(appRegionProvider);
-    final today = ref.watch(todayProvider);
     final plan = blockOf(ref.watch(homePlanProvider(ref.watch(accountProvider))));
     // Mientras no se sepa qué se cerró no sale nada: no se ve un aviso que la persona ya quitó.
     final dismissed = ref.watch(dismissedPaymentsProvider).value;
     final value = plan.failed ? null : plan.value;
-    if (value == null || !value.ready || dismissed == null) return const SizedBox.shrink();
-    final visible = [
-      for (final payment in value.pending)
-        if (!dismissed.contains(dismissKey(payment.id, payment.date))) payment,
-    ];
-    if (visible.isEmpty) return const SizedBox.shrink();
+    final visible = value == null || !value.ready || dismissed == null
+        ? const <PendingPayment>[]
+        : [
+            for (final payment in value.pending)
+              if (!dismissed.contains(dismissKey(payment.id, payment.date))) payment,
+          ];
+    final still = MediaQuery.disableAnimationsOf(context);
+    final child = visible.isEmpty ? const SizedBox(width: double.infinity) : _stack(context, visible, still);
+    // AnimatedSize con duración cero falla al dibujarse: sin animaciones va directo.
+    if (still) return child;
+    // Al irse el último, el espacio se cierra y lo de abajo sube (exit de la web: 260 ms).
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: _ease,
+      alignment: Alignment.topCenter,
+      child: child,
+    );
+  }
+
+  Widget _stack(BuildContext context, List<PendingPayment> visible, bool still) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final region = ref.watch(appRegionProvider);
+    final today = ref.watch(todayProvider);
 
     final payment = visible.first;
     final key = dismissKey(payment.id, payment.date);
@@ -57,85 +73,147 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
     final title =
         '${payment.name} ${payment.date.compareTo(isoDay(today)) < 0 ? t('venció el') : t('vence el')} '
         '${dayAndMonth(payment.date, region)}';
-    return Padding(
-      padding: const EdgeInsets.only(top: RindeSpace.s5),
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brX2),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, RindeSpace.s2, RindeSpace.s1, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Como la web: la X arriba a la derecha y «Ya lo pagué» al lado del texto, debajo de la X.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: RindeSpace.s2),
-                      child: MergeSemantics(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (visible.length > 1)
-                              Text(
-                                '${t('1 de')} ${visible.length}',
-                                style: RindeType.caption.w(FontWeight.w500).copyWith(color: p.inkMuted),
-                              ),
-                            Text(title, style: RindeType.lead.w(FontWeight.w600).copyWith(color: p.ink)),
-                            MoneyText(
-                              money(payment.amount),
-                              money: money,
-                              style: RindeType.lead.copyWith(color: p.ink),
+    final card = DecoratedBox(
+      key: ValueKey(key),
+      decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brX2),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, RindeSpace.s2, RindeSpace.s1, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Como la web: la X arriba a la derecha y «Ya lo pagué» al lado del texto, debajo de la X.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: RindeSpace.s2),
+                    child: MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (visible.length > 1)
+                            Text(
+                              '${t('1 de')} ${visible.length}',
+                              style: RindeType.caption.w(FontWeight.w500).copyWith(color: p.inkMuted),
                             ),
-                          ],
-                        ),
+                          Text(title, style: RindeType.lead.w(FontWeight.w600).copyWith(color: p.ink)),
+                          MoneyText(
+                            money(payment.amount),
+                            money: money,
+                            style: RindeType.lead.copyWith(color: p.ink),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
-                        tooltip: t('Cerrar el aviso de {name}', {'name': payment.name}),
-                        style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
-                        icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
-                      ),
-                      // El del mes siguiente (fecha fija) no se marca: solo se avisa.
-                      if (payableNow(payment.date, today))
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
-                          child: PaidButton(
-                            key: ValueKey(key),
-                            id: payment.id,
-                            name: payment.name,
-                            amount: payment.amount,
-                            date: payment.date,
-                            variant: RindeButtonVariant.surface,
-                            onError: (error) {
-                              if (mounted) setState(() => _error = error == null ? null : (key, error));
-                            },
-                          ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
+                      tooltip: t('Cerrar el aviso de {name}', {'name': payment.name}),
+                      style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
+                      icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
+                    ),
+                    // El del mes siguiente (fecha fija) no se marca: solo se avisa.
+                    if (payableNow(payment.date, today))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
+                        child: PaidButton(
+                          key: ValueKey(key),
+                          id: payment.id,
+                          name: payment.name,
+                          amount: payment.amount,
+                          date: payment.date,
+                          variant: RindeButtonVariant.surface,
+                          onError: (error) {
+                            if (mounted) setState(() => _error = error == null ? null : (key, error));
+                          },
                         ),
-                    ],
-                  ),
-                ],
-              ),
-              if (_error case (final of, final error) when of == key) ...[
-                const SizedBox(height: RindeSpace.s2),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: RindeSpace.s3),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
-                  ),
+                      ),
+                  ],
                 ),
               ],
+            ),
+            if (_error case (final of, final error) when of == key) ...[
+              const SizedBox(height: RindeSpace.s2),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: RindeSpace.s3),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(error, style: RindeType.small.copyWith(color: p.negative)),
+                ),
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+    // Las dos tarjetas de atrás asoman 6 px cada una (93 % y 85 % del ancho), como en la web.
+    Widget layer(double width, double bottom, {required bool shown, required bool border}) => Positioned(
+      bottom: bottom,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: FractionallySizedBox(
+          widthFactor: width,
+          child: AnimatedOpacity(
+            key: ValueKey('pila-$width'),
+            opacity: shown ? 1 : 0,
+            duration: still ? Duration.zero : const Duration(milliseconds: 150),
+            child: Container(
+              height: 18,
+              decoration: BoxDecoration(
+                color: p.ink.withValues(alpha: border ? 0.05 : 0.1),
+                border: border ? Border.all(color: p.line) : null,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(RindeRadius.xl)),
+              ),
+            ),
           ),
         ),
       ),
     );
+    return Padding(
+      padding: const EdgeInsets.only(top: RindeSpace.s5),
+      child: Stack(
+        children: [
+          layer(0.85, 0, shown: visible.length > 2, border: true),
+          layer(0.93, 6, shown: visible.length > 1, border: false),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AnimatedSwitcher(
+              // Entra subiendo 10 px y creciendo de 97 % (220 ms); sale 60 px a la derecha (140 ms).
+              duration: still ? Duration.zero : const Duration(milliseconds: 220),
+              reverseDuration: still ? Duration.zero : const Duration(milliseconds: 140),
+              switchInCurve: _ease,
+              switchOutCurve: Curves.easeIn,
+              layoutBuilder: (current, previous) =>
+                  Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+              transitionBuilder: (child, animation) => AnimatedBuilder(
+                animation: animation,
+                child: child,
+                builder: (context, child) {
+                  final v = animation.value;
+                  final entering = child?.key == ValueKey(key);
+                  return Opacity(
+                    opacity: v.clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: entering ? Offset(0, 10 * (1 - v)) : Offset(60 * (1 - v), 0),
+                      child: entering ? Transform.scale(scale: 0.97 + 0.03 * v, child: child) : child,
+                    ),
+                  );
+                },
+              ),
+              child: card,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
+
+/// EASE de la web: cubic-bezier(0.32, 0.72, 0, 1).
+const _ease = Cubic(0.32, 0.72, 0, 1);

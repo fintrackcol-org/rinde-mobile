@@ -30,6 +30,7 @@ import '../application/to_confirm_writer.dart';
 import '../data/to_confirm_repository.dart';
 import '../../movements/presentation/widgets/category_grid.dart';
 import '../../../design/widgets/rinde_sheet.dart';
+import '../../../core/network/online.dart';
 
 /// `/app/por-confirmar` (PendingPayments.jsx): pagos con Apple Pay que esperan aprobación (FT-0047).
 /// Confirmar anota el gasto (hoja «Confirmar pago»); descartar no anota nada. Sin pantalla anterior,
@@ -94,6 +95,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     final async = ref.watch(toConfirmListProvider(account));
     final money = moneyOf(ref);
     final items = async.value?.where((p) => !_resolved.contains(p.id)).toList();
+    final online = isOnline(ref);
 
     final children = <Widget>[
       Text(
@@ -101,6 +103,17 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
         style: RindeType.body.copyWith(color: p.inkMuted),
       ),
       const SizedBox(height: RindeSpace.s4),
+      // PendingPayments.jsx: sin red no se puede ver ni confirmar; los botones se apagan antes de fallar.
+      if (!online) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            t('Necesitas conexión para ver o confirmar tus pagos.'),
+            style: RindeType.small.copyWith(color: p.inkMuted),
+          ),
+        ),
+        const SizedBox(height: RindeSpace.s3),
+      ],
       if (_error case final error?) ...[
         RindeBanner(
           message: error,
@@ -179,6 +192,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
                     payment: payment,
                     money: money,
                     busy: _discarding == payment.id,
+                    online: online,
                     onConfirm: () => _confirm(payment),
                     onDiscard: () => _discard(payment),
                   ),
@@ -215,6 +229,7 @@ class _PaymentRow extends ConsumerWidget {
     required this.payment,
     required this.money,
     required this.busy,
+    required this.online,
     required this.onConfirm,
     required this.onDiscard,
   });
@@ -222,6 +237,9 @@ class _PaymentRow extends ConsumerWidget {
   final IncomingPayment payment;
   final HomeMoney money;
   final bool busy;
+
+  /// Sin red los dos botones se apagan (sin la rueda de «cargando»).
+  final bool online;
   final VoidCallback onConfirm;
   final VoidCallback onDiscard;
 
@@ -283,7 +301,7 @@ class _PaymentRow extends ConsumerWidget {
                   label: t('Confirmar'),
                   size: RindeButtonSize.sm,
                   leading: const RindeIcon(RindeIcons.check, size: 16, color: Colors.white),
-                  onPressed: busy ? null : onConfirm,
+                  onPressed: busy || !online ? null : onConfirm,
                 ),
               ),
               Expanded(
@@ -291,14 +309,14 @@ class _PaymentRow extends ConsumerWidget {
                   button: true,
                   label: t('Descartar el pago en {merchant}', {'merchant': payment.merchant}),
                   excludeSemantics: true,
-                  onTap: busy ? null : onDiscard,
+                  onTap: busy || !online ? null : onDiscard,
                   child: RindeButton(
                     label: t('Descartar'),
                     size: RindeButtonSize.sm,
                     variant: RindeButtonVariant.outline,
                     loading: busy,
                     leading: RindeIcon(RindeIcons.x, size: 16, color: p.ink),
-                    onPressed: busy ? null : onDiscard,
+                    onPressed: busy || !online ? null : onDiscard,
                   ),
                 ),
               ),
@@ -466,7 +484,11 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                 RindeBanner(message: error),
               ],
               const SizedBox(height: RindeSpace.s5),
-              RindeButton(label: t('Anotar el gasto'), loading: _busy, onPressed: _submit),
+              RindeButton(
+                label: t('Anotar el gasto'),
+                loading: _busy,
+                onPressed: isOnline(ref) ? _submit : null,
+              ),
               const SizedBox(height: RindeSpace.s2),
               RindeButton(
                 label: t('Cancelar'),
