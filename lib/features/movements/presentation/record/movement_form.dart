@@ -29,6 +29,7 @@ import '../widgets/reflection_pickers.dart';
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
+import '../widgets/attachments_panel.dart';
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
@@ -135,6 +136,7 @@ class MovementForm extends ConsumerStatefulWidget {
     required this.onSave,
     this.closeOnSave = true,
     this.typeChosen = false,
+    this.onFilesChanged,
     this.initial,
     this.initialType = MovementType.expense,
     this.initialCard,
@@ -164,6 +166,9 @@ class MovementForm extends ConsumerStatefulWidget {
 
   /// El tipo vino elegido en el enlace (`?tipo=`): escribir «me pagaron» ya no lo cambia.
   final bool typeChosen;
+
+  /// Al anotar: los soportes elegidos en «Más detalles», que Anotar sube al guardar.
+  final ValueChanged<List<PendingFile>>? onFilesChanged;
 
   @override
   ConsumerState<MovementForm> createState() => _MovementFormState();
@@ -201,6 +206,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   /// «2 almuerzos de 12 mil»: el precio y el total, para elegir.
   List<double> _options = const [];
+
+  List<PendingFile> _files = const [];
   bool _allCategories = false;
   bool _details = false;
   bool _tried = false;
@@ -631,16 +638,23 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         const SizedBox(height: RindeSpace.s5),
         _Details(
           open: _details,
-          summary: [
-            if (_date == _today())
-              t('Hoy')
-            else if (_date == isoDay(ref.read(clockProvider)().subtract(const Duration(days: 1))))
-              t('Ayer')
-            else
-              dayAndMonth(_date, region),
-            if (_expense) card == null ? t('Efectivo o débito') : t('Tarjeta'),
-            if (_expense && _kakeibo != null) t(_kakeiboLabel(_kakeibo!)),
-          ].join(' · '),
+          summary:
+              [
+                if (_date == _today())
+                  t('Hoy')
+                else if (_date == isoDay(ref.read(clockProvider)().subtract(const Duration(days: 1))))
+                  t('Ayer')
+                else
+                  dayAndMonth(_date, region),
+                if (_expense) card == null ? t('Efectivo o débito') : t('Tarjeta'),
+                if (_expense && _kakeibo != null) t(_kakeiboLabel(_kakeibo!)),
+              ].join(' · ') +
+              (_files.isEmpty
+                  ? ''
+                  : t(' · {length} soporte{v2}', {
+                      'length': _files.length,
+                      'v2': _files.length == 1 ? '' : 's',
+                    })),
           onToggle: () => setState(() => _details = !_details),
           children: [
             date,
@@ -653,9 +667,19 @@ class _MovementFormState extends ConsumerState<MovementForm> {
                 onChanged: (k) => _edit('kakeibo', () => _kakeibo = k),
               ),
             ],
+            if (widget.onFilesChanged case final changed?)
+              AttachmentPicker(
+                files: _files,
+                onChanged: (files) {
+                  setState(() => _files = files);
+                  changed(files);
+                },
+              ),
           ],
         ),
       ],
+      // Al editar, los soportes se suben o borran al instante (TransactionEdit.jsx).
+      if (_saved case final saved? when _editing) AttachmentsPanel(movementId: saved.id),
     ];
 
     final footer = <Widget>[

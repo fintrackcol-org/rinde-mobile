@@ -22,6 +22,7 @@ import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import '../list/movement_row.dart' show movementErrorText;
 import '../widgets/reflection_pickers.dart';
+import '../widgets/attachments_panel.dart' show attachedText;
 
 const _onViolet = RindeBrand.white;
 
@@ -45,10 +46,13 @@ final _box = RindeBrand.white.withValues(alpha: 0.15);
 /// presupuesto, «¿Cómo te sentiste?» y «Volver al inicio» / «Anotar otro». Las cifras son del
 /// servidor y llegan después: «listo» no las espera.
 class SavedView extends ConsumerWidget {
-  const SavedView({super.key, required this.saved, required this.onAgain});
+  const SavedView({super.key, required this.saved, required this.onAgain, this.attached});
 
   final Movement saved;
   final VoidCallback onAgain;
+
+  /// Cómo quedó la subida de los soportes elegidos al anotar; null si no se eligió ninguno.
+  final ({int uploaded, List<String> failed})? attached;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -162,6 +166,41 @@ class SavedView extends ConsumerWidget {
                                     r,
                                   ],
                                 ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (attached case final a?) ...[
+                          const SizedBox(height: RindeSpace.s4),
+                          Semantics(
+                            liveRegion: a.failed.isNotEmpty,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(color: _box, borderRadius: RindeRadius.brX2),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: RindeSpace.s4,
+                                  vertical: RindeSpace.s3,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 2),
+                                      child: RindeIcon(
+                                        RindeIcons.paperclip,
+                                        size: 16,
+                                        color: RindeBrand.white,
+                                      ),
+                                    ),
+                                    const SizedBox(width: RindeSpace.s2),
+                                    Expanded(
+                                      child: Text(
+                                        attachedText(a, t),
+                                        style: RindeType.lead.copyWith(color: RindeBrand.white),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

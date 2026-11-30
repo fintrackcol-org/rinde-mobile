@@ -21,6 +21,8 @@ import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import 'movement_form.dart';
 import 'saved_view.dart';
+import '../widgets/attachments_panel.dart';
+import '../../data/attachments_repository.dart';
 
 /// `/app/anotar?tipo=ingreso|gasto&tarjeta=<id>&categoria=<clave>` (Anotar.jsx): anotar un movimiento nuevo.
 class RecordScreen extends ConsumerStatefulWidget {
@@ -55,9 +57,15 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   /// Lo recién guardado: se ve la pantalla de cierre en vez del formulario.
   Movement? _saved;
 
+  /// Los soportes elegidos y cómo quedó su subida (null: no se eligió ninguno).
+  List<PendingFile> _files = const [];
+  ({int uploaded, List<String> failed})? _attached;
+
   /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco.
   void _again() => setState(() {
     _saved = null;
+    _files = const [];
+    _attached = null;
     _localId = MovementSaver.newLocalId();
     _type = widget.initialType;
   });
@@ -74,14 +82,26 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final saved = await ref
         .read(movementSaverProvider)
         .create(input, localId: _localId, cardName: card?.name, cardLast4: card?.last4);
-    if (mounted) setState(() => _saved = saved);
+    // Los soportes van después del movimiento: necesitan su id. Sin conexión no se pueden subir.
+    final files = _files;
+    final attached = files.isEmpty
+        ? null
+        : saved.pending
+        ? (uploaded: 0, failed: [for (final f in files) f.name])
+        : await uploadPending(ref.read(attachmentsRepositoryProvider), saved.id, files);
+    if (mounted) {
+      setState(() {
+        _saved = saved;
+        _attached = attached;
+      });
+    }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    if (_saved case final saved?) return SavedView(saved: saved, onAgain: _again);
+    if (_saved case final saved?) return SavedView(saved: saved, onAgain: _again, attached: _attached);
     return PushedFrame(
       title: t(_type == MovementType.income ? 'Anotar un ingreso' : 'Anotar un gasto'),
       closeLabel: t('Cerrar sin anotar'),
@@ -94,6 +114,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         initialCard: widget.initialCard,
         initialCategory: widget.initialCategory,
         onSave: _save,
+        onFilesChanged: (files) => _files = files,
         onTypeChanged: (type) => setState(() => _type = type),
       ),
     );

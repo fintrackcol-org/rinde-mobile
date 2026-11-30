@@ -28,6 +28,7 @@ import '../list/movement_dates.dart';
 import '../list/movement_row.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
+import '../widgets/attachments_panel.dart';
 
 /// Un movimiento (TransactionDetail.jsx): tipo y categoría, descripción, monto, cuándo y con qué se
 /// pagó, en qué presupuesto cuenta, cómo se sintió y su grupo Kakeibo, y las acciones de editar y
@@ -350,6 +351,8 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: RindeSpace.s6),
           _Reflection(key: ValueKey(m.id), movement: m),
         ],
+        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
+        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
         const SizedBox(height: RindeSpace.s6),
         RindeButton(
           label: income ? t('Editar ingreso') : t('Editar gasto'),

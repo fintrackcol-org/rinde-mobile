@@ -13,6 +13,9 @@ abstract final class ApiCodes {
   static const validation = 'VALIDATION_ERROR';
   static const googleNotConfigured = 'GOOGLE_NOT_CONFIGURED';
 
+  /// Soportes: la cuenta aún no los tiene activos (FT-0044).
+  static const featureDisabled = 'FEATURE_DISABLED';
+
   /// Consejos y asistente: la IA no respondió; menos de una semana de historial (GET /insights).
   static const aiUnavailable = 'AI_UNAVAILABLE';
   static const insufficientHistory = 'INSUFFICIENT_HISTORY';

@@ -24,6 +24,8 @@ import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
 import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
+import 'package:rinde_mobile/features/movements/data/attachments_repository.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/attachments_panel.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
@@ -97,6 +99,8 @@ Future<ProviderContainer> _pump(
   AccountRepository? accounts,
   VoiceCapture? mic,
   VoiceRepository? whisper,
+  AttachmentsRepository? attachments,
+  PickPhoto? pick,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -141,6 +145,8 @@ Future<ProviderContainer> _pump(
         if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
         if (mic != null) voiceCaptureProvider.overrideWithValue(mic),
         if (whisper != null) voiceRepositoryProvider.overrideWithValue(whisper),
+        if (attachments != null) attachmentsRepositoryProvider.overrideWithValue(attachments),
+        if (pick != null) pickPhotoProvider.overrideWithValue(pick),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -159,6 +165,26 @@ Future<ProviderContainer> _pump(
 }
 
 String _m(num v) => formatFor(kDefaultRegion).money(v);
+
+/// Un PNG de 1×1 de verdad: la miniatura lo dibuja.
+final _png = Uint8List.fromList([
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, //
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x42, 0x60, 0x82,
+]);
+
+/// Soportes en memoria que anotan qué se subió.
+class _Uploads extends DemoAttachmentsRepository {
+  final names = <String>[];
+
+  @override
+  Future<Attachment> upload(String movementId, Uint8List bytes, String name) {
+    names.add(name);
+    return super.upload(movementId, bytes, name);
+  }
+}
 
 /// Micrófono de mentira: el volumen lo manda la prueba.
 class _Mic implements VoiceCapture {
@@ -321,6 +347,25 @@ void main() {
     await _tap(tester, _save());
     expect(repo.localIds, hasLength(2));
     expect(repo.localIds.toSet(), hasLength(2));
+  });
+
+  testWidgets('soportes: la foto elegida en «Más detalles» se sube al guardar y el cierre lo dice', (
+    tester,
+  ) async {
+    final files = _Uploads();
+    await _pump(
+      tester,
+      attachments: files,
+      pick: ({required camera}) async => (bytes: _png, name: 'recibo.png'),
+    );
+    await _tap(tester, find.textContaining('Más detalles'));
+    await _tap(tester, find.text('Tomar foto'));
+    expect(find.text('recibo.png'), findsOneWidget);
+    expect(find.textContaining('1 soporte'), findsOneWidget);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('1 soporte adjunto.'), findsOneWidget);
+    expect(files.names, ['recibo.png']);
   });
 
   group('dictar (FT-0013, VoiceEntryPanel.jsx)', () {
