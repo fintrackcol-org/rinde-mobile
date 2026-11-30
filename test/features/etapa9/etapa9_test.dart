@@ -580,6 +580,139 @@ void main() {
     expect(http.requests.length, 1);
   });
 
+  testWidgets(
+    'Exportar: cada formato con su vista previa (Excel con sus hojas, PDF su página, CSV tabla y texto)',
+    (tester) async {
+      final http = FakeHttpAdapter(
+        (_) => jsonBody(200, {
+          'totals': {'income': 700000, 'expense': 220000, 'balance': 480000, 'count': 3},
+          'expenseByCategory': [
+            {'name': 'Alimentación', 'amount': 172000, 'count': 2, 'share': 0.78},
+          ],
+          'series': {
+            'granularity': 'day',
+            'points': [
+              {'label': '1 nov', 'income': 700000, 'expense': 0},
+              {'label': '30 nov', 'income': 0, 'expense': 220000},
+            ],
+          },
+          'insights': const <Object>[],
+          'hasBudgets': true,
+          'csv': {
+            'columns': ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto', 'Origen'],
+            'rows': [
+              ['2026-11-05', 'Gasto', 'Alimentación', 'Almuerzo', 45000, 'Manual'],
+              ['2026-11-01', 'Ingreso', 'Salario', 'Pago', 700000, 'Manual'],
+            ],
+            'text': 'Fecha;Tipo;Categoría;Descripción;Monto;Origen\n2026-11-05;Gasto;Alimentación;Almuerzo;45000;Manual',
+          },
+        }),
+      );
+      final api = await _api(http);
+      await _pump(tester, Routes.export, [exportRepositoryProvider.overrideWithValue(ExportRepository(api))]);
+      Future<void> tap(String text) async {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      // Excel: el tablero con el periodo, la serie y las hojas del libro (Presupuestos, porque hay).
+      expect(find.text('Reporte financiero'), findsOneWidget);
+      expect(find.text('Noviembre de 2026'), findsOneWidget);
+      expect(find.text('Ingresos y gastos por día'), findsOneWidget);
+      expect(find.bySemanticsLabel('Ingresos y gastos por día, del 1 nov al 30 nov'), findsOneWidget);
+      for (final sheet in ['Resumen', 'Categorías', 'Evolución', 'Presupuestos']) {
+        expect(find.text(sheet), findsOneWidget, reason: sheet);
+      }
+
+      // PDF: la primera página, y abajo qué más trae.
+      await tap('Entiende y comparte');
+      expect(find.text('Tu dinero, en perspectiva'), findsOneWidget);
+      expect(find.text('Reporte financiero'), findsNothing);
+      expect(
+        find.text('Después: movimiento del dinero, gastos destacados y el detalle de tus 3 movimientos.'),
+        findsOneWidget,
+      );
+
+      // CSV: la tabla con las primeras filas (el monto sin símbolos) y, al cambiar, el texto del archivo.
+      await tap('Lleva tus datos');
+      expect(find.text('registros'), findsOneWidget);
+      expect(find.text('columnas'), findsOneWidget);
+      expect(find.text('2026-11-05'), findsOneWidget);
+      expect(find.text('45000'), findsOneWidget);
+      expect(find.textContaining('Se muestran 2 de 3 filas.'), findsOneWidget);
+      await tap('Texto');
+      expect(find.textContaining('2026-11-05;Gasto;Alimentación;Almuerzo;45000;Manual'), findsOneWidget);
+      expect(find.text('2026-11-05'), findsNothing);
+      expect(http.requests.length, 1);
+    },
+  );
+
+  testWidgets('Exportar: las tres vistas previas caben a 320 de ancho', (tester) async {
+    final http = FakeHttpAdapter(
+      (_) => jsonBody(200, {
+        'totals': {'income': 12500000, 'expense': 9870000, 'balance': 2630000, 'count': 248},
+        'expenseByCategory': [
+          for (final (i, name) in [
+            'Alimentación y mercado del mes',
+            'Transporte',
+            'Vivienda',
+            'Salud',
+            'Ocio',
+            'Otros',
+          ].indexed)
+            {'name': name, 'amount': 2000000 - i * 200000, 'count': 3, 'share': 0.2},
+        ],
+        'series': {
+          'granularity': 'day',
+          'points': [
+            for (var d = 1; d <= 30; d++)
+              {'label': '$d nov', 'income': d.isEven ? 400000 : 0, 'expense': 330000},
+          ],
+        },
+        'insights': [
+          {
+            'kind': 'balance',
+            'title': 'Te sobró plata',
+            'detail': 'Ingresaste más de lo que gastaste este mes.',
+          },
+        ],
+        'hasBudgets': true,
+        'csv': {
+          'columns': ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto', 'Origen'],
+          'rows': [
+            for (var i = 0; i < 5; i++)
+              [
+                '2026-11-0${i + 1}',
+                'Gasto',
+                'Alimentación',
+                'Mercado grande del mes en el supermercado',
+                345000,
+                'Manual',
+              ],
+          ],
+          'text': 'Fecha;Tipo;Categoría;Descripción;Monto;Origen\n2026-11-01;Gasto;Alimentación;Mercado;345000;Manual',
+        },
+      }),
+    );
+    final api = await _api(http);
+    await _pump(tester, Routes.export, [exportRepositoryProvider.overrideWithValue(ExportRepository(api))]);
+    tester.view.physicalSize = const Size(320, 2400);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'Excel');
+    for (final hint in ['Entiende y comparte', 'Lleva tus datos']) {
+      await tester.ensureVisible(find.text(hint));
+      await tester.tap(find.text(hint));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: hint);
+    }
+    await tester.ensureVisible(find.text('Texto'));
+    await tester.tap(find.text('Texto'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'CSV como texto');
+  });
+
   group('Exportar: compartir', () {
     const share = MethodChannel('dev.fluttercommunity.plus/share');
     const paths = MethodChannel('plugins.flutter.io/path_provider');

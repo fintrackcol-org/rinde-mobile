@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import '../../../core/i18n/tr.dart';
 import '../../../core/region/region.dart';
 import '../../debts/domain/debt_rules.dart' show debtShortDate;
+import '../../home/data/home_models.dart' show readMoney;
 import '../../home/domain/home_dates.dart' show shortMonthName;
 import '../../home/domain/runway.dart';
 import '../../home/presentation/widgets/home_money.dart';
 import '../../money/data/money_models.dart' show Commitment;
+import '../../plan/domain/plan_rules.dart' show CalendarCell, calendarCells;
 import '../data/vaca_models.dart';
 
 /// Textos de Metas y Vacas (vacaFormat.js y goalPlan.js de Rinde Web). Todo sale de lo que manda el
@@ -203,3 +205,46 @@ String metaAdvice(Tr t, Vaca meta, HomeMoney money, String today, Region region)
 String untilText(Tr t, Runway r, Region region) => r.lasts
     ? t('pasa el fin de mes')
     : t('hasta el {getDate} {v2}', {'getDate': r.until.day, 'v2': shortMonthName(r.until.month, region)});
+
+// ── Pestaña Calendario (vacaCalendarData.js, FT-0043) ───────────────────────
+
+/// initialMonth: el mes actual, salvo que la vaca ya venció; entonces el de la fecha límite, donde está
+/// lo último que pasó.
+String vacaInitialMonth(String today, String? deadline) =>
+    deadline != null && deadline.compareTo(today) < 0 ? deadline.substring(0, 7) : today.substring(0, 7);
+
+/// vacaCells: las celdas del mes (empiezan en lunes; null antes del día 1) con lo aportado cada día y si
+/// es la fecha límite.
+List<({CalendarCell cell, num contributed, bool isDeadline})?> vacaCells(
+  String month,
+  String today,
+  List<VacaContribution> contributions,
+  String? deadline,
+) => [
+  for (final cell in calendarCells(month, const [], today))
+    if (cell == null)
+      null
+    else
+      (
+        cell: cell,
+        contributed: readMoney(
+          contributions
+                  .where((c) => c.date == cell.date)
+                  .fold<int>(0, (sum, c) => sum + (c.amount * 100).round()) /
+              100,
+        )!,
+        isDeadline: cell.date == deadline,
+      ),
+];
+
+/// contributionsOfMonth: los aportes del mes agrupados por día, del más reciente al más antiguo.
+List<(String, List<VacaContribution>)> contributionsOfMonth(
+  List<VacaContribution> contributions,
+  String month,
+) {
+  final groups = <String, List<VacaContribution>>{};
+  for (final c in contributions) {
+    if (c.date.startsWith(month)) (groups[c.date] ??= []).add(c);
+  }
+  return [for (final date in groups.keys.toList()..sort((a, b) => b.compareTo(a))) (date, groups[date]!)];
+}

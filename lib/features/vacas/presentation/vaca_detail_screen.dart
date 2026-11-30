@@ -35,6 +35,7 @@ import 'vacas_screens.dart' show VacaArrival;
 import 'widgets/contribution_sheet.dart';
 import 'widgets/invite_sheet.dart';
 import 'widgets/vaca_sheet.dart';
+import 'widgets/vaca_calendar.dart';
 import 'widgets/vaca_widgets.dart';
 import '../../../design/widgets/rinde_sheet.dart';
 
@@ -343,7 +344,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
         vaca.membersCount == 1 &&
         widget.arrival != VacaArrival.created &&
         vaca.invitations.isEmpty;
-    final tab = personal ? 'aportes' : _tab;
+    // Una meta personal no tiene Miembros: si venía de ahí, abre Aportes.
+    final tab = personal && _tab == 'miembros' ? 'aportes' : _tab;
 
     return [
       Row(
@@ -542,21 +544,17 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
         ),
       ),
       const SizedBox(height: RindeSpace.s5),
-      if (!personal) ...[
-        RindeSegmented<String>(
-          options: {
-            'miembros': '${t('Miembros')} (${vaca.membersCount})',
-            'aportes': '${t('Aportes')} (${vaca.contributions.length})',
-          },
-          value: tab,
-          semanticLabel: t('Miembros y aportes'),
-          onChanged: (value) => setState(() => _tab = value),
-        ),
-        const SizedBox(height: RindeSpace.s3),
-      ] else ...[
-        HomeSectionTitle(t('Aportes')),
-        const SizedBox(height: RindeSpace.s2),
-      ],
+      RindeSegmented<String>(
+        options: {
+          if (!personal) 'miembros': '${t('Miembros')} (${vaca.membersCount})',
+          'aportes': '${t('Aportes')} (${vaca.contributions.length})',
+          'calendario': t('Calendario'),
+        },
+        value: tab,
+        semanticLabel: personal ? t('Aportes y calendario') : t('Miembros y aportes'),
+        onChanged: (value) => setState(() => _tab = value),
+      ),
+      const SizedBox(height: RindeSpace.s3),
       if (tab == 'miembros') ...[
         Text(
           vaca.split == 'igual'
@@ -566,7 +564,9 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
         ),
         const SizedBox(height: RindeSpace.s2),
         VacaMemberList(vaca: vaca, money: money, onNotice: _setNotice),
-      ] else
+      ] else if (tab == 'calendario')
+        VacaCalendar(vaca: vaca, money: money)
+      else
         VacaContributionList(vaca: vaca, money: money, onDelete: _deleteContribution),
       const SizedBox(height: RindeSpace.s6),
       HomeSectionTitle(personal ? t('¿Vas a tiempo?') : t('¿Van a tiempo?')),

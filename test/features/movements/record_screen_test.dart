@@ -32,6 +32,8 @@ import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
+import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
+import 'package:rinde_mobile/features/movements/data/exchange_rates_repository.dart';
 
 import '../../support/card_fixtures.dart';
 import '../../support/fake_cards_repository.dart';
@@ -108,6 +110,8 @@ Future<ProviderContainer> _pump(
   VoiceRepository? whisper,
   AttachmentsRepository? attachments,
   PickPhoto? pick,
+  Region? region,
+  ExchangeRatesRepository? rates,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -154,6 +158,8 @@ Future<ProviderContainer> _pump(
         if (whisper != null) voiceRepositoryProvider.overrideWithValue(whisper),
         if (attachments != null) attachmentsRepositoryProvider.overrideWithValue(attachments),
         if (pick != null) pickPhotoProvider.overrideWithValue(pick),
+        if (region != null) initialRegionProvider.overrideWithValue(region),
+        if (rates != null) exchangeRatesRepositoryProvider.overrideWithValue(rates),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -214,6 +220,19 @@ class _Mic implements VoiceCapture {
 
   /// Sin esperar: si nunca se grabó, nadie escuchó el flujo y close() no terminaría.
   void close() => unawaited(levels.close());
+}
+
+/// Tasas de cambio de mentira: anota qué se pidió y responde lo que diga la prueba.
+class _Rates implements ExchangeRatesRepository {
+  _Rates(this.answer);
+  final Future<ExchangeRate> Function(String from, String to, String date) answer;
+  final asked = <(String, String, String)>[];
+
+  @override
+  Future<ExchangeRate> rate(String from, String to, String date) {
+    asked.add((from, to, date));
+    return answer(from, to, date);
+  }
 }
 
 class _Whisper implements VoiceRepository {
@@ -512,6 +531,68 @@ void main() {
       expect(find.text('Almuerzo'), findsOneWidget);
       await _tap(tester, _save());
       expect((inputs.single.amount, inputs.single.description), (18000, 'Almuerzo'));
+    });
+  });
+
+  group('de viaje: anotar en la moneda de allá (país México, cuentas en pesos colombianos)', () {
+    const mexico = Region(country: 'MX', currency: 'COP', language: 'es');
+
+    testWidgets('por defecto en MXN con la tasa del día; se guarda en COP y queda lo pagado allá', (
+      tester,
+    ) async {
+      final rates = _Rates((from, to, date) async => (rate: 220, date: date, stale: false));
+      await _pump(tester, region: mexico, rates: rates);
+      expect(find.text('MXN'), findsOneWidget);
+      expect(find.text('COP'), findsOneWidget);
+      await _fill(tester, amount: '500', description: 'Tacos');
+      expect(find.text('\u2248 ${_m(110000)} · 1 MXN = ${_m(220)}'), findsOneWidget);
+      expect(_save('Guardar gasto · ${_m(110000)}'), findsOneWidget);
+      await _tap(tester, _save());
+      final input = inputs.single;
+      expect(input.amount, 110000);
+      expect(input.original, const OriginalAmount(currency: 'MXN', amount: 500, rate: 220));
+      expect(rates.asked, [('MXN', 'COP', '2026-11-22')]);
+    });
+
+    testWidgets('sin la tasa del día la pide antes de guardar y usa la escrita', (tester) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, _) async => throw const ApiException(code: ApiCodes.network)),
+      );
+      expect(find.text('No pudimos traer la tasa. Escríbela abajo.'), findsOneWidget);
+      // Monto, la tasa (a la vista por el error) y «¿En qué fue?».
+      await tester.enterText(find.byType(TextField).at(0), '500');
+      await tester.enterText(find.byType(TextField).at(2), 'Tacos');
+      await tester.pump();
+      await _tap(tester, _save());
+      expect(inputs, isEmpty);
+      expect(find.text('Escribe la tasa para poder convertir.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(1), '200');
+      await tester.pump();
+      await _tap(tester, _save('Guardar gasto · ${_m(100000)}'));
+      expect(inputs.single.amount, 100000);
+      expect(inputs.single.original, const OriginalAmount(currency: 'MXN', amount: 500, rate: 200));
+    });
+
+    testWidgets('«Corregir tasa» deja escribir la del banco; pagado en COP no lleva conversión', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, date) async => (rate: 220, date: date, stale: false)),
+      );
+      await _fill(tester, amount: '500', description: 'Tacos');
+      await _tap(tester, find.text('Corregir tasa'));
+      await tester.enterText(find.byType(TextField).at(1), '210');
+      await tester.pump();
+      expect(find.textContaining('\u2248 ${_m(105000)} · 1 MXN = ${_m(210)}'), findsOneWidget);
+      await _tap(tester, find.text('COP'));
+      expect(find.textContaining('1 MXN'), findsNothing);
+      await _tap(tester, _save('Guardar gasto · ${_m(500)}'));
+      expect(inputs.single.amount, 500);
+      expect(inputs.single.original, isNull);
     });
   });
 

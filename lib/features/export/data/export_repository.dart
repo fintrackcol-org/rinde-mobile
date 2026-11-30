@@ -26,11 +26,22 @@ class ReportPreviewData {
     required this.count,
     required this.categories,
     required this.findings,
+    this.granularity = 'day',
+    this.points = const [],
+    this.hasBudgets = false,
+    this.csvColumns = const [],
+    this.csvRows = const [],
+    this.csvText = '',
   });
 
   factory ReportPreviewData.fromJson(Object? raw) {
     final json = readMap(raw);
     final totals = readMap(json['totals']);
+    // La serie y el CSV son de las vistas previas por formato: si no llegan, esas partes salen vacías.
+    Map<String, dynamic> optional(Object? v) => v is Map<String, dynamic> ? v : const {};
+    List<Object?> list(Object? v) => v is List ? v : const [];
+    final series = optional(json['series']);
+    final csv = optional(json['csv']);
     return ReportPreviewData(
       income: readMoney(totals['income']) ?? 0,
       expense: readMoney(totals['expense']) ?? 0,
@@ -46,8 +57,32 @@ class ReportPreviewData {
           if (f is Map && f['title'] is String && f['detail'] is String)
             (title: f['title'] as String, detail: f['detail'] as String),
       ],
+      granularity: series['granularity'] is String ? series['granularity'] as String : 'day',
+      points: [
+        for (final p in list(series['points']))
+          if (p is Map && p['label'] is String)
+            (
+              label: p['label'] as String,
+              income: readMoney(p['income']) ?? 0,
+              expense: readMoney(p['expense']) ?? 0,
+            ),
+      ],
+      hasBudgets: json['hasBudgets'] == true,
+      csvColumns: [for (final c in list(csv['columns'])) '$c'],
+      csvRows: [
+        for (final row in list(csv['rows']))
+          if (row is List) [for (final cell in row) _cell(cell)],
+      ],
+      csvText: csv['text'] is String ? csv['text'] as String : '',
     );
   }
+
+  /// Una celda del CSV como queda en el archivo: el monto sin «.0» y sin símbolos.
+  static String _cell(Object? cell) => switch (cell) {
+    null => '',
+    final num n when n == n.truncate() => '${n.truncate()}',
+    _ => '$cell',
+  };
 
   final num income;
   final num expense;
@@ -59,6 +94,20 @@ class ReportPreviewData {
 
   /// «Lo que dicen tus números»: hallazgos con reglas fijas del servidor.
   final List<({String title, String detail})> findings;
+
+  /// Tramo de la serie: `day`, `week` o `month`, según lo largo del periodo.
+  final String granularity;
+
+  /// Ingresos y gastos por tramo (la hoja Evolución del Excel).
+  final List<({String label, num income, num expense})> points;
+
+  /// Si el Excel trae la hoja Presupuestos.
+  final bool hasBudgets;
+
+  /// Las primeras filas del CSV, tal como quedan en el archivo.
+  final List<String> csvColumns;
+  final List<List<String>> csvRows;
+  final String csvText;
 }
 
 /// Saca el nombre de `Content-Disposition: attachment; filename="rinde_2026-10.csv"` (filenameFrom

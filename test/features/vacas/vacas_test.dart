@@ -41,6 +41,8 @@ import 'package:rinde_mobile/features/home/presentation/widgets/home_money.dart'
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
+import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
+    show contributionsOfMonth, vacaCells, vacaInitialMonth;
 
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_http.dart';
@@ -473,6 +475,37 @@ void main() {
       expect(detailReads, before + 1);
     });
 
+    testWidgets('la pestaña Calendario: aportes del mes, la fecha límite y cuánto le falta a cada uno', (
+      tester,
+    ) async {
+      await pump(tester, Routes.vaca(_id));
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await tap(find.text('Calendario'));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Noviembre 2026'), findsOneWidget);
+      // El 20 aportó Ana: el lector oye el día y lo aportado.
+      expect(find.bySemanticsLabel(RegExp(r'^20 nov, \+')), findsOneWidget);
+      expect(find.textContaining('Faltan 40 días ·'), findsOneWidget);
+      expect(find.text('Cuánto le falta a cada uno'), findsOneWidget);
+      expect(find.text('Laura Valentina de los Ríos'), findsOneWidget);
+      expect(find.text('Aportes de noviembre 2026'), findsOneWidget);
+      // Enero de 2027 tiene la fecha límite y nadie ha aportado.
+      await tap(find.byTooltip('Mes siguiente'));
+      await tap(find.byTooltip('Mes siguiente'));
+      expect(find.text('Enero 2027'), findsOneWidget);
+      expect(find.text('Meta'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 ene, Fecha límite'), findsOneWidget);
+      expect(find.text('Nadie aportó este mes.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
       testWidgets('Metas, Vacas y el detalle a 320 con la letra al doble, tema $name: nada se desborda', (
         tester,
@@ -488,6 +521,45 @@ void main() {
         }
       });
     }
+  });
+
+  group('pestaña Calendario (vacaCalendarData.js)', () {
+    List<VacaContribution> contributions(List<(String, num)> list) => [
+      for (final (i, (date, amount)) in list.indexed)
+        VacaContribution(id: 'c$i', name: 'Ana', isMe: true, amount: amount, date: date),
+    ];
+
+    test('abre en el mes actual; si ya venció, en el de la fecha límite', () {
+      expect(vacaInitialMonth('2026-11-23', '2027-01-02'), '2026-11');
+      expect(vacaInitialMonth('2026-11-23', null), '2026-11');
+      expect(vacaInitialMonth('2026-11-23', '2026-09-30'), '2026-09');
+    });
+
+    test('cada día con lo aportado (sumado) y la fecha límite; empieza en lunes', () {
+      final cells = vacaCells(
+        '2026-11',
+        '2026-11-23',
+        contributions([('2026-11-20', 0.1), ('2026-11-20', 0.2)]),
+        '2026-11-30',
+      );
+      // Noviembre de 2026 empieza en domingo: seis celdas vacías antes del 1.
+      expect(cells.take(6), everyElement(isNull));
+      final twenty = cells.firstWhere((c) => c?.cell.date == '2026-11-20')!;
+      expect(twenty.contributed, 0.3);
+      expect(cells.where((c) => c?.isDeadline ?? false).single!.cell.date, '2026-11-30');
+      expect(cells.firstWhere((c) => c?.cell.isToday ?? false)!.cell.day, 23);
+    });
+
+    test('los aportes del mes por día, del más reciente al más antiguo', () {
+      final groups = contributionsOfMonth(
+        contributions([('2026-11-05', 1), ('2026-10-30', 2), ('2026-11-20', 3), ('2026-11-05', 4)]),
+        '2026-11',
+      );
+      expect(
+        [for (final (date, items) in groups) (date, items.length)],
+        [('2026-11-20', 1), ('2026-11-05', 2)],
+      );
+    });
   });
 
   group('la hoja de aporte', () {

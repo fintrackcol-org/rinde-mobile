@@ -24,6 +24,8 @@ import '../../../cards/domain/card_rules.dart' show cardListLabel;
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
 import '../../application/movements_controller.dart';
+import '../../data/exchange_rates_repository.dart';
+import '../list/movement_dates.dart' show parseIsoDay, shortDate;
 import '../../domain/movement.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
@@ -196,6 +198,14 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       : (_saved.card == null || _saved.card!.deleted ? null : _saved.card!.id);
   late final _installments = TextEditingController(text: '${_saved?.installments ?? 1}');
   final _installmentsFocus = FocusNode();
+
+  /// De viaje: la moneda en que se pagó; null = la del país elegido (la de allá), como la web.
+  String? _currency;
+
+  /// La tasa escrita a mano (la de su banco o casa de cambio); vacía = la del día que trae el servidor.
+  final _rate = TextEditingController();
+  final _rateFocus = FocusNode();
+  bool _editingRate = false;
   String? _kakeibo;
 
   /// El monto se escribió en su casilla: la descripción ya no lo llena (manualAmount de Anotar.jsx).
@@ -250,7 +260,41 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     _installmentsFocus.dispose();
     _description.dispose();
     _installments.dispose();
+    _rate.dispose();
+    _rateFocus.dispose();
     super.dispose();
+  }
+
+  /// La moneda del país elegido si no es la de las cuentas (isAbroad de lib/region.js): de viaje se
+  /// anota en la de allá. null si no se está de viaje, y al editar (la web lo ofrece solo al anotar).
+  String? _local(Region region) {
+    if (_editing) return null;
+    final local = findCountry(region.country)?.currency;
+    return local != null && local != region.currency ? local : null;
+  }
+
+  /// En otra moneda: cuál, la tasa a la principal (0 mientras no hay) y lo que trajo el servidor. null
+  /// si se anota en la moneda principal.
+  ({String currency, num rate, AsyncValue<ExchangeRate> fetched})? _foreign(
+    Region region, {
+    bool watch = false,
+  }) {
+    final local = _local(region);
+    final currency = _currency ?? local;
+    if (local == null || currency == null || currency == region.currency) return null;
+    final key = (currency, region.currency, _date);
+    final fetched = watch ? ref.watch(exchangeRateProvider(key)) : ref.read(exchangeRateProvider(key));
+    final typed = _rate.text.trim();
+    final rate = typed.isEmpty ? fetched.value?.rate ?? 0 : num.tryParse(typed.replaceAll(',', '.')) ?? 0;
+    return (currency: currency, rate: rate, fetched: fetched);
+  }
+
+  /// Lo que vale en la moneda principal: la misma cuenta del servidor (monto por tasa, al centavo).
+  static num _inMain(num amount, num rate) => (amount * rate * 100).round() / 100;
+
+  void _fixRate() {
+    setState(() => _editingRate = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _rateFocus.requestFocus());
   }
 
   void _edit(String field, VoidCallback change) => setState(() {
@@ -296,6 +340,13 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       }
       return;
     }
+    // En otra moneda sin tasa no hay cómo convertir: se pide (Anotar.jsx, missing === 'rate').
+    final foreign = _foreign(ref.read(appRegionProvider));
+    if (foreign != null && !(foreign.rate > 0)) {
+      setState(() => _tried = true);
+      _fixRate();
+      return;
+    }
     final installments = card == null ? null : int.parse(_installments.text.trim());
     final MovementInput input;
     if (_editing) {
@@ -314,7 +365,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     } else {
       input = MovementInput(
         type: _type,
-        amount: amount!,
+        // En otra moneda se guarda en la principal y queda también lo pagado allá.
+        amount: foreign == null ? amount! : _inMain(amount!, foreign.rate),
+        original: foreign == null
+            ? null
+            : OriginalAmount(currency: foreign.currency, amount: amount, rate: foreign.rate),
         description: _descriptionToSave.trim(),
         date: _date,
         category: _category,
@@ -486,19 +541,54 @@ class _MovementFormState extends ConsumerState<MovementForm> {
           )
         : const <String, String>{};
     String? problem(String field) => shown[field] ?? _serverFields[field];
-    final hint = describeAmount(_amount, format: format, inPesos: region.currency == 'COP', t: t);
-    final confirming = _askBig != null && _askBig == amount;
+    final local = _local(region);
+    final foreign = _foreign(region, watch: true);
+    // El monto se escribe con los separadores de la moneda en que se pagó.
+    final fieldFormat = foreign == null
+        ? format
+        : formatFor(Region(country: region.country, currency: foreign.currency, language: region.language));
+    // Lo que se guarda, en la moneda principal (null mientras no haya tasa).
+    final inMain = foreign == null || amount == null
+        ? amount
+        : (foreign.rate > 0 ? _inMain(amount, foreign.rate) : null);
+    // Los avisos del campo («¿faltan ceros?») piensan en la moneda propia.
+    final hint = foreign != null
+        ? null
+        : describeAmount(_amount, format: format, inPesos: region.currency == 'COP', t: t);
+    final confirming = _askBig != null && _askBig == inMain;
+    final typedRate = _rate.text.trim().isNotEmpty;
+    final String? conversion;
+    if (foreign == null) {
+      conversion = null;
+    } else if (foreign.fetched.isLoading && !typedRate) {
+      conversion = t('Buscando la tasa del día…');
+    } else if (foreign.rate > 0) {
+      final rate = foreign.rate;
+      final fetched = foreign.fetched.value;
+      conversion = [
+        if (inMain != null && inMain > 0) '\u2248 ${format.money(inMain)} · ',
+        if (rate >= 1)
+          '1 ${foreign.currency} = ${format.money(rate)}'
+        else
+          '1 ${region.currency} = ${fieldFormat.money((100 / rate).round() / 100)} ${foreign.currency}',
+        if (fetched != null && fetched.stale && !typedRate)
+          t(' (del {date})', {'date': shortDate(parseIsoDay(fetched.date), region)}),
+      ].join();
+    } else {
+      conversion = t('No pudimos traer la tasa. Escríbela abajo.');
+    }
+    final rateMissing = foreign != null && _tried && !(foreign.rate > 0);
 
     final String saveLabel;
     if (confirming) {
       saveLabel = _editing
           ? t('Sí, guardar')
-          : t('Sí, guardar {converted}', {'converted': format.money(amount!)});
+          : t('Sí, guardar {converted}', {'converted': format.money(inMain ?? amount!)});
     } else if (_editing) {
       saveLabel = t('Guardar cambios');
     } else {
       final base = _expense ? t('Guardar gasto') : t('Guardar ingreso');
-      saveLabel = amount != null && amount > 0 ? '$base · ${format.money(amount)}' : base;
+      saveLabel = inMain != null && inMain > 0 ? '$base · ${format.money(inMain)}' : base;
     }
 
     // «Pagado con» y «Cuotas» (Anotar.jsx:684-714, TransactionForm.jsx:216-231). Cuotas solo con una
@@ -556,9 +646,25 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         onChanged: _saving ? null : _pickType,
       ),
       const SizedBox(height: RindeSpace.s5),
+      // De viaje: se paga en la moneda de allá (por defecto) o en la propia (Anotar.jsx).
+      if (local != null) ...[
+        RindeSegmented<String>(
+          semanticLabel: t('Moneda del gasto'),
+          options: {local: local, region.currency: region.currency},
+          value: foreign?.currency ?? region.currency,
+          onChanged: _saving
+              ? null
+              : (next) => setState(() {
+                  _currency = next;
+                  _rate.clear();
+                  _editingRate = false;
+                }),
+        ),
+        const SizedBox(height: RindeSpace.s3),
+      ],
       RindeMoneyField(
         value: _amount,
-        format: format,
+        format: fieldFormat,
         label: _editing ? '${t('Monto')} (${region.currency})' : '${t('Monto')} *',
         semanticLabel: t('Monto'),
         focusNode: _amountFocus,
@@ -571,6 +677,38 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         messageTone: hint?.tone ?? RindeMoneyMessageTone.info,
         onChanged: _editing ? (raw) => _edit('amount', () => _amount = raw) : _typeAmount,
       ),
+      // En otra moneda: cuánto es en la propia y con qué tasa. La tasa se puede corregir.
+      if (foreign != null) ...[
+        const SizedBox(height: RindeSpace.s2),
+        Semantics(
+          liveRegion: true,
+          child: Wrap(
+            spacing: RindeSpace.s2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(conversion!, style: RindeType.meta.copyWith(color: p.ink.withValues(alpha: 0.7))),
+              if (!_editingRate && foreign.rate > 0)
+                RindeTextLink(label: t('Corregir tasa'), onPressed: _saving ? null : _fixRate),
+            ],
+          ),
+        ),
+        if (_editingRate || (foreign.fetched.hasError && !foreign.fetched.isLoading)) ...[
+          const SizedBox(height: RindeSpace.s3),
+          RindeTextField(
+            controller: _rate,
+            focusNode: _rateFocus,
+            enabled: !_saving,
+            label: '1 ${foreign.currency} ${t('= ¿cuántos')} ${region.currency}?',
+            hint: foreign.fetched.value == null
+                ? null
+                : '${foreign.fetched.value!.rate}'.replaceAll('.', format.decimal),
+            helper: rateMissing ? null : t('La de tu banco o casa de cambio, si la sabes.'),
+            serverError: rateMissing ? t('Escribe la tasa para poder convertir.') : null,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ],
       // «2 almuerzos de 12 mil»: ¿el precio o el total? (Anotar.jsx).
       if (_options.length > 1) ...[
         const SizedBox(height: RindeSpace.s2),
@@ -588,7 +726,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
               ),
               for (final value in _options)
                 ChoiceChipButton(
-                  label: format.money(value),
+                  label: fieldFormat.money(value),
                   selected: amount == value,
                   onTap: () => _pickOption(value),
                 ),
