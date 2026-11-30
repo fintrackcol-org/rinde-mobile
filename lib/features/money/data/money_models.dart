@@ -19,7 +19,8 @@ String? _text(Object? raw) => raw is String ? raw : null;
 /// (`HH:MM`; null = la hora de avisos de la cuenta) y por dónde (`push`, `whatsapp` o `both`).
 typedef Reminder = ({List<int> daysBefore, String? time, String channel});
 
-Reminder? _reminder(Object? raw) {
+/// El aviso como lo manda el servidor (o el cuerpo que se envió); null si no hay o no se entiende.
+Reminder? readReminder(Object? raw) {
   if (raw is! Map || raw['daysBefore'] is! List) return null;
   final days = [
     for (final d in raw['daysBefore'] as List)
@@ -82,7 +83,7 @@ class Commitment {
       kind: raw['kind'] == 'subscription' ? 'subscription' : 'fixed',
       frequency: raw['frequency'] == 'yearly' ? 'yearly' : 'monthly',
       month: raw['month'] is int ? raw['month'] as int : null,
-      reminder: _reminder(raw['reminder']),
+      reminder: readReminder(raw['reminder']),
     );
   }
 }

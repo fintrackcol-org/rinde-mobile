@@ -44,6 +44,13 @@ String formatMoneyInput(String raw, {required String group, required String deci
   return parts.length == 1 ? grouped : '$grouped$decimal${parts[1]}';
 }
 
+/// Número → crudo para llenar un campo de dinero, con sus centavos: 33333.33 → "33333.33", 900 → "900".
+/// Redondear a enteros cambiaría la cifra (una cuota de 33.333,33 nunca se completaría).
+String moneyRaw(num amount) {
+  final fixed = amount.toStringAsFixed(2);
+  return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
+}
+
 /// Crudo → número, o null si está vacío. "12." se lee 12.
 num? moneyValue(String raw) {
   if (raw.trim().isEmpty) return null;

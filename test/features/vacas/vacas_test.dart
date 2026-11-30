@@ -42,12 +42,14 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
 import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
-    show contributionsOfMonth, vacaCells, vacaInitialMonth;
+    show contributionsOfMonth, planRound, vacaCells, vacaInitialMonth, weeklyPlan;
 
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_money_repository.dart';
 import '../../support/fake_movements_repository.dart';
+
+import 'package:rinde_mobile/features/vacas/presentation/widgets/vaca_sheet.dart' show showVacaSheet;
 
 const _qa = AppConfig(apiBaseUrl: 'https://api-qa.ejemplo.test', environment: 'qa');
 const _ana = Session(
@@ -404,7 +406,7 @@ void main() {
 
     var detailReads = 0;
 
-    Future<void> pump(WidgetTester tester, String route, {ThemeData? theme}) async {
+    Future<void> pump(WidgetTester tester, String route, {ThemeData? theme, List<Vaca>? list}) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -427,7 +429,7 @@ void main() {
           overrides: [
             sessionControllerProvider.overrideWith(_Sessions.new),
             vacasProvider.overrideWith(
-              (ref, _) async => [Vaca.fromJson(_vaca(personal: true)), Vaca.fromJson(_vaca())],
+              (ref, _) async => list ?? [Vaca.fromJson(_vaca(personal: true)), Vaca.fromJson(_vaca())],
             ),
             vacaDetailProvider.overrideWith((ref, _) async {
               detailReads++;
@@ -473,6 +475,18 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(detailReads, before + 1);
+    });
+
+    testWidgets('sin pagos fijos, la meta del colchón sigue en Metas para poder abrirla', (tester) async {
+      await pump(
+        tester,
+        Routes.goals,
+        list: [Vaca.fromJson(_vaca(personal: true, name: 'Fondo de emergencia'))],
+      );
+      // La tarjeta del colchón pide los pagos fijos, y la meta con su plata se ve aparte.
+      expect(find.textContaining('Anota tus pagos fijos'), findsOneWidget);
+      expect(find.text('Fondo de emergencia'), findsNWidgets(2));
+      expect(find.text('Mis metas'), findsNothing, reason: 'la lista va sin título');
     });
 
     testWidgets('la pestaña Calendario: aportes del mes, la fecha límite y cuánto le falta a cada uno', (
@@ -523,6 +537,13 @@ void main() {
     }
   });
 
+  test('el plan por semana se redondea según la moneda: a miles en COP, a la unidad en dólares', () {
+    expect(planRound(96250, 'COP'), 97000);
+    expect(planRound(49.2, 'USD'), 50);
+    // 300 dólares en 6 semanas: 50 por semana, no 1.000.
+    expect(weeklyPlan(goal: 300, deadline: '2027-01-04', today: '2026-11-23', currency: 'USD')!.perWeek, 50);
+  });
+
   group('pestaña Calendario (vacaCalendarData.js)', () {
     List<VacaContribution> contributions(List<(String, num)> list) => [
       for (final (i, (date, amount)) in list.indexed)
@@ -567,6 +588,7 @@ void main() {
       WidgetTester tester,
       Widget Function(BuildContext) home, {
       bool hidden = false,
+      VacasWriter Function(Ref ref)? writer,
     }) async {
       tester.view.physicalSize = const Size(390, 2000);
       tester.view.devicePixelRatio = 1;
@@ -583,7 +605,7 @@ void main() {
             movementCategoriesProvider.overrideWith(
               (ref, _) async => const CategoryLists(expense: [], income: []),
             ),
-            vacasWriterProvider.overrideWith((ref) => _Writer(ref, sent)),
+            vacasWriterProvider.overrideWith((ref) => writer?.call(ref) ?? _Writer(ref, sent)),
           ],
           child: MaterialApp(
             theme: RindeTheme.light,
@@ -600,6 +622,54 @@ void main() {
           showContributionSheet(context, vaca: Vaca.fromJson(_vaca(personal: true)), quick: quick),
       child: const Text('abrir'),
     );
+
+    testWidgets('«Poner lo que me falta» llena la cuota con centavos: 33.333,33 completa la vaca justa', (
+      tester,
+    ) async {
+      final bodies = <Map<String, dynamic>>[];
+      await pump(
+        tester,
+        (context) => TextButton(
+          onPressed: () => showContributionSheet(
+            context,
+            vaca: Vaca.fromJson({..._vaca(), 'myRemaining': 33333.33}),
+            quick: false,
+          ),
+          child: const Text('abrir'),
+        ),
+        writer: (ref) => _Recorder(ref, bodies),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Poner lo que me falta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(RindeButton).last);
+      await tester.pumpAndSettle();
+      expect(bodies.single['amount'], 33333.33);
+    });
+
+    testWidgets('editar solo el nombre no manda la meta: una meta con centavos no se redondea sola', (
+      tester,
+    ) async {
+      final bodies = <Map<String, dynamic>>[];
+      await pump(
+        tester,
+        (context) => TextButton(
+          onPressed: () =>
+              showVacaSheet(context, initial: Vaca.fromJson({..._vaca(personal: true), 'goal': 899.99})),
+          child: const Text('abrir'),
+        ),
+        writer: (ref) => _Recorder(ref, bodies),
+      );
+      await tester.tap(find.text('abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('899,99'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Moto nueva');
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(bodies.single['name'], 'Moto nueva');
+      expect(bodies.single.containsKey('goal'), isFalse);
+    });
 
     testWidgets(
       'el localId es de la hoja: el reintento lo reusa; otra hoja, aunque sea igual, es otro aporte',
@@ -665,6 +735,21 @@ void main() {
 }
 
 /// Aportes a la medida: guarda el localId de cada envío; el primero queda en duda.
+/// Anota el cuerpo de cada aporte y de cada edición, sin servidor.
+class _Recorder extends VacasWriter {
+  _Recorder(super.ref, this.bodies);
+  final List<Map<String, dynamic>> bodies;
+
+  @override
+  Future<num> contribute(String id, Map<String, dynamic> body, {required String localId}) async {
+    bodies.add(body);
+    return body['amount'] as num;
+  }
+
+  @override
+  Future<void> update(String id, Map<String, dynamic> body) async => bodies.add(body);
+}
+
 class _Writer extends VacasWriter {
   _Writer(super.ref, this.sent);
   final List<String> sent;

@@ -575,6 +575,21 @@ void main() {
       expect(inputs.single.original, const OriginalAmount(currency: 'MXN', amount: 500, rate: 200));
     });
 
+    testWidgets('la tasa a mano con los miles de Colombia: «4.150» son 4150, no 4,15', (tester) async {
+      await _pump(
+        tester,
+        region: const Region(country: 'US', currency: 'COP', language: 'es'),
+        rates: _Rates((_, _, date) async => (rate: 4000, date: date, stale: false)),
+      );
+      await _fill(tester, amount: '50', description: 'Cena');
+      await _tap(tester, find.text('Corregir tasa'));
+      await tester.enterText(find.byType(TextField).at(1), '4.150');
+      await tester.pump();
+      await _tap(tester, _save('Guardar gasto · ${_m(207500)}'));
+      expect(inputs.single.amount, 207500);
+      expect(inputs.single.original, const OriginalAmount(currency: 'USD', amount: 50, rate: 4150));
+    });
+
     testWidgets('«Corregir tasa» deja escribir la del banco; pagado en COP no lleva conversión', (
       tester,
     ) async {

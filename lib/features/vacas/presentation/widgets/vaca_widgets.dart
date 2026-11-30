@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
-import '../../../../core/region/money_text.dart' show moneyValue;
+import '../../../../core/region/money_text.dart' show moneyRaw, moneyValue;
 import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -234,7 +234,8 @@ class _MemberRowState extends ConsumerState<_MemberRow> {
   bool _editing = false;
   bool _busy = false;
   String? _error;
-  late String _quota = widget.member.customQuota == null ? '' : '${widget.member.customQuota!.round()}';
+  // Con centavos: una cuota de 12,50 no pasa a 13 al guardar sin cambiarla.
+  late String _quota = widget.member.customQuota == null ? '' : moneyRaw(widget.member.customQuota!);
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() {

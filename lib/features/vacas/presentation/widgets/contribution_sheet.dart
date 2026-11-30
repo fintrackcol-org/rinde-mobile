@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/region/money_text.dart' show maxAmount, moneyValue;
+import '../../../../core/region/money_text.dart' show maxAmount, moneyRaw, moneyValue;
 import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -68,7 +68,7 @@ class _ContributionSheet extends ConsumerStatefulWidget {
 
 class _ContributionSheetState extends ConsumerState<_ContributionSheet> {
   late final num? _suggested = _plan();
-  late String _amount = widget.quick && _suggested != null ? '${_suggested.round()}' : '';
+  late String _amount = widget.quick && _suggested != null ? moneyRaw(_suggested) : '';
   late String _date = isoDay(ref.read(clockProvider)());
   String _category = kVacaCategory;
   final _note = TextEditingController();
@@ -84,7 +84,8 @@ class _ContributionSheetState extends ConsumerState<_ContributionSheet> {
   /// El plan de la semana, sin pasarse de lo que falta (Metas.jsx).
   num? _plan() {
     final week = widget.vaca.projection.neededPerWeek ?? 0;
-    return week > 0 ? math.min(upToThousand(week), widget.vaca.projection.remaining) : null;
+    final currency = ref.read(appRegionProvider).currency;
+    return week > 0 ? math.min(planRound(week, currency), widget.vaca.projection.remaining) : null;
   }
 
   @override
@@ -223,7 +224,7 @@ class _ContributionSheetState extends ConsumerState<_ContributionSheet> {
                     label: '${pesos(money, _suggested)} ${t('· tu plan')}',
                     semanticsLabel: money.spoken('${pesos(money, _suggested)} ${t('· tu plan')}'),
                     selected: false,
-                    onTap: () => setState(() => _amount = '${_suggested.round()}'),
+                    onTap: () => setState(() => _amount = moneyRaw(_suggested)),
                   ),
                 ),
               if (!widget.quick && vaca.myRemaining > 0)
@@ -234,7 +235,8 @@ class _ContributionSheetState extends ConsumerState<_ContributionSheet> {
                     semanticsLabel: money.spoken(
                       '${t('Poner lo que me falta (')}${pesos(money, vaca.myRemaining)})',
                     ),
-                    onPressed: _saving ? null : () => setState(() => _amount = '${vaca.myRemaining.round()}'),
+                    // Con centavos: la cuota repartida (33.333,33) se completa justa y queda «Cumplió».
+                    onPressed: _saving ? null : () => setState(() => _amount = moneyRaw(vaca.myRemaining)),
                   ),
                 ),
               if (widget.quick) ..._quickPreview(t, p, region, money, value) else ..._details(t, p),

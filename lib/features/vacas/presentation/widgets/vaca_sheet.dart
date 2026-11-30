@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/region/money_text.dart' show maxAmount, moneyValue;
+import '../../../../core/region/money_text.dart' show maxAmount, moneyRaw, moneyValue;
 import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -84,7 +84,8 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
   String? _error;
   bool _saving = false;
 
-  static String _raw(num? value) => value == null || value <= 0 ? '' : '${value.round()}';
+  // Con centavos: redondear cambiaría la meta aunque nadie la tocara.
+  static String _raw(num? value) => value == null || value <= 0 ? '' : moneyRaw(value);
 
   @override
   void dispose() {
@@ -124,9 +125,11 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
       _errors = const {};
       _error = null;
     });
+    final initial = widget.initial;
     final body = <String, dynamic>{
       'name': name,
-      'goal': goal,
+      // Al editar, la meta va solo si cambió (en centavos): lo que nadie tocó no se reescribe.
+      if (initial == null || (goal! * 100).round() != (initial.goal * 100).round()) 'goal': goal,
       'description': description.isEmpty ? null : description,
       'deadline': _deadline,
       if (!personal) 'split': _split,
@@ -134,7 +137,6 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
     };
     try {
       final writer = ref.read(vacasWriterProvider);
-      final initial = widget.initial;
       final Vaca saved;
       if (initial == null) {
         saved = await writer.create(body);
@@ -209,6 +211,7 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
             saved: widget.initial?.total ?? 0,
             deadline: _deadline,
             today: today,
+            currency: region.currency,
           )
         : null;
     return [

@@ -4,8 +4,9 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import 'auth_models.dart';
 
-/// Versión vigente de los términos (`backend/src/config/legal.js`). Si el backend la cambia,
-/// el servidor responde 422 y hay que actualizarla aquí.
+/// Versión vigente de los términos (`backend/src/config/legal.js`). Si el backend la cambia, el servidor
+/// responde 422 en `version` y la app instalada no puede aceptarlos: la pantalla de términos pide
+/// actualizar la app. Lo de fondo, en el backend: que GET /users/me diga la versión vigente.
 const legalVersion = '2026-11-05';
 
 /// Endpoints de autenticación y perfil. Solo usa contratos que ya existen en el backend.

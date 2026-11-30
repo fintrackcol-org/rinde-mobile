@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -346,7 +347,8 @@ Map<String, dynamic> commitmentBody(Commitment c) => {
   'month': c.frequency == 'yearly' ? c.month : null,
 };
 
-/// ¿El pago [c] es [body]? Nombre exacto, centavos, día, tipo, frecuencia y mes.
+/// ¿El pago [c] es [body]? Nombre exacto, centavos, día, tipo, frecuencia y mes; y el aviso si [body]
+/// lo trae: si solo cambió el aviso y no se guardó, lo demás coincide igual y se daría por guardado.
 bool sameCommitment(Commitment? c, Map<String, dynamic> body) =>
     c != null &&
     c.name == body['name'] &&
@@ -354,7 +356,12 @@ bool sameCommitment(Commitment? c, Map<String, dynamic> body) =>
     c.dayOfMonth == body['dayOfMonth'] &&
     c.kind == (body['kind'] ?? 'fixed') &&
     c.frequency == (body['frequency'] ?? 'monthly') &&
-    (c.frequency == 'yearly' ? c.month : null) == body['month'];
+    (c.frequency == 'yearly' ? c.month : null) == body['month'] &&
+    (!body.containsKey('reminder') || _sameReminder(c.reminder, readReminder(body['reminder'])));
+
+bool _sameReminder(Reminder? a, Reminder? b) => a == null || b == null
+    ? a == b
+    : listEquals(a.daysBefore, b.daysBefore) && a.time == b.time && a.channel == b.channel;
 
 /// ¿Ya hay en la cola un gasto de «Ya lo pagué» para este pago? Misma descripción y monto, del mes de
 /// [date]: el servidor lo da por pagado con cualquier gasto del mes con su nombre (no solo el de hoy).

@@ -127,8 +127,16 @@ enum VacaTone { positive, caution, neutral }
 
 // ── Metas (goalPlan.js) ──────────────────────────────────────────────────────
 
-/// Redondea hacia arriba a miles, como el plan por semana de la web.
-num upToThousand(num value) => (value / 1000).ceil() * 1000;
+/// Monedas de cifras grandes (1 dólar son miles): ahí el plan por semana se redondea a miles, como la
+/// web; en las demás (dólar, euro, sol…) a la unidad. Con miles en dólares, una meta de 300 pediría
+/// apartar 1.000 por semana.
+const _thousandsCurrencies = {'COP', 'CLP', 'PYG', 'ARS', 'KRW', 'IDR', 'VND'};
+
+/// Redondea hacia arriba el plan por semana: a miles en pesos colombianos, a la unidad en dólares.
+num planRound(num value, String currency) {
+  final step = _thousandsCurrencies.contains(currency) ? 1000 : 1;
+  return (value / step).ceil() * step;
+}
 
 /// Cuánto apartar cada semana para llegar a tiempo; null sin fecha o con la fecha pasada.
 ({num perWeek, int weeks})? weeklyPlan({
@@ -136,6 +144,7 @@ num upToThousand(num value) => (value / 1000).ceil() * 1000;
   num saved = 0,
   String? deadline,
   required String today,
+  required String currency,
 }) {
   if (!(goal > 0) || deadline == null || deadline.isEmpty) return null;
   final days =
@@ -154,7 +163,7 @@ num upToThousand(num value) => (value / 1000).ceil() * 1000;
           .inDays;
   if (days <= 0) return null;
   final weeks = math.max(1, (days / 7).ceil());
-  return (perWeek: upToThousand(math.max(0, goal - saved) / weeks), weeks: weeks);
+  return (perWeek: planRound(math.max(0, goal - saved) / weeks, currency), weeks: weeks);
 }
 
 /// ¿El plan pasa del 30 % de lo que entra por semana?
@@ -190,7 +199,8 @@ String metaAdvice(Tr t, Vaca meta, HomeMoney money, String today, Region region)
   if (meta.status == VacaStatus.completed) return t('Ya completaste la meta.');
   if (meta.deadline != null && (p.neededPerWeek ?? 0) > 0) {
     return t('Si apartas {formatPesos} cada semana, llegas a tiempo.', {
-      'formatPesos': pesos(money, upToThousand(p.neededPerWeek!)),
+      // Sin pasarse de lo que falta: con $500 por juntar no se piden $1.000 por semana.
+      'formatPesos': pesos(money, math.min(planRound(p.neededPerWeek!, region.currency), p.remaining)),
     });
   }
   if (p.estimatedDate != null) {

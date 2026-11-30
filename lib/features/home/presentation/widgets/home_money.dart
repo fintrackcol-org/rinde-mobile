@@ -19,6 +19,10 @@ class HomeMoney {
 
   String call(num value) => hidden ? _mask : format.money(value);
 
+  /// El formato para textos armados con [MoneyFormat] (Consejos, Tu mes en números): con los montos
+  /// ocultos cada cifra sale como la máscara; los porcentajes y separadores siguen iguales.
+  MoneyFormat get shown => hidden ? _MaskedFormat(format, _mask) : format;
+
   /// Lo que oye el lector de pantalla en un texto que lleva montos: «Monto oculto» en vez de la
   /// moneda y seis viñetas.
   String spoken(String text) => hidden ? text.replaceAll(_mask, hiddenLabel) : text;
@@ -49,4 +53,28 @@ class MoneyText extends StatelessWidget {
         ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: label)
         : label;
   }
+}
+
+/// [MoneyFormat] que escribe la máscara en vez de cada monto (también en los ejes de las gráficas).
+class _MaskedFormat extends MoneyFormat {
+  _MaskedFormat(MoneyFormat f, this._mask)
+    : super(
+        prefix: f.prefix,
+        suffix: f.suffix,
+        negativePrefix: f.negativePrefix,
+        group: f.group,
+        decimal: f.decimal,
+        inputGroup: f.inputGroup,
+        inputDecimal: f.inputDecimal,
+        minGrouping: f.minGrouping,
+        secondaryGroup: f.secondaryGroup,
+      );
+
+  final String _mask;
+
+  @override
+  String money(num amount) => _mask;
+
+  @override
+  String compactMoney(num amount, String language) => _mask;
 }

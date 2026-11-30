@@ -209,7 +209,9 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
       lead: t('Cada peso que apartas sale de tu plata disponible.'),
       body: (all) {
         final metas = all.where((v) => v.personal).toList();
-        final cushionMeta = metas.where(isCushionGoal).firstOrNull;
+        // Sin pagos fijos la tarjeta del colchón no muestra la meta: esa meta va con las demás, si no
+        // quedaría sin forma de abrirla para aportar o ver lo ahorrado.
+        final cushionMeta = plata.fixed > 0 ? metas.where(isCushionGoal).firstOrNull : null;
         final others = metas.where((m) => m != cushionMeta).toList();
         return [
           _CushionCard(
