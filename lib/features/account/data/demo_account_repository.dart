@@ -108,13 +108,23 @@ class DemoAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<String> createCategory({required String name, required String type}) async {
+  Future<String> createCategory({
+    required String name,
+    required String type,
+    required String icon,
+    required String color,
+  }) async {
     await controls.simulate(DemoAccountOperation.write);
     throw _noBackend;
   }
 
   @override
-  Future<void> renameCategory(String key, String name) async {
+  Future<void> updateCategory(
+    String key, {
+    required String name,
+    required String icon,
+    required String color,
+  }) async {
     await controls.simulate(DemoAccountOperation.write);
     throw _noBackend;
   }

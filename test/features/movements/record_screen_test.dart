@@ -73,14 +73,19 @@ final inputs = <MovementInput>[];
 
 /// Solo crear categoría: devuelve la clave que el servidor le puso.
 class _Accounts implements AccountRepository {
-  final created = <(String, String)>[];
+  final created = <(String, String, String, String)>[];
 
   @override
   bool get isDemo => false;
 
   @override
-  Future<String> createCategory({required String name, required String type}) async {
-    created.add((name, type));
+  Future<String> createCategory({
+    required String name,
+    required String type,
+    required String icon,
+    required String color,
+  }) async {
+    created.add((name, type, icon, color));
     return 'mascotas';
   }
 
@@ -523,7 +528,9 @@ void main() {
     expect(inputs.single.kakeibo, 'deseo');
   });
 
-  testWidgets('«+ Nueva» crea una categoría de gasto sin salir y la deja elegida', (tester) async {
+  testWidgets('«+ Nueva» crea una categoría con su ícono y color sin salir y la deja elegida', (
+    tester,
+  ) async {
     final accounts = _Accounts();
     await _pump(tester, accounts: accounts);
     await _fill(tester);
@@ -539,9 +546,15 @@ void main() {
       ],
       income: _categories.income,
     );
+    // Vista previa con el nombre; el ícono y el color que la web propone primero, hasta cambiarlos.
+    expect(find.text('Tu categoría'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'Mascotas');
+    await tester.pump();
+    expect(find.text('Tu categoría'), findsNothing);
+    await _tap(tester, find.byTooltip('Gimnasio'));
+    await _tap(tester, find.byTooltip('Celeste'));
     await _tap(tester, find.text('Crear'));
-    expect(accounts.created, [('Mascotas', 'gasto')]);
+    expect(accounts.created, [('Mascotas', 'gasto', 'dumbbell', 'sky')]);
     expect(find.text('Nueva categoría de gasto'), findsNothing);
     await _tap(tester, _save());
     expect(inputs.single.category, 'mascotas');

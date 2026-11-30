@@ -41,10 +41,20 @@ abstract interface class AccountRepository {
   Future<void> requestWhatsappAccess();
 
   /// POST /categories {name, type, icon, color}. Devuelve la clave de la nueva.
-  Future<String> createCategory({required String name, required String type});
+  Future<String> createCategory({
+    required String name,
+    required String type,
+    required String icon,
+    required String color,
+  });
 
-  /// PATCH /categories/:key {name}.
-  Future<void> renameCategory(String key, String name);
+  /// PATCH /categories/:key {name, icon, color}: nombre, ícono y color de una propia.
+  Future<void> updateCategory(
+    String key, {
+    required String name,
+    required String icon,
+    required String color,
+  });
 
   /// DELETE /categories/:key: sus movimientos pasan a «Otros» (u «Otros ingresos») y sus
   /// presupuestos se borran. Devuelve cuántos movimientos cambiaron.
@@ -52,7 +62,7 @@ abstract interface class AccountRepository {
 }
 
 /// Ícono y color con que la web abre «Nueva categoría» (ICON_OPTIONS[0] y COLOR_OPTIONS[0] de
-/// lib/categoryStyles.js). La app no dibuja íconos de categoría: se cambian en la web.
+/// lib/categoryStyles.js).
 const newCategoryIcon = 'paw-print';
 const newCategoryColor = 'orange';
 
@@ -97,11 +107,16 @@ class ApiAccountRepository implements AccountRepository {
   Future<void> requestWhatsappAccess() => _api.post('/whatsapp/link/request', auth: true);
 
   @override
-  Future<String> createCategory({required String name, required String type}) async {
+  Future<String> createCategory({
+    required String name,
+    required String type,
+    required String icon,
+    required String color,
+  }) async {
     final key = readMap(
       await _api.post(
         '/categories',
-        body: {'name': name, 'type': type, 'icon': newCategoryIcon, 'color': newCategoryColor},
+        body: {'name': name, 'type': type, 'icon': icon, 'color': color},
         auth: true,
       ),
     )['key'];
@@ -110,7 +125,12 @@ class ApiAccountRepository implements AccountRepository {
   }
 
   @override
-  Future<void> renameCategory(String key, String name) => _api.patch(_category(key), body: {'name': name});
+  Future<void> updateCategory(
+    String key, {
+    required String name,
+    required String icon,
+    required String color,
+  }) => _api.patch(_category(key), body: {'name': name, 'icon': icon, 'color': color});
 
   @override
   Future<int> deleteCategory(String key) async {
