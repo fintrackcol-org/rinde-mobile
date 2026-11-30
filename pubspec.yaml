@@ -31,6 +31,7 @@ dependencies:
   # La carpeta temporal donde Exportar deja el archivo mientras se comparte y lo borra al terminar (ya
   # venía con share_plus).
   path_provider: ^2.1.6
+  record: ^7.2.0
 
 dev_dependencies:
   flutter_test:

@@ -105,6 +105,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               : MovementType.expense,
           initialCard: state.uri.queryParameters['tarjeta'],
           initialCategory: state.uri.queryParameters['categoria'],
+          typeChosen: state.uri.queryParameters.containsKey('tipo'),
         ),
       ),
       GoRoute(

@@ -27,6 +27,8 @@ import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
+import '../../domain/spoken_entry.dart';
+import 'voice_sheet.dart';
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
@@ -132,6 +134,7 @@ class MovementForm extends ConsumerStatefulWidget {
     super.key,
     required this.onSave,
     this.closeOnSave = true,
+    this.typeChosen = false,
     this.initial,
     this.initialType = MovementType.expense,
     this.initialCard,
@@ -158,6 +161,9 @@ class MovementForm extends ConsumerStatefulWidget {
 
   /// false: al guardar no cierra ni muestra el aviso corto (Anotar pasa a su pantalla de cierre).
   final bool closeOnSave;
+
+  /// El tipo vino elegido en el enlace (`?tipo=`): escribir «me pagaron» ya no lo cambia.
+  final bool typeChosen;
 
   @override
   ConsumerState<MovementForm> createState() => _MovementFormState();
@@ -186,6 +192,15 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   late final _installments = TextEditingController(text: '${_saved?.installments ?? 1}');
   final _installmentsFocus = FocusNode();
   String? _kakeibo;
+
+  /// El monto se escribió en su casilla: la descripción ya no lo llena (manualAmount de Anotar.jsx).
+  bool _manualAmount = false;
+
+  /// La persona eligió el tipo: «me pagaron» ya no lo cambia solo.
+  late bool _typeTouched = widget.typeChosen;
+
+  /// «2 almuerzos de 12 mil»: el precio y el total, para elegir.
+  List<double> _options = const [];
   bool _allCategories = false;
   bool _details = false;
   bool _tried = false;
@@ -251,7 +266,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       t,
       type: _type,
       amount: amount,
-      description: _description.text,
+      description: _descriptionToSave,
       date: _date,
       today: _today(),
       editing: _editing,
@@ -293,7 +308,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       input = MovementInput(
         type: _type,
         amount: amount!,
-        description: _description.text.trim(),
+        description: _descriptionToSave.trim(),
         date: _date,
         category: _category,
         card: card,
@@ -348,6 +363,83 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   }
 
   void _pickType(MovementType type) {
+    _typeTouched = true;
+    _applyType(type);
+  }
+
+  /// readDescription de Anotar.jsx: lo escrito en «¿En qué fue?» leído como al dictar. Si el monto ya
+  /// se escribió en su casilla, un número en la descripción es parte del nombre («iPhone 15»).
+  /// `date` solo si se dijo una fecha (la web pondría hoy y pisaría «Ayer» elegido a mano).
+  ({double? amount, List<double> options, String description, String? date, MovementType type}) _read(
+    String text,
+  ) {
+    final region = ref.read(appRegionProvider);
+    final read = parseSpokenEntry(
+      text,
+      now: ref.read(clockProvider)(),
+      // «almuerzo 15» son 15 mil solo en pesos; en dólares son 15.
+      smallMeansThousands: region.currency == 'COP',
+      receivedLabel: ref.read(trProvider)('Pago recibido'),
+    );
+    if (_manualAmount && read.amount != null) {
+      return (amount: null, options: const [], description: text.trim(), date: null, type: read.type);
+    }
+    return (
+      amount: _manualAmount ? null : read.amount,
+      options: _manualAmount ? const [] : read.options,
+      description: read.description,
+      date: read.dateSaid ? read.date : null,
+      type: read.type,
+    );
+  }
+
+  /// Lo que se guarda como descripción: al anotar, lo leído; al editar, lo escrito.
+  String get _descriptionToSave => _editing ? _description.text : _read(_description.text).description;
+
+  /// Al escribir en «¿En qué fue?» (solo al anotar): se vuelve a leer todo el texto. El monto de su
+  /// casilla no se pisa y el tipo cambia solo si la persona no lo eligió.
+  void _write(String text) {
+    final read = _read(text);
+    _edit('description', () {
+      _options = read.options.length > 1 ? read.options : const [];
+      if (read.date case final date?) _date = date;
+      if (!_manualAmount) _amount = read.amount == null ? '' : _raw(read.amount!);
+    });
+    if (!_typeTouched && read.type != _type) _applyType(read.type);
+  }
+
+  /// Al escribir en «Monto»: si el monto venía de la descripción, la descripción queda sin él.
+  void _typeAmount(String raw) => _edit('amount', () {
+    if (!_editing && !_manualAmount) _description.text = _read(_description.text).description;
+    _options = const [];
+    _manualAmount = true;
+    _amount = raw;
+  });
+
+  /// «¿Cuál es el monto?»: el precio o el total; la descripción queda sin el número.
+  void _pickOption(double value) => _edit('amount', () {
+    _description.text = _read(_description.text).description;
+    _manualAmount = true;
+    _amount = _raw(value);
+  });
+
+  /// applyDraft de Anotar.jsx: lo dictado ya viene separado; el monto va a su casilla y el resto a
+  /// «¿En qué fue?». La fecha cambia solo si se dijo.
+  Future<void> _dictate() async {
+    final draft = await showVoiceSheet(context);
+    if (draft == null || !mounted) return;
+    _typeTouched = true;
+    _edit('description', () {
+      _manualAmount = _manualAmount || draft.amount != null;
+      _options = const [];
+      if (draft.amount case final amount?) _amount = _raw(amount);
+      _description.text = draft.description;
+      if (draft.date case final date?) _date = date;
+    });
+    _applyType(draft.type);
+  }
+
+  void _applyType(MovementType type) {
     if (type == _type) return; // tocar el mismo tipo no borra la categoría
     setState(() {
       // La categoría era del otro tipo; el Kakeibo solo va en gastos.
@@ -377,7 +469,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
             t,
             type: _type,
             amount: amount,
-            description: _description.text,
+            description: _descriptionToSave,
             date: _date,
             today: _today(),
             editing: _editing,
@@ -470,11 +562,46 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         errorText: problem('amount'),
         message: hint?.message,
         messageTone: hint?.tone ?? RindeMoneyMessageTone.info,
-        onChanged: (raw) => _edit('amount', () => _amount = raw),
+        onChanged: _editing ? (raw) => _edit('amount', () => _amount = raw) : _typeAmount,
       ),
+      // «2 almuerzos de 12 mil»: ¿el precio o el total? (Anotar.jsx).
+      if (_options.length > 1) ...[
+        const SizedBox(height: RindeSpace.s2),
+        Semantics(
+          container: true,
+          label: t('¿Cuál es el monto?'),
+          child: Wrap(
+            spacing: RindeSpace.s2,
+            runSpacing: RindeSpace.s2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                t('¿Cuál es el monto?'),
+                style: RindeType.meta.copyWith(color: p.ink.withValues(alpha: 0.7)),
+              ),
+              for (final value in _options)
+                ChoiceChipButton(
+                  label: format.money(value),
+                  selected: amount == value,
+                  onTap: () => _pickOption(value),
+                ),
+            ],
+          ),
+        ),
+      ],
       const SizedBox(height: RindeSpace.s5),
       RindeTextField(
         controller: _description,
+        // Al anotar, la chispa: aquí se entiende cómo se habla («almuerzo 15 mil»).
+        leading: _editing ? null : RindeIcon(RindeIcons.sparkles, size: 20, color: p.brand),
+        suffix: _editing
+            ? null
+            : IconButton(
+                tooltip: t('Dictarlo'),
+                onPressed: _saving ? null : _dictate,
+                icon: RindeIcon(RindeIcons.mic, size: 20, color: p.brand),
+              ),
+        helper: _editing ? null : t('O toca el micrófono y dilo: «almuerzo 15 mil» llena las dos casillas.'),
         focusNode: _descriptionFocus,
         enabled: !_saving,
         label: _editing ? t('Descripción') : '${t(_expense ? '¿En qué fue?' : '¿De qué fue?')} *',
@@ -486,7 +613,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _save(),
         serverError: problem('description'),
-        onChanged: (_) => _edit('description', () {}),
+        onChanged: _editing ? (_) => _edit('description', () {}) : _write,
       ),
       const SizedBox(height: RindeSpace.s5),
       if (_editing) ...[date, const SizedBox(height: RindeSpace.s5)],

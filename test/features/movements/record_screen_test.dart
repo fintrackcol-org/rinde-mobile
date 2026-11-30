@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/features/movements/application/movements_controller.dart'
     show movementDetailProvider;
 import 'package:rinde_mobile/core/network/api_exception.dart';
+import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
@@ -20,10 +22,13 @@ import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
+import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
+import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
+import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
 
 import '../../support/card_fixtures.dart';
@@ -90,6 +95,8 @@ Future<ProviderContainer> _pump(
   ThemeData? theme,
   FakeHomeRepository? home,
   AccountRepository? accounts,
+  VoiceCapture? mic,
+  VoiceRepository? whisper,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -108,6 +115,7 @@ Future<ProviderContainer> _pump(
                   ? MovementType.income
                   : MovementType.expense,
               initialCard: state.uri.queryParameters['tarjeta'],
+              typeChosen: state.uri.queryParameters.containsKey('tipo'),
             ),
           ),
           GoRoute(
@@ -131,6 +139,8 @@ Future<ProviderContainer> _pump(
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
         homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
         if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
+        if (mic != null) voiceCaptureProvider.overrideWithValue(mic),
+        if (whisper != null) voiceRepositoryProvider.overrideWithValue(whisper),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -146,6 +156,39 @@ Future<ProviderContainer> _pump(
   unawaited(router.push(initial));
   await tester.pumpAndSettle();
   return ProviderScope.containerOf(tester.element(find.text('INICIO', skipOffstage: false)));
+}
+
+String _m(num v) => formatFor(kDefaultRegion).money(v);
+
+/// Micrófono de mentira: el volumen lo manda la prueba.
+class _Mic implements VoiceCapture {
+  _Mic({this.allowed = true});
+  final bool allowed;
+  final levels = StreamController<double>();
+  var cancelled = false;
+
+  @override
+  Future<bool> permission() async => allowed;
+
+  @override
+  Future<Stream<double>> start() async => levels.stream;
+
+  @override
+  Future<(Uint8List, String)?> stop() async => (Uint8List.fromList([1, 2, 3]), 'audio/mp4');
+
+  @override
+  Future<void> cancel() async => cancelled = true;
+
+  /// Sin esperar: si nunca se grabó, nadie escuchó el flujo y close() no terminaría.
+  void close() => unawaited(levels.close());
+}
+
+class _Whisper implements VoiceRepository {
+  _Whisper(this.reply);
+  final FutureOr<String> Function() reply;
+
+  @override
+  Future<String> transcribe(Uint8List audio, String mimeType) async => reply();
 }
 
 Finder get _amount => find.byType(TextField).at(0);
@@ -278,6 +321,146 @@ void main() {
     await _tap(tester, _save());
     expect(repo.localIds, hasLength(2));
     expect(repo.localIds.toSet(), hasLength(2));
+  });
+
+  group('dictar (FT-0013, VoiceEntryPanel.jsx)', () {
+    Future<_Mic> dictate(WidgetTester tester, {_Mic? mic, FutureOr<String> Function()? reply}) async {
+      mic ??= _Mic();
+      addTearDown(mic.close);
+      await _pump(tester, mic: mic, whisper: _Whisper(reply ?? () => 'almuerzo 15 mil'));
+      await _tap(tester, find.byTooltip('Dictarlo'));
+      return mic;
+    }
+
+    testWidgets('se detiene sola tras 1,5 s de silencio y «Completar» llena el formulario', (tester) async {
+      final mic = await dictate(tester);
+      expect(find.text('Habla ahora…'), findsOneWidget);
+      mic.levels.add(0.5); // habló
+      for (var i = 0; i < 14; i++) {
+        mic.levels.add(0);
+      }
+      await tester.pump();
+      expect(find.text('Habla ahora…'), findsOneWidget, reason: '1,4 s de silencio todavía escucha');
+      mic.levels.add(0);
+      await tester.pumpAndSettle();
+      expect(find.text('“almuerzo 15 mil”'), findsOneWidget);
+      expect(find.text(_m(15000)), findsOneWidget);
+      expect(find.text('La IA elige la categoría al guardar.'), findsOneWidget);
+      await _tap(tester, find.text('Completar'));
+      expect(find.text('15.000'), findsOneWidget);
+      await _tap(tester, _save());
+      expect((inputs.single.amount, inputs.single.description), (15000, 'Almuerzo'));
+    });
+
+    testWidgets('con dos montos se elige uno antes de completar; «me pagaron» pasa a ingreso', (
+      tester,
+    ) async {
+      await dictate(tester, reply: () => 'me pagaron 2 turnos de 50 mil');
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('Dijiste más de un número. ¿Cuánto fue?'), findsOneWidget);
+      expect(find.descendant(of: find.byType(VoiceSheet), matching: find.text('Ingreso')), findsOneWidget);
+      await _tap(tester, find.text('Completar'));
+      expect(find.text('Completar'), findsOneWidget, reason: 'sin elegir no se cierra');
+      await _tap(tester, find.textContaining(_m(100000)));
+      await _tap(tester, find.text('Completar'));
+      await _tap(tester, _save('Guardar ingreso'));
+      expect((inputs.single.type, inputs.single.amount), (MovementType.income, 100000));
+    });
+
+    testWidgets('sin permiso del micrófono lo explica y deja escribir', (tester) async {
+      await dictate(tester, mic: _Mic(allowed: false));
+      expect(find.text('Rinde no puede usar el micrófono'), findsOneWidget);
+      await _tap(tester, find.text('Escribir en vez de hablar'));
+      expect(find.text('Rinde no puede usar el micrófono'), findsNothing);
+      expect(find.byTooltip('Dictarlo'), findsOneWidget);
+    });
+
+    testWidgets('sin internet no ofrece repetir; con 429 sí', (tester) async {
+      await dictate(tester, reply: () => throw const ApiException(code: ApiCodes.network));
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('Dictar necesita internet'), findsOneWidget);
+      expect(find.text('Intentar de nuevo'), findsNothing);
+      await dictate(tester, reply: () => throw const ApiException(code: ApiCodes.rateLimited, status: 429));
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('El dictado está muy ocupado'), findsOneWidget);
+      expect(find.text('Intentar de nuevo'), findsOneWidget);
+    });
+
+    testWidgets('«Cancelar» descarta lo grabado', (tester) async {
+      final mic = await dictate(tester);
+      await _tap(tester, find.text('Cancelar'));
+      expect(mic.cancelled, isTrue);
+      expect(find.text('Habla ahora…'), findsNothing);
+    });
+  });
+
+  group('lo escrito se entiende como al dictar (readDescription de Anotar.jsx)', () {
+    Future<void> write(WidgetTester tester, String text) async {
+      await tester.enterText(_description, text);
+      await tester.pump();
+    }
+
+    testWidgets('«almuerzo 15 mil» llena el monto y guarda «Almuerzo»', (tester) async {
+      await _pump(tester);
+      await write(tester, 'almuerzo 15 mil');
+      expect(find.text('15.000'), findsOneWidget);
+      await _tap(tester, _save());
+      expect((inputs.single.amount, inputs.single.description), (15000, 'Almuerzo'));
+    });
+
+    testWidgets('«ayer taxi 9.000» cambia la fecha; sin fecha dicha, la elegida no se pisa', (tester) async {
+      await _pump(tester);
+      await write(tester, 'ayer taxi 9.000');
+      await _tap(tester, _save());
+      expect(
+        (inputs.single.date, inputs.single.description, inputs.single.amount),
+        ('2026-11-21', 'Taxi', 9000),
+      );
+    });
+
+    testWidgets('«me pagaron 300 mil» pasa a ingreso con «Pago recibido»', (tester) async {
+      await _pump(tester);
+      await write(tester, 'me pagaron 300 mil');
+      expect(find.text('Anotar un ingreso'), findsOneWidget);
+      await _tap(tester, _save('Guardar ingreso'));
+      expect(
+        (inputs.single.type, inputs.single.amount, inputs.single.description),
+        (MovementType.income, 300000, 'Pago recibido'),
+      );
+    });
+
+    testWidgets('con ?tipo= el tipo elegido en el enlace no cambia solo', (tester) async {
+      await _pump(tester, initial: '/app/anotar?tipo=gasto');
+      await write(tester, 'me pagaron 300 mil');
+      expect(find.text('Anotar un gasto'), findsOneWidget);
+    });
+
+    testWidgets('«2 almuerzos de 12 mil» pregunta el monto; el total deja «2 almuerzos»', (tester) async {
+      await _pump(tester);
+      await write(tester, '2 almuerzos de 12 mil');
+      expect(find.text('¿Cuál es el monto?'), findsOneWidget);
+      await _tap(tester, find.text(_m(24000)));
+      await _tap(tester, _save());
+      expect((inputs.single.amount, inputs.single.description), (24000, '2 almuerzos'));
+    });
+
+    testWidgets('con el monto ya escrito, un número en la descripción es parte del nombre', (tester) async {
+      await _pump(tester);
+      await tester.enterText(_amount, '3500000');
+      await write(tester, 'iPhone 15');
+      await _tap(tester, _save());
+      expect((inputs.single.amount, inputs.single.description), (3500000, 'iPhone 15'));
+    });
+
+    testWidgets('el monto escrito después deja la descripción sin el número', (tester) async {
+      await _pump(tester);
+      await write(tester, 'almuerzo 15 mil');
+      await tester.enterText(_amount, '18000');
+      await tester.pump();
+      expect(find.text('Almuerzo'), findsOneWidget);
+      await _tap(tester, _save());
+      expect((inputs.single.amount, inputs.single.description), (18000, 'Almuerzo'));
+    });
   });
 
   testWidgets('categoría elegida, «Ver todas», Kakeibo y «Ayer» viajan al servidor', (tester) async {

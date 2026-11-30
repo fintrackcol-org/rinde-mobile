@@ -29,9 +29,13 @@ class RecordScreen extends ConsumerStatefulWidget {
     this.initialType = MovementType.expense,
     this.initialCard,
     this.initialCategory,
+    this.typeChosen = false,
   });
 
   final MovementType initialType;
+
+  /// `?tipo=` venía en el enlace.
+  final bool typeChosen;
 
   /// `?tarjeta=`: llega desde el detalle de una tarjeta, con esa tarjeta elegida.
   final String? initialCard;
@@ -85,6 +89,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       child: MovementForm(
         key: ValueKey(_localId),
         closeOnSave: false,
+        typeChosen: widget.typeChosen,
         initialType: widget.initialType,
         initialCard: widget.initialCard,
         initialCategory: widget.initialCategory,
