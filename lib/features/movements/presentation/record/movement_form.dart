@@ -285,8 +285,21 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final key = (currency, region.currency, _date);
     final fetched = watch ? ref.watch(exchangeRateProvider(key)) : ref.read(exchangeRateProvider(key));
     final typed = _rate.text.trim();
-    final rate = typed.isEmpty ? fetched.value?.rate ?? 0 : num.tryParse(typed.replaceAll(',', '.')) ?? 0;
+    final rate = typed.isEmpty ? fetched.value?.rate ?? 0 : _typedRate(typed, formatFor(region));
     return (currency: currency, rate: rate, fetched: fetched);
+  }
+
+  /// La tasa escrita a mano, con los separadores del país: en Colombia «4.150» son 4150 (no 4,15) y
+  /// «4.150,50» son 4150,5. Como al pegar un monto, un solo separador del otro sistema con 1 o 2 cifras
+  /// detrás es decimal («4150.5»). Sin tope de decimales: 1 COP puede ser 0,00025 USD. 0 si no se entiende.
+  static num _typedRate(String text, MoneyFormat format) {
+    final value = text.replaceAll(' ', '');
+    final other = format.inputDecimal == ',' ? '.' : ',';
+    final lonePoint = RegExp(r'^\d+' + RegExp.escape(other) + r'\d{1,2}$');
+    final normal = !value.contains(format.inputDecimal) && lonePoint.hasMatch(value)
+        ? value.replaceAll(other, '.')
+        : value.replaceAll(format.inputGroup, '').replaceAll(format.inputDecimal, '.');
+    return num.tryParse(normal) ?? 0;
   }
 
   /// Lo que vale en la moneda principal: la misma cuenta del servidor (monto por tasa, al centavo).
@@ -827,7 +840,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       ],
       if (confirming) ...[
         _BigAmountWarning(
-          question: '${t('¿Seguro que son')} ${format.money(amount!)}?',
+          // Lo que se va a guardar: de viaje, ya convertido a la moneda principal.
+          question: '${t('¿Seguro que son')} ${format.money(inMain ?? amount!)}?',
           detail: t(
             'Es un monto muy alto: revisa que no sobre un cero. Si está bien, toca de nuevo para guardar.',
           ),

@@ -20,6 +20,7 @@ import '../../../home/application/home_providers.dart'
     show homeBudgetsProvider, homeCategoryNamesProvider, todayProvider;
 import '../../../home/domain/home_dates.dart' show isoDay;
 import '../../../home/presentation/widgets/home_tap.dart' show HomeSurface, HomeTap;
+import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../../movements/presentation/list/movement_dates.dart' show MovementPeriod;
 import '../../../period/application/period_providers.dart' show periodSummaryProvider;
@@ -313,7 +314,7 @@ class _Action extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final action = nextAction(data, t, formatFor(ref.watch(appRegionProvider)));
+    final action = nextAction(data, t, moneyOf(ref).shown);
     if (action == null) {
       return Container(
         padding: const EdgeInsets.all(RindeSpace.s4),
@@ -411,7 +412,8 @@ class _Pace extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
-    final f = formatFor(region);
+    // Con «ocultar montos», la máscara en cada cifra (también en el eje).
+    final f = moneyOf(ref).shown;
     final pr = data.projection;
     // En rojo solo si ni con lo que aún podría entrar alcanza: un ingreso pendiente no es una alarma.
     final over = pr.income > 0 && pr.balance + pr.possibleIncome < 0;
@@ -619,7 +621,7 @@ class _SmallExpenses extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final f = formatFor(ref.watch(appRegionProvider));
+    final f = moneyOf(ref).shown;
     final s = data.smallExpenses;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,7 +716,7 @@ class _PartsState extends ConsumerState<_Parts> {
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final f = formatFor(ref.watch(appRegionProvider));
+    final f = moneyOf(ref).shown;
     final formulas = partFormulas(t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -817,7 +819,7 @@ class MonthHighlights extends ConsumerWidget {
             budgets.value ?? const [],
             names.value ?? const {},
             t,
-            formatFor(ref.watch(appRegionProvider)),
+            moneyOf(ref).shown,
           );
     if (highlights.isEmpty) {
       return Padding(

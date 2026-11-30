@@ -419,6 +419,24 @@ void main() {
       });
     }
 
+    testWidgets('«Tu mes en números» con los montos ocultos: ninguna cifra a la vista', (tester) async {
+      await _pump(tester, Routes.insights, [
+        insightsProvider.overrideWith(
+          (ref, _) => Future<InsightsResult>.error(const ApiException(code: ApiCodes.aiUnavailable)),
+        ),
+        reflectionProvider.overrideWith((ref, _) async => reflection),
+        analyticsProvider.overrideWith((ref, _) async => MonthAnalytics.fromJson(_analytics())),
+        initialHiddenAmountsProvider.overrideWithValue(true),
+      ]);
+      await tester.tap(find.text('Salud financiera'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu mes en números'), findsOneWidget);
+      for (final amount in ['2.310.000', '1.860.000', '142.000', '33.000', '490.000']) {
+        expect(find.textContaining(amount), findsNothing, reason: amount);
+      }
+      expect(find.textContaining('••••••'), findsWidgets);
+    });
+
     testWidgets('Salud financiera: el puntaje abre «Tu mes en números» con la acción y las fórmulas', (
       tester,
     ) async {
@@ -427,46 +445,7 @@ void main() {
           (ref, _) => Future<InsightsResult>.error(const ApiException(code: ApiCodes.aiUnavailable)),
         ),
         reflectionProvider.overrideWith((ref, _) async => reflection),
-        analyticsProvider.overrideWith(
-          (ref, _) async => MonthAnalytics.fromJson({
-            'month': '2026-11',
-            'day': 24,
-            'daysInMonth': 30,
-            'empty': false,
-            'daily': [
-              for (var d = 1; d <= 24; d++) {'day': d, 'total': 900000 + 40000 * d},
-            ],
-            'previousScore': 60,
-            'projection': {
-              'available': true,
-              'spent': 1860000,
-              'projected': 2310000,
-              'income': 2800000,
-              'balance': 490000,
-            },
-            'smallExpenses': {
-              'threshold': 20000,
-              'count': 14,
-              'total': 142000,
-              'share': 7.7,
-              'yearly': 1704000,
-              'flagged': true,
-              'top': [
-                {'description': 'Café', 'count': 6, 'total': 33000},
-              ],
-            },
-            'health': {
-              'score': 68,
-              'level': 'good',
-              'parts': [
-                {'key': 'savings', 'points': 21.9, 'value': 17.5},
-                {'key': 'budgets', 'points': 16.7, 'value': 2},
-                {'key': 'stability', 'points': 13.3, 'value': 14},
-                {'key': 'small_expenses', 'points': 15.5, 'value': 7.7},
-              ],
-            },
-          }),
-        ),
+        analyticsProvider.overrideWith((ref, _) async => MonthAnalytics.fromJson(_analytics())),
       ]);
       expect(find.text('68'), findsOneWidget);
       expect(find.text('Bien'), findsOneWidget);
@@ -829,3 +808,43 @@ void main() {
     );
   });
 }
+
+/// GET /analytics de un mes con todo: proyección, gastos hormiga y salud financiera.
+Map<String, dynamic> _analytics() => {
+  'month': '2026-11',
+  'day': 24,
+  'daysInMonth': 30,
+  'empty': false,
+  'daily': [
+    for (var d = 1; d <= 24; d++) {'day': d, 'total': 900000 + 40000 * d},
+  ],
+  'previousScore': 60,
+  'projection': {
+    'available': true,
+    'spent': 1860000,
+    'projected': 2310000,
+    'income': 2800000,
+    'balance': 490000,
+  },
+  'smallExpenses': {
+    'threshold': 20000,
+    'count': 14,
+    'total': 142000,
+    'share': 7.7,
+    'yearly': 1704000,
+    'flagged': true,
+    'top': [
+      {'description': 'Café', 'count': 6, 'total': 33000},
+    ],
+  },
+  'health': {
+    'score': 68,
+    'level': 'good',
+    'parts': [
+      {'key': 'savings', 'points': 21.9, 'value': 17.5},
+      {'key': 'budgets', 'points': 16.7, 'value': 2},
+      {'key': 'stability', 'points': 13.3, 'value': 14},
+      {'key': 'small_expenses', 'points': 15.5, 'value': 7.7},
+    ],
+  },
+};

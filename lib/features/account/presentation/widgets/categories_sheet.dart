@@ -137,7 +137,10 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
         else
           for (var i = 0; i < own.length; i++) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+            // La llave ata la pregunta de eliminar a su categoría: si otra se borra antes, no pasa a la
+            // fila de al lado (y «Sí, eliminar» no borra la equivocada).
             _CategoryRow(
+              key: ValueKey(own[i].category.key),
               own: own[i],
               onEdit: () => setState(() {
                 _status = null;
@@ -154,7 +157,7 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
 /// Una categoría propia con el lápiz y la papelera a la derecha (CustomCategories.jsx); la pregunta de
 /// eliminar sale debajo.
 class _CategoryRow extends ConsumerStatefulWidget {
-  const _CategoryRow({required this.own, required this.onEdit, required this.onDelete});
+  const _CategoryRow({super.key, required this.own, required this.onEdit, required this.onDelete});
   final _Own own;
   final VoidCallback onEdit;
   final Future<void> Function() onDelete;

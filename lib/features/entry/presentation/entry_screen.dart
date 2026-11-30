@@ -74,7 +74,15 @@ class _TermsGateState extends ConsumerState<_TermsGate> {
       if (!mounted) return;
       ref.invalidate(profileProvider);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.messageFor(fallback: ApiMessages.generic));
+      if (!mounted) return;
+      // 422 en «version»: el servidor publicó términos nuevos que esta versión de la app no conoce
+      // (legalVersion va fija). El «recarga la página» del servidor no sirve aquí: hay que actualizar.
+      setState(
+        () => _error = e.fields.containsKey('version')
+            // TEXTO NUEVO
+            ? 'Hay términos nuevos y esta versión de Rinde no los tiene. Actualiza la app desde la tienda para aceptarlos.'
+            : e.messageFor(fallback: ApiMessages.generic),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

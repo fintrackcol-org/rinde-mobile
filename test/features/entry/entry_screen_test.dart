@@ -170,6 +170,21 @@ void main() {
       expect(_showing(), 'bienvenida');
     });
 
+    testWidgets('si el servidor tiene términos más nuevos que la app, pide actualizarla', (tester) async {
+      final entry = _Entry()..profile = (() async => _profile(termsAccepted: false));
+      entry.auth.onAccept = () async => throw const ApiException(
+        code: 'VALIDATION_ERROR',
+        status: 422,
+        fields: {'version': 'No es la versión vigente de los términos; recarga la página'},
+      );
+      await entry.open(tester);
+      await tester.ensureVisible(find.text(_accept));
+      await tester.tap(find.text(_accept));
+      await entry.settle(tester);
+      expect(_showing(), 'términos');
+      expect(find.textContaining('Actualiza la app desde la tienda'), findsOneWidget);
+    });
+
     testWidgets('si aceptar falla, lo dice y se queda en los términos', (tester) async {
       final entry = _Entry()..profile = (() async => _profile(termsAccepted: false));
       entry.auth.onAccept = () async => throw offlineError;

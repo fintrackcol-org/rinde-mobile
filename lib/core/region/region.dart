@@ -201,12 +201,18 @@ String foldForSearch(String text) {
   return buffer.toString().toLowerCase();
 }
 
-/// Formato de dinero de la región (los montos van como en el país de la moneda principal).
+/// Formato de dinero de la región (los montos van como en el país de la moneda principal). De viaje
+/// (el país elegido tiene otra moneda) se toma, entre los países de esa moneda, uno del idioma de la
+/// persona: en inglés con dólares el de EE. UU. y no el de Ecuador, que es el primero de la lista y usa
+/// el punto para los miles («12.50» se leería 1250).
+// shortcut: en español con dólares sigue saliendo Ecuador (El Salvador o Panamá escriben como EE. UU.);
+// si hace falta, recordar el país de origen en la región (hoy el perfil la vuelve a leer al abrir).
 MoneyFormat formatFor(Region region) {
   final here = findCountry(region.country);
   if (here != null && here.currency == region.currency) return here.format;
-  for (final c in kCountries) {
-    if (c.currency == region.currency) return c.format;
-  }
-  return findCountry(kDefaultRegion.country)!.format;
+  final same = kCountries.where((c) => c.currency == region.currency);
+  return (same.where((c) => c.language == region.language).firstOrNull ??
+          same.firstOrNull ??
+          findCountry(kDefaultRegion.country)!)
+      .format;
 }

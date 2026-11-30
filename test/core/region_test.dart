@@ -106,4 +106,17 @@ void main() {
       expect(moneyValue('1234.5'), 1234.5);
     });
   });
+
+  test('de viaje con la moneda de casa, el formato es el de un país de esa moneda y del idioma', () {
+    // EE. UU. en México (la moneda quedó en dólares): no el de Ecuador, que usa el punto para los miles.
+    final us = findCountry('US')!.format;
+    final abroad = formatFor(const Region(country: 'MX', currency: 'USD', language: 'en'));
+    expect((abroad.group, abroad.decimal), (us.group, us.decimal));
+    expect(abroad.money(1250.5), us.money(1250.5));
+    // En su país, el suyo de siempre.
+    expect(
+      formatFor(const Region(country: 'EC', currency: 'USD', language: 'es')),
+      findCountry('EC')!.format,
+    );
+  });
 }
