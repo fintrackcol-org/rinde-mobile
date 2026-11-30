@@ -24,13 +24,12 @@ import '../../debts/presentation/widgets/debt_date_field.dart';
 import '../../debts/presentation/widgets/debt_payment_sheet.dart' show DebtMovementBox;
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/domain/home_dates.dart';
-import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart' show HomeTap;
-import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
-import '../../movements/presentation/list/movement_dates.dart' show MovementPeriod, periodRange;
+import '../../movements/presentation/list/movement_dates.dart' show MovementPeriod, periodRange, shortDate;
 import '../../shell/presentation/pushed_frame.dart';
 import '../data/export_repository.dart';
+import 'widgets/report_preview.dart';
 import '../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Para qué sirve cada formato (FORMATS de Export.jsx; en el celular la web oculta la lista de qué trae).
@@ -217,7 +216,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         ),
       );
     } else if (preview?.value case final data?) {
-      previewBody = _Preview(data: data, format: _format, detail: _detail);
+      previewBody = ReportPreview(
+        data: data,
+        format: _format,
+        periodTitle: _periodTitle(range, wholeMonth, region),
+        detail: _detail,
+      );
     } else {
       previewBody = Semantics(
         label: t('Cargando la vista previa'),
@@ -602,179 +606,14 @@ class _PreviewMessage extends StatelessWidget {
   }
 }
 
-/// Lo que traerá el archivo, con las cifras de GET /reports/preview: los cuatro indicadores, los gastos
-/// por categoría y, en el PDF, «Lo que dicen tus números» (ReportPreview.jsx, en corto).
-class _Preview extends ConsumerWidget {
-  const _Preview({required this.data, required this.format, required this.detail});
-
-  final ReportPreviewData data;
-  final ExportFormat format;
-  final bool detail;
-
-  static const _maxCategories = 5;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    final money = moneyOf(ref);
-    final kpis = [
-      (t('Ingresos'), money(data.income), p.positive.withValues(alpha: 0.1), p.positive),
-      (t('Gastos'), money(data.expense), p.brandSoft, p.brand),
-      (t('Balance neto'), money(data.balance), p.surfaceMuted, data.balance < 0 ? p.negative : p.ink),
-      (t('Movimientos'), '${data.count}', p.surfaceMuted, p.ink),
-    ];
-    final shown = data.categories.take(_maxCategories).toList();
-    Widget blockTitle(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: RindeSpace.s2),
-      child: Semantics(
-        header: true,
-        child: Text(text, style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.brand)),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Dos por fila; cada celda crece con su texto (letra grande incluida).
-        Wrap(
-          runSpacing: RindeSpace.s2,
-          children: [
-            for (final (i, (label, value, background, color)) in kpis.indexed)
-              FractionallySizedBox(
-                widthFactor: 0.5,
-                child: Padding(
-                  // 8 entre las dos columnas.
-                  padding: EdgeInsetsDirectional.only(
-                    end: i.isEven ? RindeSpace.s1 : 0,
-                    start: i.isOdd ? RindeSpace.s1 : 0,
-                  ),
-                  child: MergeSemantics(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: background,
-                        borderRadius: BorderRadius.circular(RindeRadius.sm),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: RindeSpace.s3,
-                          vertical: RindeSpace.s2,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(label, style: RindeType.caption.copyWith(color: p.inkMuted)),
-                            MoneyText(
-                              value,
-                              money: money,
-                              fit: true,
-                              style: RindeType.control.w(FontWeight.w600).copyWith(color: color),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: RindeSpace.s4),
-        if (format == ExportFormat.pdf && data.findings.isNotEmpty) ...[
-          blockTitle(t('Lo que dicen tus números')),
-          for (final f in data.findings)
-            Container(
-              margin: const EdgeInsets.only(bottom: RindeSpace.s2),
-              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s2),
-              decoration: BoxDecoration(
-                color: p.surfaceMuted,
-                borderRadius: BorderRadius.circular(RindeRadius.sm),
-                border: Border(left: BorderSide(color: p.brand, width: 2)),
-              ),
-              child: MergeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(f.title, style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.ink)),
-                    const SizedBox(height: 2),
-                    Text(f.detail, style: RindeType.caption.copyWith(color: p.inkMuted)),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: RindeSpace.s2),
-        ],
-        blockTitle(t('Gastos por categoría')),
-        if (shown.isEmpty)
-          Text(t('Sin gastos en el periodo.'), style: RindeType.caption.copyWith(color: p.inkMuted))
-        else ...[
-          for (final c in shown)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: MergeSemantics(
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        c.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: RindeType.caption.copyWith(color: p.ink),
-                      ),
-                    ),
-                    const SizedBox(width: RindeSpace.s2),
-                    Expanded(
-                      flex: 4,
-                      child: ExcludeSemantics(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
-                          child: SizedBox(
-                            height: 8,
-                            child: ColoredBox(
-                              color: p.surfaceMuted,
-                              child: FractionallySizedBox(
-                                alignment: AlignmentDirectional.centerStart,
-                                widthFactor: shown.first.amount > 0
-                                    ? (c.amount / shown.first.amount).clamp(0.02, 1).toDouble()
-                                    : 0.02,
-                                child: ColoredBox(color: p.brand),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: RindeSpace.s2),
-                    MoneyText(
-                      money(c.amount),
-                      money: money,
-                      style: RindeType.caption.copyWith(color: p.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (data.categories.length > _maxCategories)
-            Text(
-              '${t('y')} ${data.categories.length - _maxCategories} ${t('más en el archivo')}',
-              style: RindeType.caption.copyWith(color: p.inkMuted),
-            ),
-        ],
-        if (format == ExportFormat.pdf) ...[
-          const SizedBox(height: RindeSpace.s3),
-          Text(
-            detail
-                // TEXTO NUEVO: la web deja «tu movimiento» y «tus N movimientos» sin traducir.
-                ? t('Después: movimiento del dinero, gastos destacados y el detalle de {v1}.', {
-                    'v1': data.count == 1
-                        ? t('tu movimiento')
-                        : t('tus {count} movimientos', {'count': data.count}),
-                  })
-                : t('Después: movimiento del dinero y gastos destacados. Sin el detalle de movimientos.'),
-            style: RindeType.caption.copyWith(color: p.inkMuted),
-          ),
-        ],
-      ],
-    );
+/// periodTitle de Export.jsx: «Noviembre de 2026» si es el mes entero; si no, «3 nov 2026 – 20 nov 2026».
+String _periodTitle(({String from, String to}) range, bool wholeMonth, Region region) {
+  final from = DateTime.parse(range.from);
+  if (wholeMonth) {
+    final month = monthName(from.month, region);
+    final text = region.language == 'en' ? '$month ${from.year}' : '$month de ${from.year}';
+    return text[0].toUpperCase() + text.substring(1);
   }
+  final start = shortDate(from, region);
+  return range.from == range.to ? start : '$start – ${shortDate(DateTime.parse(range.to), region)}';
 }
