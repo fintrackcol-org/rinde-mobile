@@ -17,6 +17,9 @@ class HomeMoney {
 
   String get _mask => '${format.prefix}••••••${format.suffix}';
 
+  /// La máscara del país («$ ••••••»), para cifras que llegan como texto (las celdas del CSV).
+  String get mask => _mask;
+
   String call(num value) => hidden ? _mask : format.money(value);
 
   /// El formato para textos armados con [MoneyFormat] (Consejos, Tu mes en números): con los montos

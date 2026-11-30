@@ -160,7 +160,8 @@ class _AssistantSheetState extends ConsumerState<AssistantSheet> {
                       size: RindeButtonSize.sm,
                       expand: false,
                       leading: const RindeIcon(RindeIcons.rotateCcw, size: 16),
-                      onPressed: _restart,
+                      // Mientras responde, no: la respuesta llegaría sola a la conversación nueva.
+                      onPressed: _pending ? null : _restart,
                     ),
                 ],
               ),

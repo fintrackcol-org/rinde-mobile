@@ -23,6 +23,8 @@ import 'package:rinde_mobile/features/to_confirm/application/to_confirm_writer.d
 import 'package:rinde_mobile/features/to_confirm/data/to_confirm_repository.dart';
 import 'package:rinde_mobile/features/to_confirm/presentation/to_confirm_screen.dart';
 
+import '../../support/fake_movements_repository.dart' show movementOf;
+
 String _m(num value) => formatFor(kDefaultRegion).money(value);
 
 final _summary = PeriodSummary.fromJson({
@@ -91,6 +93,7 @@ Future<void> _pump(
   WidgetTester tester,
   String initial, {
   _FakeToConfirm? repo,
+  MovementPage? expenses,
   Size size = const Size(390, 844),
   double textScale = 1,
   ThemeData? theme,
@@ -128,12 +131,9 @@ Future<void> _pump(
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
         periodSummaryProvider.overrideWith((ref, _) async => _summary),
         periodMovementsProvider.overrideWith(
-          (ref, key) async => MovementPage(
-            items: key.$2.type == MovementType.expense ? [_lunch] : const [],
-            page: 1,
-            pageSize: 50,
-            total: key.$2.type == MovementType.expense ? 1 : 0,
-          ),
+          (ref, key) async => key.$2.type == MovementType.expense
+              ? expenses ?? MovementPage(items: [_lunch], page: 1, pageSize: 50, total: 1)
+              : const MovementPage(items: [], page: 1, pageSize: 50, total: 0),
         ),
         periodKakeiboProvider.overrideWith(
           (ref, _) async => MovementPage(items: [_lunch], page: 1, pageSize: 100, total: 1),
@@ -192,6 +192,31 @@ void main() {
     );
     expect(find.text('Mercado'), findsOneWidget);
     expect(find.text('Alimentación · 20 nov'), findsOneWidget, reason: 'withDay de la web');
+  });
+
+  testWidgets('Gastos: con 50 de 120 dice que los demás están en Movimientos; con menos, no', (tester) async {
+    const more = 'Se ven los últimos 50 de 120. Los demás están en Movimientos.';
+    await _pump(
+      tester,
+      Routes.expenses,
+      expenses: MovementPage(
+        items: [for (var i = 0; i < 50; i++) movementOf('m$i', description: 'Gasto $i')],
+        page: 1,
+        pageSize: 50,
+        total: 120,
+      ),
+    );
+    await tester.scrollUntilVisible(find.text(more), 400, scrollable: find.byType(Scrollable).first);
+    expect(find.text(more), findsOneWidget);
+
+    await _pump(tester, Routes.expenses);
+    await tester.scrollUntilVisible(
+      find.text('Ver todos los movimientos'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mercado'), findsOneWidget);
+    expect(find.textContaining('Se ven los últimos'), findsNothing);
   });
 
   testWidgets('Ingresos: sin movimientos dice el vacío de la web y no hay Kakeibo', (tester) async {

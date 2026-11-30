@@ -800,6 +800,27 @@ void main() {
     expect(find.text('Gasto guardado'), findsOneWidget);
   });
 
+  testWidgets('mientras guarda no se puede salir: la X queda apagada y atrás no saca', (tester) async {
+    await _pump(tester);
+    final done = Completer<Movement>();
+    repo.onCreate = (input, _) {
+      inputs.add(input);
+      return done.future;
+    };
+    await _fill(tester);
+    await tester.tap(_save());
+    await tester.pump();
+    final close = find.ancestor(of: find.byTooltip('Cerrar sin anotar'), matching: find.byType(IconButton));
+    expect(tester.widget<IconButton>(close).onPressed, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('INICIO'), findsNothing);
+    done.complete(movementOf('srv-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gasto guardado'), findsOneWidget);
+  });
+
   testWidgets('X cierra sin anotar', (tester) async {
     await _pump(tester);
     await _tap(tester, find.byTooltip('Cerrar sin anotar'));

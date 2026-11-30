@@ -519,8 +519,11 @@ class _PdfPreview extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(f.title, style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.ink)),
-                          const SizedBox(height: 2),
-                          Text(f.detail, style: RindeType.caption.copyWith(color: p.inkMuted)),
+                          // El detalle trae montos escritos por el servidor: con los montos ocultos no va.
+                          if (!moneyOf(ref).hidden) ...[
+                            const SizedBox(height: 2),
+                            Text(f.detail, style: RindeType.caption.copyWith(color: p.inkMuted)),
+                          ],
                         ],
                       ),
                     ),
@@ -558,6 +561,7 @@ class _CsvPreviewState extends ConsumerState<_CsvPreview> {
     final p = context.palette;
     final data = widget.data;
     final cell = RindeType.caption.copyWith(color: p.ink);
+    final money = moneyOf(ref);
     final frame = BoxDecoration(
       borderRadius: RindeRadius.brXl,
       border: Border.all(color: p.line),
@@ -648,7 +652,9 @@ class _CsvPreviewState extends ConsumerState<_CsvPreview> {
                           children: [
                             for (var j = 0; j < data.csvColumns.length; j++)
                               _CsvCell(
-                                j < row.length ? row[j] : '',
+                                j == _amountColumn && money.hidden
+                                    ? money.mask
+                                    : (j < row.length ? row[j] : ''),
                                 right: j == _amountColumn,
                                 style: j == _amountColumn ? cell.tabular : cell,
                               ),
@@ -670,7 +676,10 @@ class _CsvPreviewState extends ConsumerState<_CsvPreview> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.all(RindeSpace.s3),
                 child: Text(
-                  data.csvText,
+                  // Con los montos ocultos, el texto del archivo no se muestra (lleva cada monto).
+                  money.hidden
+                      ? t('Con los montos ocultos, el texto del archivo no se muestra.')
+                      : data.csvText,
                   style: cell.copyWith(
                     fontFamily: 'monospace',
                     fontFamilyFallback: const ['Menlo', 'Courier'],

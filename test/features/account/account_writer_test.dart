@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show ResponseBody;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
+import 'package:rinde_mobile/core/network/api_client.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/network/session_holder.dart';
 import 'package:rinde_mobile/core/region/region.dart';
@@ -24,6 +28,8 @@ import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart' show budgetsMonthProvider;
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
+
+import '../../support/fake_http.dart';
 
 const _ana = Session(
   user: AuthUser(id: 'ana', email: 'ana@rinde.co', name: 'Ana'),
@@ -87,6 +93,17 @@ class _FakeAccount implements AccountRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
+/// La región guardada en el teléfono, en memoria.
+class _Regions extends RegionStore {
+  final saved = <Region>[];
+
+  @override
+  Future<Region?> read() async => null;
+
+  @override
+  Future<void> write(Region region) async => saved.add(region);
 }
 
 void main() {
@@ -341,6 +358,99 @@ void main() {
       expect(reads, 2);
     },
   );
+
+  group('país', () {
+    late FakeHttpAdapter server;
+    late _Regions regions;
+    late int budgetReads;
+
+    /// La cuenta de Ana contra un servidor falso, con Planear abierto para ver si se vuelve a pedir.
+    Future<ProviderContainer> withServer(FakeHandler handler) async {
+      server = FakeHttpAdapter(handler);
+      regions = _Regions();
+      budgetReads = 0;
+      final c = await container(
+        _ana,
+        extra: [
+          regionStoreProvider.overrideWithValue(regions),
+          apiClientProvider.overrideWith(
+            (ref) => ApiClient(
+              config: const AppConfig(apiBaseUrl: 'https://api-qa.ejemplo.test', environment: 'qa'),
+              session: ref.watch(sessionHolderProvider),
+              adapter: server,
+            ),
+          ),
+          budgetsMonthProvider.overrideWith((ref, _) async {
+            budgetReads++;
+            return const [];
+          }),
+        ],
+      );
+      final key = (c.read(accountProvider), '2026-11');
+      c.listen(budgetsMonthProvider(key), (_, _) {});
+      await c.read(budgetsMonthProvider(key).future);
+      return c;
+    }
+
+    Future<void> planOpened(ProviderContainer c) =>
+        c.read(budgetsMonthProvider((c.read(accountProvider), '2026-11')).future);
+
+    test('sin movimientos, la moneda sigue al país y todo se vuelve a pedir en la nueva', () async {
+      final c = await withServer(
+        (_) => jsonBody(200, {'country': 'MX', 'currency': 'MXN', 'language': 'es'}),
+      );
+      expect(c.read(appRegionProvider), kDefaultRegion);
+
+      final region = await c.read(accountWriterProvider).saveCountry('MX');
+
+      expect(server.requests.single.data, {'country': 'MX', 'language': 'es', 'currency': 'MXN'});
+      const mexico = Region(country: 'MX', currency: 'MXN', language: 'es');
+      expect(region, mexico);
+      expect(c.read(appRegionProvider), mexico);
+      expect(regions.saved, [mexico]);
+      await planOpened(c);
+      expect(budgetReads, 2);
+    });
+
+    test(
+      'con movimientos (409 CURRENCY_LOCKED) cambia el país, la moneda queda y nada se vuelve a pedir',
+      () async {
+        final c = await withServer((o) {
+          if ((o.data as Map).containsKey('currency')) {
+            return errorBody(409, 'CURRENCY_LOCKED', 'Ya tienes movimientos en COP');
+          }
+          return jsonBody(200, {'country': 'MX', 'currency': 'COP', 'language': 'es'});
+        });
+
+        final region = await c.read(accountWriterProvider).saveCountry('MX');
+
+        expect(server.requests.map((r) => r.data), [
+          {'country': 'MX', 'language': 'es', 'currency': 'MXN'},
+          {'country': 'MX', 'language': 'es'},
+        ]);
+        const locked = Region(country: 'MX', currency: 'COP', language: 'es');
+        expect(region, locked);
+        expect(c.read(appRegionProvider), locked);
+        await planOpened(c);
+        expect(budgetReads, 1);
+      },
+    );
+
+    test('si la cuenta cambió mientras tanto, la respuesta tardía no toca la región', () async {
+      final answer = Completer<ResponseBody>();
+      final c = await withServer((_) => answer.future);
+
+      final saving = c.read(accountWriterProvider).saveCountry('MX');
+      await pumpEventQueue();
+      expect(server.requests, hasLength(1));
+      await c.read(sessionControllerProvider.notifier).signOut();
+      answer.complete(jsonBody(200, {'country': 'MX', 'currency': 'MXN', 'language': 'es'}));
+      await saving;
+
+      expect(c.read(appRegionProvider), kDefaultRegion);
+      expect(regions.saved, isEmpty);
+    });
+  });
 
   group('demostración', () {
     test('en un escenario fijo las escrituras dan demoNoBackend', () async {

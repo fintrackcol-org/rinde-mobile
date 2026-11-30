@@ -27,6 +27,7 @@ class PushedFrame extends ConsumerWidget {
     this.closeLabel,
     this.back = true,
     this.fallback = Routes.app,
+    this.busy = false,
   });
 
   final Widget child;
@@ -41,6 +42,10 @@ class PushedFrame extends ConsumerWidget {
   final bool back;
   final String fallback;
 
+  /// Mientras se guarda algo que sigue aunque se salga (Anotar): ni la X ni atrás sacan de la pantalla,
+  /// para que nadie crea que no se guardó y lo anote otra vez.
+  final bool busy;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
@@ -50,7 +55,7 @@ class PushedFrame extends ConsumerWidget {
     final tab = GoRouter.maybeOf(context) == null ? null : subScreenTab(GoRouterState.of(context).uri.path);
     void leave() => context.canPop() ? context.pop() : context.go(fallback);
     final close = IconButton(
-      onPressed: leave,
+      onPressed: busy ? null : leave,
       tooltip: closeLabel ?? t('Volver'),
       style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
       icon: RindeIcon(back ? RindeIcons.chevronLeft : RindeIcons.x, size: 24, color: p.ink),
@@ -64,9 +69,9 @@ class PushedFrame extends ConsumerWidget {
             ),
           );
     return PopScope(
-      canPop: context.canPop(),
+      canPop: !busy && context.canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(fallback);
+        if (!didPop && !busy) context.go(fallback);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: (p.brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)

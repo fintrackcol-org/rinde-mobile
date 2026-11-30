@@ -60,11 +60,13 @@ class _VacaCalendarState extends ConsumerState<VacaCalendar> {
           ? (money.hidden ? '•' : shortMoney(c.contributed, t), p.positive)
           : (null, null);
       return Semantics(
-        label: [
-          shortCardDate(day.date, region),
-          if (c.isDeadline) t('Fecha límite'),
-          if (c.contributed > 0) '+${pesos(money, c.contributed)}',
-        ].join(', '),
+        label: money.spoken(
+          [
+            shortCardDate(day.date, region),
+            if (c.isDeadline) t('Fecha límite'),
+            if (c.contributed > 0) '+${pesos(money, c.contributed)}',
+          ].join(', '),
+        ),
         excludeSemantics: true,
         child: SizedBox(
           height: 48,

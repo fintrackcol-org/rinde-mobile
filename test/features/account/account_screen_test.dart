@@ -144,6 +144,15 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('TalkBack: «Tu cuenta» existe como encabezado de la pantalla', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, size: const Size(390, 1400));
+    // Antes era un SizedBox.shrink y el nodo se caía del árbol del lector.
+    final node = tester.getSemantics(find.bySemanticsLabel('Tu cuenta'));
+    expect(node.getSemanticsData().flagsCollection.isHeader, isTrue);
+    handle.dispose();
+  });
+
   testWidgets('«Cerrar sesión» pide confirmación: «Cancelar» se queda, confirmar sale', (tester) async {
     final container = await _pump(tester);
     await _open(tester, 'Cerrar sesión');

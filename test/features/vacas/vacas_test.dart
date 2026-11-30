@@ -42,7 +42,18 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
 import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
-    show contributionsOfMonth, planRound, vacaCells, vacaInitialMonth, weeklyPlan;
+    show
+        contributionsOfMonth,
+        cushion,
+        isTooMuch,
+        metaAdvice,
+        monthlyFixed,
+        planRound,
+        vacaCells,
+        vacaInitialMonth,
+        weeklyPlan;
+import 'package:rinde_mobile/features/money/data/money_models.dart' show Commitment;
+import 'package:rinde_mobile/features/vacas/presentation/widgets/vaca_calendar.dart';
 
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_http.dart';
@@ -332,6 +343,57 @@ void main() {
     );
   });
 
+  group('editar y borrar en duda: se confirma volviendo a leer, sin reintentar', () {
+    List<String> calls(FakeHttpAdapter a) => [for (final r in a.requests) '${r.method} ${r.path}'];
+    final edit = {'name': 'Paseo a Santa Marta', 'goal': 899.99};
+
+    test('editar en duda: si la vaca releída ya tiene lo enviado (en centavos), cuenta como hecho', () async {
+      final (c, adapter) = await open(
+        (o) => o.method == 'PATCH' ? _timeout(o) : jsonBody(200, {..._vaca(), ...edit}),
+      );
+      await c.read(vacasWriterProvider).update(_id, edit);
+      expect(calls(adapter), ['PATCH $_path', 'GET $_path'], reason: 'un solo PATCH');
+    });
+
+    test('editar en duda: si la vaca releída no tiene lo enviado, sigue el error', () async {
+      final (c, adapter) = await open((o) => o.method == 'PATCH' ? _timeout(o) : jsonBody(200, _vaca()));
+      await expectLater(
+        c.read(vacasWriterProvider).update(_id, edit),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.timeout)),
+      );
+      expect(calls(adapter), ['PATCH $_path', 'GET $_path']);
+    });
+
+    test('borrar en duda (5xx): si la vaca ya no está en la lista, quedó borrada', () async {
+      final (c, adapter) = await open(
+        (o) => o.method == 'DELETE'
+            ? errorBody(503, 'UNAVAILABLE', 'Servidor ocupado')
+            : jsonBody(200, const <Object>[]),
+      );
+      await c.read(vacasWriterProvider).delete(_id);
+      expect(calls(adapter), ['DELETE $_path', 'GET /vacas']);
+    });
+
+    test('borrar en duda (5xx): si la vaca sigue en la lista, sigue el error', () async {
+      final (c, adapter) = await open(
+        (o) => o.method == 'DELETE'
+            ? errorBody(503, 'UNAVAILABLE', 'Servidor ocupado')
+            : jsonBody(200, [_vaca()]),
+      );
+      await expectLater(
+        c.read(vacasWriterProvider).delete(_id),
+        throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)),
+      );
+      expect(calls(adapter), ['DELETE $_path', 'GET /vacas']);
+    });
+
+    test('un 404 al borrar cuenta como borrada, sin releer', () async {
+      final (c, adapter) = await open((o) => errorBody(404, 'NOT_FOUND', 'Vaca no encontrada'));
+      await c.read(vacasWriterProvider).delete(_id);
+      expect(calls(adapter), ['DELETE $_path']);
+    });
+  });
+
   group('plata y cuentas', () {
     test('aportar refresca Movimientos, Mi plata y el Inicio (el gasto lo crea el servidor)', () async {
       final (c, _) = await open((o) => jsonBody(201, _contributed(100000)));
@@ -544,6 +606,84 @@ void main() {
     expect(weeklyPlan(goal: 300, deadline: '2027-01-04', today: '2026-11-23', currency: 'USD')!.perWeek, 50);
   });
 
+  group('las cuentas del plan de metas (goalPlan.js)', () {
+    const today = '2026-11-23';
+
+    test('plan por semana: sin fecha, con la fecha pasada o con la de hoy no hay plan', () {
+      for (final deadline in [null, '', '2026-11-22', today]) {
+        expect(
+          weeklyPlan(goal: 1200000, deadline: deadline, today: today, currency: 'COP'),
+          isNull,
+          reason: '$deadline',
+        );
+      }
+    });
+
+    test('plan por semana: de 1 a 8 semanas con lo que falta, redondeado según la moneda', () {
+      // Mañana: una semana con todo lo que falta.
+      expect(
+        weeklyPlan(goal: 1200000, saved: 650000, deadline: '2026-11-24', today: today, currency: 'COP'),
+        (perWeek: 550000, weeks: 1),
+      );
+      // 50 días son 8 semanas: 68.750 por semana, a miles en pesos y a la unidad en dólares.
+      expect(
+        weeklyPlan(goal: 1200000, saved: 650000, deadline: '2027-01-12', today: today, currency: 'COP'),
+        (perWeek: 69000, weeks: 8),
+      );
+      expect(
+        weeklyPlan(goal: 1200000, saved: 650000, deadline: '2027-01-12', today: today, currency: 'USD'),
+        (perWeek: 68750, weeks: 8),
+      );
+    });
+
+    test('gastos fijos del mes: los anuales cuentan una doceava parte y se redondea', () {
+      expect(monthlyFixed(const []), 0);
+      expect(
+        monthlyFixed(const [
+          Commitment(id: '1', name: 'Arriendo', amount: 800000, dayOfMonth: 5),
+          Commitment(id: '2', name: 'Seguro', amount: 100000, dayOfMonth: 1, frequency: 'yearly', month: 3),
+        ]),
+        808333,
+      );
+    });
+
+    test('colchón: sin fijos no hay; la meta son 3 meses y los días se cuentan hacia abajo', () {
+      expect(cushion(fixed: 0, saved: 500000), isNull);
+      // 900.000 al mes son 30.000 al día: 1.000.000 alcanza para 33 días (33,3).
+      expect(cushion(fixed: 900000, saved: 1000000), (goal: 2700000, days: 33));
+    });
+
+    test('es demasiado si pasa del 30 % de lo que entra por semana', () {
+      expect(isTooMuch(30000, 100000), isFalse);
+      expect(isTooMuch(30001, 100000), isTrue);
+      expect(isTooMuch(30001, null), isFalse);
+      expect(isTooMuch(30001, 0), isFalse);
+    });
+
+    test('el consejo de la meta pide lo de cada semana sin pasarse de lo que falta', () {
+      const t = Tr('es', {});
+      final money = HomeMoney(format: formatFor(kDefaultRegion), hidden: false, hiddenLabel: 'Monto oculto');
+      Vaca meta(num remaining, num neededPerWeek) => Vaca.fromJson({
+        ..._vaca(personal: true),
+        'projection': {
+          ...(_vaca(personal: true)['projection'] as Map<String, dynamic>),
+          'remaining': remaining,
+          'neededPerWeek': neededPerWeek,
+        },
+      });
+
+      expect(
+        metaAdvice(t, meta(550000, 96250), money, today, kDefaultRegion),
+        'Si apartas ${money(97000)} cada semana, llegas a tiempo.',
+      );
+      // Con 500 por juntar no se piden 1.000 por semana.
+      expect(
+        metaAdvice(t, meta(500, 300), money, today, kDefaultRegion),
+        'Si apartas ${money(500)} cada semana, llegas a tiempo.',
+      );
+    });
+  });
+
   group('pestaña Calendario (vacaCalendarData.js)', () {
     List<VacaContribution> contributions(List<(String, num)> list) => [
       for (final (i, (date, amount)) in list.indexed)
@@ -580,6 +720,33 @@ void main() {
         [for (final (date, items) in groups) (date, items.length)],
         [('2026-11-20', 1), ('2026-11-05', 2)],
       );
+    });
+
+    testWidgets('con los montos ocultos, el día con aportes se lee «Monto oculto» y no la máscara', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(390, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final money = HomeMoney(format: formatFor(kDefaultRegion), hidden: true, hiddenLabel: 'Monto oculto');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clockProvider.overrideWithValue(() => DateTime(2026, 11, 23, 10))],
+          child: MaterialApp(
+            theme: RindeTheme.light,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: VacaCalendar(vaca: Vaca.fromJson(_vaca()), money: money),
+              ),
+            ),
+          ),
+        ),
+      );
+      // El 20 de noviembre aportó Ana.
+      expect(find.bySemanticsLabel('20 nov, +Monto oculto'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('••')), findsNothing);
+      semantics.dispose();
     });
   });
 

@@ -119,7 +119,8 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
             const SizedBox(height: RindeSpace.s1),
             MoneyText(
               '${t('En')} ${days == 1 ? t('1 día') : t('{days} días', {'days': days})} ${t('· promedio')} '
-              '${money((total / days).round())} ${t('al día')}',
+              // Al centavo: en dólares o euros, $45,50 en 31 días son $1,47 al día, no $1.
+              '${money((total / days * 100).round() / 100)} ${t('al día')}',
               money: money,
               style: RindeType.meta.copyWith(color: p.inkMuted),
             ),
@@ -200,6 +201,24 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
                 onTap: () => context.push(Routes.movement(m.id)),
               ),
             ],
+            // La lista trae los primeros 50: si hay más, se dice (los totales de arriba sí son de todos).
+            if (list.value!.hasMore)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  RindeSpace.s3,
+                  RindeSpace.s2,
+                  RindeSpace.s3,
+                  RindeSpace.s2,
+                ),
+                child: Text(
+                  // TEXTO NUEVO: la web no lo dice.
+                  t('Se ven los últimos {length} de {total}. Los demás están en Movimientos.', {
+                    'length': list.value!.items.length,
+                    'total': list.value!.total,
+                  }),
+                  style: RindeType.meta.copyWith(color: p.inkMuted),
+                ),
+              ),
           ],
         ),
       );
@@ -396,7 +415,7 @@ class _Kakeibo extends ConsumerWidget {
       wish > 0
           ? t('En deseos llevas {total}. Bajarlos un 10 % te deja {money} más.', {
               'total': money(wish),
-              'money': money((wish * 0.1).round()),
+              'money': money((wish * 0.1 * 100).round() / 100),
             })
           : t('Este periodo no tienes gastos marcados como deseo.'),
     );

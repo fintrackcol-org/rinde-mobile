@@ -374,6 +374,25 @@ void main() {
       expect(find.text('ANOTAR t2'), findsOneWidget);
     });
 
+    testWidgets('historial largo: muestra 30 y «Ver más (15)» trae los siguientes', (tester) async {
+      repo.onMovements = (_) async => [
+        for (var i = 0; i < 45; i++)
+          CardMovement(
+            kind: CardMovementKind.purchase,
+            id: 'c$i',
+            date: '2026-11-20',
+            amount: 1000,
+            description: 'Compra $i',
+          ),
+      ];
+      await _pump(tester, route: Routes.card('t1'));
+      expect(find.text('Compra 29', skipOffstage: false), findsOneWidget);
+      expect(find.text('Compra 30', skipOffstage: false), findsNothing);
+      await _tap(tester, find.text('Ver más (15)'));
+      expect(find.text('Compra 44', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('Ver más', skipOffstage: false), findsNothing);
+    });
+
     testWidgets('error 500 sin datos: el mensaje y «Reintentar», sin inventar la tarjeta', (tester) async {
       var fail = true;
       repo.onGet = (_) async {
