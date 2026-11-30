@@ -211,8 +211,8 @@ class MoneyWriter {
     }
   }
 
-  /// PUT /money-profile/commitments/:id con el pago completo (sin `reminder`: el aviso guardado no se
-  /// toca). Gana el último y la tabla no tiene versión, así que:
+  /// PUT /money-profile/commitments/:id con el pago completo y su aviso (`reminder` null lo quita).
+  /// Gana el último y la tabla no tiene versión, así que:
   /// - antes se vuelve a leer: si el pago ya no está, 404; si cambió desde [opened], no se envía;
   /// - en duda, cuenta como guardado si lo leído es lo enviado (repetirlo daría lo mismo);
   /// - con 404 o con el cambio, se vuelve a pedir lo que se ve.

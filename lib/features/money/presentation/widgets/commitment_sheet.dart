@@ -22,6 +22,7 @@ import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
 import 'paid_button.dart' show moneyErrorText;
 import '../../../../design/widgets/rinde_sheet.dart';
+import 'reminder_block.dart';
 
 /// Abre «Nuevo pago» o, con [commitment], «Editar pago». Devuelve un aviso para la pantalla (el pago
 /// cambió en otro lado y se está recargando) o null. [day] y [month] precargan uno nuevo (el
@@ -34,9 +35,8 @@ Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitmen
       builder: (_) => CommitmentSheet(commitment: commitment, day: day, month: month),
     );
 
-/// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx), sin el bloque
-/// «Avisarme»: la app no tiene notificaciones y, al editar, sin `reminder` el aviso guardado sigue
-/// igual. Un pago creado aquí nace sin aviso (en la web, con «1 día antes»).
+/// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx) con «Avisarme»: uno
+/// nuevo nace con «1 día antes» por WhatsApp; al editar se ve y se cambia el aviso que tenga.
 class CommitmentSheet extends ConsumerStatefulWidget {
   const CommitmentSheet({super.key, this.commitment, this.day, this.month});
 
@@ -65,6 +65,9 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   late String _kind = widget.commitment?.kind ?? 'fixed';
   late String _frequency = widget.commitment?.frequency ?? 'monthly';
   late int? _month = widget.commitment?.month ?? widget.month;
+  late Reminder _reminder = widget.commitment == null
+      ? newPaymentReminder
+      : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'whatsapp');
   final _focus = {for (final field in _fieldOf.values) field: FocusNode()};
 
   /// Problema por campo (`name`, `amount`, `dayOfMonth`, `month`): local o del servidor.
@@ -120,11 +123,13 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
     });
     final writer = ref.read(moneyWriterProvider);
     final opened = widget.commitment;
+    // Sin días, null: el pago queda sin aviso (también quita el que tenía).
+    final body = {...read.data!, 'reminder': reminderJson(_reminder)};
     try {
       if (opened == null) {
-        await writer.createCommitment(read.data!);
+        await writer.createCommitment(body);
       } else {
-        await writer.updateCommitment(opened, read.data!);
+        await writer.updateCommitment(opened, body);
       }
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -297,6 +302,11 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
                   ),
                 ),
               ],
+              const SizedBox(height: RindeSpace.s5),
+              ReminderBlock(
+                value: _reminder,
+                onChanged: _saving ? null : (reminder) => setState(() => _reminder = reminder),
+              ),
               if (_error case final error?) ...[
                 const SizedBox(height: RindeSpace.s4),
                 RindeBanner(message: error),

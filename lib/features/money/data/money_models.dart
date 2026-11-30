@@ -15,6 +15,30 @@ List<int> _ints(Object? raw) => [
 String? _text(Object? raw) => raw is String ? raw : null;
 
 /// Un pago fijo o una suscripción (`commitments[]` de GET /money-profile). Solo lectura.
+/// El aviso de un pago (FT-0063): con cuántos días de anticipación (0 = el mismo día), a qué hora
+/// (`HH:MM`; null = la hora de avisos de la cuenta) y por dónde (`push`, `whatsapp` o `both`).
+typedef Reminder = ({List<int> daysBefore, String? time, String channel});
+
+Reminder? _reminder(Object? raw) {
+  if (raw is! Map || raw['daysBefore'] is! List) return null;
+  final days = [
+    for (final d in raw['daysBefore'] as List)
+      if (d is int && const [0, 1, 3, 7].contains(d)) d,
+  ]..sort();
+  if (days.isEmpty) return null;
+  final time = raw['time'];
+  final channel = raw['channel'];
+  return (
+    daysBefore: days,
+    time: time is String && RegExp(r'^\d{2}:\d{2}$').hasMatch(time) ? time : null,
+    channel: channel == 'whatsapp' || channel == 'both' ? channel as String : 'push',
+  );
+}
+
+/// El `reminder` del cuerpo de POST y PUT; null quita el aviso.
+Map<String, dynamic>? reminderJson(Reminder r) =>
+    r.daysBefore.isEmpty ? null : {'daysBefore': r.daysBefore, 'time': r.time, 'channel': r.channel};
+
 class Commitment {
   const Commitment({
     required this.id,
@@ -24,6 +48,7 @@ class Commitment {
     this.kind = 'fixed',
     this.frequency = 'monthly',
     this.month,
+    this.reminder,
   });
 
   final String id;
@@ -40,6 +65,9 @@ class Commitment {
   /// 1 a 12, solo los anuales.
   final int? month;
 
+  /// null: sin aviso.
+  final Reminder? reminder;
+
   static Commitment? tryParse(Object? raw) {
     if (raw is! Map) return null;
     final name = raw['name'];
@@ -54,6 +82,7 @@ class Commitment {
       kind: raw['kind'] == 'subscription' ? 'subscription' : 'fixed',
       frequency: raw['frequency'] == 'yearly' ? 'yearly' : 'monthly',
       month: raw['month'] is int ? raw['month'] as int : null,
+      reminder: _reminder(raw['reminder']),
     );
   }
 }

@@ -101,7 +101,7 @@ class DemoMoneyRepository implements MoneyRepository {
         ? [
             // El id es fijo (el mismo del plan del recorrido): no cambia al renombrar.
             for (final c in state.commitmentsWithIds)
-              {'kind': 'fixed', 'frequency': 'monthly', 'month': null, ...c, 'reminder': null},
+              {'kind': 'fixed', 'frequency': 'monthly', 'month': null, 'reminder': null, ...c},
           ]
         : [
             for (final p in demoFixedPending(scenario, state, _day))
@@ -500,6 +500,7 @@ class DemoMoneyRepository implements MoneyRepository {
     'kind': body['kind'] ?? 'fixed',
     'frequency': body['frequency'] ?? 'monthly',
     'month': body['frequency'] == 'yearly' ? body['month'] : null,
+    'reminder': body['reminder'],
   };
 
   /// Como el servidor: el nombre no se repite (sin distinguir mayúsculas).
