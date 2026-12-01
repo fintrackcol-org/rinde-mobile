@@ -223,6 +223,12 @@ class _Mic implements VoiceCapture {
   void close() => unawaited(levels.close());
 }
 
+/// Un micrófono que se abre más de una vez (dos dictados en el mismo formulario); se detiene con «Listo».
+class _MicAgain extends _Mic {
+  @override
+  Future<Stream<double>> start() async => const Stream.empty();
+}
+
 /// Tasas de cambio de mentira: anota qué se pidió y responde lo que diga la prueba.
 class _Rates implements ExchangeRatesRepository {
   _Rates(this.answer);
@@ -509,11 +515,51 @@ void main() {
     testWidgets('con ?tipo=ingreso lo dictado se guarda como ingreso aunque no diga «me pagaron»', (
       tester,
     ) async {
-      await dictate(tester, initial: '/app/anotar?tipo=ingreso', reply: () => 'salario 900 mil');
+      await dictate(tester, initial: '/app/anotar?tipo=ingreso', reply: () => 'freelance 900 mil');
       await _tap(tester, find.text('Listo'));
       expect(inSheet('Ingreso'), findsOneWidget);
       await _tap(tester, inSheet('Guardar ingreso'));
       expect((inputs.single.type, inputs.single.amount), (MovementType.income, 900000));
+    });
+
+    testWidgets('con ?tipo=gasto (el primer gasto del inicio) «me pagaron 50 mil» se guarda como ingreso', (
+      tester,
+    ) async {
+      await dictate(tester, initial: '/app/anotar?tipo=gasto', reply: () => 'me pagaron 50 mil');
+      await _tap(tester, find.text('Listo'));
+      expect(inSheet('Ingreso'), findsOneWidget);
+      await _tap(tester, inSheet('Guardar ingreso'));
+      expect(
+        (inputs.single.type, inputs.single.description, inputs.single.amount),
+        (MovementType.income, 'Pago recibido', 50000),
+      );
+    });
+
+    testWidgets('el tipo de un dictado no amarra al siguiente: lo que se dice manda', (tester) async {
+      var n = 0;
+      await dictate(tester, mic: _MicAgain(), reply: () => n++ == 0 ? 'me pagaron' : 'almuerzo 15 mil');
+      await _tap(tester, find.text('Listo'));
+      expect(inSheet('Ingreso'), findsOneWidget);
+      await _tap(tester, find.text('Completar'));
+      await _tap(tester, find.byTooltip('Dictarlo'));
+      await _tap(tester, find.text('Listo'));
+      expect(inSheet('Gasto'), findsOneWidget);
+      await _tap(tester, inSheet('Guardar gasto'));
+      expect((inputs.single.type, inputs.single.amount), (MovementType.expense, 15000));
+    });
+
+    testWidgets('con una categoría ya elegida la hoja no dice que la elige la IA y se guarda con ella', (
+      tester,
+    ) async {
+      final mic = _Mic();
+      addTearDown(mic.close);
+      await _pump(tester, mic: mic, whisper: _Whisper(() => 'almuerzo 15 mil'));
+      await _tap(tester, find.text('Transporte'));
+      await _tap(tester, find.byTooltip('Dictarlo'));
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('La IA elige la categoría al guardar.'), findsNothing);
+      await _tap(tester, inSheet('Guardar gasto'));
+      expect(inputs.single.category, 'transporte');
     });
 
     testWidgets('un monto grande pide el segundo toque en la hoja y no vuelve a preguntar', (tester) async {
@@ -594,6 +640,11 @@ void main() {
       await _tap(tester, find.text('Listo'));
       expect(find.text('Dijiste más de un número. ¿Cuánto fue?'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'elegir el monto');
+      // Sin lugar para los dos lado a lado, «Guardar ingreso» va arriba a todo lo ancho y se puede tocar.
+      await _tap(tester, find.textContaining(_m(100000)));
+      await _tap(tester, inSheet('Guardar ingreso'));
+      expect((inputs.single.type, inputs.single.amount), (MovementType.income, 100000));
+      expect(tester.takeException(), isNull, reason: 'guardar');
     });
   });
 

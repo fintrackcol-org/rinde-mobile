@@ -74,6 +74,24 @@ class RindeButton extends StatefulWidget {
   final Widget? trailing;
   final Widget? leading;
 
+  TextStyle get _textStyle => (size == RindeButtonSize.lg ? RindeType.buttonLg : RindeType.bodyMedium)
+      .copyWith(fontSize: size == RindeButtonSize.sm ? 14 : null);
+
+  /// Lo que ocupa con el texto en una sola línea (cada ícono, de 18): [RindeButtonRow] lo usa para
+  /// saber si los dos caben lado a lado.
+  double _oneLineWidth(BuildContext context) {
+    final text = TextPainter(
+      text: TextSpan(text: label, style: _textStyle),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout();
+    final icons = [leading, trailing].nonNulls.length;
+    final padding = size == RindeButtonSize.sm ? RindeSpace.s4 : RindeSpace.s6;
+    final width = text.maxIntrinsicWidth + 2 * padding + icons * (18 + RindeSpace.s2);
+    text.dispose();
+    return width;
+  }
+
   @override
   State<RindeButton> createState() => _RindeButtonState();
 }
@@ -104,8 +122,7 @@ class _RindeButtonState extends State<RindeButton> {
         RindeBrand.white.withValues(alpha: 0.4),
       ),
     };
-    final textStyle = (widget.size == RindeButtonSize.lg ? RindeType.buttonLg : RindeType.bodyMedium)
-        .copyWith(color: fg, fontSize: widget.size == RindeButtonSize.sm ? 14 : null);
+    final textStyle = widget._textStyle.copyWith(color: fg);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(widget.pill ? RindeRadius.pill : RindeRadius.xl);
     final label = widget.loading ? (widget.loadingLabel ?? widget.label) : widget.label;
@@ -243,8 +260,9 @@ class RindeTextLink extends StatelessWidget {
 }
 
 /// Dos botones lado a lado, el principal ocupando el resto (`flex gap-3` de los formularios de la
-/// web). [leading]: el secundario va a la izquierda («Atrás»); si no, a la derecha («Cancelar»). Con
-/// letra muy grande se apilan, el principal arriba: nunca se cortan.
+/// web). [leading]: el secundario va a la izquierda («Atrás»); si no, a la derecha («Cancelar»). Si sus
+/// textos no caben en una línea (pantalla angosta o letra grande), se apilan, el principal arriba: nunca
+/// se parten.
 class RindeButtonRow extends StatelessWidget {
   const RindeButtonRow({super.key, required this.primary, this.secondary, this.leading = false});
 
@@ -256,20 +274,25 @@ class RindeButtonRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final other = secondary;
     if (other == null) return primary;
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: RindeSpace.s2,
-        children: [primary, other],
-      );
-    }
-    return Row(
-      spacing: RindeSpace.s3,
-      children: [
-        if (leading) other,
-        Expanded(child: primary),
-        if (!leading) other,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (primary._oneLineWidth(context) + RindeSpace.s3 + other._oneLineWidth(context) >
+            constraints.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RindeSpace.s2,
+            children: [primary, other],
+          );
+        }
+        return Row(
+          spacing: RindeSpace.s3,
+          children: [
+            if (leading) other,
+            Expanded(child: primary),
+            if (!leading) other,
+          ],
+        );
+      },
     );
   }
 }

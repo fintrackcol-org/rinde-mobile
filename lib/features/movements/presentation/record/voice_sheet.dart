@@ -28,13 +28,18 @@ typedef VoiceDraft = ({MovementType type, double? amount, String description, St
 
 /// Dictar en Anotar (VoiceEntryPanel.jsx): escucha, se detiene sola y muestra lo entendido. Con monto y
 /// descripción ofrece guardar de una vez y, aparte, «Editar antes de guardar»; si falta algo, con
-/// «Completar» lo pasa al formulario. [type]: el tipo ya elegido (null: el que se entienda de lo dicho).
-/// [canSave] false (de viaje): siempre al formulario. null si se cierra o se prefiere escribir.
-Future<VoiceDraft?> showVoiceSheet(BuildContext context, {MovementType? type, bool canSave = true}) =>
-    showRindeSheet<VoiceDraft>(
-      context: context,
-      builder: (_) => VoiceSheet(type: type, canSave: canSave),
-    );
+/// «Completar» lo pasa al formulario. [type]: el tipo elegido a mano o en `?tipo=` (null: ninguno).
+/// [canSave] false (de viaje): siempre al formulario. [categoryChosen]: el formulario ya tiene
+/// categoría y se guarda con ella. null si se cierra o se prefiere escribir.
+Future<VoiceDraft?> showVoiceSheet(
+  BuildContext context, {
+  MovementType? type,
+  bool canSave = true,
+  bool categoryChosen = false,
+}) => showRindeSheet<VoiceDraft>(
+  context: context,
+  builder: (_) => VoiceSheet(type: type, canSave: canSave, categoryChosen: categoryChosen),
+);
 
 enum _Stage { listening, transcribing, result, problem }
 
@@ -77,10 +82,11 @@ const _quietTicks = 15; // el volumen llega cada 100 ms
 const _maxRecording = Duration(seconds: 14);
 
 class VoiceSheet extends ConsumerStatefulWidget {
-  const VoiceSheet({super.key, this.type, this.canSave = true});
+  const VoiceSheet({super.key, this.type, this.canSave = true, this.categoryChosen = false});
 
   final MovementType? type;
   final bool canSave;
+  final bool categoryChosen;
 
   @override
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
@@ -211,6 +217,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           transcript: _transcript,
           type: widget.type,
           canSave: widget.canSave,
+          categoryChosen: widget.categoryChosen,
           onRetry: _start,
         ),
         _Stage.problem => _ProblemView(problem: _problem!, onRetry: _start),
@@ -324,11 +331,13 @@ class _Result extends ConsumerStatefulWidget {
     required this.transcript,
     required this.type,
     required this.canSave,
+    required this.categoryChosen,
     required this.onRetry,
   });
   final String transcript;
   final MovementType? type;
   final bool canSave;
+  final bool categoryChosen;
   final VoidCallback onRetry;
 
   @override
@@ -344,7 +353,9 @@ class _ResultState extends ConsumerState<_Result> {
   );
   late final bool _mustChoose = _read.options.length > 1;
   late double? _amount = _mustChoose ? null : _read.amount;
-  late final MovementType _type = widget.type ?? _read.type;
+  // Lo dicho manda («me pagaron» es ingreso aunque se eligiera gasto); sin palabras de ingreso, el
+  // ingreso elegido se respeta («freelance 200 mil» desde «Anotar ingreso» no se vuelve gasto).
+  late final MovementType _type = widget.type == MovementType.income ? MovementType.income : _read.type;
 
   /// Sin monto o sin descripción no se guarda directo: se completa en el formulario (como la web).
   late final bool _direct = widget.canSave && _read.amount != null && _read.description.isNotEmpty;
@@ -446,19 +457,22 @@ class _ResultState extends ConsumerState<_Result> {
                   ),
                   style: RindeType.body.copyWith(color: p.ink),
                 ),
-                const SizedBox(height: RindeSpace.s1),
-                Row(
-                  spacing: 6,
-                  children: [
-                    RindeIcon(RindeIcons.sparkles, size: 14, color: p.brand),
-                    Flexible(
-                      child: Text(
-                        t('La IA elige la categoría al guardar.'),
-                        style: RindeType.caption.copyWith(color: p.inkMuted),
+                // Con categoría elegida (un chip o `?categoria=`) se guarda con ella: no la elige la IA.
+                if (!widget.categoryChosen) ...[
+                  const SizedBox(height: RindeSpace.s1),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      RindeIcon(RindeIcons.sparkles, size: 14, color: p.brand),
+                      Flexible(
+                        child: Text(
+                          t('La IA elige la categoría al guardar.'),
+                          style: RindeType.caption.copyWith(color: p.inkMuted),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

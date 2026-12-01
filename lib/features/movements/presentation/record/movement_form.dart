@@ -214,6 +214,9 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   /// La persona eligió el tipo: «me pagaron» ya no lo cambia solo.
   late bool _typeTouched = widget.typeChosen;
 
+  /// El tipo se eligió a mano o en `?tipo=`; un dictado no cuenta (lo que dice el siguiente manda).
+  late bool _typeChosen = widget.typeChosen;
+
   /// «2 almuerzos de 12 mil»: el precio y el total, para elegir.
   List<double> _options = const [];
 
@@ -438,7 +441,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   }
 
   void _pickType(MovementType type) {
-    _typeTouched = true;
+    _typeTouched = _typeChosen = true;
     _applyType(type);
   }
 
@@ -499,13 +502,14 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   });
 
   /// applyDraft de Anotar.jsx: lo dictado ya viene separado; el monto va a su casilla y el resto a
-  /// «¿En qué fue?». La fecha cambia solo si se dijo. El tipo elegido a mano (o en `?tipo=`) se
-  /// respeta, como al escribir. De viaje no se guarda directo: en el formulario se elige la moneda.
+  /// «¿En qué fue?». La fecha cambia solo si se dijo. El tipo es el de lo dicho, salvo un ingreso
+  /// elegido a mano (o en `?tipo=`). De viaje no se guarda directo: en el formulario se elige la moneda.
   Future<void> _dictate() async {
     final draft = await showVoiceSheet(
       context,
-      type: _typeTouched ? _type : null,
+      type: _typeChosen ? _type : null,
       canSave: _local(ref.read(appRegionProvider)) == null,
+      categoryChosen: _category != null,
     );
     if (draft == null || !mounted) return;
     _typeTouched = true;
