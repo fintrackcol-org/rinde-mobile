@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +41,60 @@ final pickPhotoProvider = Provider<PickPhoto>(
   },
 );
 
+/// Un PDF del selector de documentos del sistema (en Android no pide permisos). null si la persona no
+/// eligió nada; [_PickError] si pesa más de [maxBytes].
+typedef PickPdf = Future<({Uint8List bytes, String name})?> Function(int maxBytes);
+
+final pickPdfProvider = Provider<PickPdf>(
+  (ref) => (maxBytes) async {
+    final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+    if (file == null) return null;
+    try {
+      // El selector ya sabe el tamaño: un PDF enorme no se carga a memoria solo para rechazarlo.
+      if ((await file.length() ?? 0) > maxBytes) {
+        throw _PickError(ref.read(trProvider)('El archivo pesa más de 5 MB.'));
+      }
+      return (bytes: await file.readAsBytes(), name: file.name);
+    } finally {
+      // El selector deja una copia en la caché de la app: es un soporte de pago, no se queda ahí.
+      unawaited(FilePicker.clearTemporaryFiles().then((_) {}, onError: (_) {}));
+    }
+  },
+);
+
+/// De dónde sale el soporte: «Tomar foto», «Galería» o «Subir PDF».
+enum _Source { camera, gallery, pdf }
+
+class _PickError implements Exception {
+  const _PickError(this.message);
+  final String message;
+}
+
+/// Elige el soporte y lo revisa antes de subirlo, con los textos de la web y del servidor: hasta 5 MB y,
+/// si es un PDF, que lo sea de verdad. null si no eligió nada; [_PickError] con el texto si no sirve.
+Future<({Uint8List bytes, String name})?> _pickChecked(WidgetRef ref, _Source source, int maxBytes) async {
+  final t = ref.read(trProvider);
+  final pdf = source == _Source.pdf;
+  final ({Uint8List bytes, String name})? file;
+  try {
+    file = pdf
+        ? await ref.read(pickPdfProvider)(maxBytes)
+        : await ref.read(pickPhotoProvider)(camera: source == _Source.camera);
+  } on _PickError {
+    rethrow;
+  } on Object {
+    // Sin cámara, sin permiso para usarla o un archivo que no se pudo leer.
+    throw _PickError(
+      pdf ? t('No pudimos leer el archivo.') : t('No pudimos preparar la foto. Prueba con otra.'),
+    );
+  }
+  if (file == null) return null;
+  if (file.bytes.length > maxBytes) throw _PickError(t('El archivo pesa más de 5 MB.'));
+  // Texto del servidor (UNSUPPORTED_FILE): el selector filtra por extensión, pero no todos le hacen caso.
+  if (pdf && !isPdf(file.bytes)) throw _PickError(t('Solo se aceptan fotos (JPG, PNG, WebP) o PDF'));
+  return file;
+}
+
 /// La cámara nombra la foto con un código («scaled_64c1b041-….jpg») y el selector de fotos de Android
 /// con un número («1000461368.jpg»): esas se llaman por la hora, «foto-130412.jpg». Una de la galería
 /// con nombre propio lo conserva, sin el «scaled_» que pone al reducirla.
@@ -55,8 +110,9 @@ String formatSize(int bytes) => bytes >= 1024 * 1024
     ? '${(bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} MB'
     : '${(bytes / 1024).round().clamp(1, 1024)} KB';
 
-/// Soportes de pago de un movimiento (AttachmentsPanel.jsx, FT-0044): tomar una foto o elegirla de la
-/// galería, verla y borrarla. Si la cuenta no tiene los soportes activos, no se muestra nada.
+/// Soportes de pago de un movimiento (AttachmentsPanel.jsx, FT-0044): tomar una foto, elegirla de la
+/// galería o subir un PDF, verlos y borrarlos. Si la cuenta no tiene los soportes activos, no se muestra
+/// nada.
 class AttachmentsPanel extends ConsumerStatefulWidget {
   const AttachmentsPanel({super.key, required this.movementId, this.framed = false});
   final String movementId;
@@ -100,30 +156,24 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
     }
   }
 
-  Future<void> _upload({required bool camera}) async {
+  Future<void> _upload(_Source source) async {
     final t = ref.read(trProvider);
-    setState(() => _message = '');
-    final ({Uint8List bytes, String name})? photo;
+    // Ocupado desde antes de elegir, como al anotar: un segundo toque abriría otro selector.
+    setState(() {
+      _busy = true;
+      _message = '';
+    });
     try {
-      photo = await ref.read(pickPhotoProvider)(camera: camera);
-    } on Object {
-      // Sin cámara, sin permiso para usarla o una foto que no se pudo leer.
-      if (mounted) setState(() => _message = t('No pudimos preparar la foto. Prueba con otra.'));
-      return;
-    }
-    if (photo == null || !mounted) return;
-    if (photo.bytes.length > _data!.maxBytes) {
-      setState(() => _message = t('El archivo pesa más de 5 MB.'));
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final created = await _repo.upload(widget.movementId, photo.bytes, photo.name);
+      final file = await _pickChecked(ref, source, _data!.maxBytes);
+      if (file == null || !mounted) return;
+      final created = await _repo.upload(widget.movementId, file.bytes, file.name);
       if (mounted) {
         setState(
           () => _data = (items: [..._data!.items, created], max: _data!.max, maxBytes: _data!.maxBytes),
         );
       }
+    } on _PickError catch (e) {
+      if (mounted) setState(() => _message = e.message);
     } on Object catch (e) {
       if (mounted) setState(() => _message = moneyErrorText(e, t));
     } finally {
@@ -149,8 +199,9 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
       }
       // La app no trae visor de PDF: lo abre el del teléfono desde la hoja de compartir.
       folder = await (await getTemporaryDirectory()).createTemp('rinde-soporte-');
-      final path =
-          '${folder.path}${Platform.pathSeparator}${a.name.endsWith('.pdf') ? a.name : '${a.name}.pdf'}';
+      // «SCAN.PDF» de un escáner o del banco ya es un PDF: no se comparte como «SCAN.PDF.pdf».
+      final name = a.name.toLowerCase().endsWith('.pdf') ? a.name : '${a.name}.pdf';
+      final path = '${folder.path}${Platform.pathSeparator}$name';
       await File(path).writeAsBytes(bytes, flush: true);
       await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: a.type)]));
     } on Object catch (e) {
@@ -240,10 +291,7 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
             ],
             if (data.items.length < data.max) ...[
               const SizedBox(height: RindeSpace.s1),
-              _PhotoButtons(
-                busy: _busy,
-                onPick: (camera) => _upload(camera: camera),
-              ),
+              _PickButtons(busy: _busy, onPick: _upload),
             ],
             if (_message.isNotEmpty) ...[
               const SizedBox(height: RindeSpace.s2),
@@ -334,7 +382,7 @@ class _PhotoViewer extends ConsumerWidget {
   );
 }
 
-/// Una foto elegida al anotar, que se sube cuando el movimiento ya tiene id.
+/// Una foto o un PDF elegido al anotar, que se sube cuando el movimiento ya tiene id.
 typedef PendingFile = ({String id, Uint8List bytes, String name});
 
 /// uploadPending de la web: sube uno tras otro y no lanza; los que fallan se nombran en el cierre.
@@ -395,22 +443,17 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
   String _message = '';
   var _next = 0;
 
-  Future<void> _pick(({int max, int maxBytes}) limits, {required bool camera}) async {
-    final t = ref.read(trProvider);
+  Future<void> _pick(({int max, int maxBytes}) limits, _Source source) async {
     setState(() {
       _busy = true;
       _message = '';
     });
     try {
-      final photo = await ref.read(pickPhotoProvider)(camera: camera);
-      if (photo == null || !mounted) return;
-      if (photo.bytes.length > limits.maxBytes) {
-        setState(() => _message = t('El archivo pesa más de 5 MB.'));
-        return;
-      }
-      widget.onChanged([...widget.files, (id: 'f${_next++}', bytes: photo.bytes, name: photo.name)]);
-    } on Object {
-      if (mounted) setState(() => _message = t('No pudimos preparar la foto. Prueba con otra.'));
+      final file = await _pickChecked(ref, source, limits.maxBytes);
+      if (file == null || !mounted) return;
+      widget.onChanged([...widget.files, (id: 'f${_next++}', bytes: file.bytes, name: file.name)]);
+    } on _PickError catch (e) {
+      if (mounted) setState(() => _message = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -462,13 +505,21 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(RindeRadius.sm),
-                    child: Image.memory(
-                      f.bytes,
-                      width: 40,
-                      height: 40,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                    ),
+                    child: isPdf(f.bytes)
+                        ? Container(
+                            width: 40,
+                            height: 40,
+                            color: p.brandSoft,
+                            alignment: Alignment.center,
+                            child: RindeIcon(RindeIcons.fileText, color: p.brand),
+                          )
+                        : Image.memory(
+                            f.bytes,
+                            width: 40,
+                            height: 40,
+                            fit: BoxFit.cover,
+                            excludeFromSemantics: true,
+                          ),
                   ),
                   const SizedBox(width: RindeSpace.s3),
                   Expanded(
@@ -498,11 +549,7 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
             ),
             const SizedBox(height: RindeSpace.s2),
           ],
-          if (files.length < limits.max)
-            _PhotoButtons(
-              busy: _busy,
-              onPick: (camera) => _pick(limits, camera: camera),
-            ),
+          if (files.length < limits.max) _PickButtons(busy: _busy, onPick: (source) => _pick(limits, source)),
           if (_message.isNotEmpty) ...[
             const SizedBox(height: RindeSpace.s2),
             Semantics(
@@ -513,8 +560,7 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
           if (files.isEmpty) ...[
             const SizedBox(height: RindeSpace.s2),
             Text(
-              // TEXTO NUEVO: la web dice «Foto de la factura o PDF»; aquí solo fotos.
-              t('Foto de la factura, hasta {max} y de 5 MB cada una.', {'max': limits.max}),
+              '${t('Foto de la factura o PDF, hasta')} ${limits.max} ${t('y de 5 MB cada uno.')}',
               style: RindeType.caption.copyWith(color: p.inkSubtle),
             ),
           ],
@@ -524,12 +570,13 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
   }
 }
 
-/// «Tomar foto» y «Galería» en dos mitades iguales (grid-cols-2 de la web). Si no caben lado a lado
-/// sin partir el texto (la tarjeta del detalle en un teléfono de 360 dp), van uno debajo del otro.
-class _PhotoButtons extends ConsumerWidget {
-  const _PhotoButtons({required this.busy, required this.onPick});
+/// «Tomar foto» y «Galería» en dos mitades iguales (grid-cols-2 de la web) y «Subir PDF» debajo. Si
+/// las dos primeras no caben lado a lado sin partir el texto (la tarjeta del detalle en un teléfono de
+/// 360 dp), van una debajo de la otra.
+class _PickButtons extends ConsumerWidget {
+  const _PickButtons({required this.busy, required this.onPick});
   final bool busy;
-  final void Function(bool camera) onPick;
+  final void Function(_Source source) onPick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -541,30 +588,43 @@ class _PhotoButtons extends ConsumerWidget {
       size: RindeButtonSize.md,
       loading: busy,
       leading: RindeIcon(RindeIcons.camera, size: 18, color: ink),
-      onPressed: busy ? null : () => onPick(true),
+      onPressed: busy ? null : () => onPick(_Source.camera),
     );
     final gallery = RindeButton(
-      // TEXTO NUEVO: la web dice «Subir archivo» (acepta PDF); aquí es la galería de fotos.
+      // TEXTO NUEVO: la web dice «Subir archivo» (fotos o PDF); aquí son «Galería» y «Subir PDF».
       label: t('Galería'),
       variant: RindeButtonVariant.outline,
       size: RindeButtonSize.md,
       leading: RindeIcon(RindeIcons.image, size: 18, color: ink),
-      onPressed: busy ? null : () => onPick(false),
+      onPressed: busy ? null : () => onPick(_Source.gallery),
+    );
+    final pdf = RindeButton(
+      // TEXTO NUEVO.
+      label: t('Subir PDF'),
+      variant: RindeButtonVariant.outline,
+      size: RindeButtonSize.md,
+      leading: RindeIcon(RindeIcons.fileText, size: 18, color: ink),
+      onPressed: busy ? null : () => onPick(_Source.pdf),
     );
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < 320
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: RindeSpace.s2,
-              children: [camera, gallery],
-            )
-          : Row(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: RindeSpace.s2,
+        children: [
+          if (constraints.maxWidth < 320) ...[
+            camera,
+            gallery,
+          ] else
+            Row(
               spacing: RindeSpace.s2,
               children: [
                 Expanded(child: camera),
                 Expanded(child: gallery),
               ],
             ),
+          pdf,
+        ],
+      ),
     );
   }
 }
