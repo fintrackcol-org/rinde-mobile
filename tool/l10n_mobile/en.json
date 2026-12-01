@@ -28,6 +28,7 @@
  "Llegaste al tope de {max} pagos. Quita uno para agregar otro.": "You've reached the limit of {max} payments. Remove one to add another.",
  "Lo que ves puede estar desactualizado: es lo último que llegó.": "What you see may be out of date: it's the last thing we received.",
  "Los avisos por WhatsApp son Premium.": "WhatsApp reminders are Premium.",
+ "Los avisos por WhatsApp son Premium: mientras tanto te llega por notificación.": "WhatsApp reminders are Premium: for now you'll get it as a notification.",
  "Los textos cambian al instante. Tus datos no cambian.": "The text changes right away. Your data stays the same.",
  "Límite del mes ({currency})": "Monthly limit ({currency})",
  "Meta ({currency})": "Goal ({currency})",

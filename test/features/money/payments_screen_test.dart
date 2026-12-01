@@ -62,6 +62,9 @@ class _Sessions extends SessionController {
 const _premium = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: true);
 const _approvedNotLinked = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: false);
 
+/// Vinculado pero sin el acceso aprobado: tampoco es Premium.
+const _linkedPending = WhatsappLink(available: true, access: WhatsappAccess.pending, linked: true);
+
 /// Firebase en la compilación y nunca se preguntó en este teléfono: cuenta las veces que sale la pregunta.
 class _Push implements PushMessaging {
   int asked = 0;
@@ -792,7 +795,7 @@ void main() {
         expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.'), findsOneWidget);
         // El servidor lo manda por push si no hay WhatsApp: ya no se dice que no llega.
         expect(
-          find.text('Aún no has conectado WhatsApp: mientras tanto te llega por notificación.'),
+          find.text('Los avisos por WhatsApp son Premium: mientras tanto te llega por notificación.'),
           findsOneWidget,
         );
         expect(find.textContaining('para recibir este aviso'), findsNothing);
@@ -808,6 +811,19 @@ void main() {
         handle.dispose();
       },
     );
+
+    testWidgets('vinculado sin el acceso aprobado tampoco puede elegir WhatsApp', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, whatsapp: _linkedPending);
+      await _tap(tester, find.text('Agregar pago'));
+      await _tap(tester, find.text('3 días antes'));
+      expect(
+        tester.getSemantics(find.text('WhatsApp · Premium')),
+        isSemantics(isSelected: false, isEnabled: false),
+      );
+      expect(find.text('Los avisos por WhatsApp son Premium.'), findsOneWidget);
+      handle.dispose();
+    });
 
     for (final (name, link) in [('sin Premium', _approvedNotLinked), ('con Premium', _premium)]) {
       testWidgets('«¿Por dónde te aviso?» $name: 320 de ancho y letra al doble, sin desbordes', (

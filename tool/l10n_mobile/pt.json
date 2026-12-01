@@ -28,6 +28,7 @@
  "Llegaste al tope de {max} pagos. Quita uno para agregar otro.": "Você chegou ao limite de {max} pagamentos. Remova um para adicionar outro.",
  "Lo que ves puede estar desactualizado: es lo último que llegó.": "O que você vê pode estar desatualizado: é o último dado que chegou.",
  "Los avisos por WhatsApp son Premium.": "Os avisos pelo WhatsApp são Premium.",
+ "Los avisos por WhatsApp son Premium: mientras tanto te llega por notificación.": "Os avisos por WhatsApp são Premium: por enquanto chega como notificação.",
  "Los textos cambian al instante. Tus datos no cambian.": "Os textos mudam na hora. Seus dados não mudam.",
  "Límite del mes ({currency})": "Limite do mês ({currency})",
  "Meta ({currency})": "Meta ({currency})",

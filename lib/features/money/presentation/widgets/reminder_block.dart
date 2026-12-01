@@ -79,8 +79,9 @@ class ReminderBlock extends ConsumerWidget {
     final active = value.daysBefore.isNotEmpty;
     // null mientras no se sabe (o sin conexión): no se advierte nada y WhatsApp no se puede elegir.
     final link = ref.watch(whatsappLinkProvider(ref.watch(accountProvider))).value;
-    // Premium = el bot de WhatsApp aprobado y vinculado (todavía no hay cobro).
-    final premium = link != null && link.access == WhatsappAccess.approved && link.linked;
+    // Premium = el bot de WhatsApp disponible, aprobado y vinculado (todavía no hay cobro). Es lo mismo que
+    // exige el servidor para mandar por WhatsApp; si no, manda por notificación.
+    final premium = link != null && link.available && link.access == WhatsappAccess.approved && link.linked;
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(bottom: RindeSpace.s2),
       child: Text(text, style: RindeType.label.copyWith(color: p.inkLabel)),
@@ -169,10 +170,11 @@ class ReminderBlock extends ConsumerWidget {
             ),
             if (link != null && !premium) ...[
               const SizedBox(height: RindeSpace.s3),
-              // Sin WhatsApp el servidor lo manda por notificación, como dice la web.
-              if (value.channel != 'push' && !link.linked)
+              // Sin Premium el servidor lo manda por notificación (vinculado o no, aprobado o no).
+              if (value.channel != 'push')
+                // TEXTO NUEVO.
                 Text(
-                  t('Aún no has conectado WhatsApp: mientras tanto te llega por notificación.'),
+                  t('Los avisos por WhatsApp son Premium: mientras tanto te llega por notificación.'),
                   style: RindeType.small.copyWith(color: p.caution),
                 )
               else
