@@ -23,6 +23,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
     // Firebase (avisos push): se aplica en app/build.gradle.kts solo si está google-services.json.
     id("com.google.gms.google-services") version "4.6.0" apply false
+    // Reportes de fallos (Crashlytics): sube el mapa del código ofuscado para leer los fallos de Android.
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 include(":app")

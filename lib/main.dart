@@ -1,5 +1,8 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -28,6 +31,19 @@ Future<void> main() async {
     ThemeStore().read(),
     FirebasePushMessaging.start(),
   ).wait;
+  // Reportes de fallos (Crashlytics), si Firebase arrancó: solo la versión publicada envía, para que las
+  // pruebas no ensucien el tablero. Van el error, la pila y el modelo del teléfono; nada de la cuenta.
+  if (Firebase.apps.isNotEmpty) {
+    final crashlytics = FirebaseCrashlytics.instance;
+    unawaited(crashlytics.setCrashlyticsCollectionEnabled(kReleaseMode));
+    if (kReleaseMode) {
+      FlutterError.onError = crashlytics.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        crashlytics.recordError(error, stack, fatal: true);
+        return true;
+      };
+    }
+  }
   final locales = PlatformDispatcher.instance.locales;
   // Sin región guardada (como la web): país sugerido y el idioma del sistema si la app lo tiene.
   final systemLanguage = locales.isEmpty ? 'es' : locales.first.languageCode;
