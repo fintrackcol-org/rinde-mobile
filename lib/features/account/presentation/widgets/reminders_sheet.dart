@@ -222,7 +222,12 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
         MergeSemantics(
           child: Row(
             children: [
-              Expanded(child: SheetNote(t('Te avisamos 3 días antes del día de pago de cada tarjeta.'))),
+              Expanded(
+                // TEXTO NUEVO: el mismo interruptor apaga el aviso de vencimiento del plástico.
+                child: SheetNote(
+                  t('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
+                ),
+              ),
               const SizedBox(width: RindeSpace.s4),
               Switch(
                 value: saved.cardReminders,

@@ -8,7 +8,6 @@
  "Aceptaste los términos, pero no pudimos cargar tu cuenta. Revisa tu conexión y toca de nuevo.": "You accepted the terms, but we couldn't load your account. Check your connection and tap again.",
  "Al mes": "Monthly",
  "Anotar ahora": "Log now",
- "Aún no has conectado WhatsApp: conéctalo en Yo › Anotar por WhatsApp para recibir este aviso.": "You haven't connected WhatsApp yet: connect it in Me › Log via WhatsApp to get this reminder.",
  "Aún no hay suficiente historial. Registra movimientos durante al menos una semana para recibir consejos.": "Not enough history yet. Record transactions for at least a week to get tips.",
  "Aún no tienes categorías propias. Créalas aquí.": "You don't have your own categories yet. Create them here.",
  "Buscar país": "Search for a country",
@@ -28,6 +27,7 @@
  "Hoy puedes gastar": "You can spend today",
  "Llegaste al tope de {max} pagos. Quita uno para agregar otro.": "You've reached the limit of {max} payments. Remove one to add another.",
  "Lo que ves puede estar desactualizado: es lo último que llegó.": "What you see may be out of date: it's the last thing we received.",
+ "Los avisos por WhatsApp son Premium.": "WhatsApp reminders are Premium.",
  "Los textos cambian al instante. Tus datos no cambian.": "The text changes right away. Your data stays the same.",
  "Límite del mes ({currency})": "Monthly limit ({currency})",
  "Meta ({currency})": "Goal ({currency})",
@@ -47,6 +47,7 @@
  "Permítelo en los ajustes del teléfono, en los permisos de Rinde, y vuelve a intentarlo.": "Allow it in your phone settings, under Rinde's permissions, and try again.",
  "Por ahora corrige tu saldo en la web de Rinde, con tu misma cuenta. En la app llega pronto.": "For now, fix your balance on the Rinde website, with the same account. It's coming to the app soon.",
  "Por ahora cámbialo en la web de Rinde, con tu misma cuenta.": "For now, change it on the Rinde website, with the same account.",
+ "Premium": "Premium",
  "Primero terminemos de guardar tu bienvenida.": "Let's finish saving your welcome first.",
  "Próximo pago {when}": "Next payment {when}",
  "Responder": "Answer",
@@ -58,6 +59,7 @@
  "Si guardas sin ninguna, dejamos de calcular cuánto tienes libre.": "If you save with none, we stop calculating how much you have free.",
  "Son menos de {amount}. ¿Faltan ceros?": "That's less than {amount}. Missing zeros?",
  "Sí, avísame": "Yes, remind me",
+ "Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.": "We'll remind you 3 days before each card's payment and 2 months before it expires.",
  "Te escribo todos los días a las {list}. ¿Anotamos lo de hoy?": "I'll write to you every day at {list}. Shall we log today's?",
  "Terminar": "Finish",
  "Tiene que ser mayor que lo que ya se abonó ({paid})": "It has to be more than what has already been paid ({paid})",
@@ -117,5 +119,6 @@
  "¡Trato hecho! 🤝": "It's a deal! 🤝",
  "¿Cuánto? ({currency})": "How much? ({currency})",
  "¿Eliminar {name}?": "Delete {name}?",
+ "¿Por dónde te aviso?": "How should I remind you?",
  "¿Te aviso para que no se te olvide anotar?": "Want a reminder so you don’t forget to log?"
 }

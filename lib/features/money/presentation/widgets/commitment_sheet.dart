@@ -36,7 +36,7 @@ Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitmen
     );
 
 /// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx) con «Avisarme»: uno
-/// nuevo nace con «1 día antes» por WhatsApp; al editar se ve y se cambia el aviso que tenga.
+/// nuevo nace con «1 día antes» por notificación; al editar se ve y se cambia el aviso que tenga.
 class CommitmentSheet extends ConsumerStatefulWidget {
   const CommitmentSheet({super.key, this.commitment, this.day, this.month});
 
@@ -67,7 +67,7 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   late int? _month = widget.commitment?.month ?? widget.month;
   late Reminder _reminder = widget.commitment == null
       ? newPaymentReminder
-      : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'whatsapp');
+      : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'push');
   final _focus = {for (final field in _fieldOf.values) field: FocusNode()};
 
   /// Problema por campo (`name`, `amount`, `dayOfMonth`, `month`): local o del servidor.

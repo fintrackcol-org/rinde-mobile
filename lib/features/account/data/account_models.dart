@@ -18,7 +18,7 @@ class ReminderSettings {
   final List<String> times;
   final String timezone;
 
-  /// «Pago de tarjetas»: aviso 3 días antes del día de pago de cada tarjeta.
+  /// «Pago de tarjetas»: aviso 3 días antes del día de pago y 2 meses antes de que venza cada tarjeta.
   final bool cardReminders;
 
   Map<String, dynamic> toJson() => {'times': times, 'timezone': timezone, 'cardReminders': cardReminders};

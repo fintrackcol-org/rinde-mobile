@@ -8,6 +8,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_date_box.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../account/application/account_providers.dart' show whatsappLinkProvider;
+import '../../../account/data/account_models.dart' show WhatsappAccess;
 import '../../../auth/application/session_controller.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import '../../data/money_models.dart';
@@ -15,11 +16,14 @@ import '../../data/money_models.dart';
 /// Con cuántos días de anticipación se puede avisar (REMINDER_DAY_OPTIONS de la web).
 const _dayOptions = {0: 'El mismo día', 1: '1 día antes', 3: '3 días antes', 7: '7 días antes'};
 
-/// Un pago nuevo nace con «1 día antes», como en la web; en la app, por WhatsApp (decisión de David:
-/// la app aún no tiene notificaciones).
-const Reminder newPaymentReminder = (daysBefore: [1], time: null, channel: 'whatsapp');
+/// Por dónde avisar (REMINDER_CHANNEL_OPTIONS de la web). La notificación es gratis para todos;
+/// WhatsApp y Ambos son Premium.
+const _channelOptions = {'push': 'Notificación', 'whatsapp': 'WhatsApp', 'both': 'Ambos'};
 
-/// reminderSummary de la web: «Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.».
+/// Un pago nuevo nace con «1 día antes» y por notificación, como en la web y en el servidor.
+const Reminder newPaymentReminder = (daysBefore: [1], time: null, channel: 'push');
+
+/// reminderSummary de la web: «Te avisamos 1 día antes, a tu hora de avisos, por notificación.».
 String reminderSummary(Reminder r, Tr t) {
   if (r.daysBefore.isEmpty) return t('No te avisaremos.');
   final days = [
@@ -41,8 +45,9 @@ String reminderSummary(Reminder r, Tr t) {
   });
 }
 
-/// «Avisarme» de los pagos fijos (ReminderBlock.jsx): cuántos días antes y a qué hora. El canal no se
-/// elige: los nuevos van por WhatsApp y uno que venga de la web conserva el suyo. Sin días, no hay aviso.
+/// «Avisarme» de los pagos fijos (ReminderBlock.jsx): cuántos días antes, a qué hora y por dónde. Sin
+/// días, no hay aviso. WhatsApp y Ambos solo los elige quien es Premium (el bot aprobado y vinculado);
+/// un aviso que ya venía por WhatsApp se ve elegido y se puede pasar a Notificación.
 class ReminderBlock extends ConsumerWidget {
   const ReminderBlock({super.key, required this.value, required this.onChanged});
   final Reminder value;
@@ -72,12 +77,26 @@ class ReminderBlock extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final active = value.daysBefore.isNotEmpty;
-    // null mientras no se sabe (o sin conexión): no se advierte nada.
-    final linked = ref.watch(whatsappLinkProvider(ref.watch(accountProvider))).value?.linked;
+    // null mientras no se sabe (o sin conexión): no se advierte nada y WhatsApp no se puede elegir.
+    final link = ref.watch(whatsappLinkProvider(ref.watch(accountProvider))).value;
+    // Premium = el bot de WhatsApp aprobado y vinculado (todavía no hay cobro).
+    final premium = link != null && link.access == WhatsappAccess.approved && link.linked;
     Widget label(String text) => Padding(
       padding: const EdgeInsets.only(bottom: RindeSpace.s2),
       child: Text(text, style: RindeType.label.copyWith(color: p.inkLabel)),
     );
+    Widget channelChip(String channel, String text) {
+      final open = channel == 'push' || premium;
+      return ChoiceChipButton(
+        pill: true,
+        leading: open ? null : RindeIcons.crown,
+        label: open ? t(text) : '${t(text)} · ${t('Premium')}',
+        semanticsLabel: open ? null : '${t(text)}, ${t('Premium')}',
+        selected: value.channel == channel,
+        onTap: open ? () => _set((daysBefore: value.daysBefore, time: value.time, channel: channel)) : null,
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(RindeSpace.s4),
       decoration: BoxDecoration(
@@ -137,15 +156,31 @@ class ReminderBlock extends ConsumerWidget {
                 onTap: onChanged == null ? null : () => _pickTime(context),
               ),
             ],
-            if (value.channel != 'push' && linked == false) ...[
+            const SizedBox(height: RindeSpace.s4),
+            // TEXTO NUEVO: la web dice «¿Por dónde?».
+            label(t('¿Por dónde te aviso?')),
+            Wrap(
+              spacing: RindeSpace.s2,
+              runSpacing: RindeSpace.s2,
+              children: [
+                for (final MapEntry(key: channel, value: text) in _channelOptions.entries)
+                  channelChip(channel, text),
+              ],
+            ),
+            if (link != null && !premium) ...[
               const SizedBox(height: RindeSpace.s3),
-              Text(
-                // TEXTO NUEVO: la web dice que mientras tanto llega por notificación; la app no las tiene.
-                t(
-                  'Aún no has conectado WhatsApp: conéctalo en Yo › Anotar por WhatsApp para recibir este aviso.',
+              // Sin WhatsApp el servidor lo manda por notificación, como dice la web.
+              if (value.channel != 'push' && !link.linked)
+                Text(
+                  t('Aún no has conectado WhatsApp: mientras tanto te llega por notificación.'),
+                  style: RindeType.small.copyWith(color: p.caution),
+                )
+              else
+                // TEXTO NUEVO.
+                Text(
+                  t('Los avisos por WhatsApp son Premium.'),
+                  style: RindeType.small.copyWith(color: p.inkMuted),
                 ),
-                style: RindeType.small.copyWith(color: p.caution),
-              ),
             ],
           ],
           const SizedBox(height: RindeSpace.s3),

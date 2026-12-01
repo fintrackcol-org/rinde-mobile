@@ -261,6 +261,11 @@ void main() {
     await _open(tester, 'Avisos y recordatorios');
     expect(find.text('Recordatorios diarios'), findsOneWidget);
     expect(find.text('Pago de tarjetas'), findsOneWidget);
+    // El mismo interruptor apaga el aviso de vencimiento del plástico, y lo dice.
+    expect(
+      find.text('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
+      findsOneWidget,
+    );
     expect(find.byType(Switch), findsOneWidget);
     // Sin horas guardadas propone las 8:45 de la noche.
     expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:45 PM'), findsOneWidget);

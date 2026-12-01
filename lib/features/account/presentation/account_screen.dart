@@ -51,9 +51,9 @@ String? accountName(WidgetRef ref) {
 /// más se cambia a la vista (WhatsApp con su estado y el tema) y lo demás en hojas. Cerrar sesión pide
 /// confirmación porque lo anotado sin conexión se queda en el celular.
 ///
-/// No se portan: instalar la app (PWA), «Pagos con Apple Pay» (atajo de iOS), los recordatorios
-/// diarios y el permiso de notificaciones de este dispositivo (solo llegan por push, que la app no
-/// tiene).
+/// No se portan: instalar la app (PWA) ni «Pagos con Apple Pay» (atajo de iOS). Los recordatorios
+/// diarios van en «Avisos y recordatorios»; el permiso de notificaciones se pide con la invitación del
+/// Inicio o al activar un recordatorio.
 class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key, this.openWhatsapp = false});
 
