@@ -84,28 +84,34 @@ const _maxRecording = Duration(seconds: 14);
 
 /// Cuándo termina sola la grabación. Un nivel fijo no sirve en un celular: el ruido del cuarto, voces
 /// lejanas y la ganancia automática lo superan y la grabación seguía hasta los 14 s. Por eso se compara
-/// con lo que sonó en esta grabación: hubo voz cuando algo subió 10 dB sobre el fondo, y hay silencio
-/// cuando el volumen queda más cerca del fondo que de la voz.
+/// con lo que sonó en esta grabación: hubo voz si algo duró 10 dB sobre el fondo, y hay silencio cuando
+/// el volumen vuelve a quedar cerca del fondo.
 @visibleForTesting
 class SilenceDetector {
-  static const _ignoredTicks = 2; // al abrir el micrófono el volumen todavía no es el del cuarto
   static const _rise = 0.25; // 10 dB: el volumen va de 0 a 1 en 40 dB
+  static const _span = 5; // medio segundo
 
-  int _ticks = 0;
-  double? _smooth;
+  final _heard = <double>[];
   double _floor = 1;
-  double _peak = 0;
+  double _voice = 0;
+  double? _smooth;
   int _quiet = 0;
 
   /// Suma un volumen (de 0 a 1, cada 100 ms); true cuando ya hay que terminar.
   bool add(double level) {
-    if (++_ticks <= _ignoredTicks) return false;
-    // Suavizado: los huecos entre palabras y un golpe suelto pesan menos.
+    _heard.add(level);
+    final n = _heard.length;
+    // Voz: lo más fuerte que duró dos volúmenes seguidos; un golpe suelto no cuenta.
+    if (n >= 2) _voice = math.max(_voice, math.min(level, _heard[n - 2]));
+    // Fondo: lo más bajo que se sostuvo medio segundo. Ni el arranque del micrófono (llega en 0), ni una
+    // pausa breve de las voces de fondo, ni los huecos entre palabras lo bajan; un silencio de verdad, sí.
+    if (n >= _span) _floor = math.min(_floor, _heard.sublist(n - _span).reduce(math.max));
+    // Suavizado: los huecos entre palabras no cuentan como silencio.
     final s = _smooth = _smooth == null ? level : _smooth! * 0.6 + level * 0.4;
-    _floor = math.min(_floor, s);
-    _peak = math.max(_peak, s);
-    final spoke = _peak >= math.max(_speechLevel, _floor + _rise);
-    final quiet = s < math.max(_speechLevel, (_floor + _peak) / 2);
+    final spoke = _voice >= math.max(_speechLevel, _floor + _rise);
+    // Silencio: más cerca del fondo que de la voz y a menos de 10 dB del fondo, así una frase que
+    // empezó fuerte y sigue más bajo no se corta.
+    final quiet = s < math.max(_speechLevel, math.min((_floor + _voice) / 2, _floor + _rise));
     _quiet = spoke && quiet ? _quiet + 1 : 0;
     return _quiet >= _quietTicks;
   }
