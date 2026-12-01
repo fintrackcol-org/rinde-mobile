@@ -28,7 +28,8 @@ Columnas: **Importancia** (alta, media, baja). **Tamaño** (pequeño, mediano, g
 
 - **Hacer:** 13 voz (después de la 14), 14 lectura del texto en Anotar, 15 soportes (ver, borrar y subir con cámara o galería), 65 Salud financiera completa, 66 «tu mes hasta hoy», 68 ícono y color de las categorías propias, 78 Google (David crea los clientes de Android e iOS en Google Cloud), 3 «Avisarme» en los pagos fijos (solo WhatsApp; nacen con «1 día antes»), y las menores 7, 40, 46 (al volver a la app), 47, 61, 73, 75 (una línea), 80, 83 y 87.
 - **Más adelante (hechas el 30-nov):** 23 moneda de viaje, 45 pestaña Calendario de la vaca, 69 vistas previas de Exportar.
-- **No por ahora:** 44 Negocios (solo se arregla que «En grupo» no quede con medio espacio vacío), 25 editar o eliminar sin conexión.
+- **No por ahora:** 44 Negocios (solo se arregla que «En grupo» no quede con medio espacio vacío).
+- **Hecho el 1-dic-2026:** 25 editar o eliminar sin conexión (cola del teléfono + `POST /sync/batch`, como la web).
 - **Se dejan como están:** 60 título «Tarjetas», 63 pantalla de error del detalle de tarjeta.
 - **Orden:** primero las rápidas; después Anotar (14 y 13), Consejos (65 y 66), soportes (15), categorías y avisos (68 y 3) y Google (78).
 
@@ -67,7 +68,7 @@ Columnas: **Importancia** (alta, media, baja). **Tamaño** (pequeño, mediano, g
 | 22 | Anotar y Editar (categoría) | Falta «+ Nueva» para crear una categoría sin salir, y el lápiz para editar las propias. | Media | Pequeño | Igualar. La app ya sabe crear categorías. |
 | 23 | Anotar (de viaje) | Falta elegir otra moneda con la tasa del día. La app solo anota en la moneda principal. | Media | Mediano | Decide David. Solo afecta a quien viaja. |
 | 24 | Editar (al guardar) | Falta la alerta de presupuesto al guardar cambios. | Media | Pequeño | Igualar la alerta; el aviso corto puede quedarse. |
-| 25 | Editar / Eliminar sin conexión | En la web queda guardado y se envía al volver la señal; la app muestra error. | Media | Grande | Decide David. |
+| 25 | Editar / Eliminar sin conexión | En la web queda guardado y se envía al volver la señal; la app muestra error. | Media | Grande | Hecho (1-dic-2026): cola + `POST /sync/batch`, conflictos como la web. |
 | 26 | Movimientos e Ingresos/Gastos (periodo) | Falta tocar el nombre del periodo para saltar a otro mes o año; hay que ir de a uno. | Media | Mediano | Igualar. |
 | 27 | Por confirmar › «Confirmar pago» | La categoría usa las píldoras de Anotar en vez de la grilla con íconos; la app agrega «Cancelar». | Baja | Pequeño | Igualar con los íconos (ver 20). «Cancelar» puede quedarse. |
 | 28 | Por confirmar sin internet | La app no avisa «Necesitas conexión…» ni apaga los botones; deja tocar y luego falla. | Baja | Pequeño | Igualar. |
