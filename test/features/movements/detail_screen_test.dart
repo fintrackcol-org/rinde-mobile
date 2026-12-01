@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
+import 'package:rinde_mobile/features/cards/data/cards_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
@@ -23,6 +25,8 @@ import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/detail/movement_detail_screen.dart';
 
+import '../../support/card_fixtures.dart';
+import '../../support/fake_cards_repository.dart';
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_movements_repository.dart';
 import '../../support/home_fixtures.dart';
@@ -64,6 +68,8 @@ Future<GoRouter> _pump(
   double textScale = 1,
   bool dark = false,
   FakeHomeRepository? home,
+  MemoryJsonListStore? store,
+  FakeCardsRepository? cards,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -103,12 +109,13 @@ Future<GoRouter> _pump(
         appConfigProvider.overrideWithValue(const AppConfig(apiBaseUrl: '', environment: 'local')),
         sessionStorageProvider.overrideWithValue(MemorySessionStorage(_ana)),
         movementsRepositoryProvider.overrideWithValue(repo),
-        pendingStoreProvider.overrideWithValue(MemoryJsonListStore()),
+        pendingStoreProvider.overrideWithValue(store ?? MemoryJsonListStore()),
         clockProvider.overrideWithValue(() => _now),
         initialRegionProvider.overrideWithValue(const Region(country: 'CO', currency: 'COP', language: 'es')),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
         if (home != null) homeRepositoryProvider.overrideWithValue(home),
+        if (cards != null) cardsRepositoryProvider.overrideWithValue(cards),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -336,6 +343,154 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(find.text('Almuerzo'), findsOneWidget);
+  });
+
+  group('sin conexión (paridad nº 25)', () {
+    // Como llega del servidor: con su versión, para poder compararse al sincronizar.
+    final served = Movement(
+      id: _lunch.id,
+      type: _lunch.type,
+      amount: _lunch.amount,
+      description: _lunch.description,
+      source: _lunch.source,
+      date: _lunch.date,
+      category: _lunch.category,
+      card: _lunch.card,
+      installments: _lunch.installments,
+      updatedAt: DateTime.utc(2026, 11, 22, 9),
+    );
+    const offline = ApiException(code: ApiCodes.network);
+
+    testWidgets('con una edición que espera se ve como quedará, con «Pendiente de sincronizar»', (
+      tester,
+    ) async {
+      final store = MemoryJsonListStore()
+        ..data['a'] = jsonEncode([
+          PendingChange(
+            op: 'update',
+            localId: 'm-cambio',
+            serverId: 'm1',
+            changes: const {'description': 'Almuerzo con postre'},
+            updatedAt: _now,
+            since: served.updatedAt!,
+            name: 'Almuerzo',
+            preview: Movement(
+              id: 'm1',
+              type: MovementType.expense,
+              amount: 12500,
+              description: 'Almuerzo con postre',
+              source: 'ia',
+              date: '2026-11-22',
+              category: 'alimentacion',
+              card: const MovementCard(id: 'c1', name: '', last4: '', deleted: false),
+              updatedAt: served.updatedAt,
+            ),
+            queuedAt: _now,
+          ).toJson(),
+        ]);
+      repo.onGet = (_) async => served;
+      await _pump(tester, repo, store: store);
+      expect(find.text('Almuerzo con postre'), findsOneWidget);
+      expect(find.text('Almuerzo'), findsNothing);
+      expect(find.text('Pendiente de sincronizar'), findsOneWidget);
+      // En el teléfono no se guarda el nombre de la tarjeta: se dice «Tarjeta», nunca « ••».
+      expect(find.text('Tarjeta'), findsOneWidget);
+    });
+
+    PendingChange change(String op, {String? rejected}) => PendingChange(
+      op: op,
+      localId: 'm-$op',
+      serverId: 'm1',
+      changes: op == 'update' ? const {'description': 'Almuerzo con postre'} : null,
+      updatedAt: _now,
+      since: served.updatedAt!,
+      name: 'Almuerzo',
+      preview: Movement(
+        id: 'm1',
+        type: MovementType.expense,
+        amount: 12500,
+        description: op == 'update' ? 'Almuerzo con postre' : 'Almuerzo',
+        source: 'ia',
+        date: '2026-11-22',
+        category: 'alimentacion',
+        card: const MovementCard(id: 'c1', name: '', last4: '', deleted: false),
+        updatedAt: served.updatedAt,
+      ),
+      queuedAt: _now,
+      rejected: rejected,
+    );
+
+    testWidgets('la tarjeta de una edición en espera se nombra con las tarjetas, no con el teléfono', (
+      tester,
+    ) async {
+      final store = MemoryJsonListStore()..data['a'] = jsonEncode([change('update').toJson()]);
+      final cards = FakeCardsRepository()
+        ..onList = () async => [creditCard(id: 'c1', name: 'Mi Visa', last4: '4242')];
+      repo.onGet = (_) async => served;
+      await _pump(tester, repo, store: store, cards: cards);
+      expect(find.text('Almuerzo con postre'), findsOneWidget);
+      expect(find.text('Mi Visa ••4242'), findsOneWidget);
+    });
+
+    testWidgets('una edición rechazada no tapa la del servidor: se ve esa, con «No se pudo sincronizar»', (
+      tester,
+    ) async {
+      final store = MemoryJsonListStore()
+        ..data['a'] = jsonEncode([change('update', rejected: 'Monto: Debe ser mayor que 0').toJson()]);
+      repo.onGet = (_) async => served;
+      await _pump(tester, repo, store: store);
+      expect(find.text('Almuerzo'), findsOneWidget);
+      expect(find.text('Almuerzo con postre'), findsNothing);
+      expect(find.text('No se pudo sincronizar'), findsOneWidget);
+      expect(find.text('Editar gasto'), findsOneWidget);
+    });
+
+    testWidgets('con un borrado en espera dice que se elimina al volver internet y no deja editarlo', (
+      tester,
+    ) async {
+      final store = MemoryJsonListStore()..data['a'] = jsonEncode([change('delete').toJson()]);
+      repo.onGet = (_) async => served;
+      await _pump(tester, repo, store: store);
+      expect(
+        find.text('Eliminado sin conexión: se borra en el servidor al volver internet.'),
+        findsOneWidget,
+      );
+      expect(find.text('Editar gasto'), findsNothing);
+      expect(find.text('Eliminar gasto'), findsNothing);
+      expect(find.text('Normal'), findsNothing, reason: 'tampoco la emoción');
+    });
+
+    testWidgets('la emoción tocada sin red queda en la cola y lo dice', (tester) async {
+      final store = MemoryJsonListStore();
+      repo
+        ..onGet = ((_) async => served)
+        ..onUpdate = (_, _) async => throw offline;
+      await _pump(tester, repo, store: store);
+      await tester.ensureVisible(find.text('Normal'));
+      await tester.tap(find.text('Normal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
+      final queued = (jsonDecode(store.data['a']!) as List).single as Map;
+      expect(queued['op'], 'update');
+      expect(queued['changes'], {'emotion': 'normal'});
+      expect(find.text('Pendiente de sincronizar'), findsOneWidget);
+    });
+
+    testWidgets('eliminar sin red queda en la cola, cierra la hoja y vuelve a la lista', (tester) async {
+      final store = MemoryJsonListStore();
+      repo
+        ..onGet = ((_) async => served)
+        ..onDelete = (_) async => throw offline;
+      await _pump(tester, repo, store: store);
+      await tester.ensureVisible(find.text('Eliminar gasto'));
+      await tester.tap(find.text('Eliminar gasto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, eliminar'));
+      await tester.pumpAndSettle();
+      expect(find.text('LISTA'), findsOneWidget);
+      final queued = (jsonDecode(store.data['a']!) as List).single as Map;
+      expect((queued['op'], queued['serverId']), ('delete', 'm1'));
+    });
   });
 
   testWidgets('320 de ancho con letra al doble y tema oscuro: sin desbordes', (tester) async {

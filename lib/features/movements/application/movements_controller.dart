@@ -13,7 +13,7 @@ class MovementsState {
   const MovementsState({
     this.query = const MovementQuery(),
     this.server = const [],
-    this.pending = const [],
+    this.queue = const PendingState(),
     this.loading = false,
     this.error,
     this.hasMore = false,
@@ -27,7 +27,7 @@ class MovementsState {
   final List<Movement> server;
 
   /// La cola sin conexión completa (sin filtrar).
-  final List<PendingMovement> pending;
+  final PendingState queue;
   final bool loading;
 
   /// El último fallo (de la primera página o de «cargar más»). Lo cargado se conserva.
@@ -40,15 +40,32 @@ class MovementsState {
 
   /// Lo que se pinta: primero los pendientes que cumplen los filtros, luego los del servidor.
   List<Movement> get items => [
-    for (final p in pending.reversed)
+    for (final p in queue.items.reversed)
       if (query.matches(p.input)) p.toMovement(),
-    ...server,
+    ...rows,
   ];
+
+  /// Las filas del servidor pasadas por la cola: con una edición en espera se ven como quedarán (si
+  /// aún cumplen los filtros) y con un borrado en espera no se ven. Ordenadas como el servidor: por
+  /// fecha, de la más nueva a la más vieja; en la misma fecha, como llegaron.
+  List<Movement> get rows {
+    if (queue.changes.isEmpty) return server;
+    final shown =
+        [
+          for (final (i, m) in server.indexed)
+            if (queue.view(m) case final v? when identical(v, m) || query.matches(MovementInput.of(v)))
+              (i, v),
+        ]..sort((a, b) {
+          final byDate = b.$2.date.compareTo(a.$2.date);
+          return byDate != 0 ? byDate : a.$1 - b.$1;
+        });
+    return [for (final (_, m) in shown) m];
+  }
 
   MovementsState copyWith({
     MovementQuery? query,
     List<Movement>? server,
-    List<PendingMovement>? pending,
+    PendingState? queue,
     bool? loading,
     Object? error,
     bool clearError = false,
@@ -58,7 +75,7 @@ class MovementsState {
   }) => MovementsState(
     query: query ?? this.query,
     server: server ?? this.server,
-    pending: pending ?? this.pending,
+    queue: queue ?? this.queue,
     loading: loading ?? this.loading,
     error: clearError ? null : (error ?? this.error),
     hasMore: hasMore ?? this.hasMore,
@@ -78,19 +95,19 @@ class MovementsController extends Notifier<MovementsState> {
     ref.watch(accountProvider);
     ref.watch(movementsRepositoryProvider);
     ref.listen(pendingMovementsProvider, (_, next) {
-      if (next.value case final p?) state = state.copyWith(pending: p.items);
+      if (next.value case final p?) state = state.copyWith(queue: p);
     });
     const query = MovementQuery();
     Future.microtask(() => _load(query, page: query.page));
     return MovementsState(
-      pending: ref.read(pendingMovementsProvider).value?.items ?? const [],
+      queue: ref.read(pendingMovementsProvider).value ?? const PendingState(),
       loading: true,
     );
   }
 
   /// Filtros nuevos: empieza desde su página (normalmente la 1).
   Future<void> setQuery(MovementQuery query) {
-    state = MovementsState(query: query, pending: state.pending, loading: true);
+    state = MovementsState(query: query, queue: state.queue, loading: true);
     return _load(query, page: query.page);
   }
 
@@ -99,6 +116,15 @@ class MovementsController extends Notifier<MovementsState> {
     state = state.copyWith(loading: true, clearError: true);
     return _load(state.query, page: state.query.page);
   }
+
+  /// Cambia la fila [id] por la versión que dejó en el servidor un cambio de la cola (null: ya no existe),
+  /// sin esperar la recarga.
+  void put(String id, Movement? version) => state = state.copyWith(
+    server: [
+      for (final m in state.server)
+        if (m.id != id) m else if (version != null && state.query.matches(MovementInput.of(version))) version,
+    ],
+  );
 
   /// La página siguiente. No hace nada si ya está cargando o no hay más.
   Future<void> loadMore() async {

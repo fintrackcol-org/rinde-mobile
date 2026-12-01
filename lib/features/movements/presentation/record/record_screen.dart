@@ -19,6 +19,7 @@ import '../../../shell/presentation/pushed_frame.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
+import '../detail/movement_detail_screen.dart' show listedMovement;
 import 'movement_form.dart';
 import 'saved_view.dart';
 import '../widgets/attachments_panel.dart';
@@ -138,7 +139,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
 /// `/app/transacciones/:id/editar` (TransactionEdit.jsx): el mismo formulario con lo guardado.
 /// Al guardar cambios muestra «Cambios guardados.», la alerta del presupuesto si la categoría llegó
-/// al 80 % o se pasó, y «Listo» (TransactionEdit.jsx). Sin cambios, cierra de una vez.
+/// al 80 % o se pasó, y «Listo» (TransactionEdit.jsx). Sin cambios, cierra de una vez. Sin conexión
+/// edita la copia de la lista (como el detalle) y el cambio queda en la cola.
 class EditMovementScreen extends ConsumerStatefulWidget {
   const EditMovementScreen({super.key, required this.movementId});
 
@@ -160,10 +162,19 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
     final key = (ref.watch(accountProvider), widget.movementId);
     final movement = ref.watch(movementDetailProvider(key));
     final p = context.palette;
+    // Con un 404 no se edita ninguna copia: ya no existe.
+    final gone = movement.error is ApiException && (movement.error! as ApiException).status == 404;
+    final base = gone
+        ? null
+        : movement.value ?? (movement.hasError ? listedMovement(ref, widget.movementId) : null);
+    // Una edición sin conexión que espera: se sigue desde como quedará. Una rechazada no: se edita la del
+    // servidor (lo que se ve es lo que hay allá).
+    final editable = base == null ? null : (ref.watch(pendingMovementsProvider).value?.view(base) ?? base);
 
     final Widget body;
     if (_done case final done?) {
-      final budget = movementBudget(ref, done);
+      // Sin conexión no hay alerta del presupuesto: la daría el servidor (TransactionEdit.jsx).
+      final budget = done.pending ? null : movementBudget(ref, done);
       final names = ref.watch(movementCategoriesProvider(key.$1)).value?.names ?? const <String, String>{};
       body = ListView(
         padding: const EdgeInsets.all(RindeSpace.s4),
@@ -174,7 +185,12 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
               decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
-                child: Text(t('Cambios guardados.'), style: RindeType.control.copyWith(color: p.ink)),
+                child: Text(
+                  done.pending
+                      ? t('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.')
+                      : t('Cambios guardados.'),
+                  style: RindeType.control.copyWith(color: p.ink),
+                ),
               ),
             ),
           ),
@@ -186,7 +202,7 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
           RindeButton(label: t('Listo'), size: RindeButtonSize.lg, onPressed: _leave),
         ],
       );
-    } else if (movement.value case final m?) {
+    } else if (editable case final m?) {
       body = MovementForm(
         initial: m,
         closeOnSave: false,

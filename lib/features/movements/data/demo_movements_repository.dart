@@ -145,6 +145,17 @@ class DemoMovementsRepository implements MovementsRepository {
     });
   }
 
+  /// La demostración nunca deja ediciones ni borrados en la cola (MovementSaver), así que no se llama.
+  @override
+  Future<SyncReply> syncChange({
+    required String op,
+    required String localId,
+    required String serverId,
+    required DateTime updatedAt,
+    required DateTime since,
+    Map<String, dynamic>? changes,
+  }) => throw StateError('La demostración no sincroniza cambios');
+
   @override
   Future<CategoryLists> categories() async {
     final names = await _categoryNames();
