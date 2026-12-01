@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
@@ -7,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/features/movements/application/movements_controller.dart'
-    show movementDetailProvider;
+    show movementDetailProvider, movementsControllerProvider;
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
@@ -1172,6 +1173,120 @@ void main() {
       await _tap(tester, find.text('Guardar cambios'));
       expect(find.text('No pudimos conectar con el servidor. Revisa tu conexión.'), findsOneWidget);
       expect(find.text('Otra cosa'), findsOneWidget);
+    });
+
+    group('sin conexión (paridad nº 25)', () {
+      // Como llega del servidor: con su versión, para poder compararse al sincronizar.
+      final versioned = Movement(
+        id: saved.id,
+        type: saved.type,
+        amount: saved.amount,
+        description: saved.description,
+        source: saved.source,
+        date: saved.date,
+        category: saved.category,
+        card: saved.card,
+        installments: saved.installments,
+        emotion: saved.emotion,
+        updatedAt: DateTime.utc(2026, 11, 20, 15),
+      );
+
+      testWidgets('guardar queda en la cola y lo dice, sin la alerta del presupuesto', (tester) async {
+        repo.onGet = (_) async => versioned;
+        repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+        final home = FakeHomeRepository()
+          ..onBudgets = () async => [
+            budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104),
+          ];
+        await _pump(tester, initial: '/app/transacciones/id-1/editar', home: home);
+        await tester.enterText(_description, 'Mercado grande');
+        await _tap(tester, find.text('Guardar cambios'));
+        expect(
+          find.text('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Presupuesto superado', findRichText: true), findsNothing);
+        final queued = (jsonDecode(store.data['a']!) as List).single as Map;
+        expect((queued['op'], queued['serverId']), ('update', 'id-1'));
+        expect(queued['changes'], {'description': 'Mercado grande'});
+        await _tap(tester, find.text('Listo'));
+        expect(find.text('INICIO'), findsOneWidget);
+      });
+
+      testWidgets('con una edición rechazada se edita la del servidor: lo que se ve es lo que hay allá', (
+        tester,
+      ) async {
+        repo.onGet = (_) async => versioned;
+        store.data['a'] = jsonEncode([
+          PendingChange(
+            op: 'update',
+            localId: 'm-cambio',
+            serverId: 'id-1',
+            changes: const {'description': 'Mercado rechazado', 'amount': 0},
+            updatedAt: versioned.updatedAt!,
+            since: versioned.updatedAt!,
+            name: 'Mercado',
+            preview: Movement(
+              id: versioned.id,
+              type: versioned.type,
+              amount: 0,
+              description: 'Mercado rechazado',
+              source: versioned.source,
+              date: versioned.date,
+              category: versioned.category,
+              updatedAt: versioned.updatedAt,
+              pending: true,
+            ),
+            queuedAt: versioned.updatedAt!,
+            rejected: 'Monto: Debe ser mayor que 0',
+          ).toJson(),
+        ]);
+        await _pump(tester, initial: '/app/transacciones/id-1/editar');
+        expect(find.text('Mercado'), findsOneWidget);
+        expect(find.text('Mercado rechazado'), findsNothing);
+      });
+
+      testWidgets(
+        'con su versión, un error que no es de red no entra en la cola: lo dice y conserva lo escrito',
+        (tester) async {
+          repo.onGet = (_) async => versioned;
+          repo.onUpdate = (_, _) async => throw const ApiException(code: 'INTERNAL_ERROR', status: 500);
+          await _pump(tester, initial: '/app/transacciones/id-1/editar');
+          await tester.enterText(_description, 'Otra cosa');
+          await _tap(tester, find.text('Guardar cambios'));
+          expect(
+            find.text(
+              const ApiException(
+                code: 'INTERNAL_ERROR',
+                status: 500,
+              ).messageFor(fallback: ApiMessages.generic),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Otra cosa'), findsOneWidget);
+          expect(store.data['a'], isNull, reason: 'nada en la cola');
+        },
+      );
+
+      testWidgets('si no carga, edita la copia que trajo la lista', (tester) async {
+        repo.onGet = (_) async => throw const ApiException(code: ApiCodes.network);
+        repo.onList = (q) async => MovementPage(items: [versioned], page: 1, pageSize: 20, total: 1);
+        final c = await _pump(tester, initial: '/app/transacciones/id-1/editar');
+        expect(find.text(ApiMessages.network), findsOneWidget);
+        // La lista ya lo había traído (como cuando se abre desde Movimientos).
+        c.listen(movementsControllerProvider, (_, _) {});
+        await tester.pumpAndSettle();
+        c.invalidate(movementDetailProvider);
+        await tester.pumpAndSettle();
+        expect(find.text('Mercado'), findsOneWidget);
+        repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+        await tester.enterText(_description, 'Mercado grande');
+        await _tap(tester, find.text('Guardar cambios'));
+        expect(
+          find.text('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.'),
+          findsOneWidget,
+        );
+      });
     });
 
     testWidgets('si no carga: el error y Reintentar', (tester) async {

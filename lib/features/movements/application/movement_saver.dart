@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/i18n/tr.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart' show ContractException;
@@ -15,13 +16,33 @@ import '../data/movements_repository.dart';
 import '../domain/movement.dart';
 import 'movements_controller.dart';
 
-/// Tope de la cola: más allá de esto, sin conexión no se guarda (se muestra el error de red).
+/// Tope de la cola (nuevos más cambios en espera): más allá de esto, sin conexión no se guarda (se
+/// muestra el error de red).
 const kMaxPendingMovements = 50;
 
 /// El aviso de la regla `cardDropped` (sync.service.js:54-72, MovementList.jsx:138-139): el gasto
 /// SÍ quedó guardado, pero sin la tarjeta, porque ya no existe.
 const kCardDroppedMessage =
     'Guardamos el gasto sin tarjeta: esa tarjeta ya no existe. Puedes asignarle una al editarlo.';
+
+/// El aviso de la regla `dateClamped` (sync.service.js, MovementList.jsx:142): el cambio SÍ quedó, con
+/// la fecha de hoy.
+const kDateClampedMessage =
+    'Un movimiento tenía fecha futura y quedó con fecha de hoy. Puedes cambiarla al editarlo.';
+
+/// Nombre de los campos que puede señalar un 422 de /sync/batch, para el motivo del rechazo
+/// (FIELD_LABELS de sync.js).
+const _fieldLabels = {
+  'amount': 'Monto',
+  'description': 'Descripción',
+  'type': 'Tipo',
+  'date': 'Fecha',
+  'category': 'Categoría',
+  'card': 'Tarjeta',
+  'installments': 'Cuotas',
+  'serverId': 'Movimiento',
+  'updatedAt': 'Hora del cambio',
+};
 
 /// Un movimiento nuevo que no llegó al servidor por falta de conexión. Se reintenta con el MISMO
 /// localId: si el primer envío sí llegó, el servidor lo reconoce y no lo duplica.
@@ -90,6 +111,136 @@ class PendingMovement {
   );
 }
 
+/// Una edición o un borrado sin conexión de un movimiento que YA está en el servidor (paridad nº 25).
+/// Se envía por POST /sync/batch con `lastSyncedAt` = [since], la versión que se editó: así solo es
+/// conflicto lo que alguien cambió después. Reintentar PUT o DELETE pisaría en silencio un cambio más
+/// nuevo de otro dispositivo.
+///
+/// Estados: en espera ([waiting]); rechazado ([rejected] sin [applied]), hasta «Descartar»; aplicado
+/// con aviso ([rejected] con [applied]: cardDropped o dateClamped); o conflicto ya resuelto
+/// ([resolution]), hasta «Entendido».
+class PendingChange {
+  const PendingChange({
+    required this.op,
+    required this.localId,
+    required this.serverId,
+    required this.updatedAt,
+    required this.since,
+    required this.name,
+    required this.preview,
+    required this.queuedAt,
+    this.changes,
+    this.rejected,
+    this.applied = false,
+    this.resolution,
+    this.removed = false,
+  });
+
+  factory PendingChange.fromJson(Map<Object?, Object?> raw) {
+    final op = raw['op'], changes = raw['changes'], conflict = raw['conflict'];
+    if ((op != 'update' && op != 'delete') ||
+        (op == 'update' && changes is! Map) ||
+        raw['localId'] is! String ||
+        raw['serverId'] is! String ||
+        raw['name'] is! String) {
+      throw const ContractException('Cambio pendiente ilegible');
+    }
+    return PendingChange(
+      op: op as String,
+      localId: raw['localId'] as String,
+      serverId: raw['serverId'] as String,
+      changes: changes is Map ? Map<String, dynamic>.from(changes) : null,
+      updatedAt: DateTime.parse(raw['updatedAt'] as String),
+      since: DateTime.parse(raw['since'] as String),
+      name: raw['name'] as String,
+      preview: Movement.fromJson(raw['preview']),
+      queuedAt: DateTime.parse(raw['queuedAt'] as String),
+      rejected: raw['rejected'] is String ? raw['rejected'] as String : null,
+      applied: raw['applied'] == true,
+      resolution: conflict is Map && conflict['resolution'] is String
+          ? conflict['resolution'] as String
+          : null,
+      removed: conflict is Map && conflict['removed'] == true,
+    );
+  }
+
+  /// `update` o `delete`.
+  final String op;
+
+  /// Propio de esta entrada (no es el del movimiento).
+  final String localId;
+  final String serverId;
+
+  /// Solo en `update`: lo cambiado, con la forma del PUT (`MovementInput.changesFrom`).
+  final Map<String, dynamic>? changes;
+
+  /// Hora del teléfono del último cambio: con ella el servidor decide quién ganó.
+  final DateTime updatedAt;
+
+  /// El `updatedAt` de la versión del servidor que se editó.
+  final DateTime since;
+
+  /// La descripción al editar, para nombrarlo en el aviso de conflicto.
+  final String name;
+
+  /// Cómo se ve mientras espera. La tarjeta lleva su nombre solo en memoria: en el disco, solo su id.
+  final Movement preview;
+  final DateTime queuedAt;
+  final String? rejected;
+  final bool applied;
+  final String? resolution;
+  final bool removed;
+
+  bool get waiting => rejected == null && resolution == null;
+
+  /// Todavía no está en el servidor (en espera o rechazado): la fila lleva su marca.
+  bool get open => resolution == null && !applied;
+
+  PendingChange copyWith({
+    Map<String, dynamic>? changes,
+    DateTime? updatedAt,
+    DateTime? since,
+    Movement? preview,
+    String? rejected,
+    bool? applied,
+    String? resolution,
+    bool? removed,
+  }) => PendingChange(
+    op: op,
+    localId: localId,
+    serverId: serverId,
+    changes: changes ?? this.changes,
+    updatedAt: updatedAt ?? this.updatedAt,
+    since: since ?? this.since,
+    name: name,
+    preview: preview ?? this.preview,
+    queuedAt: queuedAt,
+    rejected: rejected ?? this.rejected,
+    applied: applied ?? this.applied,
+    resolution: resolution ?? this.resolution,
+    removed: removed ?? this.removed,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'op': op,
+    'localId': localId,
+    'serverId': serverId,
+    'changes': ?changes,
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+    'since': since.toUtc().toIso8601String(),
+    'name': name,
+    // En una cuenta real no se guarda nada de tarjetas en el teléfono más allá del id.
+    'preview': {
+      ...preview.toJson(),
+      'card': preview.card == null ? null : {'id': preview.card!.id, 'deleted': preview.card!.deleted},
+    },
+    'queuedAt': queuedAt.toUtc().toIso8601String(),
+    'rejected': ?rejected,
+    if (applied) 'applied': true,
+    if (resolution != null) 'conflict': {'resolution': resolution, 'removed': removed},
+  };
+}
+
 /// Un pendiente que el servidor rechazó (4xx) al reintentar: sale de la cola y queda con el mensaje,
 /// guardado en el teléfono, hasta que la persona lo descarte. Con [cardDropped], NO fue un rechazo:
 /// el gasto se guardó sin tarjeta y esto es solo el aviso.
@@ -102,7 +253,12 @@ class RejectedMovement {
 }
 
 class PendingState {
-  const PendingState({this.items = const [], this.rejected = const [], this.readable = true});
+  const PendingState({
+    this.items = const [],
+    this.rejected = const [],
+    this.changes = const [],
+    this.readable = true,
+  });
 
   /// Del más viejo al más nuevo.
   final List<PendingMovement> items;
@@ -110,13 +266,38 @@ class PendingState {
   /// Rechazados por el servidor; se guardan junto a la cola hasta que se descartan.
   final List<RejectedMovement> rejected;
 
+  /// Ediciones y borrados sin conexión, del más viejo al más nuevo, en todos sus estados.
+  final List<PendingChange> changes;
+
   /// false: no se pudo leer la cola guardada. No se escribe encima: se perdería.
   final bool readable;
 
   List<Movement> get movements => [for (final p in items.reversed) p.toMovement()];
 
-  PendingState copyWith({List<PendingMovement>? items, List<RejectedMovement>? rejected}) =>
-      PendingState(items: items ?? this.items, rejected: rejected ?? this.rejected, readable: readable);
+  /// Lo que espera al servidor: los nuevos más los cambios en espera.
+  int get waitingCount => items.length + changes.where((c) => c.waiting).length;
+
+  /// El último cambio abierto (en espera o rechazado) de un movimiento del servidor: su marca.
+  PendingChange? openChangeOf(String serverId) =>
+      changes.where((c) => c.open && c.serverId == serverId).lastOrNull;
+
+  /// Cómo se ve [m] con la cola: con una edición en espera, como quedará; con un borrado en espera,
+  /// null. Un rechazado no la tapa: se ve la del servidor, marcada (MovementList.jsx).
+  Movement? view(Movement m) => switch (changes.where((c) => c.waiting && c.serverId == m.id).lastOrNull) {
+    null => m,
+    final c => c.op == 'delete' ? null : c.preview,
+  };
+
+  PendingState copyWith({
+    List<PendingMovement>? items,
+    List<RejectedMovement>? rejected,
+    List<PendingChange>? changes,
+  }) => PendingState(
+    items: items ?? this.items,
+    rejected: rejected ?? this.rejected,
+    changes: changes ?? this.changes,
+    readable: readable,
+  );
 }
 
 /// Cola por usuario en `rinde.pendientes.<userId>`.
@@ -128,6 +309,10 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   Future<int>? _retrying;
   Timer? _timer;
 
+  /// Cambios que van en una petición ahora mismo: no se juntan ni se quitan mientras tanto (si no, la
+  /// respuesta borraría de la cola un cambio nuevo que nunca se envió).
+  final _sending = <String>{};
+
   /// Cada cuánto se reintenta sola la cola mientras tenga pendientes.
   @visibleForTesting
   static Duration retryEvery = const Duration(seconds: 30);
@@ -136,7 +321,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   /// si la persona se queda en la misma pantalla (se vio en un teléfono real, 28-nov-2026).
   // shortcut: reintenta por tiempo, sin detectar la red; cambiar por un aviso de conexión si se agrega esa dependencia.
   void _schedule() {
-    if (!ref.mounted || (state.value?.items.isEmpty ?? true)) {
+    if (!ref.mounted || (state.value?.waitingCount ?? 0) == 0) {
       _timer?.cancel();
       _timer = null;
       return;
@@ -150,15 +335,25 @@ class PendingMovements extends AsyncNotifier<PendingState> {
 
   @override
   Future<PendingState> build() async {
-    ref.onDispose(() => _timer?.cancel());
+    // Riverpod conserva este objeto al reconstruirse: sin el null, `_timer ??=` no volvería a programar.
+    ref.onDispose(() {
+      _timer?.cancel();
+      _timer = null;
+    });
     final account = ref.watch(accountProvider);
     if (account == null) return const PendingState();
     final raw = await ref.read(pendingStoreProvider).read(account.user.id);
     if (raw == null) return const PendingState(readable: false);
     final items = <PendingMovement>[];
     final rejected = <RejectedMovement>[];
+    final changes = <PendingChange>[];
     for (final item in raw) {
       try {
+        // Sin `op` es un movimiento nuevo (también lo guardado antes de la paridad nº 25).
+        if (item is Map && item['op'] != null) {
+          changes.add(PendingChange.fromJson(item));
+          continue;
+        }
         final p = PendingMovement.fromJson(item);
         if (p.rejected case final message?) {
           rejected.add(
@@ -175,8 +370,8 @@ class PendingMovements extends AsyncNotifier<PendingState> {
         // Uno dañado no tumba la cola entera.
       }
     }
-    final loaded = PendingState(items: items, rejected: rejected);
-    if (items.isNotEmpty) scheduleMicrotask(_schedule);
+    final loaded = PendingState(items: items, rejected: rejected, changes: changes);
+    if (loaded.waitingCount > 0) scheduleMicrotask(_schedule);
     return loaded;
   }
 
@@ -190,11 +385,14 @@ class PendingMovements extends AsyncNotifier<PendingState> {
       final current = await future;
       if (!owner.mounted || !current.readable) return false;
       final next = change(current);
-      if (!identical(next.items, current.items) || !identical(next.rejected, current.rejected)) {
+      if (!identical(next.items, current.items) ||
+          !identical(next.rejected, current.rejected) ||
+          !identical(next.changes, current.changes)) {
         await ref.read(pendingStoreProvider).write(account.user.id, [
           for (final p in next.items) p.toJson(),
           for (final r in next.rejected)
             {...r.movement.toJson(), 'rejected': r.message, if (r.cardDropped) 'cardDropped': true},
+          for (final c in next.changes) c.toJson(),
         ]);
       }
       if (owner.mounted) {
@@ -212,7 +410,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
     var added = false;
     final ok = await _change((s) {
       final others = s.items.where((p) => p.localId != localId).toList();
-      if (others.length >= kMaxPendingMovements) return s;
+      if (s.waitingCount - s.items.length + others.length >= kMaxPendingMovements) return s;
       added = true;
       return s.copyWith(
         items: [
@@ -235,20 +433,120 @@ class PendingMovements extends AsyncNotifier<PendingState> {
     return s.copyWith(items: s.items.where((p) => p.localId != localId).toList());
   });
 
-  /// La pantalla ya mostró los rechazos.
-  /// Descarta uno solo de los rechazados (el «Descartar» de cada fila en SyncNotices.jsx).
-  Future<void> discardRejected(String localId) =>
-      _change((s) => s.copyWith(rejected: s.rejected.where((r) => r.movement.localId != localId).toList()));
+  /// Descarta uno solo de los rechazados (el «Descartar» de cada fila en SyncNotices.jsx), o un aviso
+  /// de conflicto (el «Entendido» de ConflictList.jsx). Uno en espera no se toca.
+  Future<void> discardRejected(String localId) => _change(
+    (s) => s.copyWith(
+      rejected: s.rejected.where((r) => r.movement.localId != localId).toList(),
+      changes: s.changes.where((c) => c.waiting || c.localId != localId).toList(),
+    ),
+  );
 
-  /// Reintenta la cola en orden con el mismo localId de cada uno. Se detiene en el primer error
-  /// de red, del servidor (5xx), 401, 408 o 429; otro 4xx lo saca de la cola y guarda el mensaje. Devuelve cuántos
-  /// confirmó el servidor. Una sola pasada a la vez.
+  /// «Entendido todos» de ConflictList.jsx.
+  Future<void> dismissConflicts() => drop((c) => c.resolution != null);
+
+  /// Quita los cambios que cumplen [gone], salvo los que se están enviando.
+  Future<void> drop(bool Function(PendingChange c) gone) => _change((s) {
+    final left = [
+      for (final c in s.changes)
+        if (_sending.contains(c.localId) || !gone(c)) c,
+    ];
+    return left.length == s.changes.length ? s : s.copyWith(changes: left);
+  });
+
+  /// Guarda una edición sin conexión de [from] (con su `updatedAt`). Se junta con la anterior en espera
+  /// del mismo movimiento, salvo si esa se está enviando. false si no cabe (tope o cola ilegible).
+  Future<bool> queueUpdate(Movement from, Map<String, dynamic> changes, Movement preview) async {
+    var added = false;
+    final ok = await _change((s) {
+      // Detrás de un borrado en espera llegaría como un conflicto falso («se eliminó en otro dispositivo»).
+      if (s.changes.any((c) => c.serverId == from.id && c.op == 'delete' && c.waiting)) return s;
+      final now = ref.read(clockProvider)();
+      final i = s.changes.lastIndexWhere(
+        (c) => c.serverId == from.id && c.op == 'update' && c.waiting && !_sending.contains(c.localId),
+      );
+      if (i >= 0) {
+        added = true;
+        final earlier = s.changes[i];
+        return s.copyWith(
+          changes: [...s.changes]
+            ..[i] = earlier.copyWith(
+              changes: {...?earlier.changes, ...changes},
+              updatedAt: now,
+              preview: preview,
+            ),
+        );
+      }
+      if (s.waitingCount >= kMaxPendingMovements) return s;
+      added = true;
+      return s.copyWith(
+        changes: [
+          ...s.changes,
+          PendingChange(
+            op: 'update',
+            localId: MovementSaver.newLocalId(),
+            serverId: from.id,
+            changes: changes,
+            updatedAt: now,
+            since: from.updatedAt!,
+            name: from.description,
+            preview: preview,
+            queuedAt: now,
+          ),
+        ],
+      );
+    });
+    return ok && added;
+  }
+
+  /// Guarda un borrado sin conexión de [from]. Las ediciones abiertas de ese movimiento que no se están
+  /// enviando ya no hacen falta: salen, y el borrado se compara contra la misma versión. Un segundo
+  /// borrado del mismo no se duplica. false si no cabe.
+  Future<bool> queueDelete(Movement from) async {
+    var added = false;
+    final ok = await _change((s) {
+      if (s.changes.any((c) => c.serverId == from.id && c.op == 'delete' && c.waiting)) {
+        added = true;
+        return s;
+      }
+      bool replaced(PendingChange c) => c.serverId == from.id && c.open && !_sending.contains(c.localId);
+      // La versión base sale de lo que espera; la de un rechazado es vieja (el servidor siguió sin él).
+      final first = s.changes.where((c) => replaced(c) && c.waiting).firstOrNull;
+      final kept = s.changes.where((c) => !replaced(c)).toList();
+      if (s.items.length + kept.where((c) => c.waiting).length >= kMaxPendingMovements) return s;
+      added = true;
+      final now = ref.read(clockProvider)();
+      return s.copyWith(
+        changes: [
+          ...kept,
+          PendingChange(
+            op: 'delete',
+            localId: MovementSaver.newLocalId(),
+            serverId: from.id,
+            updatedAt: now,
+            since: first?.since ?? from.updatedAt!,
+            name: first?.name ?? from.description,
+            preview: from,
+            queuedAt: now,
+          ),
+        ],
+      );
+    });
+    return ok && added;
+  }
+
+  /// Reintenta la cola en orden: primero los nuevos (con el mismo localId de cada uno), luego cada
+  /// cambio en espera, uno por petición. Se detiene en el primer error de red, del servidor (5xx), 401,
+  /// 408 o 429; otro 4xx lo saca de la cola y guarda el mensaje. Devuelve cuántos confirmó el
+  /// servidor (los conflictos no cuentan). Una sola pasada a la vez.
   Future<int> retryPending() => _retrying ??= _retry().whenComplete(() => _retrying = null);
 
   Future<int> _retry() async {
     final owner = ref;
     final repo = ref.read(movementsRepositoryProvider);
     var done = 0;
+    var resolved = 0;
+    var stopped = false;
     bool fatal(int status) => status < 400 || status >= 500 || const {401, 408, 429}.contains(status);
     Future<void> reject(PendingMovement pending, String message, {bool cardDropped = false}) => _change(
       (s) => s.copyWith(
@@ -269,7 +567,10 @@ class PendingMovements extends AsyncNotifier<PendingState> {
       } on ApiException catch (e) {
         // Sesión vencida, espera o demasiados intentos no son un rechazo del movimiento: se queda.
         var status = e.status ?? 0;
-        if (fatal(status)) break;
+        if (fatal(status)) {
+          stopped = true;
+          break;
+        }
         // Regla cardDropped (sync.service.js:54-72): la tarjeta elegida ya no existe. Se reenvía
         // UNA sola vez, con el MISMO localId, sin tarjeta ni cuotas; el gasto queda y la fila avisa.
         if (e.fields.containsKey('card') && pending.input.card != null) {
@@ -280,21 +581,140 @@ class PendingMovements extends AsyncNotifier<PendingState> {
             continue;
           } on ApiException catch (retryError) {
             status = retryError.status ?? 0;
-            if (fatal(status)) break;
+            if (fatal(status)) {
+              stopped = true;
+              break;
+            }
             await reject(pending, retryError.messageFor(fallback: ApiMessages.generic));
             continue;
           } on ContractException {
+            stopped = true;
             break;
           }
         }
         await reject(pending, e.messageFor(fallback: ApiMessages.generic));
       } on ContractException {
         // Respuesta ilegible: pudo guardarse. Se queda y el próximo reintento lo confirma sin duplicar.
+        stopped = true;
         break;
       }
     }
-    if (done > 0 && owner.mounted) afterMovementChange(ref.container);
+
+    // Después, los cambios en espera, en orden. Cada uno se vuelve a leer antes de enviarlo: pudo
+    // juntarse con otro, salir o cambiar su versión base mientras se enviaba el anterior.
+    final ids = stopped
+        ? const <String>[]
+        : [
+            for (final c in (await future).changes)
+              if (c.waiting) c.localId,
+          ];
+    for (final id in ids) {
+      if (!owner.mounted) break;
+      // Se lee y se marca dentro de la cola, después de lo que se está guardando: si no, un cambio que
+      // se está juntando con este (el llavero tarda) saldría de la cola sin haberse enviado.
+      PendingChange? next;
+      await _change((s) {
+        next = s.changes.where((c) => c.localId == id && c.waiting).firstOrNull;
+        if (next != null) _sending.add(id);
+        return s;
+      });
+      final c = next;
+      if (c == null) continue;
+      // Marcado hasta aplicar la respuesta, por lo mismo.
+      try {
+        final SyncReply reply;
+        try {
+          reply = await _sync(repo, c);
+        } on ApiException catch (e) {
+          if (fatal(e.status ?? 0)) break;
+          if (owner.mounted) await _settle(id, (c) => c.copyWith(rejected: _rejection(e)));
+          continue;
+        } on ContractException {
+          // Respuesta ilegible: pudo aplicarse. Se queda; reenviarla da a lo sumo un aviso de más.
+          break;
+        }
+        // Una respuesta que llega después de cambiar de cuenta no se aplica: la entrada sigue para su dueño.
+        if (!owner.mounted) break;
+        await _apply(id, c, reply);
+        if (reply.resolution == null) {
+          done++;
+        } else {
+          resolved++;
+        }
+      } finally {
+        _sending.remove(id);
+      }
+    }
+    if ((done > 0 || resolved > 0) && owner.mounted) afterMovementChange(ref.container);
     return done;
+  }
+
+  /// Aplica a la cola la respuesta de [c] (enviado con [id]).
+  Future<void> _apply(String id, PendingChange c, SyncReply reply) {
+    final version = reply.version;
+    final notice = reply.notices.contains('cardDropped')
+        ? kCardDroppedMessage
+        : reply.notices.contains('dateClamped')
+        ? kDateClampedMessage
+        : null;
+    return _change((s) {
+      final out = <PendingChange>[];
+      for (final e in s.changes) {
+        if (e.localId == id) {
+          if (reply.resolution != null) {
+            out.add(e.copyWith(resolution: reply.resolution, removed: version == null || version.deleted));
+          } else if (notice != null) {
+            out.add(e.copyWith(rejected: notice, applied: true));
+          }
+          // Aplicado sin aviso: sale de la cola.
+        } else if (e.serverId == c.serverId &&
+            e.waiting &&
+            reply.resolution != 'server_wins' &&
+            version?.updatedAt != null) {
+          // Lo que quedó en espera de ese movimiento se compara ahora contra la versión que se acaba
+          // de escribir: si no, chocaría contra el propio cambio. Con server_wins no: esa versión es
+          // de otro dispositivo y el cambio que espera tiene que competir con ella.
+          out.add(e.copyWith(since: version!.updatedAt));
+        } else {
+          out.add(e);
+        }
+      }
+      return s.copyWith(changes: out);
+    });
+  }
+
+  /// Envía un cambio. Si el 422 es solo por la categoría (catálogo desactualizado), se reenvía UNA vez
+  /// sin ella y la IA la sugiere (sync.js).
+  static Future<SyncReply> _sync(MovementsRepository repo, PendingChange c) async {
+    Future<SyncReply> send(Map<String, dynamic>? changes) => repo.syncChange(
+      op: c.op,
+      localId: c.localId,
+      serverId: c.serverId,
+      updatedAt: c.updatedAt,
+      since: c.since,
+      changes: changes,
+    );
+    try {
+      return await send(c.changes);
+    } on ApiException catch (e) {
+      final onlyCategory =
+          e.status == 422 &&
+          e.fields.isNotEmpty &&
+          e.fields.keys.every((f) => f.endsWith('.transaction.category'));
+      if (!onlyCategory || c.changes?['category'] == null) rethrow;
+      return send({...c.changes!, 'category': null});
+    }
+  }
+
+  Future<void> _settle(String localId, PendingChange Function(PendingChange c) change) =>
+      _change((s) => s.copyWith(changes: [for (final c in s.changes) c.localId == localId ? change(c) : c]));
+
+  /// El motivo como en la web: `<campo>: <problema>` (o el mensaje del servidor).
+  String _rejection(ApiException e) {
+    final first = e.fields.entries.firstOrNull;
+    if (first == null) return e.messageFor(fallback: ApiMessages.generic);
+    final label = _fieldLabels[first.key.split('.').last];
+    return '${label == null ? first.key : ref.read(trProvider)(label)}: ${first.value}';
   }
 
   /// El mismo movimiento sin tarjeta ni cuotas, para la regla cardDropped.
@@ -344,6 +764,15 @@ class MovementSaver {
       'm-${List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 
   MovementsRepository get _repo => _ref.read(movementsRepositoryProvider);
+  PendingMovements get _queue => _ref.read(pendingMovementsProvider.notifier);
+  Future<PendingState> get _pending => _ref.read(pendingMovementsProvider.future);
+
+  /// Solo un movimiento con su versión del servidor (`updatedAt`) puede esperar en la cola. Un nuevo
+  /// que aún no subió no la tiene: reenviarlo con su localId devolvería lo que el servidor ya tenía y
+  /// la edición se perdería en silencio. La demostración nunca encola.
+  bool _queueable(Movement? from) => from?.updatedAt != null && !_repo.isDemo;
+
+  bool _waiting(PendingState s, String id) => s.changes.any((c) => c.serverId == id && c.waiting);
 
   /// Crea con el localId que el formulario guarda ([newLocalId]). Sin conexión (o si se venció la
   /// espera) queda en la cola y devuelve el movimiento con `pending: true`. Si la cola no lo acepta,
@@ -362,8 +791,7 @@ class MovementSaver {
     } on ApiException catch (e) {
       // Si la cuenta cambió mientras iba el envío, no se mete en la cola de la otra persona.
       if (!e.isNetwork || _ref.read(accountProvider)?.user.id != owner) rethrow;
-      final pending = _ref.read(pendingMovementsProvider.notifier);
-      if (!await pending.enqueue(localId, input, cardName: cardName, cardLast4: cardLast4)) rethrow;
+      if (!await _queue.enqueue(localId, input, cardName: cardName, cardLast4: cardLast4)) rethrow;
       return PendingMovement(
         localId: localId,
         input: input,
@@ -373,28 +801,115 @@ class MovementSaver {
       ).toMovement();
     }
     // Si este borrador estaba en la cola, ya llegó.
-    await _ref.read(pendingMovementsProvider.notifier).remove(localId);
+    await _queue.remove(localId);
     afterMovementChange(_ref.container);
     return created;
   }
 
-  /// Necesita conexión: sin ella lanza el error de red (no hay edición sin conexión).
+  /// Edita [id]. Con [from] (la versión que se editó), manda solo lo que cambió. Sin conexión, y si
+  /// [from] trae su versión del servidor, queda en la cola y devuelve cómo se verá, con `pending:
+  /// true`; si no cabe, o el cambio está vacío, sale el error de red.
   Future<Movement> update(String id, MovementInput input, {Movement? from}) async {
-    final updated = await _repo.update(id, input, from: from);
+    if (_queueable(from) && _waiting(await _pending, id)) {
+      // Primero lo que ya esperaba de este movimiento: respeta el orden y no choca contra sí mismo.
+      await _queue.retryPending();
+      // Sigue esperando: el cambio nuevo va detrás, en la misma entrada (un PUT directo lo adelantaría).
+      if (_waiting(await _pending, id)) {
+        return await _enqueueUpdate(from!, input) ?? (throw const ApiException(code: ApiCodes.network));
+      }
+    }
+    // Se editó sobre la vista previa de un cambio que el servidor rechazó: allá no está lo que se ve, así
+    // que va todo (solo lo distinto a la vista previa perdería, en silencio, lo demás del rechazado).
+    bool rejected(PendingChange c) => c.serverId == id && c.open && !c.waiting;
+    final whole = (from?.pending ?? false) && (await _pending).changes.any(rejected);
+    final owner = _ref.read(accountProvider)?.user.id;
+    final Movement updated;
+    try {
+      updated = await _repo.update(id, input, from: whole ? null : from);
+    } on ApiException catch (e) {
+      if (!e.isNetwork || !_queueable(from) || _ref.read(accountProvider)?.user.id != owner) rethrow;
+      final queued = await _enqueueUpdate(from!, input, whole: whole);
+      if (queued == null) rethrow;
+      return queued;
+    }
+    // Con todo enviado, ese rechazado ya llegó. Si no, se queda hasta «Descartar» (como la web).
+    if (whole) await _queue.drop(rejected);
     afterMovementChange(_ref.container);
     return updated;
   }
 
-  /// Necesita conexión, como [update].
-  /// Un 404 cuenta como borrado: el borrado del servidor es lógico y un reintento, tras perder la
-  /// respuesta del primero, recibe 404 aunque sí se borró.
-  Future<void> delete(String id) async {
+  /// null si no se encoló (cambio vacío, tope o cola ilegible). Sin [afterMovementChange]: sin red, el
+  /// Inicio y Mi plata quedarían en error; la lista y el detalle escuchan la cola. Con [whole], el
+  /// cambio lleva todo el formulario.
+  Future<Movement?> _enqueueUpdate(Movement from, MovementInput input, {bool whole = false}) async {
+    final changes = whole ? input.toJson(update: true) : input.changesFrom(from);
+    // Vacío, el servidor respondería 422 «Envía al menos un campo».
+    if (changes.isEmpty) return null;
+    final preview = _preview(from, input, changes);
+    return await _queue.queueUpdate(from, changes, preview) ? preview : null;
+  }
+
+  /// [from] con lo escrito. El origen cambia solo si cambió la categoría (queueUpdate de la web): sin
+  /// ella la IA la sugiere al sincronizar y mientras tanto se ve «Sin clasificar».
+  Movement _preview(Movement from, MovementInput input, Map<String, dynamic> changes) {
+    final cardChanged = changes.containsKey('card');
+    final card = !cardChanged || input.card == null
+        ? null
+        : _ref
+              .read(cardsProvider(_ref.read(accountProvider)))
+              .value
+              ?.where((c) => c.id == input.card)
+              .firstOrNull;
+    return Movement(
+      id: from.id,
+      localId: from.localId,
+      type: input.type,
+      amount: input.amount,
+      description: input.description,
+      category: input.category,
+      source: changes.containsKey('category')
+          ? (input.category == null ? 'sin_clasificar' : 'manual')
+          : from.source,
+      date: input.date,
+      createdAt: from.createdAt,
+      updatedAt: from.updatedAt,
+      pending: true,
+      card: !cardChanged
+          ? from.card
+          : input.card == null
+          ? null
+          : MovementCard(id: input.card!, name: card?.name ?? '', last4: card?.last4 ?? '', deleted: false),
+      installments: input.installments,
+      emotion: input.emotion,
+      kakeibo: input.kakeibo,
+      original: input.original,
+    );
+  }
+
+  /// Borra [id]. Devuelve true si quedó en la cola (sin conexión, y [from] trae su versión del
+  /// servidor). Un 404 cuenta como borrado: el borrado del servidor es lógico y un reintento, tras
+  /// perder la respuesta del primero, recibe 404 aunque sí se borró.
+  Future<bool> delete(String id, {Movement? from}) async {
+    if (_queueable(from)) {
+      final s = await _pending;
+      if (s.changes.any((c) => c.serverId == id && c.op == 'delete' && c.waiting)) return true;
+      // Primero la edición que esperaba: si no, llegaría después del borrado como un conflicto falso.
+      if (_waiting(s, id)) await _queue.retryPending();
+    }
+    final owner = _ref.read(accountProvider)?.user.id;
     try {
       await _repo.delete(id);
     } on ApiException catch (e) {
-      if (e.status != 404) rethrow;
+      if (e.status != 404) {
+        if (!e.isNetwork || !_queueable(from) || _ref.read(accountProvider)?.user.id != owner) rethrow;
+        if (!await _queue.queueDelete(from!)) rethrow;
+        return true;
+      }
     }
+    // Ya no existe: lo abierto de este movimiento (en espera o rechazado) no tiene a dónde llegar.
+    await _queue.drop((c) => c.serverId == id && c.open);
     afterMovementChange(_ref.container);
+    return false;
   }
 }
 

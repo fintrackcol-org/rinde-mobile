@@ -288,6 +288,94 @@ void main() {
       await expectLater(repo(http).create(inputOf, localId: 'm-1'), throwsA(isA<ContractException>()));
     });
   });
+
+  group('syncChange (POST /sync/batch, paridad nº 25)', () {
+    final since = DateTime.utc(2026, 11, 20, 15, 3, 11, 123);
+    // El reloj del teléfono puede traer microsegundos: viajan truncados a milisegundos, en UTC.
+    final at = DateTime.utc(2026, 11, 22, 10, 0, 0, 123, 456);
+    Map<String, dynamic> reply({List<Object?> synced = const [], List<Object?> conflicts = const []}) => {
+      'synced': synced,
+      'conflicts': conflicts,
+      'notices': [
+        {'localId': 'm-1', 'code': 'dateClamped'},
+        {'localId': 'otro', 'code': 'cardDropped'},
+      ],
+      'serverChanges': [_row()],
+      'syncedAt': '2026-11-22T10:00:01.000Z',
+    };
+
+    test('una edición: con token, la versión base como lastSyncedAt y solo lo cambiado', () async {
+      final http = FakeHttpAdapter(
+        (_) => jsonBody(
+          200,
+          reply(
+            synced: [
+              {'localId': 'm-1', 'serverId': _row()['id'], 'transaction': _row()},
+            ],
+          ),
+        ),
+      );
+      final result = await repo(http).syncChange(
+        op: 'update',
+        localId: 'm-1',
+        serverId: 'srv-1',
+        updatedAt: at,
+        since: since,
+        changes: {'description': 'Mercado grande'},
+      );
+      final request = http.requests.single;
+      expect('${request.method} ${request.path}', 'POST /sync/batch');
+      expect(request.headers['Authorization'], 'Bearer acceso');
+      expect(jsonDecode(jsonEncode(request.data)), {
+        'lastSyncedAt': '2026-11-20T15:03:11.123Z',
+        'operations': [
+          {
+            'op': 'update',
+            'localId': 'm-1',
+            'serverId': 'srv-1',
+            'updatedAt': '2026-11-22T10:00:00.123Z',
+            'transaction': {'description': 'Mercado grande'},
+          },
+        ],
+      });
+      expect(result.resolution, isNull);
+      expect(result.version!.updatedAt, since);
+      expect(result.notices, ['dateClamped'], reason: 'solo los avisos de esta operación');
+    });
+
+    test('un borrado va sin transaction; un conflicto trae quién ganó y la versión', () async {
+      final http = FakeHttpAdapter(
+        (_) => jsonBody(
+          200,
+          reply(
+            conflicts: [
+              {
+                'localId': 'm-1',
+                'serverId': 'srv-1',
+                'resolution': 'server_wins',
+                'serverVersion': _row(extra: {'deletedAt': '2026-11-21T00:00:00.000Z'}),
+              },
+            ],
+          ),
+        ),
+      );
+      final result = await repo(http)
+          .syncChange(op: 'delete', localId: 'm-1', serverId: 'srv-1', updatedAt: at, since: since);
+      expect(jsonDecode(jsonEncode(http.requests.single.data))['operations'], [
+        {'op': 'delete', 'localId': 'm-1', 'serverId': 'srv-1', 'updatedAt': '2026-11-22T10:00:00.123Z'},
+      ]);
+      expect(result.resolution, 'server_wins');
+      expect(result.version!.deleted, isTrue);
+    });
+
+    test('si la operación no vuelve en la respuesta es ContractException', () async {
+      final http = FakeHttpAdapter((_) => jsonBody(200, reply()));
+      await expectLater(
+        repo(http).syncChange(op: 'delete', localId: 'm-1', serverId: 'srv-1', updatedAt: at, since: since),
+        throwsA(isA<ContractException>()),
+      );
+    });
+  });
 }
 
 const inputOf = MovementInput(

@@ -46,6 +46,9 @@ class _NoStore extends HiddenAmountsStore {
 
 final _now = DateTime(2026, 11, 22, 10);
 
+/// Alto para ver la cola, los avisos y las filas a la vez, sin que la barra de abajo tape nada.
+const _tall = Size(390, 1600);
+
 /// La lista vertical (la fila de filtros también se desplaza, de lado).
 final _list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
 
@@ -574,6 +577,263 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('editar y eliminar sin conexión (paridad nº 25)', () {
+    PendingChange change(
+      String op,
+      String serverId,
+      String description, {
+      String? rejected,
+      String? resolution,
+      bool removed = false,
+    }) => PendingChange(
+      op: op,
+      localId: 'm-$op-$serverId',
+      serverId: serverId,
+      changes: op == 'update' ? {'description': description} : null,
+      updatedAt: _now,
+      since: _now,
+      name: description,
+      preview: movementOf(serverId, date: '2026-11-22', description: description, amount: 12500),
+      queuedAt: _now,
+      rejected: rejected,
+      resolution: resolution,
+      removed: removed,
+    );
+
+    MemoryJsonListStore storeWith(List<PendingChange> changes) =>
+        MemoryJsonListStore()..data['a'] = jsonEncode([for (final c in changes) c.toJson()]);
+
+    testWidgets('la fila editada se ve como quedará, marcada y sin deslizar; la eliminada no se ve', (
+      tester,
+    ) async {
+      final store = storeWith([change('update', 'm1', 'Almuerzo grande'), change('delete', 'm3', 'Taxi')]);
+      await _pump(tester, repo, store: store, size: _tall);
+      expect(find.text('Pendientes de sincronizar (2)'), findsOneWidget);
+      expect(find.text('Editar: Almuerzo grande'), findsOneWidget);
+      expect(find.text('Eliminar: Taxi'), findsOneWidget);
+      // En la lista: la editada con su marca y la eliminada fuera.
+      expect(find.text('Almuerzo grande'), findsOneWidget);
+      expect(find.text('Taxi'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Almuerzo grande, Alimentación, Pendiente de sincronizar')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          '2 movimientos pendientes de sincronizar. Se reintentará automáticamente.',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+      // No se desliza, pero sí se abre.
+      await tester.drag(find.text('Almuerzo grande'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Editar'), findsNothing);
+      await tester.tap(find.text('Almuerzo grande'));
+      await tester.pumpAndSettle();
+      expect(find.text('RUTA /app/transacciones/m1'), findsOneWidget);
+    });
+
+    testWidgets('al volver la señal, Reintentar los envía y avisa cuántos llegaron', (tester) async {
+      final store = storeWith([change('update', 'm1', 'Almuerzo grande'), change('delete', 'm3', 'Taxi')]);
+      await _pump(tester, repo, store: store, size: _tall);
+      await tester.ensureVisible(find.text('Reintentar'));
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect([for (final s in repo.syncs) '${s.op} ${s.serverId}'], ['update m1', 'delete m3']);
+      expect(find.text('Pendientes de sincronizar (2)'), findsNothing);
+      expect(find.text('Se sincronizaron 2 movimientos guardados sin conexión.'), findsOneWidget);
+    });
+
+    testWidgets('rechazado: el motivo y «Descartar»; conflictos: «Entendido» por fila y «Entendido todos»', (
+      tester,
+    ) async {
+      final store = storeWith([
+        change('update', 'm1', 'Almuerzo grande', rejected: 'Monto: Debe ser mayor que 0'),
+        change('update', 'm2', 'Salario', resolution: 'server_wins'),
+        change('delete', 'm3', 'Taxi', resolution: 'client_wins', removed: true),
+      ]);
+      await _pump(tester, repo, store: store, size: _tall);
+      expect(
+        find.text('Editar: Almuerzo grande · No se pudo sincronizar: Monto: Debe ser mayor que 0'),
+        findsOneWidget,
+      );
+      // En la lista, la fila del servidor marcada (MovementList.jsx): lo rechazado no la tapa.
+      expect(find.bySemanticsLabel(RegExp(r'^Almuerzo, .*No se pudo sincronizar')), findsOneWidget);
+      expect(find.text('Conflictos de sincronización (2)'), findsOneWidget);
+      expect(find.text('Entendido todos'), findsOneWidget);
+      const lost =
+          'Tu edición de «Salario» no se aplicó: otro dispositivo lo cambió después. Quedó la versión más reciente.';
+      expect(find.text(lost), findsOneWidget);
+      expect(find.text('Eliminaste «Taxi», que otro dispositivo había modificado.'), findsOneWidget);
+      // La franja: el rechazado y el cambio perdido, con el enlace a Movimientos.
+      expect(
+        find.textContaining(
+          'Un movimiento guardado sin conexión no se pudo sincronizar. Revisar',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          '1 cambio tuyo no se aplicó porque otro dispositivo lo modificó después. Ver detalle',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.bySemanticsLabel('Entendido: $lost'));
+      await tester.tap(find.bySemanticsLabel('Entendido: $lost'));
+      await tester.pumpAndSettle();
+      expect(find.text('Conflictos de sincronización (1)'), findsOneWidget);
+      expect(find.text('Entendido todos'), findsNothing);
+      expect(
+        find.textContaining(
+          'Un conflicto de sincronización se resolvió a tu favor. Ver detalle',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Entendido'));
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Conflictos de sincronización'), findsNothing);
+
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Almuerzo'), findsOneWidget, reason: 'la versión del servidor');
+      expect(find.bySemanticsLabel(RegExp(r'No se pudo sincronizar')), findsNothing);
+      expect(jsonDecode(store.data['a']!), isEmpty);
+    });
+
+    testWidgets('eliminar sin conexión desde la lista: la fila se va y se dice que se borra al volver', (
+      tester,
+    ) async {
+      // Como llegan del servidor: con su versión.
+      repo
+        ..onList = ((q) async => _pageOf(q, [
+          for (final m in _three)
+            Movement(
+              id: m.id,
+              type: m.type,
+              amount: m.amount,
+              description: m.description,
+              source: m.source,
+              date: m.date,
+              category: m.category,
+              updatedAt: DateTime.utc(2026, 11, 20),
+            ),
+        ]))
+        ..onDelete = (_) async => throw const ApiException(code: ApiCodes.network);
+      final store = MemoryJsonListStore();
+      await _pump(tester, repo, store: store, size: _tall);
+      await tester.drag(find.text('Almuerzo'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, eliminar'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Eliminado sin conexión: se borra en el servidor al volver internet.'),
+        findsOneWidget,
+      );
+      expect(find.text('Almuerzo'), findsNothing);
+      expect(find.text('Eliminar: Almuerzo'), findsOneWidget);
+      expect(((jsonDecode(store.data['a']!) as List).single as Map)['op'], 'delete');
+    });
+
+    // Como llegan del servidor: con su versión.
+    List<Movement> served() => [
+      for (final m in _three)
+        Movement(
+          id: m.id,
+          type: m.type,
+          amount: m.amount,
+          description: m.description,
+          source: m.source,
+          date: m.date,
+          category: m.category,
+          updatedAt: DateTime.utc(2026, 11, 20),
+        ),
+    ];
+
+    Future<void> deleteRow(WidgetTester tester, String description) async {
+      // .first: en «Salario» la categoría se llama igual.
+      await tester.drag(find.text(description).first, const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sí, eliminar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('un aviso a la vez, el último y arriba: lo que llega reemplaza al anterior y no se acumula', (
+      tester,
+    ) async {
+      repo
+        ..onList = ((q) async => _pageOf(q, served()))
+        ..onDelete = (_) async => throw const ApiException(code: ApiCodes.network);
+      await _pump(tester, repo, size: _tall);
+      const deleted = 'Eliminado sin conexión: se borra en el servidor al volver internet.';
+      const one = 'Se sincronizó 1 movimiento guardado sin conexión.';
+      await deleteRow(tester, 'Almuerzo');
+      expect(find.text(deleted), findsOneWidget);
+      // Como MovementList.jsx: el aviso va antes de lo pendiente.
+      expect(
+        tester.getTopLeft(find.text(deleted)).dy,
+        lessThan(tester.getTopLeft(find.text('Pendientes de sincronizar (1)')).dy),
+      );
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text(one), findsOneWidget);
+      expect(find.text(deleted), findsNothing, reason: 'el borrado ya llegó');
+      await deleteRow(tester, 'Taxi');
+      expect(find.text(deleted), findsOneWidget);
+      expect(find.text(one), findsNothing);
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text(one), findsOneWidget, reason: 'cuenta solo lo de esta vez');
+    });
+
+    testWidgets('la línea de resumen cuadra con las filas: cuenta y suma lo que se ve, y sin filas no sale', (
+      tester,
+    ) async {
+      repo
+        ..onList = ((q) async => _pageOf(q, served()))
+        ..onDelete = (_) async => throw const ApiException(code: ApiCodes.network);
+      await _pump(tester, repo, period: _Summary(), size: _tall);
+      await deleteRow(tester, 'Taxi');
+      expect(
+        find.textContaining(RegExp(r'^2 movimientos · gastos \$\s12\.500 · ingresos \$\s700\.000$')),
+        findsOneWidget,
+      );
+      await deleteRow(tester, 'Almuerzo');
+      await deleteRow(tester, 'Salario');
+      expect(find.text('No hay movimientos en noviembre.'), findsOneWidget);
+      expect(find.textContaining('movimiento ·'), findsNothing);
+    });
+
+    testWidgets('la franja no cuenta como rechazo lo que se guardó con aviso (cardDropped, dateClamped)', (
+      tester,
+    ) async {
+      final store = MemoryJsonListStore()
+        ..data['a'] = jsonEncode([
+          {
+            ...PendingMovement(localId: 'm-local', input: inputOf, queuedAt: _now).toJson(),
+            'rejected': kCardDroppedMessage,
+            'cardDropped': true,
+          },
+          {
+            ...change('update', 'm1', 'Almuerzo grande', rejected: kDateClampedMessage).toJson(),
+            'applied': true,
+          },
+        ]);
+      await _pump(tester, repo, store: store, size: _tall);
+      expect(find.text('Editar: Almuerzo grande · $kDateClampedMessage'), findsOneWidget);
+      expect(find.textContaining('no se pud', findRichText: true), findsNothing);
+    });
   });
 
   testWidgets('sin nada en la cola no hay franja', (tester) async {

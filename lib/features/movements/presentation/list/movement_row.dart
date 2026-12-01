@@ -36,6 +36,8 @@ class MovementRow extends StatelessWidget {
     this.sync,
     this.onTap,
     this.framed = true,
+    this.prefix,
+    this.struck = false,
   });
 
   /// false: sin borde propio, para ir dentro de una sola tarjeta con separadores (FilteredMovements.jsx).
@@ -49,6 +51,12 @@ class MovementRow extends StatelessWidget {
 
   /// null: no se abre (un pendiente aún no tiene id del servidor).
   final VoidCallback? onTap;
+
+  /// Antes de la descripción, en la lista de pendientes: «Editar:» o «Eliminar:» (SyncNotices.jsx).
+  final String? prefix;
+
+  /// Descripción tachada: un borrado que espera.
+  final bool struck;
 
   @override
   Widget build(BuildContext context) {
@@ -69,8 +77,20 @@ class MovementRow extends StatelessWidget {
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          m.description,
+        Text.rich(
+          TextSpan(
+            children: [
+              if (prefix != null)
+                TextSpan(
+                  text: '$prefix ',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              TextSpan(
+                text: m.description,
+                style: struck ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+              ),
+            ],
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: RindeType.bodyMedium.copyWith(color: p.ink),
@@ -93,7 +113,7 @@ class MovementRow extends StatelessWidget {
     // Con letra grande el monto baja a su propia línea: nunca se corta.
     final big = largeText(context);
     final spoken = [
-      m.description,
+      prefix == null ? m.description : '$prefix ${m.description}',
       category,
       ?status,
       '${m.isIncome ? t('Ingreso de ') : t('Gasto de ')}${money.hidden ? money.hiddenLabel : money(m.amount)}',

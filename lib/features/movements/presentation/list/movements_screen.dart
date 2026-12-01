@@ -28,6 +28,7 @@ import '../../../period/application/period_providers.dart';
 import '../../../shell/presentation/rinde_tab_scaffold.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
+import '../../domain/conflict_message.dart';
 import '../../domain/movement.dart';
 import 'adjustment_row.dart';
 import 'movement_dates.dart';
@@ -63,6 +64,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
 
   /// Cuántos de la cola acaban de llegar al servidor (el aviso «Se sincronizó…» de la web).
   int _synced = 0;
+
+  /// Se acaba de eliminar uno sin conexión: queda en la cola (el aviso de MovementList.jsx).
+  bool _deletedOffline = false;
 
   /// La consulta que esta pantalla pidió por última vez.
   MovementQuery? _wanted;
@@ -144,7 +148,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
     setState(() => (_retrying = true, _retryLeftItems = false));
     await ref.read(pendingMovementsProvider.notifier).retryPending();
     if (!mounted) return;
-    final left = ref.read(pendingMovementsProvider).value?.items.isNotEmpty ?? false;
+    final left = (ref.read(pendingMovementsProvider).value?.waitingCount ?? 0) > 0;
     setState(() => (_retrying = false, _retryLeftItems = left));
   }
 
@@ -161,13 +165,17 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       if (_wanted != null && query != _wanted) _reapply();
     });
     final pending = ref.watch(pendingMovementsProvider).value;
-    // Lo que salió de la cola sin pasar a rechazados llegó: se avisa, también si fue el reintento solo.
+    // Lo que dejó de esperar sin pasar a rechazado, aviso o conflicto llegó: se avisa, también si fue el
+    // reintento solo.
     ref.listen(pendingMovementsProvider, (before, now) {
       final a = before?.value, b = now.value;
       if (a == null || b == null) return;
-      final synced =
-          a.items.length - b.items.length - math.max<int>(0, b.rejected.length - a.rejected.length);
-      if (synced > 0) setState(() => _synced = synced);
+      int settled(PendingState q) => q.rejected.length + q.changes.where((c) => !c.waiting).length;
+      final synced = a.waitingCount - b.waitingCount - math.max<int>(0, settled(b) - settled(a));
+      // Un aviso a la vez, el último (MovementList.jsx): algo nuevo en la cola empieza otra cuenta y lo
+      // que llega reemplaza a «Eliminado sin conexión». Los de una pasada llegan de a uno: se suman.
+      if (b.waitingCount > a.waitingCount && _synced > 0) setState(() => _synced = 0);
+      if (synced > 0) setState(() => (_synced += synced, _deletedOffline = false));
     });
     final categories = ref.watch(movementCategoriesProvider(ref.watch(accountProvider)));
     final names = categories.value?.names ?? const <String, String>{};
@@ -201,10 +209,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
         : ref.watch(periodSummaryProvider((ref.watch(accountProvider), _period, isoDay(_date)))).value;
     // Sin la primera página no se sabe cuáles van: ni sueltos mientras carga ni junto al error (la web
     // tampoco pinta filas sin respuesta).
-    final rows = withAdjustments(s.server, adjustments, complete: loaded && !s.hasMore);
-
-    final waiting = pending?.items ?? const [];
-    final rejected = pending?.rejected ?? const [];
+    final shown = s.rows;
+    final rows = withAdjustments(shown, adjustments, complete: loaded && !s.hasMore);
+    final conflicts = pending?.changes.where((c) => c.resolution != null).toList() ?? const [];
     final entries = <Widget Function()>[
       () => _Header(
         t: t,
@@ -224,17 +231,14 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
         categoryName: _category == null ? null : (names[_category] ?? _category),
         onCategory: _openCategories,
       ),
-      if (waiting.isNotEmpty || rejected.isNotEmpty)
-        () => _PendingPanel(
-          t: t,
-          money: money,
-          names: names,
-          waiting: waiting,
-          rejected: rejected,
-          retrying: _retrying,
-          retryLeftItems: _retryLeftItems,
-          onRetry: _retryPending,
-          onDiscard: (localId) => ref.read(pendingMovementsProvider.notifier).discardRejected(localId),
+      // Como la web: primero el aviso, después los conflictos y al final lo pendiente.
+      if (_deletedOffline)
+        () => Padding(
+          padding: const EdgeInsets.only(top: RindeSpace.s3),
+          child: RindeBanner(
+            tone: RindeBannerTone.info,
+            message: t('Eliminado sin conexión: se borra en el servidor al volver internet.'),
+          ),
         ),
       if (_synced > 0)
         () => Padding(
@@ -245,6 +249,27 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
                 ? t('Se sincronizó 1 movimiento guardado sin conexión.')
                 : t('Se sincronizaron {synced} movimientos guardados sin conexión.', {'synced': _synced}),
           ),
+        ),
+      if (conflicts.isNotEmpty)
+        () => _ConflictPanel(
+          t: t,
+          conflicts: conflicts,
+          onDismiss: (localId) => ref.read(pendingMovementsProvider.notifier).discardRejected(localId),
+          onDismissAll: () => ref.read(pendingMovementsProvider.notifier).dismissConflicts(),
+        ),
+      if (pending != null &&
+          (pending.waitingCount > 0 ||
+              pending.rejected.isNotEmpty ||
+              pending.changes.any((c) => c.rejected != null)))
+        () => _PendingPanel(
+          t: t,
+          money: money,
+          names: names,
+          queue: pending,
+          retrying: _retrying,
+          retryLeftItems: _retryLeftItems,
+          onRetry: _retryPending,
+          onDiscard: (localId) => ref.read(pendingMovementsProvider.notifier).discardRejected(localId),
         ),
       if (s.error != null)
         () => _ErrorNote(
@@ -282,9 +307,17 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           ),
         ),
       // «7 movimientos · gastos $ 144.600 · ingresos $ 700.000» (summaryLine de la web).
-      if (s.total case final total? when s.server.isNotEmpty)
+      if (s.total case final total? when shown.isNotEmpty)
         () {
-          final count = total == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': total});
+          // Con todo cargado y cambios en la cola, cuenta y suma lo que se ve, como summaryLine de la web:
+          // si no, no cuadraría con las filas.
+          final queued = !s.hasMore && s.queue.changes.any((c) => c.waiting);
+          num sum(bool income) => [
+            for (final m in shown)
+              if (m.isIncome == income) m.amount,
+          ].fold<num>(0, (a, b) => a + b);
+          final length = queued ? shown.length : total;
+          final count = length == 1 ? t('1 movimiento') : t('{length} movimientos', {'length': length});
           return Padding(
             padding: const EdgeInsets.only(top: RindeSpace.s3),
             child: MoneyText(
@@ -292,15 +325,15 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
                   ? count
                   : t('{count} · gastos {money} · ingresos {money2}', {
                       'count': count,
-                      'money': money(sums.expense.total),
-                      'money2': money(sums.income.total),
+                      'money': money(queued ? sum(false) : sums.expense.total),
+                      'money2': money(queued ? sum(true) : sums.income.total),
                     }),
               money: money,
               style: RindeType.meta.copyWith(color: p.inkMuted),
             ),
           );
         },
-      ..._groups(rows, now, region, t, names, money),
+      ..._groups(rows, now, region, t, names, money, pending),
       if (rows.any((r) => r is Movement))
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s2),
@@ -360,6 +393,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
     Tr t,
     Map<String, String> names,
     HomeMoney money,
+    PendingState? queue,
   ) {
     final out = <Widget Function()>[];
     String? last;
@@ -380,17 +414,22 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           padding: const EdgeInsets.only(bottom: 6),
           child: switch (row) {
             final BalanceAdjustment a => AdjustmentRow(adjustment: a, money: money, t: t),
+            // Con un cambio que espera no se desliza, pero sí se abre (MovementList.jsx).
+            final Movement m when queue?.openChangeOf(m.id) != null => MovementRow(
+              movement: m,
+              category: movementCategoryName(m, names, t),
+              money: money,
+              t: t,
+              sync: queue!.openChangeOf(m.id)!.waiting ? MovementSync.pending : MovementSync.rejected,
+              onTap: () => context.push(Routes.movement(m.id)),
+            ),
             // Se desliza a la izquierda para editar o eliminar (MovementList.jsx con SwipeRow).
             final m as Movement => SwipeRow(
               key: ValueKey(m.id),
               label: m.description,
               t: t,
               onEdit: () => context.push(Routes.editMovement(m.id)),
-              onDelete: () => showRindeSheet<bool>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => DeleteMovementSheet(movement: m, money: money),
-              ),
+              onDelete: () => _delete(m, money),
               child: MovementRow(
                 movement: m,
                 category: movementCategoryName(m, names, t),
@@ -404,6 +443,18 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       );
     }
     return out;
+  }
+
+  Future<void> _delete(Movement m, HomeMoney money) async {
+    final deleted = await showRindeSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => DeleteMovementSheet(movement: m, money: money),
+    );
+    // Sin conexión quedó en la cola: se dice que el servidor lo borra al volver internet.
+    if (deleted == true && mounted && ref.read(pendingMovementsProvider).value?.openChangeOf(m.id) != null) {
+      setState(() => (_deletedOffline = true, _synced = 0));
+    }
   }
 
   Future<void> _openCategories() => showRindeSheet<void>(
@@ -717,15 +768,15 @@ class _ErrorNote extends StatelessWidget {
   }
 }
 
-/// Lo guardado sin conexión (PendingList de la web): espera al servidor, con «Reintentar». Lo que el
-/// servidor rechazó al reintentar se muestra con su motivo y se puede descartar.
+/// Lo guardado sin conexión (PendingList de la web): lo nuevo, lo editado («Editar:») y lo eliminado
+/// («Eliminar:», tachado) espera al servidor, con «Reintentar». Lo que el servidor rechazó al
+/// reintentar se muestra con su motivo y se puede descartar.
 class _PendingPanel extends StatelessWidget {
   const _PendingPanel({
     required this.t,
     required this.money,
     required this.names,
-    required this.waiting,
-    required this.rejected,
+    required this.queue,
     required this.retrying,
     required this.retryLeftItems,
     required this.onRetry,
@@ -735,8 +786,7 @@ class _PendingPanel extends StatelessWidget {
   final Tr t;
   final HomeMoney money;
   final Map<String, String> names;
-  final List<PendingMovement> waiting;
-  final List<RejectedMovement> rejected;
+  final PendingState queue;
   final bool retrying;
   final bool retryLeftItems;
   final VoidCallback onRetry;
@@ -747,6 +797,23 @@ class _PendingPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final waiting = queue.items;
+    final changes = queue.changes.where((c) => c.waiting).toList();
+    // (localId, descripción, motivo, se aplicó igual, prefijo): los nuevos y los cambios. Una edición o
+    // un borrado lleva su «Editar:»/«Eliminar:», como en PendingList.jsx.
+    final rejected = [
+      for (final r in queue.rejected)
+        (r.movement.localId, r.movement.input.description, r.message, r.cardDropped, ''),
+      for (final c in queue.changes)
+        if (c.rejected case final message?)
+          (
+            c.localId,
+            c.preview.description,
+            message,
+            c.applied,
+            '${c.op == 'delete' ? t('Eliminar:') : t('Editar:')} ',
+          ),
+    ];
     return Padding(
       padding: const EdgeInsets.only(top: RindeSpace.s4),
       child: DecoratedBox(
@@ -757,11 +824,11 @@ class _PendingPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: RindeSpace.s2,
             children: [
-              if (waiting.isNotEmpty) ...[
+              if (queue.waitingCount > 0) ...[
                 Semantics(
                   header: true,
                   child: Text(
-                    '${t('Pendientes de sincronizar (')}${waiting.length})',
+                    '${t('Pendientes de sincronizar (')}${queue.waitingCount})',
                     style: RindeType.label.copyWith(color: p.brand),
                   ),
                 ),
@@ -773,6 +840,17 @@ class _PendingPanel extends StatelessWidget {
                     money: money,
                     t: t,
                     sync: MovementSync.pending,
+                  ),
+                // En una edición o un borrado se ve cómo queda el movimiento, no solo lo que cambió.
+                for (final c in changes.reversed)
+                  MovementRow(
+                    movement: c.preview,
+                    category: movementCategoryName(c.preview, names, t),
+                    money: money,
+                    t: t,
+                    sync: MovementSync.pending,
+                    prefix: c.op == 'delete' ? t('Eliminar:') : t('Editar:'),
+                    struck: c.op == 'delete',
                   ),
                 RindeButton(
                   label: t('Reintentar'),
@@ -791,7 +869,7 @@ class _PendingPanel extends StatelessWidget {
                   ),
               ],
               // Cada rechazado con su «Descartar» (SyncNotices.jsx), no todos de una vez.
-              for (final r in rejected)
+              for (final (localId, description, message, applied, prefix) in rejected)
                 Row(
                   spacing: RindeSpace.s3,
                   children: [
@@ -800,28 +878,138 @@ class _PendingPanel extends StatelessWidget {
                         container: true,
                         liveRegion: true,
                         child: Text(
-                          // cardDropped NO es un rechazo: el gasto quedó guardado, solo que sin tarjeta.
-                          r.cardDropped
-                              ? '${r.movement.input.description} · ${t(r.message)}'
-                              : '${r.movement.input.description} · ${t('No se pudo sincronizar:')} ${t(r.message)}',
-                          style: RindeType.small.copyWith(color: r.cardDropped ? p.ink : p.negative),
+                          // cardDropped o dateClamped NO son un rechazo: quedó guardado, con el ajuste.
+                          applied
+                              ? '$prefix$description · ${t(message)}'
+                              : '$prefix$description · ${t('No se pudo sincronizar:')} ${t(message)}',
+                          style: RindeType.small.copyWith(color: applied ? p.ink : p.negative),
                         ),
                       ),
                     ),
                     Semantics(
-                      label: '${t('Descartar')} ${r.movement.input.description}',
+                      label: '${t('Descartar')} $description',
                       excludeSemantics: true,
                       button: true,
-                      onTap: () => onDiscard(r.movement.localId),
+                      onTap: () => onDiscard(localId),
                       child: RindeButton(
                         label: t('Descartar'),
                         variant: RindeButtonVariant.outline,
                         size: RindeButtonSize.sm,
                         expand: false,
-                        onPressed: () => onDiscard(r.movement.localId),
+                        onPressed: () => onDiscard(localId),
                       ),
                     ),
                   ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Conflictos de sincronización que la persona aún no ha visto (ConflictList.jsx): un cambio hecho sin
+/// conexión chocó con otro de un dispositivo distinto y el servidor dejó el más reciente. Cada aviso se
+/// queda hasta «Entendido».
+class _ConflictPanel extends StatelessWidget {
+  const _ConflictPanel({
+    required this.t,
+    required this.conflicts,
+    required this.onDismiss,
+    required this.onDismissAll,
+  });
+
+  final Tr t;
+  final List<PendingChange> conflicts;
+  final ValueChanged<String> onDismiss;
+  final VoidCallback onDismissAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(top: RindeSpace.s4),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: RindeRadius.brXl,
+          border: Border.all(color: p.line),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(RindeSpace.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RindeSpace.s2,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: RindeSpace.s2,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      '${t('Conflictos de sincronización (')}${conflicts.length})',
+                      style: RindeType.label.copyWith(color: p.ink),
+                    ),
+                  ),
+                  if (conflicts.length > 1)
+                    RindeButton(
+                      label: t('Entendido todos'),
+                      variant: RindeButtonVariant.ghost,
+                      size: RindeButtonSize.sm,
+                      expand: false,
+                      onPressed: onDismissAll,
+                    ),
+                ],
+              ),
+              Text(
+                t(
+                  'Cambiaste estos movimientos sin conexión y otro dispositivo también los cambió. Se conserva el cambio más reciente.',
+                ),
+                style: RindeType.small.copyWith(color: p.inkMuted),
+              ),
+              for (final c in conflicts)
+                Builder(
+                  builder: (context) {
+                    final message = conflictMessage(
+                      op: c.op,
+                      resolution: c.resolution!,
+                      removed: c.removed,
+                      name: c.name,
+                      t: t,
+                    );
+                    return Row(
+                      spacing: RindeSpace.s3,
+                      children: [
+                        RindeIcon(
+                          message.warning ? RindeIcons.triangleAlert : RindeIcons.info,
+                          size: 16,
+                          color: message.warning ? p.caution : p.brand,
+                        ),
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Text(message.text, style: RindeType.small.copyWith(color: p.ink)),
+                          ),
+                        ),
+                        Semantics(
+                          label: '${t('Entendido')}: ${message.text}',
+                          excludeSemantics: true,
+                          button: true,
+                          onTap: () => onDismiss(c.localId),
+                          child: RindeButton(
+                            label: t('Entendido'),
+                            variant: RindeButtonVariant.outline,
+                            size: RindeButtonSize.sm,
+                            expand: false,
+                            onPressed: () => onDismiss(c.localId),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
             ],
           ),

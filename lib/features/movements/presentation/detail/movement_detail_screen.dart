@@ -15,6 +15,7 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
+import '../../../cards/application/cards_providers.dart' show cardsProvider;
 import '../../../home/application/home_providers.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../onboarding/presentation/demo_panel.dart';
@@ -30,10 +31,16 @@ import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../widgets/attachments_panel.dart';
 
+/// La copia que trajo la lista, sin crear la lista si no existe: con ella se ve y se edita sin conexión.
+Movement? listedMovement(WidgetRef ref, String id) => ref.read(movementsControllerProvider.exists)
+    ? ref.read(movementsControllerProvider).server.where((m) => m.id == id).firstOrNull
+    : null;
+
 /// Un movimiento (TransactionDetail.jsx): tipo y categoría, descripción, monto, cuándo y con qué se
 /// pagó, en qué presupuesto cuenta, cómo se sintió y su grupo Kakeibo, y las acciones de editar y
 /// eliminar. Siempre pide la versión del servidor; si falla y la
-/// lista ya lo traía, muestra esa copia marcada como posiblemente desactualizada.
+/// lista ya lo traía, muestra esa copia marcada como posiblemente desactualizada. Con un cambio hecho
+/// sin conexión que aún espera, se ve como quedará.
 class MovementDetailScreen extends ConsumerStatefulWidget {
   const MovementDetailScreen({super.key, required this.movementId});
 
@@ -45,15 +52,6 @@ class MovementDetailScreen extends ConsumerStatefulWidget {
 
 class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
   void _back() => context.canPop() ? context.pop() : context.go(Routes.movements);
-
-  /// La copia que trajo la lista, sin crear la lista si no existe.
-  Movement? _fromList() {
-    if (!ref.read(movementsControllerProvider.exists)) return null;
-    for (final m in ref.read(movementsControllerProvider).server) {
-      if (m.id == widget.movementId) return m;
-    }
-    return null;
-  }
 
   Future<void> _confirmDelete(Movement m, HomeMoney money) async {
     final deleted = await showRindeSheet<bool>(
@@ -80,15 +78,33 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
     final gone = async.error is ApiException && (async.error! as ApiException).status == 404;
     // Si no, lo último del servidor se queda a la vista mientras se vuelve a pedir.
     final fresh = gone ? null : async.value;
-    final fallback = fresh == null && async.hasError && !gone ? _fromList() : null;
-    final shown = fresh ?? fallback;
+    final fallback = fresh == null && async.hasError && !gone ? listedMovement(ref, widget.movementId) : null;
+    // Una edición sin conexión que espera se ve como quedará; una rechazada no tapa la del servidor.
+    final queue = ref.watch(pendingMovementsProvider).value;
+    final open = queue?.openChangeOf(widget.movementId);
+    final base = fresh ?? fallback;
+    final shown = base == null ? null : (queue?.view(base) ?? base);
 
     final Widget body;
-    if (shown != null) {
+    if (open != null && open.waiting && open.op == 'delete') {
+      // Ya se eliminó sin conexión (en la lista no está): no se edita ni se vuelve a eliminar.
+      body = Padding(
+        padding: const EdgeInsets.all(RindeSpace.s4),
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            t('Eliminado sin conexión: se borra en el servidor al volver internet.'),
+            style: RindeType.body.copyWith(color: p.inkMuted),
+          ),
+        ),
+      );
+    } else if (shown != null) {
       body = _Body(
         movement: shown,
         money: money,
         stale: fallback != null,
+        sync: open == null ? null : (open.waiting ? MovementSync.pending : MovementSync.rejected),
         onEdit: () => context.push(Routes.editMovement(shown.id)),
         onDelete: () => _confirmDelete(shown, money),
       );
@@ -193,11 +209,15 @@ class _Body extends ConsumerWidget {
     required this.stale,
     required this.onEdit,
     required this.onDelete,
+    this.sync,
   });
 
   final Movement movement;
   final HomeMoney money;
   final bool stale;
+
+  /// Tiene un cambio sin conexión que espera o que se rechazó.
+  final MovementSync? sync;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -231,6 +251,16 @@ class _Body extends ConsumerWidget {
           switch (m.card) {
             null => t('Efectivo o débito'),
             final c when c.deleted => t('Tarjeta eliminada'),
+            // En un cambio guardado sin conexión el nombre no se guarda en el teléfono, solo el id: se
+            // busca en las tarjetas (como cardMark(previewCard) de la web) y, si no está, «Tarjeta».
+            final c when c.name.isEmpty && c.last4.isEmpty => switch (ref
+                .watch(cardsProvider(ref.watch(accountProvider)))
+                .value
+                ?.where((k) => k.id == c.id)
+                .firstOrNull) {
+              final k? => k.name.contains('••${k.last4}') ? k.name : '${k.name} ••${k.last4}',
+              null => t('Tarjeta'),
+            },
             // cardMark de la web: el nombre ya puede traer «••1234».
             final c => c.name.contains('••${c.last4}') ? c.name : '${c.name} ••${c.last4}',
           },
@@ -266,6 +296,19 @@ class _Body extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: RindeSpace.s3),
+        ],
+        if (sync != null) ...[
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              sync == MovementSync.pending ? t('Pendiente de sincronizar') : t('No se pudo sincronizar'),
+              style: RindeType.small
+                  .w(FontWeight.w500)
+                  .copyWith(color: sync == MovementSync.rejected ? p.negative : p.brand),
+            ),
+          ),
+          const SizedBox(height: RindeSpace.s2),
         ],
         Text('$kind · $category', style: RindeType.meta.copyWith(color: p.inkMuted)),
         const SizedBox(height: RindeSpace.s2),
@@ -374,8 +417,8 @@ class _Body extends ConsumerWidget {
 }
 
 /// «¿Cómo te sentiste?» y «¿Podías evitarlo?» de un gasto (FT-0070), ambos opcionales. El cambio se
-/// ve al instante y se guarda solo con lo que cambió; si falla, vuelve a como estaba. Necesita
-/// conexión, como Editar (la web lo deja en su cola).
+/// ve al instante y se guarda solo con lo que cambió; sin conexión queda en la cola, como Editar
+/// (saveTransactionChanges.js); si falla, vuelve a como estaba.
 class _Reflection extends ConsumerStatefulWidget {
   const _Reflection({super.key, required this.movement});
 
@@ -414,14 +457,20 @@ class _ReflectionState extends ConsumerState<_Reflection> {
       _notice = _error = null;
     });
     try {
-      await ref
+      final saved = await ref
           .read(movementSaverProvider)
           .update(
             m.id,
             MovementInput.of(m).withReflection(emotion: emotion, kakeibo: kakeibo),
             from: m,
           );
-      if (mounted) setState(() => _notice = t('Guardado.'));
+      if (mounted) {
+        setState(
+          () => _notice = saved.pending
+              ? t('Guardado sin conexión. Se sincronizará cuando vuelva internet.')
+              : t('Guardado.'),
+        );
+      }
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -506,8 +555,9 @@ class _DangerButton extends StatelessWidget {
   }
 }
 
-/// Hoja «¿Eliminar este movimiento?». Devuelve true si el servidor lo borró. Si falla, se queda
-/// abierta con el motivo y el movimiento sigue intacto. No hay deshacer, como en la web.
+/// Hoja «¿Eliminar este movimiento?». Devuelve true si el servidor lo borró o, sin conexión, si quedó
+/// en la cola (removeTransaction.js). Si falla, se queda abierta con el motivo y el movimiento sigue
+/// intacto. No hay deshacer, como en la web.
 class DeleteMovementSheet extends ConsumerStatefulWidget {
   const DeleteMovementSheet({super.key, required this.movement, required this.money});
 
@@ -526,7 +576,7 @@ class _DeleteMovementSheetState extends ConsumerState<DeleteMovementSheet> {
     final t = ref.read(trProvider);
     setState(() => (_removing = true, _error = null));
     try {
-      await ref.read(movementSaverProvider).delete(widget.movement.id);
+      await ref.read(movementSaverProvider).delete(widget.movement.id, from: widget.movement);
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (mounted) setState(() => (_removing = false, _error = movementErrorText(e, t)));

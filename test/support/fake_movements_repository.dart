@@ -24,6 +24,16 @@ const inputOf = MovementInput(
   date: '2026-11-21',
 );
 
+/// Lo que recibió un POST /sync/batch.
+typedef SyncCall = ({
+  String op,
+  String localId,
+  String serverId,
+  DateTime updatedAt,
+  DateTime since,
+  Map<String, dynamic>? changes,
+});
+
 /// Repositorio de movimientos con respuestas a la medida. Guarda cada llamada con sus argumentos.
 class FakeMovementsRepository implements MovementsRepository {
   final calls = <String>[];
@@ -41,6 +51,12 @@ class FakeMovementsRepository implements MovementsRepository {
   Future<Movement> Function(String id, MovementInput input) onUpdate = (id, input) async =>
       movementOf(id, amount: input.amount, description: input.description, date: input.date);
   Future<void> Function(String id) onDelete = (id) async {};
+
+  /// Cada POST /sync/batch, con los mismos argumentos que recibió.
+  final syncs = <SyncCall>[];
+
+  /// Por defecto, aplicado sin conflicto y sin versión.
+  Future<SyncReply> Function(SyncCall sync) onSync = (_) async => const SyncReply();
   Future<CategoryLists> Function() onCategories = () async => const CategoryLists(expense: [], income: []);
 
   @override
@@ -77,6 +93,28 @@ class FakeMovementsRepository implements MovementsRepository {
   Future<void> delete(String id) {
     calls.add('delete $id');
     return onDelete(id);
+  }
+
+  @override
+  Future<SyncReply> syncChange({
+    required String op,
+    required String localId,
+    required String serverId,
+    required DateTime updatedAt,
+    required DateTime since,
+    Map<String, dynamic>? changes,
+  }) {
+    final sync = (
+      op: op,
+      localId: localId,
+      serverId: serverId,
+      updatedAt: updatedAt,
+      since: since,
+      changes: changes,
+    );
+    calls.add('sync $op $serverId');
+    syncs.add(sync);
+    return onSync(sync);
   }
 
   @override

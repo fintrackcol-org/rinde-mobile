@@ -9,10 +9,12 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../movements/application/movement_saver.dart';
+import '../../movements/domain/conflict_message.dart';
 
-/// La franja de la cola sin conexión arriba de cada pantalla (SyncStatus.jsx): lo anotado que sigue
-/// en el teléfono y lo que el servidor rechazó, con el enlace para revisarlo. Así nadie cree que ya
-/// llegó. Sin «Sin conexión» propio: la app no vigila la red (se reintenta cada 30 s, movement_saver).
+/// La franja de la cola sin conexión arriba de cada pantalla (SyncStatus.jsx): lo anotado, editado o
+/// eliminado que sigue en el teléfono, lo que el servidor rechazó y los conflictos sin ver, con el
+/// enlace para revisarlo. Así nadie cree que ya llegó. Sin «Sin conexión» propio: la app no vigila la
+/// red (se reintenta cada 30 s, movement_saver).
 class SyncBanner extends ConsumerWidget {
   const SyncBanner({super.key});
 
@@ -21,9 +23,19 @@ class SyncBanner extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final state = ref.watch(pendingMovementsProvider).value;
-    final pending = state?.items.length ?? 0;
-    final rejected = state?.rejected.length ?? 0;
-    if (pending == 0 && rejected == 0) return const SizedBox.shrink();
+    final pending = state?.waitingCount ?? 0;
+    // cardDropped y dateClamped sí se guardaron: son avisos de la lista, no rechazos (useOfflineSync.js).
+    final rejected =
+        (state?.rejected.where((r) => !r.cardDropped).length ?? 0) +
+        (state?.changes.where((c) => c.rejected != null && !c.applied).length ?? 0);
+    final conflicts = [
+      for (final c in state?.changes ?? const <PendingChange>[])
+        if (c.resolution case final resolution?)
+          conflictMessage(op: c.op, resolution: resolution, removed: c.removed, name: c.name, t: t),
+    ];
+    // «Perdidos»: los que dicen que tu cambio no se aplicó.
+    final lost = conflicts.where((c) => c.warning).length;
+    if (pending == 0 && rejected == 0 && conflicts.isEmpty) return const SizedBox.shrink();
 
     String plural(int n, String one, String many) => '$n ${n == 1 ? t(one) : t(many)}';
     Widget box({
@@ -100,6 +112,41 @@ class SyncBanner extends ConsumerWidget {
                   ],
                 ),
                 style: RindeType.small.copyWith(color: p.ink),
+              ),
+            ),
+          if (conflicts.isNotEmpty)
+            box(
+              bg: lost > 0 ? p.caution.withValues(alpha: 0.1) : p.brandSoft,
+              icon: lost > 0 ? RindeIcons.triangleAlert : RindeIcons.info,
+              iconColor: lost > 0 ? p.caution : p.brand,
+              onTap: () => context.go(Routes.movements),
+              text: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: lost > 0
+                          ? (lost == 1
+                                ? t('1 cambio tuyo no se aplicó porque otro dispositivo lo modificó después. ')
+                                : t(
+                                    '{conflictsLost} cambios tuyos no se aplicaron porque otro dispositivo los modificó después. ',
+                                    {'conflictsLost': lost},
+                                  ))
+                          : (conflicts.length == 1
+                                ? t('Un conflicto de sincronización se resolvió a tu favor. ')
+                                : t('{conflicts} conflictos de sincronización se resolvieron a tu favor. ', {
+                                    'conflicts': conflicts.length,
+                                  })),
+                    ),
+                    TextSpan(
+                      text: t('Ver detalle'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ],
+                ),
+                style: RindeType.small.copyWith(color: lost > 0 ? p.ink : p.brand),
               ),
             ),
         ],
