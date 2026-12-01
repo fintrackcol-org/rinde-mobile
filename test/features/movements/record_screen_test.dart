@@ -396,15 +396,32 @@ void main() {
   });
 
   group('dictar (FT-0013, VoiceEntryPanel.jsx)', () {
-    Future<_Mic> dictate(WidgetTester tester, {_Mic? mic, FutureOr<String> Function()? reply}) async {
+    Future<_Mic> dictate(
+      WidgetTester tester, {
+      _Mic? mic,
+      FutureOr<String> Function()? reply,
+      String initial = '/app/anotar',
+      Region? region,
+    }) async {
       mic ??= _Mic();
       addTearDown(mic.close);
-      await _pump(tester, mic: mic, whisper: _Whisper(reply ?? () => 'almuerzo 15 mil'));
+      await _pump(
+        tester,
+        initial: initial,
+        region: region,
+        mic: mic,
+        whisper: _Whisper(reply ?? () => 'almuerzo 15 mil'),
+      );
       await _tap(tester, find.byTooltip('Dictarlo'));
       return mic;
     }
 
-    testWidgets('se detiene sola tras 1,5 s de silencio y «Completar» llena el formulario', (tester) async {
+    /// Un botón de la hoja (el formulario de atrás tiene otro «Guardar gasto»).
+    Finder inSheet(String text) => find.descendant(of: find.byType(VoiceSheet), matching: find.text(text));
+
+    testWidgets('se detiene sola tras 1,5 s de silencio y «Editar antes de guardar» llena el formulario', (
+      tester,
+    ) async {
       final mic = await dictate(tester);
       expect(find.text('Habla ahora…'), findsOneWidget);
       mic.levels.add(0.5); // habló
@@ -418,25 +435,120 @@ void main() {
       expect(find.text('“almuerzo 15 mil”'), findsOneWidget);
       expect(find.text(_m(15000)), findsOneWidget);
       expect(find.text('La IA elige la categoría al guardar.'), findsOneWidget);
-      await _tap(tester, find.text('Completar'));
+      await _tap(tester, find.text('Editar antes de guardar'));
       expect(find.text('15.000'), findsOneWidget);
+      expect(inputs, isEmpty, reason: 'editar no guarda');
       await _tap(tester, _save());
       expect((inputs.single.amount, inputs.single.description), (15000, 'Almuerzo'));
     });
 
-    testWidgets('con dos montos se elige uno antes de completar; «me pagaron» pasa a ingreso', (
+    testWidgets('«Guardar gasto» de la hoja guarda un solo movimiento con lo dictado y abre el cierre', (
+      tester,
+    ) async {
+      await dictate(tester, reply: () => 'ayer taxi 9 mil');
+      await _tap(tester, find.text('Listo'));
+      await _tap(tester, inSheet('Guardar gasto'));
+      final input = inputs.single;
+      expect(
+        (input.type, input.amount, input.description, input.date, input.category),
+        (MovementType.expense, 9000, 'Taxi', '2026-11-21', null),
+      );
+      expect(repo.localIds, hasLength(1));
+      expect(find.byType(VoiceSheet), findsNothing);
+      expect(find.text('Gasto guardado'), findsOneWidget);
+    });
+
+    testWidgets('dos toques seguidos en «Guardar gasto» guardan uno y no cierran Anotar', (tester) async {
+      await dictate(tester);
+      await _tap(tester, find.text('Listo'));
+      await tester.tap(inSheet('Guardar gasto'));
+      await tester.tap(inSheet('Guardar gasto'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(inputs, hasLength(1));
+      expect(find.text('Gasto guardado'), findsOneWidget);
+      expect(find.text('INICIO'), findsNothing);
+    });
+
+    testWidgets('sin conexión lo dictado queda en la cola con el mismo cierre', (tester) async {
+      await dictate(tester);
+      repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+      await _tap(tester, find.text('Listo'));
+      await _tap(tester, inSheet('Guardar gasto'));
+      expect(find.text('Gasto guardado'), findsOneWidget);
+      expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
+      expect(store.data['a'], contains('Almuerzo'));
+    });
+
+    testWidgets('sin monto no se guarda directo: «Completar» lleva al formulario', (tester) async {
+      await dictate(tester, reply: () => 'almuerzo');
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('No escuchamos el monto: repítelo o escríbelo en el formulario.'), findsOneWidget);
+      expect(inSheet('Guardar gasto'), findsNothing);
+      expect(find.text('Editar antes de guardar'), findsNothing);
+      await _tap(tester, find.text('Completar'));
+      expect(find.byType(VoiceSheet), findsNothing);
+      expect(find.text('Almuerzo'), findsOneWidget);
+      expect(repo.calls.where((c) => c.startsWith('create')), isEmpty);
+    });
+
+    testWidgets('con dos montos se elige uno antes de guardar; «me pagaron» guarda un ingreso', (
       tester,
     ) async {
       await dictate(tester, reply: () => 'me pagaron 2 turnos de 50 mil');
       await _tap(tester, find.text('Listo'));
       expect(find.text('Dijiste más de un número. ¿Cuánto fue?'), findsOneWidget);
-      expect(find.descendant(of: find.byType(VoiceSheet), matching: find.text('Ingreso')), findsOneWidget);
-      await _tap(tester, find.text('Completar'));
-      expect(find.text('Completar'), findsOneWidget, reason: 'sin elegir no se cierra');
+      expect(inSheet('Ingreso'), findsOneWidget);
+      await _tap(tester, inSheet('Guardar ingreso'));
+      expect(inSheet('Guardar ingreso'), findsOneWidget, reason: 'sin elegir no se guarda');
       await _tap(tester, find.textContaining(_m(100000)));
-      await _tap(tester, find.text('Completar'));
-      await _tap(tester, _save('Guardar ingreso'));
+      await _tap(tester, inSheet('Guardar ingreso'));
       expect((inputs.single.type, inputs.single.amount), (MovementType.income, 100000));
+      expect(find.text('Ingreso guardado'), findsOneWidget);
+    });
+
+    testWidgets('con ?tipo=ingreso lo dictado se guarda como ingreso aunque no diga «me pagaron»', (
+      tester,
+    ) async {
+      await dictate(tester, initial: '/app/anotar?tipo=ingreso', reply: () => 'salario 900 mil');
+      await _tap(tester, find.text('Listo'));
+      expect(inSheet('Ingreso'), findsOneWidget);
+      await _tap(tester, inSheet('Guardar ingreso'));
+      expect((inputs.single.type, inputs.single.amount), (MovementType.income, 900000));
+    });
+
+    testWidgets('un monto grande pide el segundo toque en la hoja y no vuelve a preguntar', (tester) async {
+      await dictate(tester, reply: () => 'arriendo 6 millones');
+      await _tap(tester, find.text('Listo'));
+      await _tap(tester, inSheet('Guardar gasto'));
+      expect(find.textContaining('¿Seguro que son'), findsOneWidget);
+      expect(inputs, isEmpty);
+      await _tap(tester, inSheet('Sí, guardar'));
+      expect(inputs.single.amount, 6000000);
+      expect(find.text('Gasto guardado'), findsOneWidget);
+    });
+
+    testWidgets('con ?tarjeta= el gasto dictado va con esa tarjeta, como al tocar «Guardar gasto»', (
+      tester,
+    ) async {
+      cards.onList = () async => [creditCard(id: 't1', name: 'Mi Visa', last4: '4242')];
+      await dictate(tester, initial: '/app/anotar?tarjeta=t1');
+      await _tap(tester, find.text('Listo'));
+      await _tap(tester, inSheet('Guardar gasto'));
+      expect((inputs.single.card, inputs.single.installments), ('t1', 1));
+    });
+
+    testWidgets('de viaje no se guarda directo: se completa en el formulario para elegir la moneda', (
+      tester,
+    ) async {
+      await dictate(
+        tester,
+        region: const Region(country: 'MX', currency: 'COP', language: 'es'),
+      );
+      await _tap(tester, find.text('Listo'));
+      expect(inSheet('Guardar gasto'), findsNothing);
+      await _tap(tester, find.text('Completar'));
+      expect(find.text('MXN'), findsOneWidget);
+      expect(inputs, isEmpty);
     });
 
     testWidgets('sin permiso del micrófono lo explica y deja escribir', (tester) async {

@@ -20,16 +20,21 @@ import '../../data/voice_repository.dart';
 import '../../domain/movement.dart';
 import '../../domain/spoken_entry.dart';
 import '../list/movement_dates.dart';
-import 'movement_form.dart' show ChoiceChipButton;
+import 'movement_form.dart' show BigAmountWarning, ChoiceChipButton, needsBigConfirm;
 
-/// Lo dictado, listo para el formulario. `date` solo si se dijo una fecha.
-typedef VoiceDraft = ({MovementType type, double? amount, String description, String? date});
+/// Lo dictado, listo para el formulario. `date` solo si se dijo una fecha. [save]: se tocó «Guardar
+/// gasto» en la hoja y el formulario lo guarda de una vez.
+typedef VoiceDraft = ({MovementType type, double? amount, String description, String? date, bool save});
 
-/// Dictar en Anotar (VoiceEntryPanel.jsx): escucha, se detiene sola, muestra lo entendido y con
-/// «Completar» lo pasa al formulario, donde se revisa y se guarda. null si se cierra o se prefiere
-/// escribir.
-Future<VoiceDraft?> showVoiceSheet(BuildContext context) =>
-    showRindeSheet<VoiceDraft>(context: context, builder: (_) => const VoiceSheet());
+/// Dictar en Anotar (VoiceEntryPanel.jsx): escucha, se detiene sola y muestra lo entendido. Con monto y
+/// descripción ofrece guardar de una vez y, aparte, «Editar antes de guardar»; si falta algo, con
+/// «Completar» lo pasa al formulario. [type]: el tipo ya elegido (null: el que se entienda de lo dicho).
+/// [canSave] false (de viaje): siempre al formulario. null si se cierra o se prefiere escribir.
+Future<VoiceDraft?> showVoiceSheet(BuildContext context, {MovementType? type, bool canSave = true}) =>
+    showRindeSheet<VoiceDraft>(
+      context: context,
+      builder: (_) => VoiceSheet(type: type, canSave: canSave),
+    );
 
 enum _Stage { listening, transcribing, result, problem }
 
@@ -72,7 +77,10 @@ const _quietTicks = 15; // el volumen llega cada 100 ms
 const _maxRecording = Duration(seconds: 14);
 
 class VoiceSheet extends ConsumerStatefulWidget {
-  const VoiceSheet({super.key});
+  const VoiceSheet({super.key, this.type, this.canSave = true});
+
+  final MovementType? type;
+  final bool canSave;
 
   @override
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
@@ -198,7 +206,13 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             ],
           ),
         ),
-        _Stage.result => _Result(key: ValueKey(_transcript), transcript: _transcript, onRetry: _start),
+        _Stage.result => _Result(
+          key: ValueKey(_transcript),
+          transcript: _transcript,
+          type: widget.type,
+          canSave: widget.canSave,
+          onRetry: _start,
+        ),
         _Stage.problem => _ProblemView(problem: _problem!, onRetry: _start),
       },
     );
@@ -305,8 +319,16 @@ class _Wave extends StatelessWidget {
 
 /// Lo que se entendió. Si se dijo una cantidad («2 almuerzos de 12 mil»), se elige el monto.
 class _Result extends ConsumerStatefulWidget {
-  const _Result({super.key, required this.transcript, required this.onRetry});
+  const _Result({
+    super.key,
+    required this.transcript,
+    required this.type,
+    required this.canSave,
+    required this.onRetry,
+  });
   final String transcript;
+  final MovementType? type;
+  final bool canSave;
   final VoidCallback onRetry;
 
   @override
@@ -322,6 +344,27 @@ class _ResultState extends ConsumerState<_Result> {
   );
   late final bool _mustChoose = _read.options.length > 1;
   late double? _amount = _mustChoose ? null : _read.amount;
+  late final MovementType _type = widget.type ?? _read.type;
+
+  /// Sin monto o sin descripción no se guarda directo: se completa en el formulario (como la web).
+  late final bool _direct = widget.canSave && _read.amount != null && _read.description.isNotEmpty;
+
+  /// El monto grande que espera el segundo toque (BigAmountWarning).
+  double? _askBig;
+
+  void _leave({required bool save}) => Navigator.of(context).pop<VoiceDraft>((
+    type: _type,
+    amount: _amount,
+    description: _read.description,
+    date: _read.dateSaid ? _read.date : null,
+    save: save,
+  ));
+
+  void _save() {
+    final amount = _amount!;
+    if (needsBigConfirm(amount) && _askBig != amount) return setState(() => _askBig = amount);
+    _leave(save: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +372,8 @@ class _ResultState extends ConsumerState<_Result> {
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
     final format = formatFor(region);
-    final income = _read.type == MovementType.income;
+    final income = _type == MovementType.income;
+    final confirming = _amount != null && _askBig == _amount;
     final tone = income ? p.positive : p.negative;
     final muted = p.ink.withValues(alpha: 0.35);
     String? day;
@@ -453,21 +497,28 @@ class _ResultState extends ConsumerState<_Result> {
             textAlign: TextAlign.center,
           ),
         ],
+        if (confirming) ...[
+          const SizedBox(height: RindeSpace.s4),
+          BigAmountWarning(
+            question: '${t('¿Seguro que son')} ${format.money(_amount!)}?',
+            detail: t(
+              'Es un monto muy alto: revisa que no sobre un cero. Si está bien, toca de nuevo para guardar.',
+            ),
+          ),
+        ],
         const SizedBox(height: RindeSpace.s6),
         RindeButtonRow(
           leading: true,
-          primary: RindeButton(
-            label: t('Completar'),
-            // Con dos montos, primero se elige uno.
-            onPressed: _mustChoose && _amount == null
-                ? null
-                : () => Navigator.of(context).pop<VoiceDraft>((
-                    type: _read.type,
-                    amount: _amount,
-                    description: _read.description,
-                    date: _read.dateSaid ? _read.date : null,
-                  )),
-          ),
+          // Con dos montos, primero se elige uno.
+          primary: _direct
+              ? RindeButton(
+                  label: confirming ? t('Sí, guardar') : t(income ? 'Guardar ingreso' : 'Guardar gasto'),
+                  onPressed: _amount == null ? null : _save,
+                )
+              : RindeButton(
+                  label: t('Completar'),
+                  onPressed: _mustChoose && _amount == null ? null : () => _leave(save: false),
+                ),
           secondary: RindeButton(
             label: t('Repetir'),
             variant: RindeButtonVariant.outline,
@@ -476,6 +527,14 @@ class _ResultState extends ConsumerState<_Result> {
             onPressed: widget.onRetry,
           ),
         ),
+        if (_direct) ...[
+          const SizedBox(height: RindeSpace.s2),
+          RindeButton(
+            label: t('Editar antes de guardar'),
+            variant: RindeButtonVariant.ghost,
+            onPressed: () => _leave(save: false),
+          ),
+        ],
       ],
     );
   }

@@ -499,9 +499,14 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   });
 
   /// applyDraft de Anotar.jsx: lo dictado ya viene separado; el monto va a su casilla y el resto a
-  /// «¿En qué fue?». La fecha cambia solo si se dijo.
+  /// «¿En qué fue?». La fecha cambia solo si se dijo. El tipo elegido a mano (o en `?tipo=`) se
+  /// respeta, como al escribir. De viaje no se guarda directo: en el formulario se elige la moneda.
   Future<void> _dictate() async {
-    final draft = await showVoiceSheet(context);
+    final draft = await showVoiceSheet(
+      context,
+      type: _typeTouched ? _type : null,
+      canSave: _local(ref.read(appRegionProvider)) == null,
+    );
     if (draft == null || !mounted) return;
     _typeTouched = true;
     _edit('description', () {
@@ -512,6 +517,13 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       if (draft.date case final date?) _date = date;
     });
     _applyType(draft.type);
+    // «Guardar gasto» de la hoja: el mismo guardado que el botón de abajo (mismo localId, cola sin
+    // conexión, regla de la tarjeta y cierre). El monto grande ya se confirmó en la hoja.
+    if (draft.save) {
+      final amount = draft.amount!;
+      _askBig = needsBigConfirm(amount) ? amount : null;
+      await _save();
+    }
   }
 
   void _applyType(MovementType type) {
@@ -839,7 +851,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         const SizedBox(height: RindeSpace.s3),
       ],
       if (confirming) ...[
-        _BigAmountWarning(
+        BigAmountWarning(
           // Lo que se va a guardar: de viaje, ya convertido a la moneda principal.
           question: '${t('¿Seguro que son')} ${format.money(inMain ?? amount!)}?',
           detail: t(
@@ -1423,8 +1435,8 @@ class _Details extends ConsumerWidget {
 }
 
 /// «¿Seguro que son…?» (BigAmountWarning.jsx): precaución en amarillo con el triángulo.
-class _BigAmountWarning extends StatelessWidget {
-  const _BigAmountWarning({required this.question, required this.detail});
+class BigAmountWarning extends StatelessWidget {
+  const BigAmountWarning({super.key, required this.question, required this.detail});
 
   final String question;
   final String detail;
