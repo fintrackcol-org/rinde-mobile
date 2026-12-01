@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
+import 'package:rinde_mobile/features/account/data/account_models.dart';
+import 'package:rinde_mobile/features/account/data/account_repository.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
+import 'package:rinde_mobile/features/home/application/home_providers.dart' show clockProvider;
 import 'package:rinde_mobile/features/notifications/application/push_controller.dart';
 import 'package:rinde_mobile/features/notifications/data/push_devices_repository.dart';
 import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
@@ -84,12 +87,54 @@ class _Devices implements PushDevicesRepository {
 
 class _AskedStore extends PushAskedStore {
   bool asked = false;
+  DateTime? declined;
 
   @override
   Future<bool> read() async => asked;
 
   @override
   Future<void> write() async => asked = true;
+
+  @override
+  Future<DateTime?> declinedAt() async => declined;
+
+  @override
+  Future<void> decline(DateTime at) async => declined = at;
+
+  String? pending;
+
+  @override
+  Future<String?> pendingDefaultsFor() async => pending;
+
+  @override
+  Future<void> setPendingDefaults(String? userId) async => pending = userId;
+}
+
+/// Las horas del recordatorio de la cuenta, en memoria.
+class _Reminders implements AccountRepository {
+  ReminderSettings settings = const ReminderSettings(
+    times: [],
+    timezone: 'America/Bogota',
+    cardReminders: true,
+  );
+  final saved = <ReminderSettings>[];
+  Object? saveError;
+
+  @override
+  bool get isDemo => false;
+
+  @override
+  Future<ReminderSettings> reminderSettings() async => settings;
+
+  @override
+  Future<ReminderSettings> saveReminderSettings(ReminderSettings next) async {
+    if (saveError case final e?) throw e;
+    saved.add(next);
+    return settings = next;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
 /// La sesión guardada tarda en leerse, como al abrir la app cerrada.
@@ -127,12 +172,26 @@ void main() {
   late _Devices devices;
   late _AskedStore store;
   late _Auth auth;
+  late _Reminders reminders;
+  late DateTime now;
+
+  /// La persona responde la invitación de Rinde: true «Sí, avísame», false «Ahora no».
+  late bool? answer;
+  late int offered;
+  Future<bool?> offer() async {
+    offered++;
+    return answer;
+  }
 
   setUp(() {
     messaging = FakeMessaging();
     devices = _Devices();
     store = _AskedStore();
     auth = _Auth(devices);
+    reminders = _Reminders();
+    now = DateTime(2026, 12, 1, 9);
+    answer = true;
+    offered = 0;
   });
   tearDown(() => messaging.close());
 
@@ -149,6 +208,8 @@ void main() {
         authRepositoryProvider.overrideWithValue(auth),
         pushDevicesRepositoryProvider.overrideWithValue(devices),
         pushAskedStoreProvider.overrideWithValue(store),
+        accountRepositoryProvider.overrideWithValue(reminders),
+        clockProvider.overrideWithValue(() => now),
         if (withFirebase) pushMessagingProvider.overrideWithValue(messaging),
       ],
     );
@@ -162,15 +223,16 @@ void main() {
     final c = await open();
     final push = c.read(pushControllerProvider);
 
-    await push.onHome();
-    await push.onHome();
+    await push.onHome(offer: offer);
+    await push.onHome(offer: offer);
 
     expect(messaging.asked, 1);
     expect(devices.registered, ['token-1']);
     // La apertura siguiente lo vuelve a registrar (el servidor lo acepta repetido), sin preguntar.
     final next = await open();
-    await next.read(pushControllerProvider).onHome();
+    await next.read(pushControllerProvider).onHome(offer: offer);
     expect(messaging.asked, 1);
+    expect(offered, 1, reason: 'la invitación sale una sola vez por instalación');
     expect(devices.registered, ['token-1', 'token-1']);
   });
 
@@ -179,19 +241,21 @@ void main() {
     () async {
       messaging.allowed = false;
       final c = await open();
-      await c.read(pushControllerProvider).onHome();
+      await c.read(pushControllerProvider).onHome(offer: offer);
+      expect(c.read(pushControllerProvider).takeConfirmation(), isNull);
       expect(messaging.asked, 1);
       expect(devices.registered, isEmpty);
+      expect(reminders.saved, isEmpty, reason: 'sin permiso no se le ponen recordatorios');
 
       final next = await open();
-      await next.read(pushControllerProvider).onHome();
+      await next.read(pushControllerProvider).onHome(offer: offer);
       expect(messaging.asked, 1);
       expect(devices.registered, isEmpty);
 
       // Lo activó en los ajustes del teléfono.
       messaging.allowed = true;
       final later = await open();
-      await later.read(pushControllerProvider).onHome();
+      await later.read(pushControllerProvider).onHome(offer: offer);
       expect(messaging.asked, 1);
       expect(devices.registered, ['token-1']);
     },
@@ -199,7 +263,7 @@ void main() {
 
   test('al cerrar sesión quita el token en el servidor antes del logout', () async {
     final c = await open();
-    await c.read(pushControllerProvider).onHome();
+    await c.read(pushControllerProvider).onHome(offer: offer);
 
     await c.read(sessionControllerProvider.notifier).signOut();
 
@@ -214,7 +278,7 @@ void main() {
   test('si el servidor falla al quitar el token, la sesión se cierra igual', () async {
     devices.error = const ApiException(code: 'NETWORK');
     final c = await open();
-    await c.read(pushControllerProvider).onHome();
+    await c.read(pushControllerProvider).onHome(offer: offer);
 
     await c.read(sessionControllerProvider.notifier).signOut();
 
@@ -228,15 +292,144 @@ void main() {
 
   test('en la demostración o sin Firebase no pregunta ni registra nada', () async {
     final demo = await open(session: Session.demo('nuevo'));
-    await demo.read(pushControllerProvider).onHome();
+    await demo.read(pushControllerProvider).onHome(offer: offer);
     final off = await open(withFirebase: false);
-    await off.read(pushControllerProvider).onHome();
+    await off.read(pushControllerProvider).onHome(offer: offer);
     await off.read(sessionControllerProvider.notifier).signOut();
 
     expect(messaging.asked, 0);
+    expect(offered, 0);
     expect(store.asked, isFalse, reason: 'con Firebase más adelante, todavía se debe preguntar');
     expect(devices.registered, isEmpty);
     expect(devices.removed, isEmpty);
+  });
+
+  test('«Sí, avísame»: pide el permiso y la cuenta queda con las 2:45 y las 8:45 p. m.', () async {
+    final c = await open();
+    final push = c.read(pushControllerProvider);
+
+    await push.onHome(offer: offer);
+
+    expect(offered, 1);
+    expect(messaging.asked, 1);
+    expect(reminders.saved.single.toJson(), {
+      'times': ['14:45', '20:45'],
+      'timezone': 'America/Bogota',
+      'cardReminders': true,
+    });
+    expect(push.takeConfirmation(), ['14:45', '20:45']);
+    expect(push.takeConfirmation(), isNull, reason: 'la confirmación se entrega una sola vez');
+    expect(store.pending, isNull);
+    // Las aperturas siguientes ya no confirman nada.
+    final next = await open();
+    await next.read(pushControllerProvider).onHome(offer: offer);
+    expect(next.read(pushControllerProvider).takeConfirmation(), isNull);
+  });
+
+  test('dos entradas al Inicio a la vez (volver del diálogo del sistema): una sola confirmación', () async {
+    final c = await open();
+    final push = c.read(pushControllerProvider);
+
+    await Future.wait([push.onHome(offer: offer), push.onHome(offer: offer)]);
+
+    expect(offered, 1);
+    expect(reminders.saved, hasLength(1));
+    expect([push.takeConfirmation(), push.takeConfirmation()], [kDefaultReminderTimes, null]);
+  });
+
+  test('sin red al guardar las horas, quedan pendientes y se ponen en la siguiente apertura', () async {
+    reminders.saveError = const ApiException(code: 'NETWORK');
+    final c = await open();
+    await c.read(pushControllerProvider).onHome(offer: offer);
+    expect(c.read(pushControllerProvider).takeConfirmation(), isNull);
+    expect(store.pending, 'u1');
+    expect(devices.registered, ['token-1'], reason: 'el teléfono igual queda registrado');
+
+    reminders.saveError = null;
+    final next = await open();
+    await next.read(pushControllerProvider).onHome(offer: offer);
+    expect(reminders.saved.single.times, kDefaultReminderTimes);
+    expect(next.read(pushControllerProvider).takeConfirmation(), kDefaultReminderTimes);
+    expect(store.pending, isNull);
+  });
+
+  test('las horas pendientes son de la cuenta que aceptó, no de otra que entre en el teléfono', () async {
+    store
+      ..asked = true
+      ..pending = 'otra-cuenta';
+    final c = await open();
+    await c.read(pushControllerProvider).onHome(offer: offer);
+
+    expect(reminders.saved, isEmpty);
+    expect(c.read(pushControllerProvider).takeConfirmation(), isNull);
+  });
+
+  test('si ya tenía horas (p. ej. de la web), al aceptar se respetan', () async {
+    reminders.settings = const ReminderSettings(
+      times: ['07:30'],
+      timezone: 'America/Bogota',
+      cardReminders: false,
+    );
+    final c = await open();
+    await c.read(pushControllerProvider).onHome(offer: offer);
+
+    expect(c.read(pushControllerProvider).takeConfirmation(), ['07:30']);
+    expect(reminders.saved, isEmpty);
+  });
+
+  test('«Ahora no» no gasta la pregunta del sistema y se ofrece de nuevo a los 3 días', () async {
+    answer = false;
+    messaging.allowed = false;
+    final c = await open();
+    await c.read(pushControllerProvider).onHome(offer: offer);
+    expect(messaging.asked, 0, reason: 'el diálogo del sistema no salió');
+    expect(store.asked, isFalse);
+
+    now = now.add(const Duration(days: 2));
+    await (await open()).read(pushControllerProvider).onHome(offer: offer);
+    expect(offered, 1, reason: 'antes de 3 días no se insiste');
+
+    now = now.add(const Duration(days: 1));
+    answer = true;
+    messaging.allowed = true;
+    final later = await open();
+    await later.read(pushControllerProvider).onHome(offer: offer);
+    expect(offered, 2);
+    expect(messaging.asked, 1);
+    expect(later.read(pushControllerProvider).takeConfirmation(), kDefaultReminderTimes);
+  });
+
+  test('tras «Ahora no», activar un recordatorio en Yo pide el permiso y registra el teléfono', () async {
+    answer = false;
+    messaging.allowed = false;
+    final c = await open();
+    final push = c.read(pushControllerProvider);
+    await push.onHome(offer: offer);
+    expect(messaging.asked, 0);
+
+    // En la pregunta del sistema dice que sí.
+    messaging.allowed = true;
+    expect(await push.askFromSettings(), isTrue);
+    expect(messaging.asked, 1);
+    expect(devices.registered, ['token-1']);
+    expect(reminders.saved, isEmpty, reason: 'eligió sus propias horas en Yo');
+    // Ya se preguntó: la segunda vez solo consulta.
+    expect(await push.askFromSettings(), isTrue);
+    expect(messaging.asked, 1);
+  });
+
+  test('si la invitación no se pudo mostrar (tutorial abierto), no cuenta como «Ahora no»', () async {
+    answer = null;
+    messaging.allowed = false;
+    final c = await open();
+    await c.read(pushControllerProvider).onHome(offer: offer);
+    expect(store.declined, isNull);
+
+    answer = true;
+    messaging.allowed = true;
+    await (await open()).read(pushControllerProvider).onHome(offer: offer);
+    expect(offered, 2);
+    expect(devices.registered, ['token-1']);
   });
 
   group('con la app y su router', () {
@@ -271,7 +464,7 @@ void main() {
     testWidgets('al renovarse el token lo vuelve a registrar', (tester) async {
       final c = await open();
       await pumpApp(tester, c);
-      await c.read(pushControllerProvider).onHome();
+      await c.read(pushControllerProvider).onHome(offer: offer);
 
       messaging.refreshed.add('token-2');
       await tester.pump();

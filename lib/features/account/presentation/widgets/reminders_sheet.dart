@@ -11,6 +11,7 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
+import '../../../notifications/application/push_controller.dart';
 import '../../../notifications/data/push_messaging.dart';
 import '../../application/account_providers.dart';
 import '../../application/account_writer.dart';
@@ -18,8 +19,8 @@ import '../../data/account_models.dart';
 import 'account_sheet.dart';
 
 /// NotificationSettings.jsx: «Recordatorios diarios» (hasta 5 horas al día; llegan como aviso push a cada
-/// celular y navegador de la cuenta) y «Pago de tarjetas». «Notificaciones en este dispositivo» no va: en
-/// la app el permiso lo pide el sistema al entrar al Inicio (PushController).
+/// celular y navegador de la cuenta) y «Pago de tarjetas». «Notificaciones en este dispositivo» no va: el
+/// permiso se pide con la invitación del Inicio o, si dijo «Ahora no», al activar aquí un recordatorio.
 class RemindersSheet extends ConsumerStatefulWidget {
   const RemindersSheet({super.key});
 
@@ -70,7 +71,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
           _times = null;
           _notice = saved.times.isEmpty
               ? t('Recordatorio desactivado.')
-              : _doneText([for (final time in saved.times) _format(context, time)], t);
+              : _doneText([for (final time in saved.times) formatReminderTime(context, time)], t);
         }
       });
     } on Object catch (e) {
@@ -80,8 +81,13 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     }
   }
 
-  void _saveTimes(List<String> times) =>
-      _save(() => ref.read(accountWriterProvider).saveReminderTimes(times), times: true);
+  Future<void> _saveTimes(List<String> times) async {
+    await _save(() => ref.read(accountWriterProvider).saveReminderTimes(times), times: true);
+    if (!mounted || times.isEmpty || _error != null) return;
+    // Si nunca se preguntó en este teléfono, ahora sí: sin permiso el recordatorio no llegaría.
+    final allowed = await ref.read(pushControllerProvider).askFromSettings();
+    if (mounted && allowed != null) setState(() => _allowed = allowed);
+  }
 
   void _toggleCards(bool on) => _save(() => ref.read(accountWriterProvider).setCardReminders(on));
 
@@ -140,7 +146,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                 Expanded(
                   child: _TimeField(
                     label: '${t('Hora del recordatorio')} ${i + 1}',
-                    value: _format(context, time),
+                    value: formatReminderTime(context, time),
                     onTap: _saving ? null : () => _pick(times, i),
                   ),
                 ),
@@ -234,17 +240,23 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
 bool _sameList(List<String> a, List<String> b) =>
     a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((same) => same);
 
-/// «20:00» → «8:00 p. m.» con el formato del idioma de la app.
-String _format(BuildContext context, String time) {
+/// «20:00» → «8:00 p. m.» con el formato del idioma de la app (o «20:00» si el teléfono usa 24 horas).
+String formatReminderTime(BuildContext context, String time) {
   final [h, m] = time.split(':').map(int.parse).toList();
-  return MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay(hour: h, minute: m));
+  return MaterialLocalizations.of(context).formatTimeOfDay(
+    TimeOfDay(hour: h, minute: m),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
 }
 
-/// «Listo: te recordaremos todos los días a las 8:00 a. m. y 8:00 p. m.» (Intl.ListFormat de la web).
+/// «8:00 a. m., 1:00 p. m. y 8:00 p. m.» (Intl.ListFormat de la web).
+String reminderList(List<String> shown, Tr t) => shown.length == 1
+    ? shown.first
+    : '${shown.sublist(0, shown.length - 1).join(', ')} ${t('y')} ${shown.last}';
+
+/// «Listo: te recordaremos todos los días a las 8:00 a. m. y 8:00 p. m.».
 String _doneText(List<String> shown, Tr t) {
-  final list = shown.length == 1
-      ? shown.first
-      : '${shown.sublist(0, shown.length - 1).join(', ')} ${t('y')} ${shown.last}';
+  final list = reminderList(shown, t);
   return t('Listo: te recordaremos todos los días a las {list}{v2}', {
     'list': list,
     'v2': list.endsWith('.') ? '' : '.',
