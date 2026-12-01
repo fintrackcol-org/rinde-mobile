@@ -77,13 +77,14 @@ class RindeApp extends ConsumerWidget {
       locale: Locale(ref.watch(displayLanguageProvider)),
       supportedLocales: const [Locale('es'), Locale('en'), Locale('pt')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      // La app se ve siempre con su diseño original aunque el teléfono tenga la letra grande (decisión de
-      // David, 28-nov-2026, al verla en su Galaxy con la letra al 170 %). Achicarla sí se respeta.
+      // Por accesibilidad, la letra grande del teléfono se respeta hasta 130 % (decisión de David,
+      // 1-dic-2026; antes el tope era 100 %, del 28-nov-2026, al verla en su Galaxy al 170 %).
+      // Achicarla sí se respeta.
       builder: (context, child) =>
           MediaQuery.withClampedTextScaling(maxScaleFactor: kMaxTextScale, child: child!),
     );
   }
 }
 
-/// Tope del tamaño de letra del sistema dentro de la app: 1 = el diseño original.
-const kMaxTextScale = 1.0;
+/// Tope del tamaño de letra del sistema dentro de la app: 1,3 = 130 % (por accesibilidad).
+const kMaxTextScale = 1.3;

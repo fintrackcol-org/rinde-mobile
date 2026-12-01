@@ -159,7 +159,9 @@ class _Loading extends StatelessWidget {
         children: [
           RindeSpinner(size: 16, color: p.inkMuted),
           const SizedBox(width: RindeSpace.s2),
-          Text(text, style: RindeType.body.copyWith(color: p.inkMuted)),
+          Flexible(
+            child: Text(text, style: RindeType.body.copyWith(color: p.inkMuted)),
+          ),
         ],
       ),
     );

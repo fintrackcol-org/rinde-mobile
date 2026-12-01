@@ -44,4 +44,20 @@ void main() {
     expect(find.text(ApiMessages.network), findsOneWidget);
     expect(find.text('Revisa tu correo'), findsNothing);
   });
+
+  testWidgets('320 × 568 con letra al 130 %: el formulario y «Revisa tu correo» no se desbordan', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpAuthScreen(tester, const ForgotPasswordScreen(initialEmail: 'ana@correo.com'), repo);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Enviar enlace'));
+    await submit(tester);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

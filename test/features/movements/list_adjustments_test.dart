@@ -240,23 +240,26 @@ void main() {
       expect(money.count('adjustments'), before + 1);
     });
 
-    testWidgets('320 de ancho con letra al doble: la fila y la hoja sin desbordes', (tester) async {
-      money.onAdjustments = (_, _) async => const [
-        BalanceAdjustment(id: 'x', before: 0, after: 9999999999.99, date: '2026-11-21'),
-      ];
-      await _pump(tester, movements, money, size: const Size(320, 568), textScale: 2);
-      expect(tester.takeException(), isNull);
-      // La lista se arma a medida que se desplaza.
-      await tester.scrollUntilVisible(
-        find.text('Ajuste de saldo'),
-        200,
-        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ajuste de saldo'));
-      await tester.pumpAndSettle();
-      expect(find.text('Diferencia'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    // Al 100 % el ajuste de 10 cifras ya no cabía al lado; al 115 %, tampoco.
+    for (final scale in [1.0, 1.15, 1.3, 2.0]) {
+      testWidgets('320 de ancho con letra ×$scale: la fila y la hoja sin desbordes', (tester) async {
+        money.onAdjustments = (_, _) async => const [
+          BalanceAdjustment(id: 'x', before: 0, after: 9999999999.99, date: '2026-11-21'),
+        ];
+        await _pump(tester, movements, money, size: const Size(320, 568), textScale: scale);
+        expect(tester.takeException(), isNull);
+        // La lista se arma a medida que se desplaza.
+        await tester.scrollUntilVisible(
+          find.text('Ajuste de saldo'),
+          200,
+          scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ajuste de saldo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Diferencia'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

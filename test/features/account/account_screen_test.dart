@@ -355,6 +355,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('las hojas de Yo a 320 de ancho y letra al 130 %, tema $name: nada se desborda', (
+      tester,
+    ) async {
+      await _pump(tester, size: const Size(320, 568), textScale: 1.3, theme: theme);
+      expect(tester.takeException(), isNull);
+      for (final row in [
+        'Anotar por WhatsApp',
+        'Avisos y recordatorios',
+        'Mis categorías',
+        'País',
+        'Idioma',
+        'Eliminar cuenta',
+      ]) {
+        await _open(tester, row);
+        expect(find.byType(BottomSheet), findsOneWidget, reason: row);
+        expect(tester.takeException(), isNull, reason: row);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    });
+
     testWidgets('Avisos a 320 de ancho y letra al doble, tema $name: nada se desborda', (tester) async {
       await _pump(tester, size: const Size(320, 568), textScale: 2, theme: theme);
       await _open(tester, 'Avisos y recordatorios');

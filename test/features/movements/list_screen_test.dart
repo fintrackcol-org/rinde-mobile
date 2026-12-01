@@ -582,10 +582,12 @@ void main() {
     expect(find.textContaining('no se pud', findRichText: true), findsNothing);
   });
 
-  testWidgets('320 de ancho con letra al doble: sin desbordes', (tester) async {
-    await _pump(tester, repo, size: const Size(320, 640), textScale: 2);
-    expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(find.text('Almuerzo'), 300, scrollable: _list);
-    expect(tester.takeException(), isNull);
-  });
+  for (final (size, scale) in [(const Size(320, 568), 1.3), (const Size(320, 640), 2.0)]) {
+    testWidgets('$size con letra ×$scale: sin desbordes', (tester) async {
+      await _pump(tester, repo, size: size, textScale: scale);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(find.text('Almuerzo'), 300, scrollable: _list);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

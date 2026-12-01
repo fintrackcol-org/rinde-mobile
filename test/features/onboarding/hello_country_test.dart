@@ -231,6 +231,21 @@ void main() {
       await _finish(tester);
     });
 
+    testWidgets('a 320x568 con texto 1,3x la hoja de países no se desborda', (tester) async {
+      await _pumpOnboarding(tester, drafts: _atCountry(), size: const Size(320, 568), textScale: 1.3);
+      await tester.ensureVisible(find.text('Colombia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Colombia'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump();
+      expect(find.text('No encontramos ese país.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _finish(tester);
+    });
+
     testWidgets('a 320x568 con texto 2x no se desborda', (tester) async {
       await _pumpOnboarding(tester, drafts: _atCountry(), size: const Size(320, 568), textScale: 2);
       expect(tester.takeException(), isNull);

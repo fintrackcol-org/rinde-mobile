@@ -43,7 +43,7 @@ class PasswordRules extends ConsumerWidget {
                     // Sin color propio: toma el del texto, así el check cambia junto con la etiqueta.
                     const RindeIcon(RindeIcons.checkBold, size: 14),
                     const SizedBox(width: RindeSpace.s1),
-                    Text(t(rule.label)),
+                    Flexible(child: Text(t(rule.label))),
                   ],
                 ),
               ),

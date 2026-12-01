@@ -88,4 +88,14 @@ void main() {
     await pump(tester, (context) => showPushOffer(context), textScale: 2);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a 320 de ancho y letra al 130 % la invitación y la confirmación no se desbordan', (
+    tester,
+  ) async {
+    await pump(tester, (context) => showPushOffer(context), textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    await pump(tester, (context) => showPushConfirmed(context, ['14:45', '20:45']), textScale: 1.3);
+    expect(find.text('¡Trato hecho! 🤝'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

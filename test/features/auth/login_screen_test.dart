@@ -153,4 +153,20 @@ void main() {
       expect(find.text('El inicio de sesión con Google no está disponible por ahora.'), findsOneWidget);
     });
   });
+
+  testWidgets('320 × 568 con letra al 130 %: los errores y el botón de Google no se desbordan', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpAuthScreen(tester, const LoginScreen(), repo);
+    expect(tester.takeException(), isNull);
+    await submit(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresa tu contraseña'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

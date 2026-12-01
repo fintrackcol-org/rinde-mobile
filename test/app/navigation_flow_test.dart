@@ -16,17 +16,22 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [sessionStorageProvider.overrideWithValue(MemorySessionStorage())],
-        child: MediaQuery(data: const MediaQueryData(disableAnimations: true), child: const RindeApp()),
+        child: MediaQuery(
+          // Del teléfono (la letra que se prueba), sin animaciones.
+          data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: true),
+          child: const RindeApp(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('con la letra del teléfono al 170 %, la app se ve con su diseño original', (tester) async {
+  testWidgets('con la letra del teléfono al 170 %, la app la deja en su tope de 130 %', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.7;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpApp(tester);
     final scaler = MediaQuery.textScalerOf(tester.element(find.byType(WelcomeScreen)));
+    expect(kMaxTextScale, 1.3);
     expect(scaler.scale(16), 16 * kMaxTextScale);
   });
 

@@ -594,6 +594,7 @@ class _EventRow extends ConsumerWidget {
         : MoneyText(
             '${receivable ? '+' : '−'}${money(e.amount!)}',
             money: money,
+            fit: true,
             style: RindeType.bodyMedium
                 .w(FontWeight.w600)
                 .copyWith(color: paid || receivable ? p.inkMuted : p.ink),
@@ -612,59 +613,68 @@ class _EventRow extends ConsumerWidget {
           borderRadius: RindeRadius.brX2,
           border: Border.all(color: p.ink.withValues(alpha: 0.1)),
         ),
-        child: Row(
-          children: [
-            ExcludeSemantics(
-              child: Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: p.ink.withValues(alpha: 0.05), shape: BoxShape.circle),
-                child: Text(
-                  income ? r'$' : (e.name.isEmpty ? '·' : e.name[0].toUpperCase()),
-                  style: RindeType.bodyMedium
-                      .w(FontWeight.w700)
-                      .copyWith(
-                        color: income || receivable ? p.positive : (e.kind == 'vaca' ? p.caution : p.brand),
-                      ),
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: p.ink.withValues(alpha: 0.05), shape: BoxShape.circle),
+                  child: Text(
+                    income ? r'$' : (e.name.isEmpty ? '·' : e.name[0].toUpperCase()),
+                    style: RindeType.bodyMedium
+                        .w(FontWeight.w700)
+                        .copyWith(
+                          color: income || receivable ? p.positive : (e.kind == 'vaca' ? p.caution : p.brand),
+                        ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: RindeSpace.s3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    e.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RindeType.bodyMedium.copyWith(
-                      color: paid ? p.inkMuted : p.ink,
-                      decoration: paid ? TextDecoration.lineThrough : null,
-                    ),
-                  ),
-                  if (detail.isNotEmpty)
+              const SizedBox(width: RindeSpace.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      detail,
-                      style: RindeType.caption.copyWith(
-                        color: e.status == 'atrasado' ? p.negative : p.inkMuted,
+                      e.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RindeType.bodyMedium.copyWith(
+                        color: paid ? p.inkMuted : p.ink,
+                        decoration: paid ? TextDecoration.lineThrough : null,
                       ),
                     ),
-                  if (e.balanceAfter case final left?)
-                    MoneyText(
-                      '${riskText == null ? t('Te quedan ') : '$riskText: '}${money(left)}',
-                      money: money,
-                      style: RindeType.caption.copyWith(color: riskColor),
-                    ),
-                  if (stacked && amount != null) amount,
-                ],
+                    if (detail.isNotEmpty)
+                      Text(
+                        detail,
+                        style: RindeType.caption.copyWith(
+                          color: e.status == 'atrasado' ? p.negative : p.inkMuted,
+                        ),
+                      ),
+                    if (e.balanceAfter case final left?)
+                      MoneyText(
+                        '${riskText == null ? t('Te quedan ') : '$riskText: '}${money(left)}',
+                        money: money,
+                        style: RindeType.caption.copyWith(color: riskColor),
+                      ),
+                    if (stacked && amount != null) amount,
+                  ],
+                ),
               ),
-            ),
-            if (!stacked && amount != null) ...[const SizedBox(width: RindeSpace.s2), amount],
-            const SizedBox(width: RindeSpace.s2),
-            RindeIcon(RindeIcons.chevronRight, size: 16, color: p.ink.withValues(alpha: 0.4)),
-          ],
+              if (!stacked && amount != null) ...[
+                const SizedBox(width: RindeSpace.s2),
+                // Al lado, como mucho media fila y, si no cabe (montos de 10 cifras), se achica.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                  child: amount,
+                ),
+              ],
+              const SizedBox(width: RindeSpace.s2),
+              RindeIcon(RindeIcons.chevronRight, size: 16, color: p.ink.withValues(alpha: 0.4)),
+            ],
+          ),
         ),
       ),
     );

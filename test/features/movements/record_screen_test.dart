@@ -463,6 +463,25 @@ void main() {
       expect(mic.cancelled, isTrue);
       expect(find.text('Habla ahora…'), findsNothing);
     });
+
+    testWidgets('320 × 568 con letra al 130 %: la hoja y la elección del monto no se desbordan', (
+      tester,
+    ) async {
+      final mic = _Mic();
+      addTearDown(mic.close);
+      await _pump(
+        tester,
+        size: const Size(320, 568),
+        textScale: 1.3,
+        mic: mic,
+        whisper: _Whisper(() => 'me pagaron 2 turnos de 50 mil'),
+      );
+      await _tap(tester, find.byTooltip('Dictarlo'));
+      expect(tester.takeException(), isNull, reason: 'escuchando');
+      await _tap(tester, find.text('Listo'));
+      expect(find.text('Dijiste más de un número. ¿Cuánto fue?'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'elegir el monto');
+    });
   });
 
   group('lo escrito se entiende como al dictar (readDescription de Anotar.jsx)', () {
@@ -1166,6 +1185,20 @@ void main() {
       fail = false;
       await _tap(tester, find.text('Reintentar'));
       expect(find.text('Mercado'), findsOneWidget);
+    });
+
+    testWidgets('320 × 568 con letra al 130 %: editar no se desborda', (tester) async {
+      await _pump(
+        tester,
+        initial: '/app/transacciones/id-1/editar',
+        size: const Size(320, 568),
+        textScale: 1.3,
+      );
+      expect(find.text('Editar movimiento'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 }

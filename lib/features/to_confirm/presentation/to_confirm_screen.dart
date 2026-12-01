@@ -19,7 +19,7 @@ import '../../cards/data/card_models.dart' show CreditCard;
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/data/home_models.dart' show readMoney;
 import '../../home/presentation/widgets/home_money.dart';
-import '../../home/presentation/widgets/home_tap.dart' show HomeSurface;
+import '../../home/presentation/widgets/home_tap.dart' show HomeSurface, largeText;
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../movements/presentation/list/movement_dates.dart';
@@ -251,6 +251,28 @@ class _PaymentRow extends ConsumerWidget {
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
     final day = relativeDay(payment.date, ref.watch(todayProvider), region, t);
+    final buttons = [
+      RindeButton(
+        label: t('Confirmar'),
+        size: RindeButtonSize.sm,
+        leading: const RindeIcon(RindeIcons.check, size: 16, color: Colors.white),
+        onPressed: busy || !online ? null : onConfirm,
+      ),
+      Semantics(
+        button: true,
+        label: t('Descartar el pago en {merchant}', {'merchant': payment.merchant}),
+        excludeSemantics: true,
+        onTap: busy || !online ? null : onDiscard,
+        child: RindeButton(
+          label: t('Descartar'),
+          size: RindeButtonSize.sm,
+          variant: RindeButtonVariant.outline,
+          loading: busy,
+          leading: RindeIcon(RindeIcons.x, size: 16, color: p.ink),
+          onPressed: busy || !online ? null : onDiscard,
+        ),
+      ),
+    ];
     return HomeSurface(
       padding: const EdgeInsets.all(RindeSpace.s4),
       child: Column(
@@ -295,35 +317,14 @@ class _PaymentRow extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: RindeSpace.s3),
-          Row(
-            spacing: RindeSpace.s2,
-            children: [
-              Expanded(
-                child: RindeButton(
-                  label: t('Confirmar'),
-                  size: RindeButtonSize.sm,
-                  leading: const RindeIcon(RindeIcons.check, size: 16, color: Colors.white),
-                  onPressed: busy || !online ? null : onConfirm,
-                ),
-              ),
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: t('Descartar el pago en {merchant}', {'merchant': payment.merchant}),
-                  excludeSemantics: true,
-                  onTap: busy || !online ? null : onDiscard,
-                  child: RindeButton(
-                    label: t('Descartar'),
-                    size: RindeButtonSize.sm,
-                    variant: RindeButtonVariant.outline,
-                    loading: busy,
-                    leading: RindeIcon(RindeIcons.x, size: 16, color: p.ink),
-                    onPressed: busy || !online ? null : onDiscard,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // Con la letra agrandada, uno debajo del otro: a 320 de ancho «Confirmar» se partía.
+          if (largeText(context))
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: RindeSpace.s2, children: buttons)
+          else
+            Row(
+              spacing: RindeSpace.s2,
+              children: [for (final b in buttons) Expanded(child: b)],
+            ),
         ],
       ),
     );

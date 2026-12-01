@@ -501,14 +501,17 @@ void main() {
   });
 
   for (final (scale, theme, name) in [(2.0, RindeTheme.dark, 'oscuro'), (1.3, RindeTheme.light, 'claro')]) {
-    testWidgets('texto ×$scale en tema $name: saldo, pagos e invitación sin desbordes', (tester) async {
-      await _pump(tester, position: OnboardingSteps.balance, textScale: scale, theme: theme);
+    testWidgets('320 × 568, texto ×$scale en tema $name: saldo, pagos e invitación sin desbordes', (
+      tester,
+    ) async {
+      const size = Size(320, 568);
+      await _pump(tester, position: OnboardingSteps.balance, textScale: scale, theme: theme, size: size);
       await tester.enterText(find.byType(TextField), '150000000');
       await tester.pump();
       expect(find.textContaining('Monto muy grande'), findsOneWidget);
       await _end(tester);
 
-      await _pump(tester, textScale: scale, theme: theme);
+      await _pump(tester, textScale: scale, theme: theme, size: size);
       for (final name in ['Universidad', 'Otro']) {
         await tester.ensureVisible(_pill(name));
         await tester.pumpAndSettle();
@@ -524,6 +527,7 @@ void main() {
         repo: _PendingRepo(),
         textScale: scale,
         theme: theme,
+        size: size,
       );
       expect(find.text('Responder'), findsOneWidget);
       await _end(tester);

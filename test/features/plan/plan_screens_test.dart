@@ -1,6 +1,8 @@
 // Pantallas de Planear con los datos del servidor ya cargados: qué muestran (textos de la web, lo
 // que calcula el servidor tal cual), a dónde llevan y que nada se desborde a 320 de ancho con la
-// letra al doble, en los dos temas.
+// letra agrandada, en los dos temas.
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +45,7 @@ const _budgets = [
   ),
 ];
 
-final _calendar = PaymentCalendar.fromJson({
+final _calendarJson = {
   'month': '2026-11',
   'today': '2026-11-22',
   'money': 180000,
@@ -82,9 +84,10 @@ final _calendar = PaymentCalendar.fromJson({
     {'date': '2026-11-30', 'kind': 'corte', 'id': 't1', 'name': 'Mi Visa', 'amount': null, 'status': null},
   ],
   'totals': {'pending': 273000, 'paid': 0},
-});
+};
+final _calendar = PaymentCalendar.fromJson(_calendarJson);
 
-final _liquidity = Liquidity.fromJson({
+final _liquidityJson = {
   'ready': true,
   'today': '2026-11-22',
   'money': 180000,
@@ -119,7 +122,13 @@ final _liquidity = Liquidity.fromJson({
   'safeDailySpend': 0,
   'receivable': 20000,
   'assumptions': ['No contamos ingresos futuros: solo la plata que ya tienes.'],
-});
+};
+final _liquidity = Liquidity.fromJson(_liquidityJson);
+
+/// Los mismos datos con cada monto en 9.999.999.999 (con su signo), el máximo que deja escribir la app.
+Map<String, dynamic> _huge(Map<String, dynamic> json) =>
+    jsonDecode(jsonEncode(json), reviver: (_, v) => v is num && v != 0 ? v.sign * 9999999999 : v)
+        as Map<String, dynamic>;
 
 Future<GoRouter> _pump(
   WidgetTester tester,
@@ -127,6 +136,8 @@ Future<GoRouter> _pump(
   Size size = const Size(390, 844),
   double textScale = 1,
   ThemeData? theme,
+  PaymentCalendar? calendar,
+  Liquidity? liquidity,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -168,8 +179,8 @@ Future<GoRouter> _pump(
         budgetMovementsProvider.overrideWith(
           (ref, _) async => const MovementPage(items: [], page: 1, pageSize: 50, total: 0),
         ),
-        calendarMonthProvider.overrideWith((ref, _) async => _calendar),
-        liquidityProvider.overrideWith((ref, _) async => _liquidity),
+        calendarMonthProvider.overrideWith((ref, _) async => calendar ?? _calendar),
+        liquidityProvider.overrideWith((ref, _) async => liquidity ?? _liquidity),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -269,17 +280,41 @@ void main() {
   });
 
   for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
-    testWidgets('320 de ancho y letra al doble, tema $name: nada se desborda', (tester) async {
-      for (final route in [
-        Routes.plan,
-        Routes.budgets,
-        '${Routes.budgets}/entretenimiento',
-        Routes.calendar,
-        Routes.liquidity,
-      ]) {
-        await _pump(tester, route, size: const Size(320, 568), textScale: 2, theme: theme);
-        expect(tester.takeException(), isNull, reason: route);
-      }
-    });
+    // 115 a 125 %: pasos reales de Android y Samsung, posibles con el tope de 130 % de la app.
+    testWidgets(
+      '320 de ancho y letra del 115 % al 130 % (tope de la app) y al doble, tema $name: nada se desborda',
+      (tester) async {
+        for (final scale in [1.15, 1.2, 1.25, 1.3, 2.0]) {
+          for (final route in [
+            Routes.plan,
+            Routes.budgets,
+            '${Routes.budgets}/entretenimiento',
+            Routes.calendar,
+            Routes.liquidity,
+          ]) {
+            await _pump(tester, route, size: const Size(320, 568), textScale: scale, theme: theme);
+            expect(tester.takeException(), isNull, reason: '$route ×$scale');
+          }
+        }
+      },
+    );
   }
+
+  testWidgets('320 de ancho con montos de 10 cifras: el Calendario y Próximos días no se desbordan', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 1.15, 1.3]) {
+      for (final route in [Routes.calendar, Routes.liquidity]) {
+        await _pump(
+          tester,
+          route,
+          size: const Size(320, 568),
+          textScale: scale,
+          calendar: PaymentCalendar.fromJson(_huge(_calendarJson)),
+          liquidity: Liquidity.fromJson(_huge(_liquidityJson)),
+        );
+        expect(tester.takeException(), isNull, reason: '$route ×$scale');
+      }
+    }
+  });
 }

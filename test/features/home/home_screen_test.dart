@@ -659,26 +659,28 @@ void main() {
     });
 
     for (final language in ['es', 'en', 'pt']) {
-      testWidgets('320 con letra al doble en $language: en una columna y sin partir palabras', (
-        tester,
-      ) async {
-        await _pump(tester, _Server(), size: const Size(320, 568), textScale: 2, language: language);
-        final block = find.byType(NextPayments);
-        for (final element in _inside(block, find.byType(RichText)).evaluate()) {
-          final text = element.renderObject! as RenderParagraph;
-          expect(
-            text.getMinIntrinsicWidth(double.infinity),
-            lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
-            reason: text.text.toPlainText(),
-          );
-        }
-        final name = _inside(block, find.text('PILA'));
-        final amount = _inside(block, find.text(_m(228000)));
-        expect(tester.getTopLeft(amount).dy, greaterThan(tester.getBottomLeft(name).dy));
-        final header = _inside(block, find.byType(HomeSectionTitle));
-        final link = _inside(block, find.byType(HomeLink));
-        expect(tester.getTopLeft(link).dy, greaterThanOrEqualTo(tester.getBottomLeft(header).dy));
-      });
+      for (final scale in [1.3, 2.0]) {
+        testWidgets('320 con letra ×$scale en $language: en una columna y sin partir palabras', (
+          tester,
+        ) async {
+          await _pump(tester, _Server(), size: const Size(320, 568), textScale: scale, language: language);
+          final block = find.byType(NextPayments);
+          for (final element in _inside(block, find.byType(RichText)).evaluate()) {
+            final text = element.renderObject! as RenderParagraph;
+            expect(
+              text.getMinIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
+              reason: text.text.toPlainText(),
+            );
+          }
+          final name = _inside(block, find.text('PILA'));
+          final amount = _inside(block, find.text(_m(228000)));
+          expect(tester.getTopLeft(amount).dy, greaterThan(tester.getBottomLeft(name).dy));
+          final header = _inside(block, find.byType(HomeSectionTitle));
+          final link = _inside(block, find.byType(HomeLink));
+          expect(tester.getTopLeft(link).dy, greaterThanOrEqualTo(tester.getBottomLeft(header).dy));
+        });
+      }
     }
 
     testWidgets('sin pagos pendientes no sale el bloque', (tester) async {

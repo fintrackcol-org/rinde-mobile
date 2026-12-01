@@ -10,6 +10,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/application/home_providers.dart';
 import '../../../home/presentation/widgets/home_money.dart';
+import '../../../home/presentation/widgets/home_tap.dart' show largeText;
 import '../../../money/data/money_models.dart';
 import '../../domain/movement.dart';
 import 'movement_dates.dart';
@@ -60,7 +61,7 @@ class AdjustmentRow extends StatelessWidget {
     final diff = adjustment.difference;
     final subtitle = '${t('Ajuste ·')} ${diff >= 0 ? t('no es un ingreso') : t('no es un gasto')}';
     final amount = _signed(diff, money);
-    final big = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final big = largeText(context);
     final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -100,30 +101,39 @@ class AdjustmentRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 56),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.wash, borderRadius: RindeRadius.brXl),
-                    child: RindeIcon(RindeIcons.scale, color: p.inkMuted),
-                  ),
-                  const SizedBox(width: RindeSpace.s3),
-                  // Con letra grande el monto baja a su propia línea, como en MovementRow.
-                  Expanded(
-                    child: big
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              texts,
-                              Align(alignment: AlignmentDirectional.centerEnd, child: amountText),
-                            ],
-                          )
-                        : texts,
-                  ),
-                  if (!big) ...[const SizedBox(width: RindeSpace.s3), amountText],
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: p.wash, borderRadius: RindeRadius.brXl),
+                      child: RindeIcon(RindeIcons.scale, color: p.inkMuted),
+                    ),
+                    const SizedBox(width: RindeSpace.s3),
+                    // Con letra grande el monto baja a su propia línea, como en MovementRow.
+                    Expanded(
+                      child: big
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                texts,
+                                Align(alignment: AlignmentDirectional.centerEnd, child: amountText),
+                              ],
+                            )
+                          : texts,
+                    ),
+                    if (!big) ...[
+                      const SizedBox(width: RindeSpace.s3),
+                      // Al lado, como mucho media fila y, si no cabe (un ajuste de 10 cifras), se achica.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: amountText),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

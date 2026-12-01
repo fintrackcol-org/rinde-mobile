@@ -137,6 +137,15 @@ class _Detail extends ConsumerWidget {
     final tips = avoidTips(data, t, money);
     final until = shortCardDate(data.until!, region);
     final today = data.today ?? data.days.first.date;
+    // «Por qué pasa»: con la letra agrandada el monto baja debajo del nombre (al lado no cabía) y, si
+    // aun así no cabe, se achica: un monto partido no sirve.
+    final stacked = largeText(context);
+    Widget causeAmount(num amount) => MoneyText(
+      '-${money(amount)}',
+      money: home,
+      fit: true,
+      style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
+    );
 
     Widget panel(List<Widget> children) => HomeSurface(
       padding: const EdgeInsets.all(RindeSpace.s4),
@@ -258,14 +267,11 @@ class _Detail extends ConsumerWidget {
                           '${shortCardDate(c.date == null || c.date!.compareTo(today) < 0 ? today : c.date!, region)}',
                           style: RindeType.caption.copyWith(color: p.inkMuted),
                         ),
+                        if (stacked) causeAmount(c.amount),
                       ],
                     ),
                   ),
-                  MoneyText(
-                    '-${money(c.amount)}',
-                    money: home,
-                    style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
-                  ),
+                  if (!stacked) causeAmount(c.amount),
                 ],
               ),
               const SizedBox(height: RindeSpace.s2),
