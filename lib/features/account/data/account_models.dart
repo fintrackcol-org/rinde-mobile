@@ -33,8 +33,11 @@ class ReminderSettings {
 /// Máximo de recordatorios al día (lo mismo que valida la API).
 const kMaxDailyReminders = 5;
 
+/// Con las que queda la cuenta al aceptar los avisos desde la invitación del Inicio (decisión de David).
+const kDefaultReminderTimes = ['14:45', '20:45'];
+
 /// Horas que se proponen: la primera al empezar, y al agregar otra la primera que no esté en uso.
-const kSuggestedReminderTimes = ['20:00', '08:00', '13:00', '18:00', '22:00'];
+const kSuggestedReminderTimes = ['20:45', '14:45', '08:00', '12:00', '18:00'];
 
 /// Horas únicas y ordenadas: lo que se envía a la API (normalize de la web).
 List<String> normalizeTimes(Iterable<String> times) => {...times.where((t) => t.isNotEmpty)}.toList()..sort();

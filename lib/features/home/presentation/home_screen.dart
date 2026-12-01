@@ -29,6 +29,7 @@ import 'widgets/month_totals.dart';
 import 'widgets/next_payments.dart';
 import '../../movements/application/movement_saver.dart' show pendingMovementsProvider;
 import '../../notifications/application/push_controller.dart';
+import '../../notifications/presentation/push_offer_sheet.dart';
 
 /// Inicio (MobileHome.jsx de Rinde Web): la cifra de lo que puedes gastar, lo próximo que hay que
 /// pagar y cómo va el mes. Dibuja lo que decide `homeViewProvider`: no pide datos ni hace cuentas.
@@ -72,8 +73,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     // Al abrir la app, al entrar al Inicio y al volver: lo anotado sin conexión se reenvía con el
     // mismo localId, así el servidor no lo duplica.
     unawaited(ref.read(pendingMovementsProvider.notifier).retryPending());
-    // Avisos push: la primera vez pregunta si los permite; con permiso, registra este teléfono.
-    unawaited(ref.read(pushControllerProvider).onHome());
+    // Avisos push: la primera vez los ofrece; con permiso, registra este teléfono.
+    unawaited(_push());
     // Si ya es otro día, lo que depende de hoy se vuelve a pedir solo.
     ref.read(todayProvider.notifier).sync();
     final at = ref.read(homeFreshnessProvider).of(account);
@@ -82,8 +83,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
 
   Future<void> _refresh() => refreshHome(ref);
 
+  Future<void> _push() async {
+    await ref.read(pushControllerProvider).onHome(offer: _offerPush);
+    _confirmPush();
+  }
+
+  /// Si el Inicio está tapado (otra hoja, Anotar encima o el tutorial), la invitación y la confirmación
+  /// esperan.
+  bool get _covered => ref.read(tourControllerProvider) || ModalRoute.of(context)?.isCurrent == false;
+
+  /// La invitación de los avisos. Cerrarla sin elegir es «Ahora no», salvo que la hayan quitado porque
+  /// cambió la cuenta o se fue del Inicio (sesión vencida): entonces no decidió nada.
+  Future<bool?> _offerPush() async {
+    if (!mounted || _covered) return null;
+    final account = ref.read(accountProvider);
+    final answer = await showPushOffer(context);
+    if (!mounted || ref.read(accountProvider) != account) return null;
+    return answer ?? false;
+  }
+
+  bool _confirming = false;
+
+  /// Acaba de aceptar los avisos: una sola vez, con el Inicio libre, sus horas y la invitación a anotar.
+  void _confirmPush() {
+    if (!mounted || _confirming || _covered) return;
+    final times = ref.read(pushControllerProvider).takeConfirmation();
+    if (times == null || times.isEmpty) return;
+    _confirming = true;
+    unawaited(showPushConfirmed(context, times).whenComplete(() => _confirming = false));
+  }
+
   /// El tutorial de primera vez: se ofrece cuando el Inicio ya cargó, o lo pidieron desde «Yo».
-  void _syncTour(HomeView view) {
+  void _syncTour(HomeView view, {required bool covered}) {
+    // Con una hoja encima (la invitación de avisos) se espera: al cerrarla el Inicio se redibuja.
+    if (covered) return;
     final start = view.tourEligible && !_wasEligible;
     _wasEligible = view.tourEligible;
     final requested = ref.watch(tourRequestedProvider) && view.hero is! HeroLoading;
@@ -113,7 +146,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       hiddenLabel: t('Monto oculto'),
     );
     final tourOpen = ref.watch(tourControllerProvider);
-    _syncTour(view);
+    // Depender de la ruta: al cerrarse una hoja o volver de Anotar, el Inicio se redibuja.
+    final covered = ModalRoute.of(context)?.isCurrent == false;
+    _syncTour(view, covered: covered);
+    if (!covered && !tourOpen && ref.read(pushControllerProvider).hasConfirmation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _confirmPush());
+    }
     final bottom = RindeTabScaffold.bottomInset(context);
     // En una pantalla bajita (acostado, dividida) el aviso fijo se comería la lista: va dentro de ella.
     final pinnedError = view.loadError && MediaQuery.sizeOf(context).height >= 480;

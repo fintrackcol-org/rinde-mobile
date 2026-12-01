@@ -262,17 +262,17 @@ void main() {
     expect(find.text('Recordatorios diarios'), findsOneWidget);
     expect(find.text('Pago de tarjetas'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
-    // Sin horas guardadas propone las 8 de la noche, como la web.
-    expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:00 PM'), findsOneWidget);
+    // Sin horas guardadas propone las 8:45 de la noche.
+    expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:45 PM'), findsOneWidget);
     expect(find.text('Zona horaria: America/Bogota'), findsOneWidget);
     expect(find.text('Activar notificaciones'), findsNothing);
 
     await tester.tap(find.text('Agregar otro recordatorio'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Hora del recordatorio 2: 8:00 AM'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hora del recordatorio 2: 2:45 PM'), findsOneWidget);
     await tester.tap(find.text('Activar recordatorios'));
     await tester.pumpAndSettle();
-    expect(find.text('Listo: te recordaremos todos los días a las 8:00 AM y 8:00 PM.'), findsOneWidget);
+    expect(find.text('Listo: te recordaremos todos los días a las 2:45 PM y 8:45 PM.'), findsOneWidget);
     // Ya guardado y sin cambios: no hay nada que guardar.
     final save = find.widgetWithText(RindeButton, 'Guardar cambios');
     expect(tester.widget<RindeButton>(save).onPressed, isNull);
