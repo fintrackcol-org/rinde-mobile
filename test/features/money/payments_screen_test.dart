@@ -37,6 +37,8 @@ import 'package:rinde_mobile/features/money/presentation/widgets/pending_payment
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
+import 'package:rinde_mobile/features/notifications/application/push_controller.dart';
+import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 
 import '../../support/fake_home_repository.dart';
@@ -59,6 +61,34 @@ class _Sessions extends SessionController {
 
 const _premium = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: true);
 const _approvedNotLinked = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: false);
+
+/// Firebase en la compilación y nunca se preguntó en este teléfono: cuenta las veces que sale la pregunta.
+class _Push implements PushMessaging {
+  int asked = 0;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<bool> requestPermission() async {
+    asked++;
+    return false;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
+/// «Ya se preguntó en este teléfono», en memoria.
+class _Asked extends PushAskedStore {
+  bool asked = false;
+
+  @override
+  Future<bool> read() async => asked;
+
+  @override
+  Future<void> write() async => asked = true;
+}
 
 final _cop = formatFor(kDefaultRegion);
 String _m(num value) => _cop.money(value);
@@ -127,6 +157,7 @@ Future<ProviderContainer> _pump(
   bool hidden = false,
   Region region = kDefaultRegion,
   WhatsappLink? whatsapp,
+  PushMessaging? push,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -165,6 +196,10 @@ Future<ProviderContainer> _pump(
         translationsProvider.overrideWithValue(_translations()),
         draftStoreProvider.overrideWithValue(MemoryDraftStore()),
         if (whatsapp != null) whatsappLinkProvider.overrideWith((ref, _) async => whatsapp),
+        if (push != null) ...[
+          pushMessagingProvider.overrideWithValue(push),
+          pushAskedStoreProvider.overrideWithValue(_Asked()),
+        ],
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -714,6 +749,24 @@ void main() {
         'channel': 'whatsapp',
       });
     });
+
+    for (final (channel, asks) in [('Notificación', 1), ('WhatsApp', 0)]) {
+      testWidgets(
+        'al guardar un pago con aviso por $channel, ${asks == 1 ? '' : 'no '}pide el permiso de avisos',
+        (tester) async {
+          final push = _Push();
+          await _pump(tester, whatsapp: _premium, push: push);
+          await _tap(tester, find.text('Agregar pago'));
+          await _tap(tester, find.text(channel));
+          await _type(tester, 'Nombre', 'Netflix');
+          await _type(tester, 'Monto', '45000');
+          await _type(tester, 'Día', '15');
+          await _tap(tester, find.text('Guardar pago'));
+          expect(repo.sentCommitments, hasLength(1));
+          expect(push.asked, asks);
+        },
+      );
+    }
 
     testWidgets(
       'un aviso viejo por WhatsApp sin el bot: se ve elegido, dice la verdad y pasa a Notificación',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +19,7 @@ import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../home/data/home_models.dart' show readMoney;
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_tap.dart' show largeText;
+import '../../../notifications/application/push_controller.dart';
 import '../../../onboarding/domain/commitments.dart';
 import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
@@ -130,6 +133,10 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
         await writer.createCommitment(body);
       } else {
         await writer.updateCommitment(opened, body);
+      }
+      // Si nunca se preguntó en este teléfono (dijo «Ahora no»), ahora sí: sin permiso el aviso no suena.
+      if (_reminder.daysBefore.isNotEmpty && _reminder.channel != 'whatsapp') {
+        unawaited(ref.read(pushControllerProvider).askFromSettings());
       }
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
