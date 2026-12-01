@@ -176,6 +176,10 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       // que llega reemplaza a «Eliminado sin conexión». Los de una pasada llegan de a uno: se suman.
       if (b.waitingCount > a.waitingCount && _synced > 0) setState(() => _synced = 0);
       if (synced > 0) setState(() => (_synced += synced, _deletedOffline = false));
+      // Un borrado que ya no espera (perdió el conflicto o se rechazó) tampoco se «borra al volver internet».
+      if (_deletedOffline && !b.changes.any((c) => c.op == 'delete' && c.waiting)) {
+        setState(() => _deletedOffline = false);
+      }
     });
     final categories = ref.watch(movementCategoriesProvider(ref.watch(accountProvider)));
     final names = categories.value?.names ?? const <String, String>{};

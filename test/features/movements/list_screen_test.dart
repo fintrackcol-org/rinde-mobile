@@ -797,6 +797,58 @@ void main() {
       expect(find.text(one), findsOneWidget, reason: 'cuenta solo lo de esta vez');
     });
 
+    testWidgets('si ese borrado pierde el conflicto, se quita «Eliminado sin conexión»: la fila volvió', (
+      tester,
+    ) async {
+      repo
+        ..onList = ((q) async => _pageOf(q, served()))
+        ..onDelete = (_) async => throw const ApiException(code: ApiCodes.network);
+      await _pump(tester, repo, size: _tall);
+      const deleted = 'Eliminado sin conexión: se borra en el servidor al volver internet.';
+      await deleteRow(tester, 'Taxi');
+      expect(find.text(deleted), findsOneWidget);
+      repo.onSync = (_) async => SyncReply(resolution: 'server_wins', version: served()[2]);
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text('No se eliminó «Taxi»: otro dispositivo lo modificó después.'), findsOneWidget);
+      expect(find.text('Taxi'), findsOneWidget);
+      expect(find.text(deleted), findsNothing);
+    });
+
+    testWidgets('al llegar un cambio la fila es la versión del servidor mientras la lista se recarga', (
+      tester,
+    ) async {
+      repo.onList = (q) async => _pageOf(q, served());
+      final store = storeWith([change('update', 'm1', 'Almuerzo grande'), change('delete', 'm3', 'Taxi')]);
+      await _pump(tester, repo, store: store, size: _tall);
+      // La recarga no vuelve (red lenta).
+      repo
+        ..onList = ((_) => Completer<MovementPage>().future)
+        ..onSync = (s) async => SyncReply(
+          version: s.op == 'delete'
+              ? null
+              : Movement(
+                  id: 'm1',
+                  type: MovementType.expense,
+                  amount: 12500,
+                  description: 'Almuerzo grande',
+                  source: 'manual',
+                  date: '2026-11-22',
+                  category: 'alimentacion',
+                  updatedAt: DateTime.utc(2026, 11, 22, 15),
+                ),
+        );
+      await tester.ensureVisible(find.text('Reintentar'));
+      await tester.tap(find.text('Reintentar'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Se sincronizaron 2 movimientos guardados sin conexión.'), findsOneWidget);
+      expect(find.text('Almuerzo grande'), findsOneWidget);
+      expect(find.text('Almuerzo'), findsNothing, reason: 'la edición llegó: no vuelve la versión vieja');
+      expect(find.text('Taxi'), findsNothing, reason: 'el borrado llegó: la fila no reaparece');
+    });
+
     testWidgets('la línea de resumen cuadra con las filas: cuenta y suma lo que se ve, y sin filas no sale', (
       tester,
     ) async {

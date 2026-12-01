@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -196,6 +197,13 @@ class PendingChange {
   /// Todavía no está en el servidor (en espera o rechazado): la fila lleva su marca.
   bool get open => resolution == null && !applied;
 
+  /// [m] (no borrado) ya tiene cada valor de esta edición. Un borrado: false.
+  bool shownIn(Movement m) {
+    final shown = MovementInput.of(m).toJson(update: true);
+    return !m.deleted &&
+        (changes?.entries.every((e) => jsonEncode(shown[e.key]) == jsonEncode(e.value)) ?? false);
+  }
+
   PendingChange copyWith({
     Map<String, dynamic>? changes,
     DateTime? updatedAt,
@@ -312,6 +320,23 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   /// Cambios que van en una petición ahora mismo: no se juntan ni se quitan mientras tanto (si no, la
   /// respuesta borraría de la cola un cambio nuevo que nunca se envió).
   final _sending = <String>{};
+
+  /// La versión más nueva que escribió este teléfono de cada movimiento (respuesta de /sync/batch o del
+  /// PUT). Un formulario abierto sobre la vista previa de un cambio que ya se envió trae la de antes:
+  /// contra ella el servidor tomaría el cambio propio por uno de otro dispositivo (la web usa su syncedAt).
+  final _written = <String, DateTime>{};
+
+  /// Anota [m] como escrito por este teléfono.
+  void wrote(Movement m) {
+    final at = m.updatedAt;
+    if (at != null && !(_written[m.id]?.isAfter(at) ?? false)) _written[m.id] = at;
+  }
+
+  /// La versión base de un cambio hecho sobre [from]: la suya, o la que escribió después este teléfono.
+  DateTime _since(Movement from) {
+    final written = _written[from.id];
+    return written != null && written.isAfter(from.updatedAt!) ? written : from.updatedAt!;
+  }
 
   /// Cada cuánto se reintenta sola la cola mientras tenga pendientes.
   @visibleForTesting
@@ -488,7 +513,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
             serverId: from.id,
             changes: changes,
             updatedAt: now,
-            since: from.updatedAt!,
+            since: _since(from),
             name: from.description,
             preview: preview,
             queuedAt: now,
@@ -524,7 +549,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
             localId: MovementSaver.newLocalId(),
             serverId: from.id,
             updatedAt: now,
-            since: first?.since ?? from.updatedAt!,
+            since: first?.since ?? _since(from),
             name: first?.name ?? from.description,
             preview: from,
             queuedAt: now,
@@ -622,7 +647,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
       if (c == null) continue;
       // Marcado hasta aplicar la respuesta, por lo mismo.
       try {
-        final SyncReply reply;
+        SyncReply reply;
         try {
           reply = await _sync(repo, c);
         } on ApiException catch (e) {
@@ -630,11 +655,25 @@ class PendingMovements extends AsyncNotifier<PendingState> {
           if (owner.mounted) await _settle(id, (c) => c.copyWith(rejected: _rejection(e)));
           continue;
         } on ContractException {
-          // Respuesta ilegible: pudo aplicarse. Se queda; reenviarla da a lo sumo un aviso de más.
+          // Respuesta ilegible: pudo aplicarse. Se queda; el reenvío lo reconoce (abajo).
           break;
         }
         // Una respuesta que llega después de cambiar de cuenta no se aplica: la entrada sigue para su dueño.
         if (!owner.mounted) break;
+        // Si se perdió la respuesta de un envío que sí se aplicó, el reenvío choca contra ese mismo cambio
+        // (server_wins con todo lo de la edición ya puesto): no es de otro dispositivo, llegó.
+        final v = reply.version;
+        if (reply.resolution == 'server_wins' && v != null && c.shownIn(v)) {
+          reply = SyncReply(version: v, notices: reply.notices);
+        }
+        // La lista toma ya lo que quedó en el servidor (como la copia local de la web): si su recarga
+        // falla, la fila no vuelve a la versión de antes. Antes de sacarlo de la cola, para que no parpadee.
+        if ((v != null || c.op == 'delete' || reply.resolution != null) &&
+            ref.container.read(movementsControllerProvider.exists)) {
+          ref.container
+              .read(movementsControllerProvider.notifier)
+              .put(c.serverId, v != null && !v.deleted ? v : null);
+        }
         await _apply(id, c, reply);
         if (reply.resolution == null) {
           done++;
@@ -652,6 +691,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   /// Aplica a la cola la respuesta de [c] (enviado con [id]).
   Future<void> _apply(String id, PendingChange c, SyncReply reply) {
     final version = reply.version;
+    if (version != null && reply.resolution != 'server_wins') wrote(version);
     final notice = reply.notices.contains('cardDropped')
         ? kCardDroppedMessage
         : reply.notices.contains('dateClamped')
@@ -818,10 +858,11 @@ class MovementSaver {
         return await _enqueueUpdate(from!, input) ?? (throw const ApiException(code: ApiCodes.network));
       }
     }
-    // Se editó sobre la vista previa de un cambio que el servidor rechazó: allá no está lo que se ve, así
-    // que va todo (solo lo distinto a la vista previa perdería, en silencio, lo demás del rechazado).
-    bool rejected(PendingChange c) => c.serverId == id && c.open && !c.waiting;
-    final whole = (from?.pending ?? false) && (await _pending).changes.any(rejected);
+    // Se editó sobre la vista previa de un cambio que el servidor rechazó (lo que se ve trae lo suyo): allá
+    // no está, así que va todo (solo lo distinto a la vista previa perdería, en silencio, lo del rechazado).
+    // Por contenido, no por `pending`: la vista previa leída del disco no lo trae.
+    bool rejected(PendingChange c) => c.serverId == id && c.open && !c.waiting && c.shownIn(from!);
+    final whole = from != null && (await _pending).changes.any(rejected);
     final owner = _ref.read(accountProvider)?.user.id;
     final Movement updated;
     try {
@@ -834,6 +875,7 @@ class MovementSaver {
     }
     // Con todo enviado, ese rechazado ya llegó. Si no, se queda hasta «Descartar» (como la web).
     if (whole) await _queue.drop(rejected);
+    _queue.wrote(updated);
     afterMovementChange(_ref.container);
     return updated;
   }

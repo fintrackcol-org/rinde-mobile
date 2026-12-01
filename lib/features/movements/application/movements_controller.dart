@@ -117,6 +117,15 @@ class MovementsController extends Notifier<MovementsState> {
     return _load(state.query, page: state.query.page);
   }
 
+  /// Cambia la fila [id] por la versión que dejó en el servidor un cambio de la cola (null: ya no existe),
+  /// sin esperar la recarga.
+  void put(String id, Movement? version) => state = state.copyWith(
+    server: [
+      for (final m in state.server)
+        if (m.id != id) m else if (version != null && state.query.matches(MovementInput.of(version))) version,
+    ],
+  );
+
   /// La página siguiente. No hace nada si ya está cargando o no hay más.
   Future<void> loadMore() async {
     if (state.loading || !state.hasMore) return;

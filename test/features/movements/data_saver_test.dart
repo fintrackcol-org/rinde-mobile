@@ -864,6 +864,101 @@ void main() {
       );
       expect([for (final c in (await pending()).changes) c.op], ['delete']);
     });
+
+    test('tras enviarse lo que esperaba, otro cambio sin red desde la pantalla abierta va contra la versión '
+        'que escribió este teléfono (si no, el servidor lo toma por otro dispositivo)', () async {
+      final p1 = await saver().update('s1', _edit(s1, description: 'Almuerzo'), from: s1);
+      repo.onSync = (_) async => SyncReply(
+        version: _served('s1', description: 'Almuerzo', updatedAt: _later),
+      );
+      await queue().retryPending();
+      repo.onSync = (_) async => throw _offline;
+      await saver().update('s1', _edit(p1, amount: 2000), from: p1);
+      expect((await pending()).changes.single.since, _later);
+      await queue().drop((_) => true);
+      expect(await saver().delete('s1', from: p1), isTrue);
+      expect((await pending()).changes.single.since, _later);
+      // Lo mismo tras un PUT que sí llegó, si la pantalla sigue con la versión de antes.
+      await queue().drop((_) => true);
+      final put = DateTime.utc(2026, 11, 23);
+      repo.onUpdate = (id, input) async => _served(id, amount: input.amount, updatedAt: put);
+      await saver().update('s1', _edit(s1, amount: 3000), from: s1);
+      repo.onDelete = (_) async => throw _offline;
+      expect(await saver().delete('s1', from: s1), isTrue);
+      expect((await pending()).changes.single.since, put);
+    });
+
+    test('al llegar un cambio, la lista toma la versión del servidor aunque su recarga falle', () async {
+      final s2 = _served('s2', description: 'Pan');
+      repo.onList = (q) async => MovementPage(items: [s1, s2], page: 1, pageSize: 20, total: 2);
+      c.listen(movementsControllerProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      await saver().update('s1', _edit(s1, description: 'Almuerzo'), from: s1);
+      await saver().delete('s2', from: s2);
+      final fresh = _served('s1', description: 'Almuerzo', updatedAt: _later);
+      repo.onSync = (s) async => SyncReply(version: s.op == 'update' ? fresh : null);
+      repo.onList = (_) async => throw _offline;
+      expect(await queue().retryPending(), 2);
+      await pumpEventQueue();
+      expect(c.read(movementsControllerProvider).rows, [same(fresh)]);
+    });
+
+    test(
+      'tras reabrir la app, editar desde la vista previa de un cambio que se rechaza también manda todo',
+      () async {
+        await saver().update('s1', _edit(s1, description: 'Almuerzo', amount: 0), from: s1);
+        c.invalidate(pendingMovementsProvider);
+        final w = (await pending()).view(s1)!;
+        repo.onSync = (_) async => throw amountRejected;
+        final inputs = <MovementInput>[];
+        repo.onUpdate = (id, input) async {
+          inputs.add(input);
+          return _served(id, description: input.description, amount: input.amount, updatedAt: _later);
+        };
+        await saver().update('s1', _edit(w, amount: 2000), from: w);
+        final from = repo.froms.last;
+        final body = from == null ? inputs.single.toJson(update: true) : inputs.single.changesFrom(from);
+        expect(body, allOf(containsPair('description', 'Almuerzo'), containsPair('amount', 2000)));
+        expect((await pending()).changes, isEmpty);
+      },
+    );
+
+    test(
+      'editar desde la vista previa de OTRO cambio no manda todo ni quita el aviso de un rechazado',
+      () async {
+        await saver().update('s1', _edit(s1, description: 'Una descripción rechazada'), from: s1);
+        repo.onSync = (_) async => throw const ApiException(
+          code: ApiCodes.validation,
+          status: 422,
+          fields: {'operations[0].transaction.description': 'Muy larga'},
+        );
+        await queue().retryPending();
+        repo.onSync = (_) async => throw _offline;
+        final w = await saver().update('s1', _edit(s1, amount: 3000), from: s1);
+        repo.onSync = (_) async => SyncReply(version: _served('s1', amount: 3000, updatedAt: _later));
+        final inputs = <MovementInput>[];
+        repo.onUpdate = (id, input) async {
+          inputs.add(input);
+          return _served(id, amount: input.amount, updatedAt: _later);
+        };
+        await saver().update('s1', _edit(w, amount: 4000), from: w);
+        expect(repo.froms.last, same(w), reason: 'solo lo distinto a lo que se veía');
+        expect([for (final c in (await pending()).changes) c.rejected], ['Descripción: Muy larga']);
+      },
+    );
+
+    test('si se perdió la respuesta de un envío que sí se aplicó, el reenvío cuenta como llegado', () async {
+      await saver().update('s1', _edit(s1, description: 'Almuerzo'), from: s1);
+      repo.onSync = (_) async => throw const ApiException(code: ApiCodes.timeout);
+      await queue().retryPending();
+      // El servidor ya la tiene: ve su propio cambio después de la versión base y responde server_wins.
+      repo.onSync = (_) async => SyncReply(
+        resolution: 'server_wins',
+        version: _served('s1', description: 'Almuerzo', updatedAt: _later),
+      );
+      expect(await queue().retryPending(), 1);
+      expect((await pending()).changes, isEmpty, reason: 'no se avisa «no se aplicó»');
+    });
   });
 
   group('tarjeta en la cola (regla cardDropped)', () {
