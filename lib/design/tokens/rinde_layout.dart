@@ -41,6 +41,11 @@ abstract final class RindeSize {
   static const tapTarget = 48.0;
 }
 
+/// Texto de la persona agrandado: las filas de dos columnas pasan a una para que nada se corte. Con
+/// cualquier aumento (110 %, 115 %… hasta el tope de 130 % de `kMaxTextScale`): al 115 % los pagos del
+/// Calendario ya no cabían al lado a 320 de ancho.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 10.5;
+
 /// Duraciones y curvas de index.css.
 abstract final class RindeMotion {
   static const fast = Duration(milliseconds: 150); // transition-colors

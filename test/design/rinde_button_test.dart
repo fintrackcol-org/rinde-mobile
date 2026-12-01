@@ -50,4 +50,44 @@ void main() {
     await tester.pump();
     expect(taps, 0);
   });
+
+  testWidgets(
+    'RindeButtonRow: lado a lado; con la letra al 130 % (el tope de la app) se apilan, el principal arriba',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final scale in [1.0, 1.3]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RindeTheme.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Center(
+                child: RindeButtonRow(
+                  primary: RindeButton(label: 'Crear presupuesto', onPressed: () {}),
+                  secondary: RindeButton(
+                    label: 'Cancelar',
+                    variant: RindeButtonVariant.outline,
+                    expand: false,
+                    onPressed: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final primary = tester.getRect(find.widgetWithText(RindeButton, 'Crear presupuesto'));
+        final secondary = tester.getRect(find.widgetWithText(RindeButton, 'Cancelar'));
+        if (scale == 1.0) {
+          expect(primary.right, lessThanOrEqualTo(secondary.left));
+        } else {
+          expect(primary.bottom, lessThanOrEqualTo(secondary.top));
+        }
+      }
+    },
+  );
 }

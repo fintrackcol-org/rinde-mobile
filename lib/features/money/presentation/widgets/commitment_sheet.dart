@@ -18,7 +18,6 @@ import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../home/data/home_models.dart' show readMoney;
 import '../../../home/domain/home_dates.dart';
-import '../../../home/presentation/widgets/home_tap.dart' show largeText;
 import '../../../notifications/application/push_controller.dart';
 import '../../../onboarding/domain/commitments.dart';
 import '../../application/money_writer.dart';

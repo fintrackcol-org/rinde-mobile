@@ -244,7 +244,8 @@ class RindeTextLink extends StatelessWidget {
 
 /// Dos botones lado a lado, el principal ocupando el resto (`flex gap-3` de los formularios de la
 /// web). [leading]: el secundario va a la izquierda («Atrás»); si no, a la derecha («Cancelar»). Con
-/// letra muy grande se apilan, el principal arriba: nunca se cortan.
+/// la letra agrandada ([largeText]) se apilan, el principal arriba: a 320 de ancho y 130 % el principal
+/// se partía en dos o tres líneas.
 class RindeButtonRow extends StatelessWidget {
   const RindeButtonRow({super.key, required this.primary, this.secondary, this.leading = false});
 
@@ -256,7 +257,7 @@ class RindeButtonRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final other = secondary;
     if (other == null) return primary;
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
+    if (largeText(context)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: RindeSpace.s2,
