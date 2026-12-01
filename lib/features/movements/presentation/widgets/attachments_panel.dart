@@ -42,17 +42,23 @@ final pickPhotoProvider = Provider<PickPhoto>(
 );
 
 /// Un PDF del selector de documentos del sistema (en Android no pide permisos). null si la persona no
-/// eligió nada.
-typedef PickPdf = Future<({Uint8List bytes, String name})?> Function();
+/// eligió nada; [_PickError] si pesa más de [maxBytes].
+typedef PickPdf = Future<({Uint8List bytes, String name})?> Function(int maxBytes);
 
 final pickPdfProvider = Provider<PickPdf>(
-  (ref) => () async {
+  (ref) => (maxBytes) async {
     final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
     if (file == null) return null;
-    final bytes = await file.readAsBytes();
-    // El selector deja una copia en la caché de la app: es un soporte de pago, no se queda ahí.
-    unawaited(FilePicker.clearTemporaryFiles().then((_) {}, onError: (_) {}));
-    return (bytes: bytes, name: file.name);
+    try {
+      // El selector ya sabe el tamaño: un PDF enorme no se carga a memoria solo para rechazarlo.
+      if ((await file.length() ?? 0) > maxBytes) {
+        throw _PickError(ref.read(trProvider)('El archivo pesa más de 5 MB.'));
+      }
+      return (bytes: await file.readAsBytes(), name: file.name);
+    } finally {
+      // El selector deja una copia en la caché de la app: es un soporte de pago, no se queda ahí.
+      unawaited(FilePicker.clearTemporaryFiles().then((_) {}, onError: (_) {}));
+    }
   },
 );
 
@@ -72,8 +78,10 @@ Future<({Uint8List bytes, String name})?> _pickChecked(WidgetRef ref, _Source so
   final ({Uint8List bytes, String name})? file;
   try {
     file = pdf
-        ? await ref.read(pickPdfProvider)()
+        ? await ref.read(pickPdfProvider)(maxBytes)
         : await ref.read(pickPhotoProvider)(camera: source == _Source.camera);
+  } on _PickError {
+    rethrow;
   } on Object {
     // Sin cámara, sin permiso para usarla o un archivo que no se pudo leer.
     throw _PickError(
@@ -150,23 +158,22 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
 
   Future<void> _upload(_Source source) async {
     final t = ref.read(trProvider);
-    setState(() => _message = '');
-    final ({Uint8List bytes, String name})? file;
+    // Ocupado desde antes de elegir, como al anotar: un segundo toque abriría otro selector.
+    setState(() {
+      _busy = true;
+      _message = '';
+    });
     try {
-      file = await _pickChecked(ref, source, _data!.maxBytes);
-    } on _PickError catch (e) {
-      if (mounted) setState(() => _message = e.message);
-      return;
-    }
-    if (file == null || !mounted) return;
-    setState(() => _busy = true);
-    try {
+      final file = await _pickChecked(ref, source, _data!.maxBytes);
+      if (file == null || !mounted) return;
       final created = await _repo.upload(widget.movementId, file.bytes, file.name);
       if (mounted) {
         setState(
           () => _data = (items: [..._data!.items, created], max: _data!.max, maxBytes: _data!.maxBytes),
         );
       }
+    } on _PickError catch (e) {
+      if (mounted) setState(() => _message = e.message);
     } on Object catch (e) {
       if (mounted) setState(() => _message = moneyErrorText(e, t));
     } finally {
@@ -192,8 +199,9 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
       }
       // La app no trae visor de PDF: lo abre el del teléfono desde la hoja de compartir.
       folder = await (await getTemporaryDirectory()).createTemp('rinde-soporte-');
-      final path =
-          '${folder.path}${Platform.pathSeparator}${a.name.endsWith('.pdf') ? a.name : '${a.name}.pdf'}';
+      // «SCAN.PDF» de un escáner o del banco ya es un PDF: no se comparte como «SCAN.PDF.pdf».
+      final name = a.name.toLowerCase().endsWith('.pdf') ? a.name : '${a.name}.pdf';
+      final path = '${folder.path}${Platform.pathSeparator}$name';
       await File(path).writeAsBytes(bytes, flush: true);
       await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: a.type)]));
     } on Object catch (e) {

@@ -1,6 +1,9 @@
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -196,7 +199,7 @@ void main() {
     tester,
   ) async {
     final repo = _Repo();
-    await _pump(tester, repo, pdf: () async => (bytes: _pdf, name: 'factura.pdf'));
+    await _pump(tester, repo, pdf: (_) async => (bytes: _pdf, name: 'factura.pdf'));
     final semantics = tester.ensureSemantics();
     expect(find.bySemanticsLabel('Subir PDF'), findsOneWidget);
     semantics.dispose();
@@ -225,12 +228,90 @@ void main() {
     }
 
     final big = Uint8List(5 * 1024 * 1024 + 1)..setAll(0, '%PDF-'.codeUnits);
-    await tryPdf(() async => (bytes: big, name: 'grande.pdf'), 'El archivo pesa más de 5 MB.');
+    await tryPdf((_) async => (bytes: big, name: 'grande.pdf'), 'El archivo pesa más de 5 MB.');
     await tryPdf(
-      () async => (bytes: _photo, name: 'falso.pdf'),
+      (_) async => (bytes: _photo, name: 'falso.pdf'),
       'Solo se aceptan fotos (JPG, PNG, WebP) o PDF',
     );
-    await tryPdf(() async => throw Exception('sin acceso'), 'No pudimos leer el archivo.');
+    await tryPdf((_) async => throw Exception('sin acceso'), 'No pudimos leer el archivo.');
+  });
+
+  testWidgets('en el detalle, con el selector abierto no se abre otro ni sale un error falso', (
+    tester,
+  ) async {
+    final repo = _Repo();
+    final first = Completer<({Uint8List bytes, String name})?>();
+    var calls = 0;
+    await _pump(
+      tester,
+      repo,
+      pdf: (_) async {
+        // El selector de Android responde así si se abre mientras ya está abierto.
+        if (++calls > 1) throw PlatformException(code: 'already_active');
+        return first.future;
+      },
+    );
+    await tester.tap(find.text('Subir PDF'));
+    await tester.pump();
+    await tester.tap(find.text('Subir PDF'));
+    await tester.pump();
+    first.complete((bytes: _pdf, name: 'factura.pdf'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('factura.pdf'), findsOneWidget);
+    expect(find.text('No pudimos leer el archivo.'), findsNothing);
+  });
+
+  testWidgets('con el selector real: un PDF enorme no se lee y la copia de la caché se borra aunque falle', (
+    tester,
+  ) async {
+    final original = FilePickerPlatform.instance;
+    addTearDown(() => FilePickerPlatform.instance = original);
+    for (final (size, message, reads) in [
+      (300 * 1024 * 1024, 'El archivo pesa más de 5 MB.', 0),
+      (3000, 'No pudimos leer el archivo.', 1),
+    ]) {
+      final file = _Picked(size);
+      final picker = _Picker(file);
+      FilePickerPlatform.instance = picker;
+      final repo = _Repo();
+      await _pump(tester, repo);
+      await tester.tap(find.text('Subir PDF'));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(file.reads, reads, reason: 'el tamaño se revisa antes de leerlo');
+      expect(picker.cleared, 1, reason: 'la copia del soporte no se queda en la caché');
+      expect((await repo.list('m1')).items, isEmpty);
+    }
+  });
+
+  testWidgets('un PDF llamado «SCAN.PDF» se comparte con ese nombre, sin otro «.pdf»', (tester) async {
+    const share = MethodChannel('dev.fluttercommunity.plus/share');
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    final temp = Directory.systemTemp.createTempSync('rinde-prueba-');
+    final shared = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(paths, (_) async => temp.path);
+    messenger.setMockMethodCallHandler(share, (call) async {
+      shared.add(((call.arguments as Map)['paths'] as List).single as String);
+      return 'dev.fluttercommunity.plus/share/success';
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(paths, null);
+      messenger.setMockMethodCallHandler(share, null);
+      temp.deleteSync(recursive: true);
+    });
+    final repo = _Repo();
+    await repo.upload('m1', _pdf, 'SCAN.PDF');
+    await _pump(tester, repo);
+    // La carpeta y el archivo son E/S real: se esperan fuera del tiempo simulado, hasta que se borran.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('SCAN.PDF'));
+      for (var i = 0; i < 40 && (shared.isEmpty || File(shared.single).parent.existsSync()); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    expect(shared.single, endsWith('${Platform.pathSeparator}SCAN.PDF'));
   });
 
   testWidgets('el tope de 3 cuenta fotos y PDF juntos', (tester) async {
@@ -238,7 +319,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await repo.upload('m1', _photo, 'f$i.jpg');
     }
-    await _pump(tester, repo, pdf: () async => (bytes: _pdf, name: 'factura.pdf'));
+    await _pump(tester, repo, pdf: (_) async => (bytes: _pdf, name: 'factura.pdf'));
     await tester.tap(find.text('Subir PDF'));
     await tester.pumpAndSettle();
     expect(find.text('3 de 3'), findsOneWidget);
@@ -253,7 +334,7 @@ void main() {
     await _pump(
       tester,
       _Repo(),
-      pdf: () async => (bytes: _pdf, name: 'factura.pdf'),
+      pdf: (_) async => (bytes: _pdf, name: 'factura.pdf'),
       child: StatefulBuilder(
         builder: (context, setState) =>
             AttachmentPicker(files: files, onChanged: (next) => setState(() => files = next)),
@@ -368,6 +449,57 @@ void main() {
       'No se subieron 2 soportes: adjúntalo desde el detalle del movimiento.',
     );
   });
+}
+
+/// El selector de documentos del sistema: entrega [file] y cuenta las veces que limpia su caché.
+class _Picker extends FilePickerPlatform {
+  _Picker(this.file);
+  final PlatformFile file;
+  var cleared = 0;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async => file;
+
+  @override
+  Future<void> clearTemporaryFiles() async => cleared++;
+}
+
+/// Un PDF elegido que dice su tamaño sin leerse (como en Android) y que no se puede leer.
+final class _Picked extends PlatformFile {
+  _Picked(this.size);
+  final int size;
+  var reads = 0;
+
+  @override
+  String get name => 'escaneo.pdf';
+  @override
+  Uri get uri => Uri.file('escaneo.pdf');
+  @override
+  get xFile => throw UnimplementedError();
+  @override
+  int? lengthSync() => size;
+  @override
+  Future<int?> length() async => size;
+  @override
+  Future<Uint8List> readAsBytes() async {
+    reads++;
+    throw const FileSystemException('sin acceso');
+  }
+
+  @override
+  Stream<Uint8List> readAsByteStream() => throw UnimplementedError();
 }
 
 class _FailingRepo extends DemoAttachmentsRepository {
