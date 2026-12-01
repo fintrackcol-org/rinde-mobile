@@ -50,4 +50,49 @@ void main() {
     await tester.pump();
     expect(taps, 0);
   });
+
+  testWidgets(
+    'RindeButtonRow: lado a lado si caben; si una etiqueta se partiría, o con la letra al 130 % (el tope '
+    'de la app), se apilan, el principal arriba',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Con la letra de pruebas (cada letra 18 de ancho) «Crear presupuesto» mide 306 + 48 de relleno y
+      // «Cancelar» 144 + 48: caben lado a lado en 600, no en 400.
+      for (final (width, scale, side) in [(600.0, 1.0, true), (400.0, 1.0, false), (320.0, 1.3, false)]) {
+        tester.view.physicalSize = Size(width, 568);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RindeTheme.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Center(
+                child: RindeButtonRow(
+                  primary: RindeButton(label: 'Crear presupuesto', onPressed: () {}),
+                  secondary: RindeButton(
+                    label: 'Cancelar',
+                    variant: RindeButtonVariant.outline,
+                    expand: false,
+                    onPressed: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final primary = tester.getRect(find.widgetWithText(RindeButton, 'Crear presupuesto'));
+        final secondary = tester.getRect(find.widgetWithText(RindeButton, 'Cancelar'));
+        if (side) {
+          expect(primary.right, lessThanOrEqualTo(secondary.left));
+        } else {
+          expect(primary.bottom, lessThanOrEqualTo(secondary.top));
+        }
+        // Con letra normal la etiqueta queda en una línea (24 de alto); antes a 400 se partía.
+        if (scale == 1.0) expect(tester.getSize(find.text('Crear presupuesto')).height, 24);
+      }
+    },
+  );
 }

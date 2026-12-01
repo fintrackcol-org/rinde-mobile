@@ -15,6 +15,8 @@ import 'package:rinde_mobile/core/network/session_holder.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
+import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/tokens/rinde_layout.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
@@ -25,6 +27,7 @@ import 'package:rinde_mobile/features/onboarding/application/onboarding_controll
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/demo_panel.dart' show showDemoScenarioSheet;
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
@@ -411,5 +414,32 @@ void main() {
     expect(find.byType(DemoStrip), findsNothing);
     expect(find.text('Probar sin servidor (demo)'), findsNothing);
     await close(tester);
+  });
+
+  testWidgets('con la barra del sistema (48) sus hojas dejan solo su margen encima de ella', (tester) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: RindeTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(onPressed: () => showDemoScenarioSheet(context), child: const Text('ABRIR')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ABRIR'));
+    await tester.pumpAndSettle();
+    // Barra (la pone la hoja) + s5 del panel + s2 tras el último botón. Con su margen propio, 96.
+    expect(
+      tester.getRect(find.widgetWithText(RindeButton, DemoScenario.values.last.label)).bottom,
+      1400 - 48 - RindeSpace.s5 - RindeSpace.s2,
+    );
   });
 }

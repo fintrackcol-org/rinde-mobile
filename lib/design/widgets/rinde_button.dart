@@ -74,6 +74,25 @@ class RindeButton extends StatefulWidget {
   final Widget? trailing;
   final Widget? leading;
 
+  TextStyle get _labelStyle => (size == RindeButtonSize.lg ? RindeType.buttonLg : RindeType.bodyMedium)
+      .copyWith(fontSize: size == RindeButtonSize.sm ? 14 : null);
+
+  /// Lo que mide con la etiqueta en una sola línea. Solo la etiqueta en reposo: medir la de carga
+  /// movería los botones justo al tocarlos.
+  double _oneLineWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    // shortcut: cada ícono cuenta 16 + 8 de separación (el IconTheme del botón); uno más grande puede
+    // quedar 1-2 px corto. Si aparece un ícono mayor en una fila, medirlo de verdad.
+    final icons = (leading == null ? 0 : 24) + (trailing == null ? 0 : 24);
+    return width + icons + 2 * (size == RindeButtonSize.sm ? RindeSpace.s4 : RindeSpace.s6);
+  }
+
   @override
   State<RindeButton> createState() => _RindeButtonState();
 }
@@ -104,8 +123,7 @@ class _RindeButtonState extends State<RindeButton> {
         RindeBrand.white.withValues(alpha: 0.4),
       ),
     };
-    final textStyle = (widget.size == RindeButtonSize.lg ? RindeType.buttonLg : RindeType.bodyMedium)
-        .copyWith(color: fg, fontSize: widget.size == RindeButtonSize.sm ? 14 : null);
+    final textStyle = widget._labelStyle.copyWith(color: fg);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(widget.pill ? RindeRadius.pill : RindeRadius.xl);
     final label = widget.loading ? (widget.loadingLabel ?? widget.label) : widget.label;
@@ -243,33 +261,50 @@ class RindeTextLink extends StatelessWidget {
 }
 
 /// Dos botones lado a lado, el principal ocupando el resto (`flex gap-3` de los formularios de la
-/// web). [leading]: el secundario va a la izquierda («Atrás»); si no, a la derecha («Cancelar»). Con
-/// letra muy grande se apilan, el principal arriba: nunca se cortan.
+/// web). [leading]: el secundario va a la izquierda («Atrás»); si no, a la derecha («Cancelar»).
+/// [even]: mitad y mitad (`flex-1` en los dos, como «¿Cerrar sesión?»). Se apilan, el principal arriba,
+/// con la letra agrandada ([largeText]) o si lado a lado una etiqueta no cabe en una línea: la web nunca
+/// las parte (`whitespace-nowrap`) y a 320 con letra normal «Cerrar sesión» o «Crear presupuesto» se
+/// partían en dos.
 class RindeButtonRow extends StatelessWidget {
-  const RindeButtonRow({super.key, required this.primary, this.secondary, this.leading = false});
+  const RindeButtonRow({
+    super.key,
+    required this.primary,
+    this.secondary,
+    this.leading = false,
+    this.even = false,
+  });
 
   final RindeButton primary;
   final RindeButton? secondary;
   final bool leading;
+  final bool even;
 
   @override
   Widget build(BuildContext context) {
     final other = secondary;
     if (other == null) return primary;
-    if (MediaQuery.textScalerOf(context).scale(1) > 1.5) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: RindeSpace.s2,
-        children: [primary, other],
-      );
-    }
-    return Row(
-      spacing: RindeSpace.s3,
-      children: [
-        if (leading) other,
-        Expanded(child: primary),
-        if (!leading) other,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final a = primary._oneLineWidth(context), b = other._oneLineWidth(context);
+        final needed = (even ? 2 * (a > b ? a : b) : a + b) + RindeSpace.s3;
+        if (largeText(context) || needed > constraints.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RindeSpace.s2,
+            children: [primary, other],
+          );
+        }
+        final side = even ? Expanded(child: other) : other;
+        return Row(
+          spacing: RindeSpace.s3,
+          children: [
+            if (leading) side,
+            Expanded(child: primary),
+            if (!leading) side,
+          ],
+        );
+      },
     );
   }
 }

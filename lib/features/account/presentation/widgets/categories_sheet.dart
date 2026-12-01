@@ -335,6 +335,16 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
+    final cancel = RindeButton(
+      label: t('Cancelar'),
+      variant: RindeButtonVariant.outline,
+      onPressed: _saving ? null : () => widget.onDone(null),
+    );
+    final save = RindeButton(
+      label: _editing ? t('Guardar') : t('Crear'),
+      loading: _saving,
+      onPressed: _submit,
+    );
     return PopScope(
       canPop: !_saving,
       child: Column(
@@ -377,25 +387,8 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
           const SizedBox(height: RindeSpace.s5),
           _ColorChoice(value: _color, onChanged: _saving ? null : (color) => setState(() => _color = color)),
           const SizedBox(height: RindeSpace.s6),
-          Row(
-            children: [
-              Expanded(
-                child: RindeButton(
-                  label: t('Cancelar'),
-                  variant: RindeButtonVariant.outline,
-                  onPressed: _saving ? null : () => widget.onDone(null),
-                ),
-              ),
-              const SizedBox(width: RindeSpace.s3),
-              Expanded(
-                child: RindeButton(
-                  label: _editing ? t('Guardar') : t('Crear'),
-                  loading: _saving,
-                  onPressed: _submit,
-                ),
-              ),
-            ],
-          ),
+          // Mitad y mitad como la web; si una etiqueta no cabe en una línea, uno debajo del otro.
+          RindeButtonRow(primary: save, secondary: cancel, leading: true, even: true),
           if (!_editing) ...[
             const SizedBox(height: RindeSpace.s3),
             Text(

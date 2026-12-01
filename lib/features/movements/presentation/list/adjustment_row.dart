@@ -10,7 +10,6 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/application/home_providers.dart';
 import '../../../home/presentation/widgets/home_money.dart';
-import '../../../home/presentation/widgets/home_tap.dart' show largeText;
 import '../../../money/data/money_models.dart';
 import '../../domain/movement.dart';
 import 'movement_dates.dart';

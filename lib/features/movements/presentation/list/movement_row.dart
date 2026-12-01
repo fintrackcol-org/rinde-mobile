@@ -6,7 +6,6 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../home/presentation/widgets/home_money.dart';
-import '../../../home/presentation/widgets/home_tap.dart' show largeText;
 import '../../domain/movement.dart';
 import '../widgets/category_icon.dart';
 

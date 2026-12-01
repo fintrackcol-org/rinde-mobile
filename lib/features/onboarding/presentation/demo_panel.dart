@@ -50,15 +50,8 @@ Future<T?> _showDemoSheet<T>(BuildContext context, Widget body) => showRindeShee
   builder: (context) => ColoredBox(
     // Canvas y no surface: en la pantalla pública surface es casi transparente.
     color: context.palette.canvas,
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        RindeSpace.s5,
-        RindeSpace.s5,
-        RindeSpace.s5,
-        RindeSpace.s5 + MediaQuery.paddingOf(context).bottom,
-      ),
-      child: body,
-    ),
+    // El margen de la barra del sistema ya lo pone la hoja (RindeSheetFrame).
+    child: SingleChildScrollView(padding: const EdgeInsets.all(RindeSpace.s5), child: body),
   ),
 );
 

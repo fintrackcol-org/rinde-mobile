@@ -186,6 +186,81 @@ void main() {
     expect(container.read(sessionControllerProvider).value?.signedIn, isFalse);
   });
 
+  testWidgets(
+    '«¿Cerrar sesión?» a 320, letra al 130 % y barra del sistema de 48: apilados y encima de la barra',
+    (tester) async {
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      await _pump(tester, size: const Size(320, 568), textScale: 1.3);
+      await _open(tester, 'Cerrar sesión');
+      Rect button(String label) => tester.getRect(
+        find.descendant(of: find.byType(BottomSheet), matching: find.widgetWithText(RindeButton, label)),
+      );
+      // El principal arriba y los dos a todo el ancho: lado a lado «Cerrar sesión» se partía.
+      expect(button('Cerrar sesión').bottom, lessThanOrEqualTo(button('Cancelar').top));
+      expect(button('Cerrar sesión').width, button('Cancelar').width);
+      expect(button('Cancelar').bottom, lessThanOrEqualTo(568 - 48));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('categoría nueva a 320 y letra al 130 %: «Crear» arriba de «Cancelar», encima de la barra', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    await _pump(tester, size: const Size(320, 568), textScale: 1.3);
+    await _open(tester, 'Mis categorías');
+    await tester.tap(find.text('Nueva categoría'));
+    await tester.pumpAndSettle();
+    final create = find.widgetWithText(RindeButton, 'Crear');
+    final cancel = find.widgetWithText(RindeButton, 'Cancelar');
+    await tester.ensureVisible(cancel);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(create).bottom, lessThanOrEqualTo(tester.getRect(cancel).top));
+    expect(tester.getRect(cancel).bottom, lessThanOrEqualTo(568 - 48));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('«¿Cerrar sesión?» a 320 con letra normal: apilados, «Cerrar sesión» en una sola línea', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(320, 568));
+    await _open(tester, 'Cerrar sesión');
+    final leave = find.descendant(of: find.byType(BottomSheet), matching: find.text('Cerrar sesión'));
+    // Lado a lado se partía en dos líneas (la web nunca la parte).
+    expect(tester.getSize(leave).height, 24);
+    expect(
+      tester.getRect(leave).bottom,
+      lessThan(
+        tester.getRect(find.descendant(of: find.byType(BottomSheet), matching: find.text('Cancelar'))).top,
+      ),
+    );
+  });
+
+  testWidgets(
+    'letra normal y espacio de sobra: «Cancelar» a la izquierda, el principal a la derecha, mitad y '
+    'mitad (como la web)',
+    (tester) async {
+      // Con la letra de pruebas (18 por letra) «Cerrar sesión» pide 282 por mitad: hace falta este ancho.
+      await _pump(tester, size: const Size(800, 844));
+      await _open(tester, 'Cerrar sesión');
+      Rect button(String label) => tester.getRect(
+        find.descendant(of: find.byType(BottomSheet), matching: find.widgetWithText(RindeButton, label)),
+      );
+      expect(button('Cancelar').right, lessThan(button('Cerrar sesión').left));
+      expect(button('Cancelar').width, button('Cerrar sesión').width);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await _open(tester, 'Mis categorías');
+      await tester.tap(find.text('Nueva categoría'));
+      await tester.pumpAndSettle();
+      expect(button('Cancelar').right, lessThan(button('Crear').left));
+      expect(button('Cancelar').width, button('Crear').width);
+    },
+  );
+
   testWidgets('Ayuda abre Invitar amigos, Planes y Lo que viene', (tester) async {
     for (final (row, route) in [
       ('Invitar amigos', Routes.invite),

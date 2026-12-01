@@ -524,6 +524,19 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
+    final cancel = RindeButton(
+      label: t('Cancelar'),
+      variant: RindeButtonVariant.outline,
+      onPressed: _leaving ? null : () => Navigator.of(context).pop(),
+    );
+    // Negro, como el botón de la pantalla Yo (Account.jsx, variant="dark").
+    final leave = RindeButton(
+      label: t('Cerrar sesión'),
+      variant: RindeButtonVariant.dark,
+      loading: _leaving,
+      loadingLabel: t('Cerrando sesión…'),
+      onPressed: _signOut,
+    );
     return PopScope(
       canPop: !_leaving,
       child: Column(
@@ -537,28 +550,8 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
             ),
           ),
           const SizedBox(height: RindeSpace.s5),
-          Row(
-            children: [
-              Expanded(
-                child: RindeButton(
-                  label: t('Cancelar'),
-                  variant: RindeButtonVariant.outline,
-                  onPressed: _leaving ? null : () => Navigator.of(context).pop(),
-                ),
-              ),
-              const SizedBox(width: RindeSpace.s3),
-              Expanded(
-                // Negro, como el botón de la pantalla Yo (Account.jsx, variant="dark").
-                child: RindeButton(
-                  label: t('Cerrar sesión'),
-                  variant: RindeButtonVariant.dark,
-                  loading: _leaving,
-                  loadingLabel: t('Cerrando sesión…'),
-                  onPressed: _signOut,
-                ),
-              ),
-            ],
-          ),
+          // Mitad y mitad como la web; si «Cerrar sesión» no cabe en una línea, uno debajo del otro.
+          RindeButtonRow(primary: leave, secondary: cancel, leading: true, even: true),
         ],
       ),
     );
