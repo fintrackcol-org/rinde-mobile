@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,10 +77,39 @@ enum _Problem {
   final bool retry;
 }
 
-/// recorder.js: desde que se habló, 1,5 s de silencio terminan la grabación; nunca más de 14 s.
+/// Como recorder.js: tras hablar, 1,5 s de silencio terminan la grabación; nunca más de 14 s.
 const _speechLevel = 0.12;
 const _quietTicks = 15; // el volumen llega cada 100 ms
 const _maxRecording = Duration(seconds: 14);
+
+/// Cuándo termina sola la grabación. Un nivel fijo no sirve en un celular: el ruido del cuarto, voces
+/// lejanas y la ganancia automática lo superan y la grabación seguía hasta los 14 s. Por eso se compara
+/// con lo que sonó en esta grabación: hubo voz cuando algo subió 10 dB sobre el fondo, y hay silencio
+/// cuando el volumen queda más cerca del fondo que de la voz.
+@visibleForTesting
+class SilenceDetector {
+  static const _ignoredTicks = 2; // al abrir el micrófono el volumen todavía no es el del cuarto
+  static const _rise = 0.25; // 10 dB: el volumen va de 0 a 1 en 40 dB
+
+  int _ticks = 0;
+  double? _smooth;
+  double _floor = 1;
+  double _peak = 0;
+  int _quiet = 0;
+
+  /// Suma un volumen (de 0 a 1, cada 100 ms); true cuando ya hay que terminar.
+  bool add(double level) {
+    if (++_ticks <= _ignoredTicks) return false;
+    // Suavizado: los huecos entre palabras y un golpe suelto pesan menos.
+    final s = _smooth = _smooth == null ? level : _smooth! * 0.6 + level * 0.4;
+    _floor = math.min(_floor, s);
+    _peak = math.max(_peak, s);
+    final spoke = _peak >= math.max(_speechLevel, _floor + _rise);
+    final quiet = s < math.max(_speechLevel, (_floor + _peak) / 2);
+    _quiet = spoke && quiet ? _quiet + 1 : 0;
+    return _quiet >= _quietTicks;
+  }
+}
 
 class VoiceSheet extends ConsumerStatefulWidget {
   const VoiceSheet({super.key, this.type, this.canSave = true, this.categoryChosen = false});
@@ -133,15 +163,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       final levels = await _capture.start();
       if (!mounted) return unawaited(_capture.cancel());
       _recording = true;
-      var spoke = false;
-      var quiet = 0;
+      final silence = SilenceDetector();
       _levels = levels.listen((level) {
-        if (level >= _speechLevel) {
-          spoke = true;
-          quiet = 0;
-        } else if (spoke && ++quiet >= _quietTicks) {
-          unawaited(_stop());
-        }
+        if (silence.add(level)) unawaited(_stop());
         if (mounted && _stage == _Stage.listening) setState(() => _level = level);
       });
       _limit = Timer(_maxRecording, _stop);

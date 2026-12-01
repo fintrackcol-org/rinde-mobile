@@ -430,13 +430,25 @@ void main() {
     ) async {
       final mic = await dictate(tester);
       expect(find.text('Habla ahora…'), findsOneWidget);
-      mic.levels.add(0.5); // habló
-      for (var i = 0; i < 14; i++) {
-        mic.levels.add(0);
+      // Fondo, voz y silencio (el primer volumen callado todavía arrastra la voz por el suavizado).
+      for (final level in [
+        0.0,
+        0.0,
+        0.05,
+        0.05,
+        0.05,
+        0.6,
+        0.6,
+        0.6,
+        0.6,
+        0.6,
+        for (var i = 0; i < 15; i++) 0.05,
+      ]) {
+        mic.levels.add(level);
       }
       await tester.pump();
-      expect(find.text('Habla ahora…'), findsOneWidget, reason: '1,4 s de silencio todavía escucha');
-      mic.levels.add(0);
+      expect(find.text('Habla ahora…'), findsOneWidget, reason: 'todavía escucha');
+      mic.levels.add(0.05);
       await tester.pumpAndSettle();
       expect(find.text('“almuerzo 15 mil”'), findsOneWidget);
       expect(find.text(_m(15000)), findsOneWidget);
