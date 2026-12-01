@@ -87,6 +87,30 @@ Usa el mismo `google-services.json`: con el archivo presente, Gradle aplica tamb
 `com.google.firebase.crashlytics`. Solo la versión publicada (`--release`) envía reportes: el error, la
 pila y el modelo del teléfono, nada de la cuenta. Se ven en la consola de Firebase → Crashlytics.
 
+### Iniciar sesión con Google
+
+El botón «Continuar con Google» se enciende al compilar con `GOOGLE_SERVER_CLIENT_ID`. Sin ese valor, dice
+«Próximamente». Todo está en el proyecto de Google Cloud **rinde-514719**:
+
+- `GOOGLE_SERVER_CLIENT_ID` es el cliente **«Rinde web»** (`280684796924-962kcugfid4iuqsqbti5b2oieoigodhp.apps.googleusercontent.com`).
+  Es público, el mismo que usa el servidor en `GOOGLE_CLIENT_ID`. La app le pide a Google un token para
+  ese cliente, y el servidor lo acepta.
+- Android necesita además un cliente de tipo **Android** con el paquete `online.rindecol.app` y la huella
+  **SHA-1 de la llave que firma la app**. Hoy existe «Rinde Android», con la SHA-1 de la llave de
+  depuración con la que se firman los APK de prueba. Sin ese cliente, Google responde error al elegir
+  la cuenta.
+- **Al publicar en Google Play**, la tienda vuelve a firmar la app con su propia llave. Hay que crear
+  otro cliente Android con la SHA-1 de Play (Play Console → Integridad de la app → Firma de apps); si
+  no, Google no funciona en la versión de la tienda.
+- En QA, el servidor necesita `GOOGLE_CLIENT_ID` con el mismo valor para aceptar el token.
+- iOS: falta el cliente de iOS (`GOOGLE_IOS_CLIENT_ID`) cuando se haga esa versión.
+
+Ejemplo de compilación para producción:
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://api.rindecol.online   --dart-define=APP_ENV=production --dart-define=GOOGLE_SERVER_CLIENT_ID=280684796924-962kcugfid4iuqsqbti5b2oieoigodhp.apps.googleusercontent.com
+```
+
 ## Ejecutar en Android
 
 ```bash
