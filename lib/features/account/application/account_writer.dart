@@ -21,6 +21,10 @@ import '../data/account_repository.dart';
 import '../data/demo_account_repository.dart' show DemoAccountOperation;
 import 'account_providers.dart';
 
+/// Zona horaria (IANA) del país de la app, con la que el servidor manda el recordatorio diario.
+String reminderTimezone(Region region) =>
+    (findCountry(region.country) ?? findCountry(kDefaultRegion.country)!).timeZone;
+
 /// Escrituras de «Yo», con el patrón de CardsWriter y DebtsWriter:
 /// - un solo envío a la vez por operación y cuenta ([_once]);
 /// - `_sameAccount` antes de enviar lo que se leyó, y una respuesta tardía de quien salió no cambia la
@@ -102,6 +106,21 @@ class AccountWriter {
     final current = await _ref.read(reminderSettingsProvider(account).future);
     _sameAccount(account);
     final saved = await _repo.saveReminderSettings(current.withCardReminders(on));
+    if (_current(account)) _ref.invalidate(reminderSettingsProvider(account), asReload: true);
+    return saved;
+  });
+
+  /// «Recordatorios diarios»: guarda las horas (únicas y ordenadas; `[]` los apaga) con la zona horaria del
+  /// país de la app, para que el aviso llegue a la hora local. Conserva el aviso de tarjetas.
+  // shortcut: una zona por país (la web usa la del teléfono); en países con varias zonas (México, Brasil,
+  // EE. UU.) el aviso llega con la hora de la capital. Si hace falta, el paquete flutter_timezone.
+  Future<ReminderSettings> saveReminderTimes(List<String> times) => _once('reminders', () async {
+    final account = _ref.read(accountProvider);
+    final current = await _ref.read(reminderSettingsProvider(account).future);
+    _sameAccount(account);
+    final saved = await _repo.saveReminderSettings(
+      current.withTimes(normalizeTimes(times), reminderTimezone(_ref.read(appRegionProvider))),
+    );
     if (_current(account)) _ref.invalidate(reminderSettingsProvider(account), asReload: true);
     return saved;
   });

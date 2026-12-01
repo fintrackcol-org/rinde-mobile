@@ -24,6 +24,7 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/movements/data/demo_movements_repository.dart'
     show demoMovementsStoreProvider;
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
+import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
@@ -104,6 +105,18 @@ Future<void> _open(WidgetTester tester, String row) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(row).first);
   await tester.pumpAndSettle();
+}
+
+/// Firebase en la compilación, pero la persona no permitió los avisos en este celular.
+class _Denied implements PushMessaging {
+  @override
+  bool get available => true;
+
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
 void main() {
@@ -241,13 +254,56 @@ void main() {
     expect(container.read(themeModeProvider), ThemeMode.dark);
   });
 
-  testWidgets('Avisos: solo «Pago de tarjetas», sin recordatorios diarios que prometan push', (tester) async {
-    await _pump(tester);
+  testWidgets('Avisos: recordatorios diarios se activan, se agregan y se apagan; tarjetas sigue', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(390, 1400));
     await _open(tester, 'Avisos y recordatorios');
+    expect(find.text('Recordatorios diarios'), findsOneWidget);
     expect(find.text('Pago de tarjetas'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
-    expect(find.text('Recordatorios diarios'), findsNothing);
+    // Sin horas guardadas propone las 8 de la noche, como la web.
+    expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:00 PM'), findsOneWidget);
+    expect(find.text('Zona horaria: America/Bogota'), findsOneWidget);
     expect(find.text('Activar notificaciones'), findsNothing);
+
+    await tester.tap(find.text('Agregar otro recordatorio'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Hora del recordatorio 2: 8:00 AM'), findsOneWidget);
+    await tester.tap(find.text('Activar recordatorios'));
+    await tester.pumpAndSettle();
+    expect(find.text('Listo: te recordaremos todos los días a las 8:00 AM y 8:00 PM.'), findsOneWidget);
+    // Ya guardado y sin cambios: no hay nada que guardar.
+    final save = find.widgetWithText(RindeButton, 'Guardar cambios');
+    expect(tester.widget<RindeButton>(save).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('Quitar el recordatorio 1'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<RindeButton>(save).onPressed, isNotNull);
+
+    await tester.tap(find.text('Desactivar recordatorios'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recordatorio desactivado.'), findsOneWidget);
+    expect(find.text('Activar recordatorios'), findsOneWidget);
+  });
+
+  testWidgets('Avisos: con recordatorio y los avisos del celular apagados, dice cómo activarlos', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(390, 1400),
+      overrides: [pushMessagingProvider.overrideWithValue(_Denied())],
+    );
+    await _open(tester, 'Avisos y recordatorios');
+    const note =
+        'Tienes un recordatorio programado, pero los avisos de Rinde están apagados en este celular. '
+        'Actívalos en los ajustes del teléfono para que te lleguen.';
+    expect(find.text(note), findsNothing, reason: 'sin recordatorio no hay nada que advertir');
+
+    await tester.tap(find.text('Activar recordatorios'));
+    await tester.pumpAndSettle();
+    expect(find.text(note), findsOneWidget);
   });
 
   testWidgets('eliminar cuenta: hasta marcar y escribir la contraseña no se puede; luego sale', (
@@ -291,6 +347,15 @@ void main() {
         lessThanOrEqualTo(tester.getRect(find.bySemanticsLabel('Secciones')).top),
       );
       await _open(tester, 'Eliminar cuenta');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Avisos a 320 de ancho y letra al doble, tema $name: nada se desborda', (tester) async {
+      await _pump(tester, size: const Size(320, 568), textScale: 2, theme: theme);
+      await _open(tester, 'Avisos y recordatorios');
+      await tester.ensureVisible(find.text('Agregar otro recordatorio'));
+      await tester.tap(find.text('Agregar otro recordatorio'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
   }

@@ -327,6 +327,30 @@ void main() {
     });
   });
 
+  test('«Recordatorios diarios»: horas únicas y ordenadas, con la zona del país; [] los apaga', () async {
+    final account = _FakeAccount();
+    final c = await container(
+      _ana,
+      extra: [
+        accountRepositoryProvider.overrideWithValue(account),
+        initialRegionProvider.overrideWithValue(regionForCountry('MX')),
+      ],
+    );
+    final writer = c.read(accountWriterProvider);
+
+    await writer.saveReminderTimes(['21:30', '07:00', '21:30']);
+    await writer.saveReminderTimes([]);
+
+    expect(account.sent.map((s) => s.toJson()), [
+      {
+        'times': ['07:00', '21:30'],
+        'timezone': 'America/Mexico_City',
+        'cardReminders': true,
+      },
+      {'times': <String>[], 'timezone': 'America/Mexico_City', 'cardReminders': true},
+    ]);
+  });
+
   test('borrar una categoría que ya no está (404) cuenta como hecho', () async {
     final account = _FakeAccount()..deleteCategoryError = const ApiException(code: 'NOT_FOUND', status: 404);
     final c = await container(_ana, extra: [accountRepositoryProvider.overrideWithValue(account)]);
