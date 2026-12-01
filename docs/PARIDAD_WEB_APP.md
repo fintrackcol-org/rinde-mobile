@@ -154,7 +154,7 @@ Columnas: **Importancia** (alta, media, baja). **Tamaño** (pequeño, mediano, g
 
 ## 3. Lo que se dejó distinto a propósito
 
-- La app no tiene avisos push ni se instala como PWA, así que no hay recordatorios diarios ni botón «Instalar».
+- La app no se instala como PWA, así que no hay botón «Instalar». Desde el 30-nov tiene avisos push (Firebase) y sus propios «Recordatorios diarios» en Yo › Avisos y recordatorios (con la zona horaria del país; la web usa la del teléfono). El permiso lo pide el sistema al entrar al Inicio, así que no hay «Notificaciones en este dispositivo».
 - No hay atajo de Apple Pay ni «Conectar mi iPhone».
 - La letra tiene tope en 1,0 y los accesos van de a dos por fila.
 - Los gastos van en rojo con «−» y Mi plata conserva sus colores propios, como se decidió.

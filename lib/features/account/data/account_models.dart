@@ -14,8 +14,7 @@ class ReminderSettings {
     );
   }
 
-  /// Horas del recordatorio diario. La app no las ofrece (solo llegan por notificación push, que la app
-  /// no tiene), pero se reenvían tal cual al cambiar el aviso de tarjetas, como la web.
+  /// Horas del recordatorio diario («HH:mm», únicas y ordenadas); vacía: apagado.
   final List<String> times;
   final String timezone;
 
@@ -26,7 +25,23 @@ class ReminderSettings {
 
   ReminderSettings withCardReminders(bool value) =>
       ReminderSettings(times: times, timezone: timezone, cardReminders: value);
+
+  ReminderSettings withTimes(List<String> value, String zone) =>
+      ReminderSettings(times: value, timezone: zone, cardReminders: cardReminders);
 }
+
+/// Máximo de recordatorios al día (lo mismo que valida la API).
+const kMaxDailyReminders = 5;
+
+/// Horas que se proponen: la primera al empezar, y al agregar otra la primera que no esté en uso.
+const kSuggestedReminderTimes = ['20:00', '08:00', '13:00', '18:00', '22:00'];
+
+/// Horas únicas y ordenadas: lo que se envía a la API (normalize de la web).
+List<String> normalizeTimes(Iterable<String> times) => {...times.where((t) => t.isNotEmpty)}.toList()..sort();
+
+/// Siguiente hora sugerida que todavía no está en la lista (nextSuggestion de la web).
+String nextReminderSuggestion(List<String> times) =>
+    kSuggestedReminderTimes.where((t) => !times.contains(t)).firstOrNull ?? kSuggestedReminderTimes.first;
 
 /// Acceso al bot que da el equipo (FT-0029).
 enum WhatsappAccess {
