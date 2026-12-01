@@ -189,11 +189,16 @@ void main() {
   });
 
   for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
-    testWidgets('320 de ancho, tema $name: las tres pantallas no se desbordan', (tester) async {
-      for (final route in [Routes.invite, Routes.plans, Routes.roadmap]) {
-        await _pump(tester, route, size: const Size(320, 568), theme: theme);
-        expect(tester.takeException(), isNull, reason: route);
-      }
-    });
+    testWidgets(
+      '320 de ancho, con letra al 100 % y al 130 %, tema $name: las tres pantallas no se desbordan',
+      (tester) async {
+        for (final scale in [1.0, 1.3]) {
+          for (final route in [Routes.invite, Routes.plans, Routes.roadmap]) {
+            await _pump(tester, route, size: const Size(320, 568), textScale: scale, theme: theme);
+            expect(tester.takeException(), isNull, reason: '$route ×$scale');
+          }
+        }
+      },
+    );
   }
 }

@@ -4,8 +4,10 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 
-/// Texto de la persona agrandado: las filas de dos columnas pasan a una para que nada se corte.
-bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 13;
+/// Texto de la persona agrandado: las filas de dos columnas pasan a una para que nada se corte. Con
+/// cualquier aumento (110 %, 115 %… hasta el tope de 130 % de `kMaxTextScale`): al 115 % los pagos del
+/// Calendario ya no cabían al lado a 320 de ancho.
+bool largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 10.5;
 
 /// Zona tocable del Inicio: sin onda, se encoge un poco al presionar (`active:scale` de la web; no
 /// con movimiento reducido), mide al menos 48 y muestra el foco del teclado con el anillo violeta.

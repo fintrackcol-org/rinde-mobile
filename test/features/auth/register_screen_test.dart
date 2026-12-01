@@ -211,4 +211,18 @@ void main() {
     await tester.pump();
     expect(find.text('Debe ser un correo válido'), findsOneWidget, reason: 'queda solo el aviso');
   });
+
+  testWidgets('320 × 568 con letra al 130 %: el formulario y sus errores no se desbordan', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Crear cuenta').last);
+    await tester.pumpAndSettle();
+    await _submit(tester);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

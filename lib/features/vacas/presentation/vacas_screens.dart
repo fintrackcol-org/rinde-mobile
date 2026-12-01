@@ -386,6 +386,9 @@ class _MetaCard extends ConsumerWidget {
     final region = ref.watch(appRegionProvider);
     final today = isoDay(ref.watch(todayProvider));
     final chip = paceChip(t, meta);
+    final pace = chip == null ? null : VacaChip(chip.label, color: chip.good ? p.positive : p.brand);
+    // Con la letra agrandada el chip baja debajo del nombre: al lado, en portugués no cabía a 320.
+    final stacked = largeText(context);
     final days = meta.projection.daysLeft ?? 0;
     final when = meta.deadline != null
         ? t('Para el {deadline}{v2}', {
@@ -423,10 +426,11 @@ class _MetaCard extends ConsumerWidget {
                               style: RindeType.title.copyWith(color: p.ink),
                             ),
                             Text(when, style: RindeType.small.copyWith(color: p.inkMuted)),
+                            if (stacked && pace != null) ...[const SizedBox(height: RindeSpace.s1), pace],
                           ],
                         ),
                       ),
-                      if (chip != null) VacaChip(chip.label, color: chip.good ? p.positive : p.brand),
+                      if (!stacked) ?pace,
                     ],
                   ),
                   const SizedBox(height: RindeSpace.s4),

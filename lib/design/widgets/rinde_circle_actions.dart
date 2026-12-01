@@ -32,7 +32,9 @@ class RindeCircleActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final width = actions.length <= 4 ? 88.0 : 78.0;
+    // Crece con la letra de la etiqueta (13): a 88 fijo, «Modificar» se partía a la mitad al 130 %. La fila
+    // ya se desliza si no caben.
+    final width = (actions.length <= 4 ? 88.0 : 78.0) * MediaQuery.textScalerOf(context).scale(13) / 13;
     return Semantics(
       container: true,
       label: label,

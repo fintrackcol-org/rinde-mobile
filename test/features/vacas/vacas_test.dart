@@ -39,6 +39,7 @@ import 'package:rinde_mobile/features/vacas/presentation/widgets/contribution_sh
 import 'package:rinde_mobile/features/vacas/presentation/widgets/vaca_widgets.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/home_money.dart';
 import 'package:rinde_mobile/core/region/region.dart';
+import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
 import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
@@ -468,7 +469,14 @@ void main() {
 
     var detailReads = 0;
 
-    Future<void> pump(WidgetTester tester, String route, {ThemeData? theme, List<Vaca>? list}) async {
+    Future<void> pump(
+      WidgetTester tester,
+      String route, {
+      ThemeData? theme,
+      List<Vaca>? list,
+      String language = 'es',
+      double textScale = 2,
+    }) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -504,13 +512,16 @@ void main() {
             clockProvider.overrideWithValue(() => DateTime(2026, 11, 23, 10)),
             translationsProvider.overrideWithValue(translations()),
             draftStoreProvider.overrideWithValue(MemoryDraftStore()),
+            initialRegionProvider.overrideWithValue(
+              Region(country: 'CO', currency: 'COP', language: language),
+            ),
           ],
           child: MaterialApp.router(
             routerConfig: router,
             theme: theme ?? RindeTheme.light,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
-                  .copyWith(textScaler: const TextScaler.linear(2), disableAnimations: true),
+                  .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: true),
               child: child!,
             ),
           ),
@@ -581,6 +592,20 @@ void main() {
       expect(find.text('Nadie aportó este mes.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // «Você está devagar» es más largo que «Vas lento»: al lado del nombre no cabía desde el 115 %.
+    testWidgets(
+      'Metas en portugués a 320 con la letra del 115 % al 130 %: el chip del ritmo no se desborda',
+      (tester) async {
+        final slow = _vaca(personal: true)
+          ..update('projection', (p) => {...(p as Map<String, dynamic>), 'onTrack': false});
+        for (final scale in [1.15, 1.25, 1.3]) {
+          await pump(tester, Routes.goals, list: [Vaca.fromJson(slow)], language: 'pt', textScale: scale);
+          expect(tester.takeException(), isNull, reason: '×$scale');
+          expect(find.text('Você está devagar'), findsOneWidget, reason: '×$scale');
+        }
+      },
+    );
 
     for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {
       testWidgets('Metas, Vacas y el detalle a 320 con la letra al doble, tema $name: nada se desborda', (

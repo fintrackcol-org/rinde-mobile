@@ -127,7 +127,7 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
             children: [
               const RindeSpinner(size: 16),
               const SizedBox(width: RindeSpace.s2),
-              SheetNote(t('Cargando tus categorías…')),
+              Flexible(child: SheetNote(t('Cargando tus categorías…'))),
             ],
           )
         else if (own.isEmpty)

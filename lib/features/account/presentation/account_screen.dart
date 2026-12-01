@@ -162,7 +162,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 label: t('País'),
                 end: Text(
                   '${country?.name(region.language) ?? region.country} · ${region.currency}',
-                  overflow: TextOverflow.ellipsis,
+                  // Completo: con la letra agrandada baja de línea en vez de cortarse («Colombia · C…»).
+                  textAlign: TextAlign.end,
                   style: RindeType.small.copyWith(color: p.inkMuted),
                 ),
                 onTap: () => _sheet(t('Tu país'), const CountrySheet()),

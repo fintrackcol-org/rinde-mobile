@@ -495,6 +495,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                   _Stat(
                     label: t('Plazo'),
                     value: deadlineText(t, vaca, today, region, withDate: false),
+                    fit: false,
                     hint: pr.neededPerWeek != null
                         ? t('Hacen falta {neededPerWeek} por semana', {
                             'neededPerWeek': pesos(money, pr.neededPerWeek!),
@@ -507,7 +508,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 ],
               ),
               const SizedBox(height: RindeSpace.s5),
-              // Cada uno en media fila (grid-cols-2 de VacaDetail.jsx); con letra muy grande, apilados.
+              // Cada uno en media fila (grid-cols-2 de VacaDetail.jsx); con la letra agrandada, apilados.
               Builder(
                 builder: (context) {
                   final buttons = [
@@ -527,7 +528,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                         },
                       ),
                   ];
-                  return MediaQuery.textScalerOf(context).scale(1) > 1.5
+                  return largeText(context)
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           spacing: RindeSpace.s2,
@@ -604,12 +605,16 @@ class _StatGrid extends StatelessWidget {
 
 /// Una cifra del resumen (Stat de VacaDetail.jsx).
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.money, this.hint});
+  const _Stat({required this.label, required this.value, required this.money, this.hint, this.fit = true});
 
   final String label;
   final String value;
   final String? hint;
   final HomeMoney money;
+
+  /// El monto en una línea que se achica si no cabe (partido a mitad del número no sirve); el plazo, que
+  /// es texto, sí puede bajar de línea.
+  final bool fit;
 
   @override
   Widget build(BuildContext context) {
@@ -625,6 +630,7 @@ class _Stat extends StatelessWidget {
             MoneyText(
               value,
               money: money,
+              fit: fit,
               style: RindeType.bodyMedium.w(FontWeight.w600).tabular.copyWith(color: p.ink),
             ),
             if (hint case final hint?)
