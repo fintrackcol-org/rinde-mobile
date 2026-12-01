@@ -387,22 +387,8 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
           const SizedBox(height: RindeSpace.s5),
           _ColorChoice(value: _color, onChanged: _saving ? null : (color) => setState(() => _color = color)),
           const SizedBox(height: RindeSpace.s6),
-          // Con la letra agrandada, uno debajo del otro y el principal arriba: a 320 de ancho
-          // «Cancelar» se partía en dos líneas.
-          if (largeText(context))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: RindeSpace.s2,
-              children: [save, cancel],
-            )
-          else
-            Row(
-              spacing: RindeSpace.s3,
-              children: [
-                Expanded(child: cancel),
-                Expanded(child: save),
-              ],
-            ),
+          // Mitad y mitad como la web; si una etiqueta no cabe en una línea, uno debajo del otro.
+          RindeButtonRow(primary: save, secondary: cancel, leading: true, even: true),
           if (!_editing) ...[
             const SizedBox(height: RindeSpace.s3),
             Text(

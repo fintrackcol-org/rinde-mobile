@@ -550,22 +550,8 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
             ),
           ),
           const SizedBox(height: RindeSpace.s5),
-          // Con la letra agrandada, uno debajo del otro y el principal arriba: lado a lado «Cerrar
-          // sesión» se partía en dos líneas.
-          if (largeText(context))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: RindeSpace.s2,
-              children: [leave, cancel],
-            )
-          else
-            Row(
-              spacing: RindeSpace.s3,
-              children: [
-                Expanded(child: cancel),
-                Expanded(child: leave),
-              ],
-            ),
+          // Mitad y mitad como la web; si «Cerrar sesión» no cabe en una línea, uno debajo del otro.
+          RindeButtonRow(primary: leave, secondary: cancel, leading: true, even: true),
         ],
       ),
     );

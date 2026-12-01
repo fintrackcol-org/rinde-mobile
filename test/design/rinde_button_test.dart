@@ -52,12 +52,15 @@ void main() {
   });
 
   testWidgets(
-    'RindeButtonRow: lado a lado; con la letra al 130 % (el tope de la app) se apilan, el principal arriba',
+    'RindeButtonRow: lado a lado si caben; si una etiqueta se partiría, o con la letra al 130 % (el tope '
+    'de la app), se apilan, el principal arriba',
     (tester) async {
-      tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      for (final scale in [1.0, 1.3]) {
+      // Con la letra de pruebas (cada letra 18 de ancho) «Crear presupuesto» mide 306 + 48 de relleno y
+      // «Cancelar» 144 + 48: caben lado a lado en 600, no en 400.
+      for (final (width, scale, side) in [(600.0, 1.0, true), (400.0, 1.0, false), (320.0, 1.3, false)]) {
+        tester.view.physicalSize = Size(width, 568);
         await tester.pumpWidget(
           MaterialApp(
             theme: RindeTheme.light,
@@ -82,11 +85,13 @@ void main() {
         );
         final primary = tester.getRect(find.widgetWithText(RindeButton, 'Crear presupuesto'));
         final secondary = tester.getRect(find.widgetWithText(RindeButton, 'Cancelar'));
-        if (scale == 1.0) {
+        if (side) {
           expect(primary.right, lessThanOrEqualTo(secondary.left));
         } else {
           expect(primary.bottom, lessThanOrEqualTo(secondary.top));
         }
+        // Con letra normal la etiqueta queda en una línea (24 de alto); antes a 400 se partía.
+        if (scale == 1.0) expect(tester.getSize(find.text('Crear presupuesto')).height, 24);
       }
     },
   );
