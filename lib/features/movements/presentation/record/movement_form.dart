@@ -922,7 +922,9 @@ class ChoiceChipButton extends StatelessWidget {
   /// Lo que oye el lector en vez de [label] (con montos ocultos, `money.spoken(label)`).
   final String? semanticsLabel;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// null: deshabilitada (atenuada, y el lector la dice no disponible).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -933,10 +935,11 @@ class ChoiceChipButton extends StatelessWidget {
     final shape = pill
         ? StadiumBorder(side: BorderSide(color: selected ? p.brand : p.ink.withValues(alpha: 0.12)))
         : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RindeRadius.sm));
-    return Semantics(
+    final chip = Semantics(
       container: true,
       button: true,
       selected: selected,
+      enabled: onTap == null ? false : null,
       child: Material(
         color: pill ? (selected ? p.brandSoft : p.surface) : (selected ? p.brandSolid : p.brandSoft),
         shape: shape,
@@ -968,6 +971,7 @@ class ChoiceChipButton extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? Opacity(opacity: 0.5, child: chip) : chip;
   }
 }
 

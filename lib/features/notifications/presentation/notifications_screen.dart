@@ -36,8 +36,8 @@ String timeAgo(DateTime when, DateTime now, Region region, Tr t) {
 }
 
 /// `/app/notificaciones` (Notifications.jsx), a la que lleva la campana del Inicio. Al abrirla, los
-/// avisos quedan leídos; siguen en «Nuevas» durante esta visita para ver cuáles eran. La app no tiene
-/// push: es la bandeja que guarda el servidor.
+/// avisos quedan leídos; siguen en «Nuevas» durante esta visita para ver cuáles eran. Es la bandeja
+/// que guarda el servidor; los push al celular los maneja push_controller.dart.
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -231,7 +231,7 @@ class _Item extends ConsumerWidget {
     );
     final url = item.url;
     final uri = url == null || !url.startsWith('/app/') ? null : Uri.tryParse(url);
-    // Solo rutas de la app que existen aquí; una que la app no tiene (p. ej. una vaca) no se abre.
+    // Solo rutas de la app que existen aquí; una que la app no tiene (p. ej. un negocio) no se abre.
     if (uri == null || GoRouter.of(context).configuration.findMatch(uri).isError) {
       return MergeSemantics(child: content);
     }

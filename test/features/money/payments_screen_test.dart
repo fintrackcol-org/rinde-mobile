@@ -20,6 +20,8 @@ import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
+import 'package:rinde_mobile/features/account/application/account_providers.dart';
+import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
@@ -35,6 +37,8 @@ import 'package:rinde_mobile/features/money/presentation/widgets/pending_payment
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
+import 'package:rinde_mobile/features/notifications/application/push_controller.dart';
+import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 
 import '../../support/fake_home_repository.dart';
@@ -53,6 +57,40 @@ const _ana = Session(
 class _Sessions extends SessionController {
   @override
   Future<SessionState> build() => SynchronousFuture(const SessionState(session: _ana));
+}
+
+const _premium = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: true);
+const _approvedNotLinked = WhatsappLink(available: true, access: WhatsappAccess.approved, linked: false);
+
+/// Vinculado pero sin el acceso aprobado: tampoco es Premium.
+const _linkedPending = WhatsappLink(available: true, access: WhatsappAccess.pending, linked: true);
+
+/// Firebase en la compilación y nunca se preguntó en este teléfono: cuenta las veces que sale la pregunta.
+class _Push implements PushMessaging {
+  int asked = 0;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<bool> requestPermission() async {
+    asked++;
+    return false;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
+/// «Ya se preguntó en este teléfono», en memoria.
+class _Asked extends PushAskedStore {
+  bool asked = false;
+
+  @override
+  Future<bool> read() async => asked;
+
+  @override
+  Future<void> write() async => asked = true;
 }
 
 final _cop = formatFor(kDefaultRegion);
@@ -121,6 +159,8 @@ Future<ProviderContainer> _pump(
   ThemeData? theme,
   bool hidden = false,
   Region region = kDefaultRegion,
+  WhatsappLink? whatsapp,
+  PushMessaging? push,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -158,6 +198,11 @@ Future<ProviderContainer> _pump(
         initialRegionProvider.overrideWithValue(region),
         translationsProvider.overrideWithValue(_translations()),
         draftStoreProvider.overrideWithValue(MemoryDraftStore()),
+        if (whatsapp != null) whatsappLinkProvider.overrideWith((ref, _) async => whatsapp),
+        if (push != null) ...[
+          pushMessagingProvider.overrideWithValue(push),
+          pushAskedStoreProvider.overrideWithValue(_Asked()),
+        ],
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -548,11 +593,11 @@ void main() {
         'kind': 'subscription',
         'frequency': 'yearly',
         'month': 3,
-        // Nace con «1 día antes» por WhatsApp, como en la web (allá por notificación).
+        // Nace con «1 día antes» por notificación, como en la web: el push es gratis para todos.
         'reminder': {
           'daysBefore': [1],
           'time': null,
-          'channel': 'whatsapp',
+          'channel': 'push',
         },
       });
       expect(find.text('Nuevo pago'), findsNothing);
@@ -594,10 +639,10 @@ void main() {
     testWidgets('«Avisarme»: se cambian los días y la hora; sin días el pago va sin aviso', (tester) async {
       await _pump(tester);
       await _tap(tester, find.text('Agregar pago'));
-      expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.'), findsOneWidget);
+      expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por notificación.'), findsOneWidget);
       await _tap(tester, find.text('7 días antes'));
       expect(
-        find.text('Te avisamos 7 días antes y 1 día antes, a tu hora de avisos, por WhatsApp.'),
+        find.text('Te avisamos 7 días antes y 1 día antes, a tu hora de avisos, por notificación.'),
         findsOneWidget,
       );
       await _tap(tester, find.text('Otra hora'));
@@ -637,6 +682,163 @@ void main() {
         'channel': 'push',
       });
     });
+
+    testWidgets('«Avisarme» de un pago guardado sin aviso: al activarlo va por notificación', (tester) async {
+      await _pump(tester, whatsapp: _premium);
+      await _tap(tester, find.byTooltip('Editar Arriendo'));
+      expect(find.text('No te avisaremos.'), findsOneWidget);
+      await _tap(tester, find.text('3 días antes'));
+      expect(find.text('Te avisamos 3 días antes, a tu hora de avisos, por notificación.'), findsOneWidget);
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentUpdates.single.$2['reminder'], {
+        'daysBefore': [3],
+        'time': null,
+        'channel': 'push',
+      });
+    });
+
+    testWidgets('«¿Por dónde te aviso?» sin Premium: WhatsApp y Ambos se ven, pero no se eligen', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, whatsapp: _approvedNotLinked);
+      await _tap(tester, find.text('Agregar pago'));
+      expect(find.text('¿Por dónde te aviso?'), findsOneWidget);
+      expect(find.text('Los avisos por WhatsApp son Premium.'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Notificación')),
+        isSemantics(isSelected: true, hasTapAction: true),
+      );
+      for (final name in ['WhatsApp', 'Ambos']) {
+        final chip = find.text('$name · Premium');
+        expect(tester.getSize(find.ancestor(of: chip, matching: find.byType(InkWell))).height, 48);
+        expect(
+          tester.getSemantics(chip),
+          isSemantics(label: '$name, Premium', isButton: true, isEnabled: false, hasTapAction: false),
+        );
+        await _tap(tester, chip);
+      }
+      expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por notificación.'), findsOneWidget);
+      await _type(tester, 'Nombre', 'Arriendo');
+      await _type(tester, 'Monto', '900000');
+      await _type(tester, 'Día', '5');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentCommitments.single['reminder'], {
+        'daysBefore': [1],
+        'time': null,
+        'channel': 'push',
+      });
+      handle.dispose();
+    });
+
+    testWidgets('«¿Por dónde te aviso?» con Premium: se elige WhatsApp o Ambos', (tester) async {
+      await _pump(tester, whatsapp: _premium);
+      await _tap(tester, find.text('Agregar pago'));
+      expect(find.textContaining('Premium'), findsNothing);
+      await _tap(tester, find.text('Ambos'));
+      expect(
+        find.text('Te avisamos 1 día antes, a tu hora de avisos, por notificación y WhatsApp.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('WhatsApp'));
+      expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.'), findsOneWidget);
+      await _type(tester, 'Nombre', 'Arriendo');
+      await _type(tester, 'Monto', '900000');
+      await _type(tester, 'Día', '5');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentCommitments.single['reminder'], {
+        'daysBefore': [1],
+        'time': null,
+        'channel': 'whatsapp',
+      });
+    });
+
+    for (final (channel, asks) in [('Notificación', 1), ('WhatsApp', 0)]) {
+      testWidgets(
+        'al guardar un pago con aviso por $channel, ${asks == 1 ? '' : 'no '}pide el permiso de avisos',
+        (tester) async {
+          final push = _Push();
+          await _pump(tester, whatsapp: _premium, push: push);
+          await _tap(tester, find.text('Agregar pago'));
+          await _tap(tester, find.text(channel));
+          await _type(tester, 'Nombre', 'Netflix');
+          await _type(tester, 'Monto', '45000');
+          await _type(tester, 'Día', '15');
+          await _tap(tester, find.text('Guardar pago'));
+          expect(repo.sentCommitments, hasLength(1));
+          expect(push.asked, asks);
+        },
+      );
+    }
+
+    testWidgets(
+      'un aviso viejo por WhatsApp sin el bot: se ve elegido, dice la verdad y pasa a Notificación',
+      (tester) async {
+        repo.onProfile = () async => _profile(
+          commitments: const [
+            Commitment(
+              id: 'c1',
+              name: 'Arriendo',
+              amount: 900000,
+              dayOfMonth: 5,
+              reminder: (daysBefore: [1], time: null, channel: 'whatsapp'),
+            ),
+          ],
+        );
+        final handle = tester.ensureSemantics();
+        await _pump(tester, whatsapp: _approvedNotLinked);
+        await _tap(tester, find.byTooltip('Editar Arriendo'));
+        expect(
+          tester.getSemantics(find.text('WhatsApp · Premium')),
+          isSemantics(isSelected: true, isEnabled: false),
+        );
+        expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por WhatsApp.'), findsOneWidget);
+        // El servidor lo manda por push si no hay WhatsApp: ya no se dice que no llega.
+        expect(
+          find.text('Los avisos por WhatsApp son Premium: mientras tanto te llega por notificación.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('para recibir este aviso'), findsNothing);
+        await _tap(tester, find.text('Notificación'));
+        expect(find.text('Te avisamos 1 día antes, a tu hora de avisos, por notificación.'), findsOneWidget);
+        expect(find.text('Los avisos por WhatsApp son Premium.'), findsOneWidget);
+        await _tap(tester, find.text('Guardar pago'));
+        expect(repo.sentUpdates.single.$2['reminder'], {
+          'daysBefore': [1],
+          'time': null,
+          'channel': 'push',
+        });
+        handle.dispose();
+      },
+    );
+
+    testWidgets('vinculado sin el acceso aprobado tampoco puede elegir WhatsApp', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, whatsapp: _linkedPending);
+      await _tap(tester, find.text('Agregar pago'));
+      await _tap(tester, find.text('3 días antes'));
+      expect(
+        tester.getSemantics(find.text('WhatsApp · Premium')),
+        isSemantics(isSelected: false, isEnabled: false),
+      );
+      expect(find.text('Los avisos por WhatsApp son Premium.'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final (name, link) in [('sin Premium', _approvedNotLinked), ('con Premium', _premium)]) {
+      testWidgets('«¿Por dónde te aviso?» $name: 320 de ancho y letra al doble, sin desbordes', (
+        tester,
+      ) async {
+        await _pump(tester, size: const Size(320, 568), textScale: 2, whatsapp: link);
+        await _tap(tester, find.text('Agregar pago'));
+        await tester.ensureVisible(find.text('¿Por dónde te aviso?'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Guardar pago'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('409 COMMITMENT_EXISTS: en el campo «Nombre»', (tester) async {
       repo.onCreateCommitment = (_) async => throw const ApiException(

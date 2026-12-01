@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +19,7 @@ import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../home/data/home_models.dart' show readMoney;
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_tap.dart' show largeText;
+import '../../../notifications/application/push_controller.dart';
 import '../../../onboarding/domain/commitments.dart';
 import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
@@ -36,7 +39,7 @@ Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitmen
     );
 
 /// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx) con «Avisarme»: uno
-/// nuevo nace con «1 día antes» por WhatsApp; al editar se ve y se cambia el aviso que tenga.
+/// nuevo nace con «1 día antes» por notificación; al editar se ve y se cambia el aviso que tenga.
 class CommitmentSheet extends ConsumerStatefulWidget {
   const CommitmentSheet({super.key, this.commitment, this.day, this.month});
 
@@ -67,7 +70,7 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   late int? _month = widget.commitment?.month ?? widget.month;
   late Reminder _reminder = widget.commitment == null
       ? newPaymentReminder
-      : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'whatsapp');
+      : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'push');
   final _focus = {for (final field in _fieldOf.values) field: FocusNode()};
 
   /// Problema por campo (`name`, `amount`, `dayOfMonth`, `month`): local o del servidor.
@@ -130,6 +133,10 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
         await writer.createCommitment(body);
       } else {
         await writer.updateCommitment(opened, body);
+      }
+      // Si nunca se preguntó en este teléfono (dijo «Ahora no»), ahora sí: sin permiso el aviso no suena.
+      if (_reminder.daysBefore.isNotEmpty && _reminder.channel != 'whatsapp') {
+        unawaited(ref.read(pushControllerProvider).askFromSettings());
       }
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
