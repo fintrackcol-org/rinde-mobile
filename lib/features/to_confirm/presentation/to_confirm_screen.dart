@@ -19,7 +19,7 @@ import '../../cards/data/card_models.dart' show CreditCard;
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/data/home_models.dart' show readMoney;
 import '../../home/presentation/widgets/home_money.dart';
-import '../../home/presentation/widgets/home_tap.dart' show HomeSurface, largeText;
+import '../../home/presentation/widgets/home_tap.dart' show HomeSurface;
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../movements/presentation/list/movement_dates.dart';

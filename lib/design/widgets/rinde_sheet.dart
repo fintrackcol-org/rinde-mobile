@@ -99,7 +99,8 @@ class _RindeSheetFrameState extends ConsumerState<RindeSheetFrame> {
                   ),
                 ),
               ),
-              Flexible(child: widget.child),
+              // El fondo llega al borde de abajo; el contenido queda encima de la barra del sistema.
+              Flexible(child: SafeArea(top: false, child: widget.child)),
             ],
           ),
           PositionedDirectional(
