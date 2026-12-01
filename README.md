@@ -81,6 +81,12 @@ Cómo se comporta la app:
 - Los avisos de Android usan el canal `avisos` («Avisos de Rinde»), que crea `MainActivity`.
 - En modo demostración no se pide ni se registra nada.
 
+### Reportes de fallos (Crashlytics)
+
+Usa el mismo `google-services.json`: con el archivo presente, Gradle aplica también
+`com.google.firebase.crashlytics`. Solo la versión publicada (`--release`) envía reportes: el error, la
+pila y el modelo del teléfono, nada de la cuenta. Se ven en la consola de Firebase → Crashlytics.
+
 ## Ejecutar en Android
 
 ```bash
