@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,16 +21,26 @@ import '../../data/voice_repository.dart';
 import '../../domain/movement.dart';
 import '../../domain/spoken_entry.dart';
 import '../list/movement_dates.dart';
-import 'movement_form.dart' show ChoiceChipButton;
+import 'movement_form.dart' show BigAmountWarning, ChoiceChipButton, needsBigConfirm;
 
-/// Lo dictado, listo para el formulario. `date` solo si se dijo una fecha.
-typedef VoiceDraft = ({MovementType type, double? amount, String description, String? date});
+/// Lo dictado, listo para el formulario. `date` solo si se dijo una fecha. [save]: se tocó «Guardar
+/// gasto» en la hoja y el formulario lo guarda de una vez.
+typedef VoiceDraft = ({MovementType type, double? amount, String description, String? date, bool save});
 
-/// Dictar en Anotar (VoiceEntryPanel.jsx): escucha, se detiene sola, muestra lo entendido y con
-/// «Completar» lo pasa al formulario, donde se revisa y se guarda. null si se cierra o se prefiere
-/// escribir.
-Future<VoiceDraft?> showVoiceSheet(BuildContext context) =>
-    showRindeSheet<VoiceDraft>(context: context, builder: (_) => const VoiceSheet());
+/// Dictar en Anotar (VoiceEntryPanel.jsx): escucha, se detiene sola y muestra lo entendido. Con monto y
+/// descripción ofrece guardar de una vez y, aparte, «Editar antes de guardar»; si falta algo, con
+/// «Completar» lo pasa al formulario. [type]: el tipo elegido a mano o en `?tipo=` (null: ninguno).
+/// [canSave] false (de viaje): siempre al formulario. [categoryChosen]: el formulario ya tiene
+/// categoría y se guarda con ella. null si se cierra o se prefiere escribir.
+Future<VoiceDraft?> showVoiceSheet(
+  BuildContext context, {
+  MovementType? type,
+  bool canSave = true,
+  bool categoryChosen = false,
+}) => showRindeSheet<VoiceDraft>(
+  context: context,
+  builder: (_) => VoiceSheet(type: type, canSave: canSave, categoryChosen: categoryChosen),
+);
 
 enum _Stage { listening, transcribing, result, problem }
 
@@ -66,13 +77,61 @@ enum _Problem {
   final bool retry;
 }
 
-/// recorder.js: desde que se habló, 1,5 s de silencio terminan la grabación; nunca más de 14 s.
+/// Como recorder.js: tras hablar, 1,5 s de silencio terminan la grabación; nunca más de 14 s.
 const _speechLevel = 0.12;
 const _quietTicks = 15; // el volumen llega cada 100 ms
 const _maxRecording = Duration(seconds: 14);
 
+/// Cuándo termina sola la grabación. Un nivel fijo no sirve en un celular: el ruido del cuarto, voces
+/// lejanas y la ganancia automática lo superan y la grabación seguía hasta los 14 s. Por eso se compara
+/// con lo que sonó en esta grabación: hubo voz si algo se sostuvo 10 dB sobre el fondo, y hay silencio
+/// cuando el volumen vuelve a quedar cerca del fondo.
+///
+/// shortcut: solo mira el volumen, así que si las voces de fondo callan medio segundo o más antes de
+/// hablar, el fondo queda bajo y en ese cuarto se vuelve al tope de 14 s (como antes); distinguirlo de
+/// una voz baja pediría analizar el audio, no solo su volumen.
+@visibleForTesting
+class SilenceDetector {
+  static const _rise = 0.25; // 10 dB: el volumen va de 0 a 1 en 40 dB
+  static const _span = 5; // medio segundo
+  static const _voicePairs = 3; // una risa o un roce de 0,2 s no es alguien dictando
+
+  final _heard = <double>[];
+  double _floor = 1;
+  double _voice = 0;
+  double? _smooth;
+  int _quiet = 0;
+
+  /// Suma un volumen (de 0 a 1, cada 100 ms); true cuando ya hay que terminar.
+  bool add(double level) {
+    _heard.add(level);
+    final n = _heard.length;
+    // Voz: lo más fuerte que duró dos volúmenes seguidos; un golpe suelto no cuenta.
+    if (n >= 2) _voice = math.max(_voice, math.min(level, _heard[n - 2]));
+    // Fondo: lo más bajo que se sostuvo medio segundo. Ni el arranque del micrófono (llega en 0), ni una
+    // pausa breve de las voces de fondo, ni los huecos entre palabras lo bajan; un silencio de verdad, sí.
+    if (n >= _span) _floor = math.min(_floor, _heard.sublist(n - _span).reduce(math.max));
+    final loud = math.max(_speechLevel, _floor + _rise);
+    var pairs = 0;
+    for (var i = 1; i < n; i++) {
+      if (math.min(_heard[i], _heard[i - 1]) >= loud) pairs++;
+    }
+    // Suavizado: los huecos entre palabras no cuentan como silencio.
+    final s = _smooth = _smooth == null ? level : _smooth! * 0.6 + level * 0.4;
+    // Silencio: nada 10 dB sobre el fondo y, suavizado, más cerca del fondo que de la voz. Así una frase
+    // en voz baja con una palabra más fuerte no se corta.
+    final quiet = level < loud && s < math.max(_speechLevel, math.min((_floor + _voice) / 2, loud));
+    _quiet = pairs >= _voicePairs && quiet ? _quiet + 1 : 0;
+    return _quiet >= _quietTicks;
+  }
+}
+
 class VoiceSheet extends ConsumerStatefulWidget {
-  const VoiceSheet({super.key});
+  const VoiceSheet({super.key, this.type, this.canSave = true, this.categoryChosen = false});
+
+  final MovementType? type;
+  final bool canSave;
+  final bool categoryChosen;
 
   @override
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
@@ -119,15 +178,9 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
       final levels = await _capture.start();
       if (!mounted) return unawaited(_capture.cancel());
       _recording = true;
-      var spoke = false;
-      var quiet = 0;
+      final silence = SilenceDetector();
       _levels = levels.listen((level) {
-        if (level >= _speechLevel) {
-          spoke = true;
-          quiet = 0;
-        } else if (spoke && ++quiet >= _quietTicks) {
-          unawaited(_stop());
-        }
+        if (silence.add(level)) unawaited(_stop());
         if (mounted && _stage == _Stage.listening) setState(() => _level = level);
       });
       _limit = Timer(_maxRecording, _stop);
@@ -198,7 +251,14 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
             ],
           ),
         ),
-        _Stage.result => _Result(key: ValueKey(_transcript), transcript: _transcript, onRetry: _start),
+        _Stage.result => _Result(
+          key: ValueKey(_transcript),
+          transcript: _transcript,
+          type: widget.type,
+          canSave: widget.canSave,
+          categoryChosen: widget.categoryChosen,
+          onRetry: _start,
+        ),
         _Stage.problem => _ProblemView(problem: _problem!, onRetry: _start),
       },
     );
@@ -305,8 +365,18 @@ class _Wave extends StatelessWidget {
 
 /// Lo que se entendió. Si se dijo una cantidad («2 almuerzos de 12 mil»), se elige el monto.
 class _Result extends ConsumerStatefulWidget {
-  const _Result({super.key, required this.transcript, required this.onRetry});
+  const _Result({
+    super.key,
+    required this.transcript,
+    required this.type,
+    required this.canSave,
+    required this.categoryChosen,
+    required this.onRetry,
+  });
   final String transcript;
+  final MovementType? type;
+  final bool canSave;
+  final bool categoryChosen;
   final VoidCallback onRetry;
 
   @override
@@ -322,6 +392,29 @@ class _ResultState extends ConsumerState<_Result> {
   );
   late final bool _mustChoose = _read.options.length > 1;
   late double? _amount = _mustChoose ? null : _read.amount;
+  // Lo dicho manda («me pagaron» es ingreso aunque se eligiera gasto); sin palabras de ingreso, el
+  // ingreso elegido se respeta («freelance 200 mil» desde «Anotar ingreso» no se vuelve gasto).
+  late final MovementType _type = widget.type == MovementType.income ? MovementType.income : _read.type;
+
+  /// Sin monto o sin descripción no se guarda directo: se completa en el formulario (como la web).
+  late final bool _direct = widget.canSave && _read.amount != null && _read.description.isNotEmpty;
+
+  /// El monto grande que espera el segundo toque (BigAmountWarning).
+  double? _askBig;
+
+  void _leave({required bool save}) => Navigator.of(context).pop<VoiceDraft>((
+    type: _type,
+    amount: _amount,
+    description: _read.description,
+    date: _read.dateSaid ? _read.date : null,
+    save: save,
+  ));
+
+  void _save() {
+    final amount = _amount!;
+    if (needsBigConfirm(amount) && _askBig != amount) return setState(() => _askBig = amount);
+    _leave(save: true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +422,8 @@ class _ResultState extends ConsumerState<_Result> {
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
     final format = formatFor(region);
-    final income = _read.type == MovementType.income;
+    final income = _type == MovementType.income;
+    final confirming = _amount != null && _askBig == _amount;
     final tone = income ? p.positive : p.negative;
     final muted = p.ink.withValues(alpha: 0.35);
     String? day;
@@ -402,19 +496,22 @@ class _ResultState extends ConsumerState<_Result> {
                   ),
                   style: RindeType.body.copyWith(color: p.ink),
                 ),
-                const SizedBox(height: RindeSpace.s1),
-                Row(
-                  spacing: 6,
-                  children: [
-                    RindeIcon(RindeIcons.sparkles, size: 14, color: p.brand),
-                    Flexible(
-                      child: Text(
-                        t('La IA elige la categoría al guardar.'),
-                        style: RindeType.caption.copyWith(color: p.inkMuted),
+                // Con categoría elegida (un chip o `?categoria=`) se guarda con ella: no la elige la IA.
+                if (!widget.categoryChosen) ...[
+                  const SizedBox(height: RindeSpace.s1),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      RindeIcon(RindeIcons.sparkles, size: 14, color: p.brand),
+                      Flexible(
+                        child: Text(
+                          t('La IA elige la categoría al guardar.'),
+                          style: RindeType.caption.copyWith(color: p.inkMuted),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -453,21 +550,28 @@ class _ResultState extends ConsumerState<_Result> {
             textAlign: TextAlign.center,
           ),
         ],
+        if (confirming) ...[
+          const SizedBox(height: RindeSpace.s4),
+          BigAmountWarning(
+            question: '${t('¿Seguro que son')} ${format.money(_amount!)}?',
+            detail: t(
+              'Es un monto muy alto: revisa que no sobre un cero. Si está bien, toca de nuevo para guardar.',
+            ),
+          ),
+        ],
         const SizedBox(height: RindeSpace.s6),
         RindeButtonRow(
           leading: true,
-          primary: RindeButton(
-            label: t('Completar'),
-            // Con dos montos, primero se elige uno.
-            onPressed: _mustChoose && _amount == null
-                ? null
-                : () => Navigator.of(context).pop<VoiceDraft>((
-                    type: _read.type,
-                    amount: _amount,
-                    description: _read.description,
-                    date: _read.dateSaid ? _read.date : null,
-                  )),
-          ),
+          // Con dos montos, primero se elige uno.
+          primary: _direct
+              ? RindeButton(
+                  label: confirming ? t('Sí, guardar') : t(income ? 'Guardar ingreso' : 'Guardar gasto'),
+                  onPressed: _amount == null ? null : _save,
+                )
+              : RindeButton(
+                  label: t('Completar'),
+                  onPressed: _mustChoose && _amount == null ? null : () => _leave(save: false),
+                ),
           secondary: RindeButton(
             label: t('Repetir'),
             variant: RindeButtonVariant.outline,
@@ -476,6 +580,14 @@ class _ResultState extends ConsumerState<_Result> {
             onPressed: widget.onRetry,
           ),
         ),
+        if (_direct) ...[
+          const SizedBox(height: RindeSpace.s2),
+          RindeButton(
+            label: t('Editar antes de guardar'),
+            variant: RindeButtonVariant.ghost,
+            onPressed: () => _leave(save: false),
+          ),
+        ],
       ],
     );
   }
