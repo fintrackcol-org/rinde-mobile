@@ -58,21 +58,18 @@ class MonthSection extends ConsumerWidget {
       children: [
         HomeSectionTitle(t('Este mes')),
         const SizedBox(height: RindeSpace.s3),
-        if (stacked) ...[
-          income,
-          const SizedBox(height: RindeSpace.s3),
-          expense,
-        ] else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: income),
-                const SizedBox(width: RindeSpace.s3),
-                Expanded(child: expense),
-              ],
-            ),
+        // Siempre lado a lado, como en el diseño, también con letra grande: las cifras se achican para
+        // caber enteras (pedido de David, 1-dic-2026, al verlo apilado en el Galaxy A36).
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: income),
+              const SizedBox(width: RindeSpace.s3),
+              Expanded(child: expense),
+            ],
           ),
+        ),
         if (toConfirm > 0) ...[
           const SizedBox(height: RindeSpace.s3),
           HomeTap(

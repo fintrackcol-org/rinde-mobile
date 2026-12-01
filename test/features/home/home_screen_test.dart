@@ -607,6 +607,28 @@ void main() {
       expect(tester.widget<Text>(find.text('− ${_m(12345678)}')).style!.fontSize, lessThanOrEqualTo(18));
     });
 
+    testWidgets('320 de ancho con letra al 130 % (el tope de la app): lado a lado, con las cifras enteras', (
+      tester,
+    ) async {
+      final server = _Server()..repo.onTotals = (_) async => totalsOf(income: 2450000, expense: 1234567);
+      await _pump(tester, server, size: const Size(320, 568), textScale: 1.3);
+
+      final income = find.text('+ ${_m(2450000)}');
+      final expense = find.text('− ${_m(1234567)}');
+      // En la misma fila (cada texto se achica a su medida, así que la altura exacta varía un poco).
+      for (final (left, right) in [(find.text('INGRESOS'), find.text('GASTOS')), (income, expense)]) {
+        final (a, b) = (tester.getRect(left), tester.getRect(right));
+        expect(a.right, lessThan(b.left));
+        expect(a.top < b.bottom && b.top < a.bottom, isTrue, reason: '$a y $b no comparten fila');
+      }
+      // Enteras: en una línea y achicadas, no cortadas.
+      for (final amount in [income, expense]) {
+        expect(tester.widget<Text>(amount).maxLines, 1);
+        expect(tester.widget<Text>(amount).overflow, isNull);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('por confirmar: singular, plural, lleva a la lista y no sale en cero ni si falla', (
       tester,
     ) async {
