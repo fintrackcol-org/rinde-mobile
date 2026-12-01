@@ -33,6 +33,8 @@ dependencies:
   path_provider: ^2.1.6
   record: ^7.2.0
   image_picker: ^1.2.4
+  # Soportes en PDF: el selector de documentos del sistema (image_picker solo da fotos). Sin permisos.
+  file_picker: ^13.4.1
   google_sign_in: ^7.2.0
   connectivity_plus: ^7.3.2
   firebase_core: ^5.2.0

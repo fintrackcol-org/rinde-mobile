@@ -24,6 +24,9 @@ Attachment _attachment(Object? raw) {
   return (id: id, name: name, type: type, size: size.round());
 }
 
+/// Si los bytes son de un PDF, como detectType del servidor (no se confía en el nombre).
+bool isPdf(Uint8List bytes) => bytes.length > 4 && String.fromCharCodes(bytes.sublist(0, 5)) == '%PDF-';
+
 int _int(Map<String, dynamic> json, String key, int fallback) =>
     json[key] is num ? (json[key] as num).round() : fallback;
 
@@ -110,11 +113,10 @@ class DemoAttachmentsRepository implements AttachmentsRepository {
 
   @override
   Future<Attachment> upload(String movementId, Uint8List bytes, String name) async {
-    final pdf = bytes.length > 4 && String.fromCharCodes(bytes.sublist(0, 5)) == '%PDF-';
     final created = (
       id: 'demo-${_next++}',
       name: name,
-      type: pdf ? 'application/pdf' : 'image/jpeg',
+      type: isPdf(bytes) ? 'application/pdf' : 'image/jpeg',
       size: bytes.length,
     );
     (_items[movementId] ??= []).add((created, bytes));

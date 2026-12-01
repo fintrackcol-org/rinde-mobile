@@ -11,6 +11,8 @@ import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/network/session_holder.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/movements/data/attachments_repository.dart';
 import 'package:rinde_mobile/features/movements/presentation/widgets/attachments_panel.dart';
@@ -58,19 +60,24 @@ class _Repo extends DemoAttachmentsRepository {
   }
 }
 
-Future<void> _pump(WidgetTester tester, AttachmentsRepository repo, {PickPhoto? pick}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  AttachmentsRepository repo, {
+  PickPhoto? pick,
+  PickPdf? pdf,
+  Widget child = const AttachmentsPanel(movementId: 'm1'),
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
       overrides: [
         attachmentsRepositoryProvider.overrideWithValue(repo),
         if (pick != null) pickPhotoProvider.overrideWithValue(pick),
+        if (pdf != null) pickPdfProvider.overrideWithValue(pdf),
       ],
       child: MaterialApp(
         theme: RindeTheme.light,
-        home: const Scaffold(
-          body: SingleChildScrollView(child: AttachmentsPanel(movementId: 'm1')),
-        ),
+        home: Scaffold(body: SingleChildScrollView(child: child)),
       ),
     ),
   );
@@ -78,6 +85,12 @@ Future<void> _pump(WidgetTester tester, AttachmentsRepository repo, {PickPhoto? 
 }
 
 final _photo = Uint8List.fromList(List.filled(2048, 7));
+
+/// Empieza como un PDF de verdad («%PDF-»): así lo reconoce el servidor.
+final _pdf = Uint8List.fromList([...'%PDF-1.7 '.codeUnits, ...List.filled(3000, 32)]);
+
+/// Íconos de documento en pantalla: el de «Subir PDF» más uno por cada PDF de la lista.
+Finder _fileIcons() => find.byWidgetPredicate((w) => w is RindeIcon && w.icon == RindeIcons.fileText);
 
 void main() {
   group('API', () {
@@ -165,6 +178,7 @@ void main() {
     await _pump(tester, repo);
     expect(find.text('3 de 3'), findsOneWidget);
     expect(find.text('Tomar foto'), findsNothing);
+    expect(find.text('Subir PDF'), findsNothing);
 
     final small = _Repo();
     await _pump(
@@ -176,6 +190,116 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('El archivo pesa más de 5 MB.'), findsOneWidget);
     expect((await small.list('m1')).items, isEmpty);
+  });
+
+  testWidgets('«Subir PDF» sube el archivo tal cual, llega como application/pdf y se ve como en la web', (
+    tester,
+  ) async {
+    final repo = _Repo();
+    await _pump(tester, repo, pdf: () async => (bytes: _pdf, name: 'factura.pdf'));
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Subir PDF'), findsOneWidget);
+    semantics.dispose();
+    expect(_fileIcons(), findsOneWidget);
+    await tester.tap(find.text('Subir PDF'));
+    await tester.pumpAndSettle();
+    final created = (await repo.list('m1')).items.single;
+    expect((created.name, created.type), ('factura.pdf', 'application/pdf'));
+    expect(await repo.file('m1', created.id), _pdf, reason: 'el PDF no se comprime ni se cambia');
+    expect(find.text('factura.pdf'), findsOneWidget);
+    expect(find.text('3 KB · Toca para verlo'), findsOneWidget);
+    expect(_fileIcons(), findsNWidgets(2), reason: 'la fila del PDF lleva el ícono de documento');
+    expect(find.text('1 de 3'), findsOneWidget);
+  });
+
+  testWidgets('un PDF de más de 5 MB, uno que no es PDF o uno que no se pudo leer no se suben', (
+    tester,
+  ) async {
+    Future<void> tryPdf(PickPdf pdf, String message) async {
+      final repo = _Repo();
+      await _pump(tester, repo, pdf: pdf);
+      await tester.tap(find.text('Subir PDF'));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect((await repo.list('m1')).items, isEmpty);
+    }
+
+    final big = Uint8List(5 * 1024 * 1024 + 1)..setAll(0, '%PDF-'.codeUnits);
+    await tryPdf(() async => (bytes: big, name: 'grande.pdf'), 'El archivo pesa más de 5 MB.');
+    await tryPdf(
+      () async => (bytes: _photo, name: 'falso.pdf'),
+      'Solo se aceptan fotos (JPG, PNG, WebP) o PDF',
+    );
+    await tryPdf(() async => throw Exception('sin acceso'), 'No pudimos leer el archivo.');
+  });
+
+  testWidgets('el tope de 3 cuenta fotos y PDF juntos', (tester) async {
+    final repo = _Repo();
+    for (var i = 0; i < 2; i++) {
+      await repo.upload('m1', _photo, 'f$i.jpg');
+    }
+    await _pump(tester, repo, pdf: () async => (bytes: _pdf, name: 'factura.pdf'));
+    await tester.tap(find.text('Subir PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 de 3'), findsOneWidget);
+    expect(find.text('Subir PDF'), findsNothing);
+    expect(find.text('Galería'), findsNothing);
+  });
+
+  testWidgets('al anotar: el PDF queda en la lista con su ícono (sin miniatura) y a los 3 ya no ofrece más', (
+    tester,
+  ) async {
+    var files = <PendingFile>[];
+    await _pump(
+      tester,
+      _Repo(),
+      pdf: () async => (bytes: _pdf, name: 'factura.pdf'),
+      child: StatefulBuilder(
+        builder: (context, setState) =>
+            AttachmentPicker(files: files, onChanged: (next) => setState(() => files = next)),
+      ),
+    );
+    expect(find.text('Foto de la factura o PDF, hasta 3 y de 5 MB cada uno.'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Subir PDF'));
+      await tester.pumpAndSettle();
+    }
+    expect(files.map((f) => f.bytes), everyElement(_pdf));
+    expect(find.text('factura.pdf'), findsNWidgets(3));
+    expect(find.text('3 de 3'), findsOneWidget);
+    expect(find.text('Subir PDF'), findsNothing);
+    expect(find.byType(Image), findsNothing);
+    expect(_fileIcons(), findsNWidgets(3));
+  });
+
+  // La fuente de las pruebas es más ancha que Inter Tight: aquí solo se mide que no se desborde.
+  testWidgets('320 × 568 con letra al 130 %: los tres botones caben sin desbordes y con toque de 48', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final child in [
+      // La tarjeta del detalle, con el margen de la pantalla.
+      const AttachmentsPanel(movementId: 'm1', framed: true),
+      AttachmentPicker(files: const [], onChanged: (_) {}),
+    ]) {
+      await _pump(
+        tester,
+        _Repo(),
+        child: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (final label in ['Tomar foto', 'Galería', 'Subir PDF']) {
+        final button = find.ancestor(of: find.text(label), matching: find.byType(RindeButton));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48), reason: label);
+      }
+    }
   });
 
   testWidgets('tocar una foto la abre a pantalla completa', (tester) async {
