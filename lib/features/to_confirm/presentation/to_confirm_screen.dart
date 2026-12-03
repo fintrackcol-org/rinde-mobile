@@ -9,6 +9,7 @@ import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
+import '../../../design/widgets/confirm_inline.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
@@ -44,14 +45,12 @@ class ToConfirmScreen extends ConsumerStatefulWidget {
 
 class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
   String? _notice;
-  String? _error;
-  String? _discarding;
 
   /// Los que ya se confirmaron o descartaron: salen de la lista sin esperar a que llegue la recarga.
   final _resolved = <String>{};
 
   Future<void> _confirm(IncomingPayment payment) async {
-    setState(() => (_notice = null, _error = null));
+    setState(() => _notice = null);
     final description = await showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -69,21 +68,16 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     );
   }
 
+  /// Lo llama la confirmación en línea de la fila, que muestra la espera y el error si falla.
   Future<void> _discard(IncomingPayment payment) async {
     final t = ref.read(trProvider);
-    setState(() => (_discarding = payment.id, _notice = null, _error = null));
-    try {
-      await ref.read(toConfirmWriterProvider).discard(payment);
-      _resolved.add(payment.id);
-      if (mounted) {
-        setState(
-          () => _notice = t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
-        );
-      }
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = moneyErrorText(e, t));
-    } finally {
-      if (mounted) setState(() => _discarding = null);
+    setState(() => _notice = null);
+    await ref.read(toConfirmWriterProvider).discard(payment);
+    _resolved.add(payment.id);
+    if (mounted) {
+      setState(
+        () => _notice = t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
+      );
     }
   }
 
@@ -114,19 +108,6 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
         ),
         const SizedBox(height: RindeSpace.s3),
       ],
-      if (_error case final error?) ...[
-        RindeBanner(
-          message: error,
-          action: RindeTextLink(
-            label: t('Reintentar'),
-            onPressed: () {
-              setState(() => _error = null);
-              ref.invalidate(toConfirmListProvider(account));
-            },
-          ),
-        ),
-        const SizedBox(height: RindeSpace.s3),
-      ],
       if (async.hasError && !async.isLoading && items == null)
         RindeBanner(
           message: moneyErrorText(async.error!, t),
@@ -143,7 +124,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
             tone: RindeBannerTone.info,
             message: notice,
             semanticsLabel: money.spoken(notice),
-            action: RindeTextLink(label: t('Ver movimientos'), onPressed: () => context.push(Routes.myMoney)),
+            action: RindeTextLink(label: t('Ver movimientos'), onPressed: () => context.go(Routes.movements)),
           ),
           const SizedBox(height: RindeSpace.s4),
         ],
@@ -193,7 +174,6 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
                   _PaymentRow(
                     payment: payment,
                     money: money,
-                    busy: _discarding == payment.id,
                     online: online,
                     onConfirm: () => _confirm(payment),
                     onDiscard: () => _discard(payment),
@@ -225,12 +205,12 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
   }
 }
 
-/// Un pago de la lista (PaymentRow de la web).
-class _PaymentRow extends ConsumerWidget {
+/// Un pago de la lista (PaymentRow de la web). «Descartar» no se puede deshacer: pregunta antes, en
+/// el lugar de los botones, para que un toque de más junto a «Confirmar» no borre el pago.
+class _PaymentRow extends ConsumerStatefulWidget {
   const _PaymentRow({
     required this.payment,
     required this.money,
-    required this.busy,
     required this.online,
     required this.onConfirm,
     required this.onDiscard,
@@ -238,39 +218,42 @@ class _PaymentRow extends ConsumerWidget {
 
   final IncomingPayment payment;
   final HomeMoney money;
-  final bool busy;
 
   /// Sin red los dos botones se apagan (sin la rueda de «cargando»).
   final bool online;
   final VoidCallback onConfirm;
-  final VoidCallback onDiscard;
+  final Future<void> Function() onDiscard;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PaymentRow> createState() => _PaymentRowState();
+}
+
+class _PaymentRowState extends ConsumerState<_PaymentRow> {
+  bool _asking = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
+    final payment = widget.payment;
+    final money = widget.money;
+    final online = widget.online;
     final day = relativeDay(payment.date, ref.watch(todayProvider), region, t);
     final buttons = [
       RindeButton(
         label: t('Confirmar'),
         size: RindeButtonSize.sm,
         leading: const RindeIcon(RindeIcons.check, size: 16, color: Colors.white),
-        onPressed: busy || !online ? null : onConfirm,
+        onPressed: online ? widget.onConfirm : null,
       ),
-      Semantics(
-        button: true,
-        label: t('Descartar el pago en {merchant}', {'merchant': payment.merchant}),
-        excludeSemantics: true,
-        onTap: busy || !online ? null : onDiscard,
-        child: RindeButton(
-          label: t('Descartar'),
-          size: RindeButtonSize.sm,
-          variant: RindeButtonVariant.outline,
-          loading: busy,
-          leading: RindeIcon(RindeIcons.x, size: 16, color: p.ink),
-          onPressed: busy || !online ? null : onDiscard,
-        ),
+      RindeButton(
+        label: t('Descartar'),
+        semanticsLabel: t('Descartar el pago en {merchant}', {'merchant': payment.merchant}),
+        size: RindeButtonSize.sm,
+        variant: RindeButtonVariant.ghost,
+        leading: RindeIcon(RindeIcons.x, size: 16, color: p.inkMuted),
+        onPressed: online ? () => setState(() => _asking = true) : null,
       ),
     ];
     return HomeSurface(
@@ -317,8 +300,20 @@ class _PaymentRow extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: RindeSpace.s3),
+          if (_asking)
+            ConfirmInline(
+              startConfirming: true,
+              icon: RindeIcons.x,
+              label: t('Descartar'),
+              question: t('¿Descartar este pago? No se anota y no lo puedes recuperar.'),
+              confirmLabel: t('Sí, descartar'),
+              cancelLabel: t('Cancelar'),
+              onCancel: () => setState(() => _asking = false),
+              onConfirm: widget.onDiscard,
+              errorText: (e) => moneyErrorText(e, t),
+            )
           // Con la letra agrandada, uno debajo del otro: a 320 de ancho «Confirmar» se partía.
-          if (largeText(context))
+          else if (largeText(context))
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: RindeSpace.s2, children: buttons)
           else
             Row(
