@@ -299,7 +299,7 @@ class _MonthPayments extends ConsumerWidget {
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: RindeTextLink(label: t('Ir a Deudas'), onPressed: () => context.push(Routes.debts)),
+            child: RindeTextLink(label: t('Ir a Deudas'), onPressed: () => context.push(Routes.debtsPayable)),
           ),
         ],
         if (subscriptions > 0 && profile.subscriptionsMonthly != null) ...[

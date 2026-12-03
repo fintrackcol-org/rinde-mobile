@@ -80,6 +80,11 @@ String debtInitials(String name) {
       ),
     };
 
+/// «Ya pagué todo» se leía como «ya pagué la cuota de este mes»: con cuotas dice «toda la deuda».
+String debtSettleLabel(Tr t, Debt debt) => debt.kind == DebtKind.payable && debt.installments != null
+    ? t('Ya pagué toda la deuda')
+    : debtWords(t, debt.kind).settleAll;
+
 /// FREQUENCY_LABELS de lib/debts.js.
 String frequencyLabel(Tr t, DebtFrequency frequency) => switch (frequency) {
   DebtFrequency.weekly => t('Cada semana'),
@@ -135,8 +140,15 @@ String? _amountProblem(Tr t, String raw) {
 /// debtSchema de lib/validation/debt.js, campo → mensaje. [paid] (al editar): con lo ya abonado, el
 /// monto tiene que ser MAYOR. La web no lo revisa y el servidor tampoco (B4): con un monto igual o
 /// menor la cuenta queda en 0 sin saldarse y «Ya me pagó todo» da 500.
-/// [paidText] es lo abonado ya escrito (con la máscara si los montos están ocultos).
-Map<String, String> debtFormProblems(Tr t, DebtFormValues v, {num paid = 0, String paidText = ''}) {
+/// [paidText] es lo abonado ya escrito (con la máscara si los montos están ocultos). [dateText] escribe
+/// la fecha del préstamo en el error de la primera cuota (sin él, AAAA-MM-DD).
+Map<String, String> debtFormProblems(
+  Tr t,
+  DebtFormValues v, {
+  num paid = 0,
+  String paidText = '',
+  String Function(String date)? dateText,
+}) {
   final person = v.person.trim();
   final amount = _amountProblem(t, v.amount);
   final problems = <String, String>{
@@ -157,7 +169,10 @@ Map<String, String> debtFormProblems(Tr t, DebtFormValues v, {num paid = 0, Stri
     if (v.dueDate == null) problems['dueDate'] = t('Elige la fecha de la primera cuota');
   }
   if (v.loanDate != null && v.dueDate != null && v.loanDate!.compareTo(v.dueDate!) > 0) {
-    problems['dueDate'] = t('No puede ser antes del préstamo');
+    // El error sale en el paso 2 pero la fecha del préstamo está en el 1: dice cuál es y dónde cambiarla.
+    problems['dueDate'] = t('Es antes de la fecha del préstamo ({date}). Cámbiala en el paso 1 con Atrás.', {
+      'date': dateText?.call(v.loanDate!) ?? v.loanDate!,
+    });
   }
   return problems;
 }

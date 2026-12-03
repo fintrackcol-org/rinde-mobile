@@ -452,9 +452,20 @@ void main() {
 
     router.go(Routes.debts);
     await _settle(tester);
+    expect(tester.widget<DebtsScreen>(find.byType(DebtsScreen)).side, isNull);
     expect(await tester.binding.handlePopRoute(), isTrue);
     await _settle(tester);
     expect(_location(router), Routes.plan);
+
+    // Los enlaces de una cuota (o un cobro) la abren en su lado.
+    for (final (path, side) in [
+      (Routes.debtsPayable, DebtKind.payable),
+      (Routes.debtsReceivable, DebtKind.receivable),
+    ]) {
+      router.go(path);
+      await _settle(tester);
+      expect(tester.widget<DebtsScreen>(find.byType(DebtsScreen)).side, side);
+    }
   });
 
   testWidgets('Planear: cada acceso abre su pantalla encima y «Volver» regresa', (tester) async {

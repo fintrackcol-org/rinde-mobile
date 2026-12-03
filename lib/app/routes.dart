@@ -57,6 +57,11 @@ abstract final class Routes {
   // Herramientas de Planear (antes «Más de tu plata» de MiPlata.jsx).
   static const calendar = '/app/calendario';
   static const debts = '/app/cuentas';
+
+  /// Deudas abierta en un lado: los enlaces de una cuota van a «Debo» (sin lado, abre el que tenga
+  /// pendientes).
+  static const debtsPayable = '$debts?lado=debo';
+  static const debtsReceivable = '$debts?lado=me-deben';
   static const insights = '/app/insights';
   static const export = '/app/transacciones/exportar';
   static const renta = '/app/renta';

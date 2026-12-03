@@ -227,7 +227,7 @@ void main() {
       expect(find.text('Pagado ${_m(100000)} de ${_m(300000)} · 1 de 3 cuotas'), findsOneWidget);
       expect(find.text('Cuota 2: ${_m(100000)} · vence el 1 ene 2027'), findsOneWidget);
       expect(find.text('Último abono: ${_m(100000)} el 23 nov'), findsOneWidget);
-      expect(find.text('Ya pagué todo'), findsOneWidget);
+      expect(find.text('Ya pagué toda la deuda'), findsOneWidget);
       // Sin saldadas de este lado.
       expect(find.text('Saldadas'), findsNothing);
     });
@@ -275,6 +275,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Laura Gómez'), findsOneWidget);
       expect(find.text('Esta cuenta ya está saldada'), findsNothing);
+    });
+
+    testWidgets('sin lado en la ruta abre el que tiene pendientes: «Debo» si nadie te debe', (tester) async {
+      repo.onList = () async => debtsOf([_qa, _mama]);
+      await _pump(tester);
+      expect(find.text('Prueba QA'), findsOneWidget);
+      expect(find.text('Mamá'), findsNothing);
+      // Al agregar, la hoja nace en ese lado.
+      await _tap(tester, find.text('Agregar'));
+      expect(find.text('¿A quién le debes?'), findsOneWidget);
     });
 
     testWidgets('vacío por lado: la invitación y «Agregar»; «Todo está saldado.» si solo hay saldadas', (
@@ -454,53 +464,57 @@ void main() {
   });
 
   group('nueva cuenta', () {
-    testWidgets('dos pasos; abre del lado de la pestaña; préstamo hoy; POST sin reminder; salta de pestaña', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester);
-      await _tap(tester, find.text('Agregar'));
-      expect(find.text('Nueva cuenta'), findsOneWidget);
-      expect(find.bySemanticsLabel('Paso 1 de 2 · Quién y cuánto'), findsOneWidget);
-      expect(find.text('PASO 1 DE 2 · QUIÉN Y CUÁNTO'), findsOneWidget);
-      expect(find.text('¿Quién te debe?'), findsOneWidget);
-      expect(find.text('¿Cuánto? (COP)'), findsOneWidget);
-      expect(find.text('¿Cuándo le prestaste?'), findsOneWidget);
-      expect(find.text('23 nov'), findsOneWidget, reason: 'la fecha del préstamo es hoy');
-      // Las dos barritas del avance se ven (con alto).
-      for (final i in [0, 1]) {
-        expect(tester.getSize(find.byKey(ValueKey('paso-$i'))).height, 4);
-        expect(tester.getSize(find.byKey(ValueKey('paso-$i'))).width, greaterThan(0));
-      }
-      // El lado se elige al crear: «Debo».
-      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
-      expect(find.text('¿A quién le debes?'), findsOneWidget);
-      await tester.enterText(_field('¿A quién le debes?'), '  Tío Jorge ');
-      await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
-      await tester.enterText(_field('Nota (opcional)'), 'el almuerzo');
-      await _tap(tester, find.text('Siguiente'));
-      expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
-      expect(find.text('¿Para cuándo? (opcional)'), findsOneWidget);
-      expect(
-        find.text('Esto no cambia lo que tienes en Mi plata hasta que registres un abono.'),
-        findsOneWidget,
-      );
-      await _tap(tester, find.text('Guardar cuenta'));
-      expect(repo.bodies.single, {
-        'kind': 'payable',
-        'person': 'Tío Jorge',
-        'amount': 120000,
-        'loanDate': '2026-11-23',
-        'dueDate': null,
-        'installments': null,
-        'frequency': null,
-        'note': 'el almuerzo',
-      });
-      expect(find.byType(DebtSheet), findsNothing);
-      // La pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
-      expect(find.text('Prueba QA'), findsOneWidget);
-      handle.dispose();
-    });
+    testWidgets(
+      'dos pasos; abre del lado de la pestaña; préstamo vacío; POST sin reminder; salta de pestaña',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pump(tester);
+        await _tap(tester, find.text('Agregar'));
+        expect(find.text('Nueva deuda'), findsOneWidget);
+        expect(find.bySemanticsLabel('Paso 1 de 2 · Quién y cuánto'), findsOneWidget);
+        expect(find.text('PASO 1 DE 2 · QUIÉN Y CUÁNTO'), findsOneWidget);
+        expect(find.text('¿Quién te debe?'), findsOneWidget);
+        expect(find.text('¿Cuánto? (COP)'), findsOneWidget);
+        expect(find.text('¿Cuándo le prestaste?'), findsOneWidget);
+        expect(find.text('23 nov'), findsNothing, reason: 'la fecha del préstamo empieza vacía');
+        expect(find.text('¿Tú debes o te deben?'), findsOneWidget);
+        expect(find.text('Lo que vas a pagar en total. Si es un crédito, con intereses.'), findsNothing);
+        // Las dos barritas del avance se ven (con alto).
+        for (final i in [0, 1]) {
+          expect(tester.getSize(find.byKey(ValueKey('paso-$i'))).height, 4);
+          expect(tester.getSize(find.byKey(ValueKey('paso-$i'))).width, greaterThan(0));
+        }
+        // El lado se elige al crear: «Debo».
+        await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
+        expect(find.text('¿A quién le debes?'), findsOneWidget);
+        expect(find.text('Lo que vas a pagar en total. Si es un crédito, con intereses.'), findsOneWidget);
+        await tester.enterText(_field('¿A quién le debes?'), '  Tío Jorge ');
+        await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
+        await tester.enterText(_field('Nota (opcional)'), 'el almuerzo');
+        await _tap(tester, find.text('Siguiente'));
+        expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
+        expect(find.text('¿Para cuándo? (opcional)'), findsOneWidget);
+        expect(
+          find.text('Esto no cambia lo que tienes en Mi plata hasta que registres un abono.'),
+          findsOneWidget,
+        );
+        await _tap(tester, find.text('Guardar deuda'));
+        expect(repo.bodies.single, {
+          'kind': 'payable',
+          'person': 'Tío Jorge',
+          'amount': 120000,
+          'loanDate': null,
+          'dueDate': null,
+          'installments': null,
+          'frequency': null,
+          'note': 'el almuerzo',
+        });
+        expect(find.byType(DebtSheet), findsNothing);
+        // La pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
+        expect(find.text('Prueba QA'), findsOneWidget);
+        handle.dispose();
+      },
+    );
 
     testWidgets('«Siguiente» revisa solo el paso 1: los mensajes de la web y el foco en el primero', (
       tester,
@@ -524,16 +538,83 @@ void main() {
       await _tap(tester, find.text('En cuotas'));
       expect(find.text('¿Cuántas cuotas?'), findsOneWidget);
       expect(find.text('Cada mes'), findsOneWidget);
+      // Al crear empieza vacío, con el ejemplo y el rango.
+      final cuotas = tester.widget<TextField>(_field('¿Cuántas cuotas?'));
+      expect(cuotas.controller!.text, isEmpty);
+      expect(cuotas.decoration!.hintText, 'Ej.: 12');
+      expect(cuotas.decoration!.helperText, 'De 2 a 360 cuotas');
       await tester.enterText(_field('¿Cuántas cuotas?'), '1');
-      await _tap(tester, find.text('Guardar cuenta'));
-      expect(find.text('De 2 a 360 cuotas'), findsOneWidget);
+      await _tap(tester, find.text('Guardar deuda'));
+      expect(tester.widget<TextField>(_field('¿Cuántas cuotas?')).decoration!.errorText, 'De 2 a 360 cuotas');
       expect(find.text('Elige la fecha de la primera cuota'), findsOneWidget);
       expect(repo.bodies, isEmpty);
 
-      // Caben tres cifras (120 cuotas) y la cuarta no entra.
+      // Nada se recorta en silencio: «1200» queda escrito y sale el error.
       await tester.enterText(_field('¿Cuántas cuotas?'), '1200');
-      await tester.pump();
-      expect(tester.widget<TextField>(_field('¿Cuántas cuotas?')).controller!.text, '120');
+      await _tap(tester, find.text('Guardar deuda'));
+      expect(tester.widget<TextField>(_field('¿Cuántas cuotas?')).controller!.text, '1200');
+      expect(tester.widget<TextField>(_field('¿Cuántas cuotas?')).decoration!.errorText, 'De 2 a 360 cuotas');
+      expect(repo.bodies, isEmpty);
+    });
+
+    testWidgets('crédito en curso: primera cuota pasada sin fecha del préstamo, con la ayuda', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar'));
+      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
+      await tester.enterText(_field('¿A quién le debes?'), 'Banco');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
+      await _tap(tester, find.text('Siguiente'));
+      await _tap(tester, find.text('En cuotas'));
+      const help = '¿Ya vas pagando? Escribe lo que te falta y la fecha de tu próxima cuota.';
+      expect(find.text(help), findsNothing);
+      await tester.enterText(_field('¿Cuántas cuotas?'), '30');
+      // El calendario abre en hoy (23 nov): se elige el 1 del mes, que ya pasó.
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('1'));
+      await _tap(tester, find.text('OK'));
+      expect(find.text(help), findsOneWidget);
+      await _tap(tester, find.text('Guardar deuda'));
+      expect(repo.bodies.single['dueDate'], '2026-11-01');
+      expect(repo.bodies.single['loanDate'], isNull);
+    });
+
+    testWidgets('primera cuota antes del préstamo: el error dice la fecha y dónde cambiarla', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar'));
+      await tester.enterText(_field('¿Quién te debe?'), 'Laura');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '90000');
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('20'));
+      await _tap(tester, find.text('OK'));
+      await _tap(tester, find.text('Siguiente'));
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('10'));
+      await _tap(tester, find.text('OK'));
+      await _tap(tester, find.text('Guardar deuda'));
+      expect(
+        find.text('Es antes de la fecha del préstamo (20 nov). Cámbiala en el paso 1 con Atrás.'),
+        findsOneWidget,
+      );
+      expect(repo.bodies, isEmpty);
+    });
+
+    testWidgets('en el paso 2 el atrás del sistema vuelve al paso 1; en el 1 cierra la hoja', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar'));
+      await tester.enterText(_field('¿Quién te debe?'), 'Laura');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '90000');
+      await _tap(tester, find.text('Siguiente'));
+      expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('PASO 1 DE 2 · QUIÉN Y CUÁNTO'), findsOneWidget);
+      expect(tester.widget<TextField>(_field('¿Quién te debe?')).controller!.text, 'Laura');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(DebtSheet), findsNothing);
+      expect(find.byType(DebtsScreen), findsOneWidget);
     });
 
     testWidgets('«Cuota» en Pagos fijos: pregunta si es la misma y, marcada, manda replacesCommitmentId', (
@@ -549,7 +630,7 @@ void main() {
         );
       await _pump(tester, money: money);
       await _tap(tester, find.text('Agregar'));
-      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
       await tester.enterText(_field('¿A quién le debes?'), 'Banco');
       await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
       await _tap(tester, find.text('Siguiente'));
@@ -565,7 +646,7 @@ void main() {
       await _tap(tester, find.text('—'));
       await _tap(tester, find.text('OK'));
       await _tap(tester, find.text(label));
-      await _tap(tester, find.text('Guardar cuenta'));
+      await _tap(tester, find.text('Guardar deuda'));
       expect(repo.bodies.single['replacesCommitmentId'], 'c7');
       expect(repo.bodies.single['kind'], 'payable');
     });
@@ -578,7 +659,7 @@ void main() {
         );
       await _pump(tester, money: money);
       await _tap(tester, find.text('Agregar'));
-      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
       await tester.enterText(_field('¿A quién le debes?'), 'Banco');
       await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
       await _tap(tester, find.text('Siguiente'));
@@ -586,7 +667,7 @@ void main() {
       await tester.enterText(_field('¿Cuántas cuotas?'), '12');
       await _tap(tester, find.text('—'));
       await _tap(tester, find.text('OK'));
-      await _tap(tester, find.text('Guardar cuenta'));
+      await _tap(tester, find.text('Guardar deuda'));
       expect(repo.bodies.single.containsKey('replacesCommitmentId'), isFalse);
     });
 
@@ -602,7 +683,7 @@ void main() {
       await tester.enterText(_field('¿Quién te debe?'), 'Laura');
       await tester.enterText(_money('¿Cuánto? (COP)'), '1000');
       await _tap(tester, find.text('Siguiente'));
-      await _tap(tester, find.text('Guardar cuenta'));
+      await _tap(tester, find.text('Guardar deuda'));
       expect(find.text('PASO 1 DE 2 · QUIÉN Y CUÁNTO'), findsOneWidget);
       expect(find.text('Debe tener entre 1 y 60 caracteres'), findsOneWidget);
       expect(_focused(tester, _field('¿Quién te debe?')), isTrue);
@@ -620,7 +701,7 @@ void main() {
       await tester.enterText(_field('¿Quién te debe?'), 'Laura');
       await tester.enterText(_money('¿Cuánto? (COP)'), '1000');
       await _tap(tester, find.text('Siguiente'));
-      await _tap(tester, find.text('Guardar cuenta'));
+      await _tap(tester, find.text('Guardar deuda'));
       expect(find.byType(DebtSheet), findsOneWidget);
       expect(find.text('Debe ser: receivable, payable'), findsOneWidget);
     });
@@ -635,7 +716,7 @@ void main() {
       await tester.enterText(_field('¿Quién te debe?'), 'Laura');
       await tester.enterText(_money('¿Cuánto? (COP)'), '1000');
       await _tap(tester, find.text('Siguiente'));
-      await _tap(tester, find.text('Guardar cuenta'));
+      await _tap(tester, find.text('Guardar deuda'));
       expect(find.byType(DebtSheet), findsNothing);
       expect(
         find.text('No pudimos confirmar si se guardó. Revisa antes de intentarlo otra vez.'),
@@ -657,8 +738,8 @@ void main() {
       await _pump(tester);
       await _tap(tester, find.text('Debo · 1'));
       await _tap(tester, find.byTooltip('Editar la cuenta de Prueba QA'));
-      expect(find.text('Editar cuenta'), findsOneWidget);
-      expect(find.text('¿Quién debe?'), findsNothing, reason: 'el lado no se cambia al editar');
+      expect(find.text('Editar deuda'), findsOneWidget);
+      expect(find.text('¿Tú debes o te deben?'), findsNothing, reason: 'el lado no se cambia al editar');
       await _tap(tester, find.text('Siguiente'));
       expect(find.text('1 dic'), findsOneWidget, reason: 'la primera cuota, no la próxima (1 ene)');
       expect(find.text('3 cuotas de ${_m(100000)} · la última el 1 feb 2027'), findsOneWidget);
@@ -734,11 +815,11 @@ void main() {
     testWidgets('«Borrar cuenta»: confirmación en línea con el texto de la web y DELETE', (tester) async {
       await _pump(tester);
       await _tap(tester, find.byTooltip('Editar la cuenta de Laura Gómez'));
-      await _tap(tester, find.text('Borrar cuenta'));
-      expect(find.text('¿Borrar la cuenta de Laura Gómez? No se puede deshacer.'), findsOneWidget);
+      await _tap(tester, find.text('Borrar deuda'));
+      expect(find.text('¿Borrar la deuda de Laura Gómez? No se puede deshacer.'), findsOneWidget);
       await _tap(tester, find.text('Cancelar'));
       expect(repo.calls.where((c) => c.startsWith('delete ')), isEmpty);
-      await _tap(tester, find.text('Borrar cuenta'));
+      await _tap(tester, find.text('Borrar deuda'));
       await _tap(tester, find.text('Sí, borrar'));
       expect(repo.calls, contains('delete d2'));
       expect(find.byType(DebtSheet), findsNothing);
@@ -757,9 +838,9 @@ void main() {
       await _tap(tester, find.text('Siguiente'));
       await tester.tap(find.text('Guardar cambios'));
       await tester.pump();
-      await tester.ensureVisible(find.text('Borrar cuenta'));
+      await tester.ensureVisible(find.text('Borrar deuda'));
       await tester.pump();
-      await tester.tap(find.text('Borrar cuenta'));
+      await tester.tap(find.text('Borrar deuda'));
       await tester.pump();
       await tester.ensureVisible(find.text('Sí, borrar'));
       await tester.pump();
@@ -783,7 +864,7 @@ void main() {
       repo.onDelete = (_) => del.future;
       await _pump(tester, animate: true);
       await _tap(tester, find.byTooltip('Editar la cuenta de Laura Gómez'));
-      await _tap(tester, find.text('Borrar cuenta'));
+      await _tap(tester, find.text('Borrar deuda'));
       await tester.tap(find.text('Sí, borrar'));
       await tester.pump();
       await tester.binding.handlePopRoute();
@@ -957,20 +1038,35 @@ void main() {
       expect(find.text('Laura Gómez'), findsOneWidget);
     });
 
-    testWidgets('«Ya pagué todo»: lo que faltaba, la casilla y saldar SIN fecha', (tester) async {
+    testWidgets('«Ya pagué toda la deuda»: lo que faltaba, el aviso, la casilla y saldar SIN fecha', (
+      tester,
+    ) async {
       await _pump(tester);
       await _tap(tester, find.text('Debo · 1'));
-      await _tap(tester, find.text('Ya pagué todo'));
+      await _tap(tester, find.text('Ya pagué toda la deuda'));
       expect(find.text('Le pagaste a Prueba QA lo que faltaba: ${_m(200000)}.'), findsOneWidget);
+      expect(
+        find.text('Te quedan 2 cuotas por ${_m(200000)}. Esto cierra la deuda y no se puede deshacer.'),
+        findsOneWidget,
+      );
       expect(find.text('Registrar el gasto en Movimientos'), findsOneWidget);
       expect(
         find.text('Así tu saldo de hoy queda bien. Va en Otros; puedes cambiar la categoría después.'),
         findsOneWidget,
       );
       // El botón de la hoja (el título dice lo mismo).
-      await _tap(tester, find.text('Ya pagué todo').last);
+      await _tap(tester, find.text('Ya pagué toda la deuda').last);
       expect(repo.bodies.single, {'createTransaction': true});
       expect(repo.calls, contains('settle ${_qa['id']}'));
+    });
+
+    testWidgets('saldar de una vez: el aviso sin cuotas y «Cancelar» cierra sin saldar', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Ya me pagó todo'));
+      expect(find.text('Esto cierra la deuda y no se puede deshacer.'), findsOneWidget);
+      await _tap(tester, find.text('Cancelar'));
+      expect(find.byType(SettleSheet), findsNothing);
+      expect(repo.bodies, isEmpty);
     });
 
     testWidgets('el abono con montos ocultos: el encabezado y «Todo lo que falta» sin cifras', (
@@ -1031,7 +1127,7 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, find.text('Debo · 30'));
       expect(tester.takeException(), isNull, reason: 'Debo');
-      for (final open in ['Registrar abono', 'Ya pagué todo']) {
+      for (final open in ['Registrar abono', 'Ya pagué toda la deuda']) {
         await _tap(tester, find.text(open).first);
         expect(tester.takeException(), isNull, reason: open);
         await tester.binding.handlePopRoute();
@@ -1041,8 +1137,11 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'editar');
       await _tap(tester, find.text('Siguiente'));
       expect(tester.takeException(), isNull, reason: 'paso 2 con 60 cuotas');
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      // El atrás del sistema vuelve al paso 1 y, desde ahí, cierra.
+      for (var i = 0; i < 2; i++) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
       await _tap(tester, find.text('Agregar').first);
       expect(tester.takeException(), isNull, reason: 'agregar');
     });

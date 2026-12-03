@@ -178,6 +178,14 @@ void main() {
       expect(debtWords(_t, DebtKind.receivable).left, 'Te falta recibir');
       expect(debtWords(_t, DebtKind.payable).movement, 'Registrar el gasto en Movimientos');
     });
+
+    test('saldar: con cuotas lo que debo dice «toda la deuda»', () {
+      final cuotas = Debt.fromJson(debtJson());
+      expect(cuotas.installments, isNotNull);
+      expect(debtSettleLabel(_t, cuotas), 'Ya pagué toda la deuda');
+      expect(debtSettleLabel(_t, Debt.fromJson(onceJson(kind: 'payable'))), 'Ya pagué todo');
+      expect(debtSettleLabel(_t, Debt.fromJson(onceJson())), 'Ya me pagó todo');
+    });
   });
 
   group('validación (lib/validation/debt.js)', () {
@@ -209,14 +217,24 @@ void main() {
         debtFormProblems(_t, _form(inInstallments: true))['dueDate'],
         'Elige la fecha de la primera cuota',
       );
+      // Dice la fecha del préstamo y dónde cambiarla (el error sale en el paso 2).
       expect(
-        debtFormProblems(_t, _form(inInstallments: true, dueDate: '2026-10-01'))['dueDate'],
-        'No puede ser antes del préstamo',
+        debtFormProblems(
+          _t,
+          _form(inInstallments: true, dueDate: '2026-10-01'),
+          dateText: (date) => 'el $date',
+        )['dueDate'],
+        'Es antes de la fecha del préstamo (el 2026-11-01). Cámbiala en el paso 1 con Atrás.',
       );
       // También de una vez.
       expect(
         debtFormProblems(_t, _form(dueDate: '2026-10-01'))['dueDate'],
-        'No puede ser antes del préstamo',
+        'Es antes de la fecha del préstamo (2026-11-01). Cámbiala en el paso 1 con Atrás.',
+      );
+      // Sin fecha del préstamo (al crear empieza vacía) una primera cuota pasada vale.
+      expect(
+        fields(_form(loanDate: null, inInstallments: true, installments: '48', dueDate: '2025-05-01')),
+        isEmpty,
       );
     });
 
