@@ -5,10 +5,10 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | # | Punto | Estado | Nota |
 |---|-------|--------|------|
 | 1 | Frecuencias de pago (semanal, quincenal, mensual, única) | Completado | fintrack#250 en develop (QA, parche 041) y rinde-mobile#32 en main; prueba en el celular al final |
-| 2 | Cuotas con más de dos cifras | Pendiente de aprobación | Va junto con el 3: campo de 3 cifras |
-| 3 | Máximo de 60 cuotas | Pendiente de aprobación | Tope 2–360 y cuotas sin centavos en COP |
+| 2 | Cuotas con más de dos cifras | Completado | Va junto con el 3: fintrack#251 en develop (QA, parche 042) y rinde-mobile#33 en main; prueba en el celular al final |
+| 3 | Máximo de 60 cuotas | Completado | Tope 2–360 y cuotas sin centavos en COP; mismo PR que el 2 |
 | 4 | Herramientas centralizadas en Planear | Completado | rinde-mobile#34 en main; prueba en el celular al final |
-| 5 | Auditoría de usabilidad | En validación | Auditoría hecha; paquetes 1 y 2 en PR hacia feat/cuotas-360 (se fusiona después de #33) |
+| 5 | Auditoría de usabilidad | En validación | Auditoría hecha; paquetes 1 y 2 en rinde-mobile#35, hacia main |
 | 6 | Términos y privacidad | Pendiente | No se modifica nada sin aprobación expresa |
 | 7 | Formulario: fecha visible y sin Kakeibo | Pendiente | |
 | 8 | Kakeibo y reflexión después de guardar | Pendiente | |
@@ -58,7 +58,7 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 - Tope de 360 cuotas: un crédito de vivienda a 30 años, mensual.
 - Cuotas en pesos enteros solo en monedas sin centavos (COP y las de 0 decimales en ISO: CLP, PYG, JPY, KRW, VND, XAF). USD, EUR y las demás siguen con centavos.
 
-**Implementado (ramas `feat/cuotas-360`):**
+**Implementado (fintrack#251 en develop y rinde-mobile#33 en main, fusionadas el 3-dic):**
 - Campo de 3 cifras; error «De 2 a 360 cuotas» en la app, la demo y el servidor.
 - Parche `042_cuotas_hasta_360` (no destructivo): rehace el CHECK con 2–360. El 034 ya no repone el CHECK viejo.
 - El servidor manda `currency` con cada deuda (la moneda del usuario).
@@ -115,7 +115,7 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 
 **Decisión de David (3-dic):** implementar los paquetes 1 y 2.
 
-**Implementado (rama `feat/usabilidad`, sobre #33; sin commit de subida):**
+**Implementado (rinde-mobile#35, rama `feat/usabilidad`):**
 - **Deudas:**
   - Cuotas: el campo empieza vacío, con «Ej.: 12» y «De 2 a 360 cuotas», y no se recorta nada en silencio.
   - La fecha del préstamo empieza vacía, y el error dice la fecha y dónde corregirla.
