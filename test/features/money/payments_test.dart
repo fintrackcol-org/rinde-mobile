@@ -320,6 +320,8 @@ void main() {
         'kind': 'subscription',
         'frequency': 'yearly',
         'month': 3,
+        'startDate': null,
+        'secondDay': null,
       });
       expect(body.containsKey('reminder'), isFalse);
     });

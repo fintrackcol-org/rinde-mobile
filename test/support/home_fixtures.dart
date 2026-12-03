@@ -20,6 +20,7 @@ MoneyPlan planOf({
   num free = 139300,
   num shortfall = 0,
   List<PendingPayment> pending = pendingPayments,
+  List<PendingPayment> pendingDebts = const [],
 }) => MoneyPlan(
   money: money,
   pendingTotal: pendingTotal,
@@ -29,6 +30,7 @@ MoneyPlan planOf({
   perDay: 13900,
   nextPay: '2026-11-30',
   pending: pending,
+  pendingDebts: pendingDebts,
 );
 
 WelcomeStatus statusOf({

@@ -14,8 +14,9 @@ import '../../domain/home_dates.dart';
 import 'home_money.dart';
 import 'home_tap.dart';
 
-/// «Lo próximo» (NextPayments de MobileHome.jsx): los pagos fijos que vienen, con cuándo y cuánto.
-/// A diferencia de la web, un pago con la fecha pasada dice que venció.
+/// «Lo próximo» (NextPayments de MobileHome.jsx): los pagos fijos y las cuotas de cuentas por pagar que
+/// vienen, con cuándo y cuánto. A diferencia de la web, un pago con la fecha pasada dice que venció. Una
+/// cuota se toca para ir a Cuentas (ahí se abona).
 class NextPayments extends ConsumerWidget {
   const NextPayments({super.key, required this.payments, required this.money});
 
@@ -54,7 +55,8 @@ class NextPayments extends ConsumerWidget {
               for (final (i, payment) in payments.indexed)
                 _Row(
                   key: ValueKey('${payment.id}-${payment.date}'),
-                  name: payment.name,
+                  name: payment.isDebt ? t('Cuota a {name}', {'name': payment.name}) : payment.name,
+                  onTap: payment.isDebt ? () => context.push(Routes.debts) : null,
                   // Las fechas AAAA-MM-DD se comparan como texto.
                   overdue: payment.date.compareTo(today) < 0,
                   date: payment.date.compareTo(today) < 0
@@ -81,9 +83,13 @@ class _Row extends StatelessWidget {
     required this.amount,
     required this.money,
     required this.divider,
+    this.onTap,
   });
 
   final String name;
+
+  /// Solo las cuotas: van a Cuentas.
+  final VoidCallback? onTap;
   final bool overdue;
   final String date;
   final String amount;
@@ -100,7 +106,7 @@ class _Row extends StatelessWidget {
       fit: true,
       style: RindeType.body.w(FontWeight.w600).copyWith(color: p.ink),
     );
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: Container(
         constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -139,5 +145,7 @@ class _Row extends StatelessWidget {
         ),
       ),
     );
+    final tap = onTap;
+    return tap == null ? row : HomeTap(onTap: tap, radius: RindeRadius.brXl, child: row);
   }
 }

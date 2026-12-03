@@ -174,7 +174,7 @@ Future<ProviderContainer> _pump(
       ),
       GoRoute(path: Routes.myMoney, builder: (_, _) => const MyMoneyScreen()),
       GoRoute(path: Routes.payments, builder: (_, _) => const MoneyPaymentsScreen()),
-      for (final path in [Routes.calendar, Routes.plan, Routes.budgets, Routes.fixBalance])
+      for (final path in [Routes.calendar, Routes.plan, Routes.budgets, Routes.fixBalance, Routes.debts])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('RUTA $path')),
@@ -308,14 +308,37 @@ void main() {
       expect(repo.calls.where((c) => c.startsWith('calendar')).toSet(), {'calendar 2026-11'});
     });
 
+    testWidgets('las cuotas de Cuentas se nombran bajo los totales y llevan a Cuentas', (tester) async {
+      home.onPlan = () async => planOf(
+        pendingDebts: const [
+          PendingPayment(id: 'deuda-d1', debtId: 'd1', name: 'Banco', amount: 150000, date: '2026-11-25'),
+          PendingPayment(id: 'deuda-d2', debtId: 'd2', name: 'Moto', amount: 50000, date: '2026-11-28'),
+        ],
+      );
+      await _pump(tester);
+      expect(
+        // Entre el signo y la cifra va el espacio de la moneda (no siempre uno normal).
+        find.textContaining(
+          '200.000 en cuotas de lo que debes, antes de tu próximo ingreso.',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Ir a Cuentas').last);
+      expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
+    });
+
+    testWidgets('sin cuotas de Cuentas no sale la línea', (tester) async {
+      await _pump(tester);
+      expect(find.textContaining('en cuotas de lo que debes', findRichText: true), findsNothing);
+    });
+
     testWidgets('vacío: el texto de la web y «Agregar pago»', (tester) async {
       repo.onProfile = () async => _profile(commitments: const []);
       repo.onCalendar = (_) async => const [];
       await _pump(tester);
       expect(
-        find.text(
-          'Agrega lo que pagas cada mes (arriendo, internet) y tus suscripciones (Netflix, Spotify).',
-        ),
+        find.text('Agrega tus pagos fijos (arriendo, internet) y tus suscripciones (Netflix, Spotify).'),
         findsOneWidget,
       );
       expect(find.text('Agregar pago'), findsOneWidget);
@@ -593,6 +616,8 @@ void main() {
         'kind': 'subscription',
         'frequency': 'yearly',
         'month': 3,
+        'startDate': null,
+        'secondDay': null,
         // Nace con «1 día antes» por notificación, como en la web: el push es gratis para todos.
         'reminder': {
           'daysBefore': [1],
@@ -602,6 +627,119 @@ void main() {
       });
       expect(find.text('Nuevo pago'), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('cada frecuencia muestra solo sus campos y manda su cuerpo', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar pago'));
+      expect(find.text('Día'), findsOneWidget);
+      for (final label in ['Cada mes', 'Dos veces al mes', 'Cada 15 días', 'Cada semana', 'Una vez al año']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Una sola vez'), findsOneWidget);
+      Future<void> save() => _tap(tester, find.text('Guardar pago'));
+      await _type(tester, 'Nombre', 'Gimnasio');
+      await _type(tester, 'Monto', '12000');
+
+      await _tap(tester, find.text('Dos veces al mes'));
+      expect(find.text('Segundo día'), findsOneWidget);
+      await _type(tester, 'Día', '15');
+      await _type(tester, 'Segundo día', '15');
+      await save();
+      expect(find.text('Los dos días de Gimnasio tienen que ser distintos.'), findsOneWidget);
+      expect(_focused(tester, 'Segundo día'), isTrue);
+
+      await _tap(tester, find.text('Cada semana'));
+      expect(find.text('Día'), findsNothing);
+      expect(find.text('Segundo día'), findsNothing);
+      expect(find.text('¿Cuándo es el próximo pago?'), findsOneWidget);
+      // En una semanal no se ofrece avisar 7 días antes.
+      expect(find.text('7 días antes'), findsNothing);
+      await save();
+      expect(find.text('Elige cuándo es el próximo pago de Gimnasio.'), findsOneWidget);
+
+      await _tap(tester, find.text('Una sola vez'));
+      expect(find.text('¿Qué día?'), findsOneWidget);
+      await _tap(tester, find.text('Cada 15 días'));
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('OK'));
+      await save();
+      expect(repo.sentCommitments.single, {
+        'name': 'Gimnasio',
+        'amount': 12000,
+        'dayOfMonth': 22,
+        'kind': 'fixed',
+        'frequency': 'biweekly',
+        'month': null,
+        'startDate': '2026-11-22',
+        'secondDay': null,
+        'reminder': {
+          'daysBefore': [1],
+          'time': null,
+          'channel': 'push',
+        },
+      });
+    });
+
+    testWidgets('uno con una frecuencia desconocida se ve y se guarda sin cambiarla', (tester) async {
+      repo.onProfile = () async => _profile(
+        commitments: const [
+          Commitment(id: 'c9', name: 'Luna', amount: 5000, dayOfMonth: 9, frequency: 'every_full_moon'),
+        ],
+      );
+      repo.onCalendar = (_) async => const [];
+      await _pump(tester);
+      await _tap(tester, find.byTooltip('Editar Luna'));
+      expect(find.textContaining('esta versión de Rinde no conoce'), findsOneWidget);
+      expect(find.text('Cada mes'), findsNothing);
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentUpdates.single.$2['frequency'], 'every_full_moon');
+      expect(repo.sentUpdates.single.$2['dayOfMonth'], 9);
+    });
+
+    testWidgets(
+      'editar uno de cada 15 días muestra el próximo cobro y, sin tocarlo, manda la fecha guardada',
+      (tester) async {
+        const quincena = Commitment(
+          id: 'c8',
+          name: 'Gimnasio',
+          amount: 50000,
+          dayOfMonth: 5,
+          frequency: 'biweekly',
+          startDate: '2026-09-05',
+        );
+        repo.onProfile = () async => _profile(commitments: const [quincena]);
+        repo.onCalendar = (_) async => const [];
+        await _pump(tester);
+        await _tap(tester, find.byTooltip('Editar Gimnasio'));
+        // Hoy es 22 nov: 5 sep + 15·k → el próximo es el 4 dic, no el primero guardado.
+        expect(find.text('¿Cuándo es el próximo pago?'), findsOneWidget);
+        expect(find.text('4 dic'), findsOneWidget);
+        expect(find.text('5 sep'), findsNothing);
+        await _tap(tester, find.text('Guardar pago'));
+        expect(repo.sentUpdates.single.$2['startDate'], '2026-09-05');
+      },
+    );
+
+    testWidgets('una semanal que ya trae «7 días antes» lo muestra para poder quitarlo', (tester) async {
+      const semanal = Commitment(
+        id: 'c7',
+        name: 'Mercado',
+        amount: 80000,
+        dayOfMonth: 20,
+        frequency: 'weekly',
+        startDate: '2026-11-20',
+        reminder: (daysBefore: [1, 7], time: null, channel: 'push'),
+      );
+      repo.onProfile = () async => _profile(commitments: const [semanal]);
+      repo.onCalendar = (_) async => const [];
+      await _pump(tester);
+      await _tap(tester, find.byTooltip('Editar Mercado'));
+      await _tap(tester, find.text('7 días antes'));
+      // Quitado, ya no se ofrece.
+      expect(find.text('7 días antes'), findsNothing);
+      await _tap(tester, find.text('Guardar pago'));
+      expect((repo.sentUpdates.single.$2['reminder'] as Map)['daysBefore'], [1]);
     });
 
     testWidgets('el nombre no pasa de 60 letras', (tester) async {
@@ -899,6 +1037,8 @@ void main() {
         'kind': 'fixed',
         'frequency': 'monthly',
         'month': null,
+        'startDate': null,
+        'secondDay': null,
         // No tenía aviso y sigue sin él.
         'reminder': null,
       });
@@ -1033,6 +1173,22 @@ void main() {
 
   group('Mi plata', () {
     Finder inNotice(Finder f) => find.descendant(of: find.byType(PendingPaymentNotice), matching: f);
+
+    testWidgets('una cuota de una cuenta sale en el aviso sin «Ya lo pagué»: lleva a Cuentas', (
+      tester,
+    ) async {
+      home.onPlan = () async => planOf(
+        pending: const [],
+        pendingDebts: const [
+          PendingPayment(id: 'deuda-d1', debtId: 'd1', name: 'Banco', amount: 150000, date: '2026-11-25'),
+        ],
+      );
+      await _pump(tester, route: Routes.myMoney);
+      expect(inNotice(find.text('Cuota a Banco vence el 25 de noviembre')), findsOneWidget);
+      expect(inNotice(_paid), findsNothing);
+      await _tap(tester, inNotice(find.text('Ir a Cuentas')));
+      expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
+    });
 
     testWidgets('el aviso: «1 de N», venció/vence y la X lo cierra solo en este teléfono, por cuenta', (
       tester,

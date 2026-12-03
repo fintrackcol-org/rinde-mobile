@@ -7,6 +7,7 @@ import '../../../core/region/money_text.dart' show maxAmount, moneyValue;
 import '../../../core/region/region.dart';
 import '../../home/domain/home_dates.dart' show shortMonthName;
 import '../data/debt_models.dart';
+import '../../money/data/money_models.dart' show Commitment;
 import 'debt_schedule.dart';
 
 int _daysBetween(String from, String to) =>
@@ -82,7 +83,7 @@ String debtInitials(String name) {
 /// FREQUENCY_LABELS de lib/debts.js.
 String frequencyLabel(Tr t, DebtFrequency frequency) => switch (frequency) {
   DebtFrequency.weekly => t('Cada semana'),
-  DebtFrequency.biweekly => t('Cada quincena'),
+  DebtFrequency.biweekly => t('Cada 15 días'),
   DebtFrequency.monthly => t('Cada mes'),
 };
 
@@ -217,4 +218,28 @@ Map<String, String> debtPaymentProblems(
     };
   }
   return const {};
+}
+
+/// Sin mayúsculas ni tildes, para comparar nombres.
+String _plain(String text) {
+  const from = 'áàâãäéèêëíìîïóòôõöúùûüç';
+  const to = 'aaaaaeeeeiiiiooooouuuuc';
+  final lower = text.toLowerCase();
+  return String.fromCharCodes(
+    lower.runes.map((r) {
+      final i = from.runes.toList().indexOf(r);
+      return i < 0 ? r : to.codeUnitAt(i);
+    }),
+  );
+}
+
+/// Los pagos fijos que pueden ser la misma cuota de una cuenta por pagar en cuotas: su nombre tiene
+/// «cuota» (o la palabra en el idioma de la app), sin importar mayúsculas ni tildes. Así no se cuenta
+/// dos veces (como pago fijo y como cuota) en Mi plata.
+List<Commitment> installmentLookalikes(List<Commitment> commitments, Tr t) {
+  final words = {_plain('Cuota'), _plain(t('Cuota'))};
+  return [
+    for (final c in commitments)
+      if (words.any(_plain(c.name).contains)) c,
+  ];
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
@@ -75,7 +76,7 @@ class _MoneyPaymentsScreenState extends ConsumerState<MoneyPaymentsScreen> {
 
     final children = <Widget>[
       Text(
-        t('Lo que pagas cada mes y cuándo te llega la plata'),
+        t('Lo que pagas fijo y cuándo te llega la plata'),
         style: RindeType.lead.copyWith(color: p.ink.withValues(alpha: 0.7)),
       ),
       const SizedBox(height: RindeSpace.s4),
@@ -199,11 +200,12 @@ class _MonthPayments extends ConsumerWidget {
     if (payments == null) return const _Loading();
 
     final byId = {for (final c in profile.commitments) c.id: c};
-    // Los anuales que no se cobran este mes no salen en el calendario: se listan aparte para editarlos.
+    // Los que no se cobran este mes (un anual de otro mes, uno de una sola vez o uno que todavía no
+    // empieza) no salen en el calendario: se listan aparte para editarlos.
     final inCalendar = {for (final e in payments) e.id};
     final otherMonths = [
       for (final c in profile.commitments)
-        if (c.frequency == 'yearly' && !inCalendar.contains(c.id)) c,
+        if (!inCalendar.contains(c.id)) c,
     ];
     final totals = paymentTotals(payments);
     final subscriptions = profile.subscriptionCount ?? 0;
@@ -227,6 +229,12 @@ class _MonthPayments extends ConsumerWidget {
       ),
     );
     final pending = total(t('Falta por pagar'), totals.pending, p.ink);
+    // Las cuotas de Cuentas también se apartan en Mi plata (pendingDebts). Se nombran aquí para que
+    // «Falta por pagar» (solo pagos fijos) no parezca menos de lo que aparta el Inicio.
+    final plan = ref.watch(homePlanProvider(account)).value;
+    final debtCents = plan == null || !plan.ready
+        ? 0
+        : plan.pendingDebts.fold<int>(0, (sum, d) => sum + (d.amount * 100).round());
     final paid = total(t('Ya pagaste'), totals.paid, p.positive);
 
     Widget row(CalendarPayment e) => _Row(
@@ -247,6 +255,8 @@ class _MonthPayments extends ConsumerWidget {
               name: e.name,
               amount: e.amount,
               date: e.date,
+              // Los cobros sin pagar de este pago que vienen antes: un gasto en la cola cubre el primero.
+              before: payments.where((o) => o.id == e.id && !o.paid && o.date.compareTo(e.date) < 0).length,
               onError: onError,
               compact: true,
             )
@@ -278,6 +288,20 @@ class _MonthPayments extends ConsumerWidget {
                   ],
                 ),
         ),
+        if (debtCents > 0) ...[
+          const SizedBox(height: RindeSpace.s3),
+          MoneyText(
+            t('Además, {amount} en cuotas de lo que debes, antes de tu próximo ingreso.', {
+              'amount': money(debtCents / 100),
+            }),
+            money: money,
+            style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.8)),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RindeTextLink(label: t('Ir a Cuentas'), onPressed: () => context.push(Routes.debts)),
+          ),
+        ],
         if (subscriptions > 0 && profile.subscriptionsMonthly != null) ...[
           const SizedBox(height: RindeSpace.s3),
           MoneyText(
@@ -292,7 +316,7 @@ class _MonthPayments extends ConsumerWidget {
         if (payments.isEmpty) ...[
           const SizedBox(height: RindeSpace.s3),
           Text(
-            t('Agrega lo que pagas cada mes (arriendo, internet) y tus suscripciones (Netflix, Spotify).'),
+            t('Agrega tus pagos fijos (arriendo, internet) y tus suscripciones (Netflix, Spotify).'),
             style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
           ),
         ],
@@ -318,7 +342,7 @@ class _MonthPayments extends ConsumerWidget {
                 key: ValueKey(c.id),
                 name: c.name,
                 detail: [
-                  '${money(c.amount)} · ${commitmentWhen(c, t, region)}',
+                  '${money(c.amount)} · ${commitmentWhen(c, t, region, today: today)}',
                   if (c.kind == 'subscription') t(' · suscripción'),
                 ].join(),
                 money: money,

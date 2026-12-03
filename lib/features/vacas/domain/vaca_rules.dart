@@ -8,6 +8,7 @@ import '../../home/domain/home_dates.dart' show shortMonthName;
 import '../../home/domain/runway.dart';
 import '../../home/presentation/widgets/home_money.dart';
 import '../../money/data/money_models.dart' show Commitment;
+import '../../money/domain/commitment_rules.dart' show monthlyAmount;
 import '../../plan/domain/plan_rules.dart' show CalendarCell, calendarCells;
 import '../data/vaca_models.dart';
 
@@ -170,9 +171,10 @@ num planRound(num value, String currency) {
 bool isTooMuch(num perWeek, num? weeklyIncome) =>
     weeklyIncome != null && weeklyIncome > 0 && perWeek > weeklyIncome * 0.3;
 
-/// Gastos fijos de un mes, con los anuales repartidos en 12.
+/// Gastos fijos de un mes normal, con los mismos factores del servidor (ver [monthlyAmount]): los
+/// anuales repartidos en 12, los semanales 52 ÷ 12, los de una sola vez no cuentan.
 num monthlyFixed(List<Commitment> commitments) =>
-    commitments.fold<num>(0, (sum, c) => sum + (c.frequency == 'yearly' ? c.amount / 12 : c.amount)).round();
+    commitments.fold<num>(0, (sum, c) => sum + monthlyAmount(c)).round();
 
 /// El colchón: 3 meses de gastos fijos y cuántos días se aguanta hoy sin ingresos. null sin fijos.
 ({num goal, int days})? cushion({required num fixed, required num saved}) {

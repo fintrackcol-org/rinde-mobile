@@ -124,7 +124,7 @@ class HomeView {
   /// Saldo bajo cero sin plan: nota con salida a revisar los gastos.
   final bool negativeNote;
 
-  /// Como mucho [maxNextPayments], en el orden del servidor.
+  /// Como mucho [maxNextPayments]: los pagos fijos y las cuotas, por fecha.
   final List<PendingPayment> nextPayments;
 
   /// Ingresos y gastos del mes en curso.
@@ -226,7 +226,7 @@ HomeView buildHomeView({
             (hero is HeroUnknown && hero.reason == UnknownReason.noBalance)),
     balanceSet: profile?.balanceSet ?? false,
     negativeNote: hero is HeroMoney && hero.money < 0,
-    nextPayments: hero is HeroPlan ? hero.plan.pending.take(maxNextPayments).toList() : const [],
+    nextPayments: hero is HeroPlan ? hero.plan.allPending.take(maxNextPayments).toList() : const [],
     totals: monthTotals,
     toConfirm: toConfirm,
     notice: notice,

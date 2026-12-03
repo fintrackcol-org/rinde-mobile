@@ -43,6 +43,8 @@ import '../../support/fake_debts_repository.dart';
 import '../../support/fake_home_repository.dart';
 import '../../support/fake_money_repository.dart';
 
+import 'package:rinde_mobile/features/money/data/money_models.dart';
+
 const _ana = Session(
   user: AuthUser(id: 'a', email: 'ana@rinde.co', name: 'Ana'),
   accessToken: 'a',
@@ -87,6 +89,7 @@ Future<GoRouter> _pump(
   bool hidden = false,
   Region region = kDefaultRegion,
   bool animate = false,
+  FakeMoneyRepository? money,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -117,7 +120,7 @@ Future<GoRouter> _pump(
       overrides: [
         sessionControllerProvider.overrideWith(_Sessions.new),
         debtsRepositoryProvider.overrideWithValue(repo),
-        moneyRepositoryProvider.overrideWithValue(FakeMoneyRepository()),
+        moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
         homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 23, 10)),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
@@ -526,6 +529,60 @@ void main() {
       expect(find.text('De 2 a 60 cuotas'), findsOneWidget);
       expect(find.text('Elige la fecha de la primera cuota'), findsOneWidget);
       expect(repo.bodies, isEmpty);
+    });
+
+    testWidgets('«Cuota» en Pagos fijos: pregunta si es la misma y, marcada, manda replacesCommitmentId', (
+      tester,
+    ) async {
+      final money = FakeMoneyRepository()
+        ..onProfile = () async => const MoneyProfile(
+          welcomeDone: true,
+          commitments: [
+            Commitment(id: 'c1', name: 'Arriendo', amount: 900000, dayOfMonth: 5),
+            Commitment(id: 'c7', name: 'CUOTA moto', amount: 250000, dayOfMonth: 12),
+          ],
+        );
+      await _pump(tester, money: money);
+      await _tap(tester, find.text('Agregar'));
+      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+      await tester.enterText(_field('¿A quién le debes?'), 'Banco');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
+      await _tap(tester, find.text('Siguiente'));
+      // De una vez no pregunta.
+      expect(find.text('¿Es la misma cuota que tienes en Pagos fijos?'), findsNothing);
+      await _tap(tester, find.text('En cuotas'));
+      expect(find.text('Cada 15 días'), findsOneWidget);
+      expect(find.text('¿Es la misma cuota que tienes en Pagos fijos?'), findsOneWidget);
+      final label =
+          'Sí, quitar "CUOTA moto · ${formatFor(kDefaultRegion).money(250000)}" de Pagos fijos para no contarla dos veces';
+      expect(find.text(label), findsOneWidget);
+      await tester.enterText(_field('¿Cuántas cuotas?'), '12');
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('OK'));
+      await _tap(tester, find.text(label));
+      await _tap(tester, find.text('Guardar cuenta'));
+      expect(repo.bodies.single['replacesCommitmentId'], 'c7');
+      expect(repo.bodies.single['kind'], 'payable');
+    });
+
+    testWidgets('sin marcar la casilla no manda replacesCommitmentId', (tester) async {
+      final money = FakeMoneyRepository()
+        ..onProfile = () async => const MoneyProfile(
+          welcomeDone: true,
+          commitments: [Commitment(id: 'c7', name: 'Cuota carro', amount: 250000, dayOfMonth: 12)],
+        );
+      await _pump(tester, money: money);
+      await _tap(tester, find.text('Agregar'));
+      await _tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+      await tester.enterText(_field('¿A quién le debes?'), 'Banco');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
+      await _tap(tester, find.text('Siguiente'));
+      await _tap(tester, find.text('En cuotas'));
+      await tester.enterText(_field('¿Cuántas cuotas?'), '12');
+      await _tap(tester, find.text('—'));
+      await _tap(tester, find.text('OK'));
+      await _tap(tester, find.text('Guardar cuenta'));
+      expect(repo.bodies.single.containsKey('replacesCommitmentId'), isFalse);
     });
 
     testWidgets('un 422 vuelve al paso de su primer campo con error y le pone el foco', (tester) async {

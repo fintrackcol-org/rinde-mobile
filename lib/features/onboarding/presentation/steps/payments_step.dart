@@ -14,7 +14,7 @@ import '../../../../design/widgets/rinde_icon.dart';
 import '../payments/payment_widgets.dart';
 import '../widgets/onboarding_shell.dart';
 
-/// Posición 9: pagos de cada mes (Welcome.jsx, PAYMENTS). Las pastillas agregan o quitan sugerencias,
+/// Posición 9: pagos fijos (Welcome.jsx, PAYMENTS), cada uno con su frecuencia. Las pastillas agregan o quitan sugerencias,
 /// «Otro» agrega uno con nombre editable. Todo vive en el borrador del controlador; el botón
 /// «Ver mi plata» y el error los pone la pantalla anfitriona.
 class PaymentsStep extends ConsumerStatefulWidget {
@@ -73,7 +73,7 @@ class _PaymentsStepState extends ConsumerState<PaymentsStep> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StepTitle(
-          t('¿Qué pagas cada mes?'),
+          t('¿Qué pagos fijos tienes?'),
           subtitle: t('Apartamos esa plata antes de decirte cuánto puedes gastar. Toca los que tengas.'),
         ),
         if (state.paymentsLocked) ...[
@@ -153,8 +153,15 @@ class _PaymentsStepState extends ConsumerState<PaymentsStep> {
           item: item,
           format: format,
           highlighted: state.errorItemKey == item.key,
-          onChanged: ({name, amount, dayOfMonth}) =>
-              _controller.updateItem(item.key, name: name, amount: amount, dayOfMonth: dayOfMonth),
+          onChanged: ({name, amount, dayOfMonth, frequency, startDate, secondDay}) => _controller.updateItem(
+            item.key,
+            name: name,
+            amount: amount,
+            dayOfMonth: dayOfMonth,
+            frequency: frequency,
+            startDate: startDate,
+            secondDay: secondDay,
+          ),
           onRemove: () => _controller.removeItem(item.key),
         ),
       ],

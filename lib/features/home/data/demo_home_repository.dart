@@ -8,11 +8,15 @@ import '../application/home_providers.dart' show clockProvider;
 import '../domain/home_dates.dart';
 import 'home_models.dart';
 import 'home_repository.dart';
+import '../../money/data/money_models.dart' show Commitment;
+import '../../money/domain/commitment_rules.dart' show commitmentOccurrences;
 import '../../cards/data/demo_cards_repository.dart' show demoCardsJson, demoPlanListoCardJson;
 import '../../cards/data/demo_cards_store.dart' show demoCardsStoreProvider;
 import '../../movements/data/demo_movements_repository.dart'
     show demoMovementTotals, demoMovementsStoreProvider;
 import '../../movements/data/json_list_store.dart';
+import '../../debts/data/demo_debts_repository.dart' show demoPendingDebts;
+import '../../debts/data/demo_debts_store.dart' show demoDebtsStoreProvider;
 import '../../movements/domain/movement.dart' show Movement;
 import '../../plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider, demoJourneyBudgets;
 
@@ -90,22 +94,23 @@ List<Map<String, dynamic>> demoFixedPending(
   };
 }
 
-/// Los pagos de un recorrido que tocan el mes de [now], por fecha: los anuales solo en su mes y un día
-/// 31 en un mes de 30 cae el 30. El plan y el calendario de la demo salen de aquí (dicen lo mismo).
+/// Los cobros de un recorrido en el mes de [now], uno por fecha, con las mismas reglas del servidor
+/// ([commitmentOccurrences]: los anuales solo en su mes, un día 31 en un mes de 30 cae el 30, uno semanal
+/// cada semana). El plan y el calendario de la demo salen de aquí (dicen lo mismo).
 List<Map<String, dynamic>> demoJourneyPending(DemoState state, DateTime now) {
-  final lastDay = DateTime(now.year, now.month + 1, 0).day;
+  final from = isoDay(DateTime(now.year, now.month));
+  final to = isoDay(DateTime(now.year, now.month + 1, 0));
   return [
-    for (final c in state.commitmentsWithIds)
-      if (readMoney(c['amount']) != null &&
-          c['dayOfMonth'] is int &&
-          (c['frequency'] != 'yearly' || c['month'] == now.month))
-        {
-          'id': c['id'],
-          'name': '${c['name']}',
-          'amount': readMoney(c['amount']),
-          'date': isoDay(DateTime(now.year, now.month, math.min(c['dayOfMonth'] as int, lastDay))),
-          'subscription': c['kind'] == 'subscription',
-        },
+    for (final raw in state.commitmentsWithIds)
+      if (Commitment.tryParse(raw) case final c?)
+        for (final date in commitmentOccurrences(c, from, to))
+          {
+            'id': c.id,
+            'name': c.name,
+            'amount': c.amount,
+            'date': date,
+            'subscription': c.kind == 'subscription',
+          },
   ]..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
 }
 
@@ -119,6 +124,7 @@ class DemoHomeRepository implements HomeRepository {
     this.movements,
     this.cardsStore,
     this.budgetsStore,
+    this.debtsStore,
   });
 
   /// Movimientos anotados en la demo (suman en «Este mes»). El plan y el saldo no se recalculan:
@@ -131,6 +137,9 @@ class DemoHomeRepository implements HomeRepository {
 
   /// Presupuestos que los recorridos crearon en la demo (Planear → Presupuestos).
   final JsonListStore? budgetsStore;
+
+  /// Cuentas de los recorridos: sus cuotas por pagar del mes entran al plan (`pendingDebts`).
+  final JsonListStore? debtsStore;
 
   final String userId;
   final DemoStateStore store;
@@ -157,7 +166,12 @@ class DemoHomeRepository implements HomeRepository {
   }
 
   @override
-  Future<MoneyPlan> plan() async => MoneyPlan.fromJson(_plan(await _read(DemoHomeOperation.plan)));
+  Future<MoneyPlan> plan() async {
+    final state = await _read(DemoHomeOperation.plan);
+    // Solo lectura: un llavero ilegible se lee como «sin cuentas».
+    final debts = await debtsStore?.read(userId) ?? const <Object?>[];
+    return MoneyPlan.fromJson(_plan(state, debts));
+  }
 
   @override
   Future<MonthTotals> monthTotals(String date) async {
@@ -295,11 +309,11 @@ class DemoHomeRepository implements HomeRepository {
 
   // ── GET /money-profile/plan ────────────────────────────────────────────────
 
-  Map<String, dynamic> _plan(DemoState state) {
+  Map<String, dynamic> _plan(DemoState state, List<Object?> debts) {
     final m = state.fixed;
     return switch (scenario) {
       // sinPlan: sin tipo de ingreso no hay plan; si lo configura en Mi plata, sale como en un recorrido.
-      DemoScenario.nuevo || DemoScenario.movimientos || DemoScenario.sinPlan => _journeyPlan(state),
+      DemoScenario.nuevo || DemoScenario.movimientos || DemoScenario.sinPlan => _journeyPlan(state, debts),
       DemoScenario.planListo => {
         'ready': true,
         'money': m(412300),
@@ -361,14 +375,20 @@ class DemoHomeRepository implements HomeRepository {
   /// redondea a enteros) y nunca corre para una cuenta real. Por eso sale en modo `runway` y sin
   /// días: el modo diario solo lo muestra el escenario fijo. No inventa ingresos ni gastos y no da
   /// ningún pago por hecho.
-  Map<String, dynamic> _journeyPlan(DemoState state) {
+  Map<String, dynamic> _journeyPlan(DemoState state, List<Object?> debts) {
     final status = demoWelcomeStatus(scenario, state);
     final money = status.money;
     // Como el servidor: sin saber cómo le entra la plata o cuánta tiene, no hay plan.
     if (state.incomeType == null || money == null) return {'ready': false};
     int cents(num value) => (value * 100).round();
-    final pending = demoJourneyPending(state, clock());
-    final pendingCents = pending.fold<int>(0, (sum, p) => sum + cents(p['amount'] as num));
+    final now = clock();
+    final pending = demoJourneyPending(state, now);
+    // Sin fecha fija (modo `runway`): las cuotas del mes, con las atrasadas, como el servidor.
+    final pendingDebts = demoPendingDebts(debts, isoDay(DateTime(now.year, now.month + 1)));
+    final pendingCents = [
+      ...pending,
+      ...pendingDebts,
+    ].fold<int>(0, (sum, p) => sum + cents(p['amount'] as num));
     final freeCents = cents(money) - pendingCents;
     return {
       'ready': true,
@@ -380,6 +400,7 @@ class DemoHomeRepository implements HomeRepository {
       'pace': null,
       'hasCommitments': pending.isNotEmpty,
       'pending': pending,
+      'pendingDebts': pendingDebts,
       'saveAdvice': 0,
       'mode': 'runway',
       'runwayDays': null,
@@ -544,5 +565,6 @@ final demoHomeRepositoryProvider = Provider.family<DemoHomeRepository, String>(
     movements: ref.watch(demoMovementsStoreProvider),
     cardsStore: ref.watch(demoCardsStoreProvider),
     budgetsStore: ref.watch(demoBudgetsStoreProvider),
+    debtsStore: ref.watch(demoDebtsStoreProvider),
   ),
 );

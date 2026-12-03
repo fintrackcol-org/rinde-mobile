@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -19,7 +21,8 @@ import 'income_overview_card.dart' show moneyOf;
 import 'paid_button.dart';
 
 /// El aviso de pagos pendientes de Mi plata (PendingPayments.jsx en modo `notice`): el primero de
-/// `plan.pending` que no se cerró, con «1 de {N}», «Ya lo pagué» y la X. Solo con un plan listo y
+/// `plan.pending` y `plan.pendingDebts` (por fecha) que no se cerró, con «1 de {N}», «Ya lo pagué» y la
+/// X. Una cuota de una cuenta no tiene «Ya lo pagué» (se abona en Cuentas): lleva a Cuentas. Solo con un plan listo y
 /// vigente (sin conexión estaría viejo), como la web. Lo cerrado se guarda por cuenta y solo en este
 /// teléfono; el mes siguiente vuelve a avisar (la clave lleva la fecha). Sin aviso no ocupa espacio:
 /// el espacio de arriba va dentro. Con 2 o más, debajo asoman los siguientes como una pila; al
@@ -44,11 +47,13 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
     final visible = value == null || !value.ready || dismissed == null
         ? const <PendingPayment>[]
         : [
-            for (final payment in value.pending)
+            for (final payment in value.allPending)
               if (!dismissed.contains(dismissKey(payment.id, payment.date))) payment,
           ];
     final still = MediaQuery.disableAnimationsOf(context);
-    final child = visible.isEmpty ? const SizedBox(width: double.infinity) : _stack(context, visible, still);
+    final child = visible.isEmpty
+        ? const SizedBox(width: double.infinity)
+        : _stack(context, visible, value!.pending, still);
     // AnimatedSize con duración cero falla al dibujarse: sin animaciones va directo.
     if (still) return child;
     // Al irse el último, el espacio se cierra y lo de abajo sube (exit de la web: 260 ms).
@@ -60,7 +65,7 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
     );
   }
 
-  Widget _stack(BuildContext context, List<PendingPayment> visible, bool still) {
+  Widget _stack(BuildContext context, List<PendingPayment> visible, List<PendingPayment> all, bool still) {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
@@ -69,10 +74,13 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
     final payment = visible.first;
     final key = dismissKey(payment.id, payment.date);
     final money = moneyOf(ref);
+    final name = payment.isDebt ? t('Cuota a {name}', {'name': payment.name}) : payment.name;
     // Las fechas AAAA-MM-DD se comparan como texto.
     final title =
-        '${payment.name} ${payment.date.compareTo(isoDay(today)) < 0 ? t('venció el') : t('vence el')} '
+        '$name ${payment.date.compareTo(isoDay(today)) < 0 ? t('venció el') : t('vence el')} '
         '${dayAndMonth(payment.date, region)}';
+    // Los cobros sin pagar de este mismo pago que vienen antes: un gasto en la cola cubre el primero.
+    final before = all.where((o) => o.id == payment.id && o.date.compareTo(payment.date) < 0).length;
     final card = DecoratedBox(
       key: ValueKey(key),
       decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brX2),
@@ -113,12 +121,23 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                   children: [
                     IconButton(
                       onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
-                      tooltip: t('Cerrar el aviso de {name}', {'name': payment.name}),
+                      tooltip: t('Cerrar el aviso de {name}', {'name': name}),
                       style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
                       icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
                     ),
+                    // Una cuota se abona desde Cuentas (con su abono, no con un gasto suelto).
+                    if (payment.isDebt)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
+                        child: RindeButton(
+                          label: t('Ir a Cuentas'),
+                          variant: RindeButtonVariant.surface,
+                          expand: false,
+                          onPressed: () => context.push(Routes.debts),
+                        ),
+                      )
                     // El del mes siguiente (fecha fija) no se marca: solo se avisa.
-                    if (payableNow(payment.date, today))
+                    else if (payableNow(payment.date, today))
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
                         child: PaidButton(
@@ -127,6 +146,7 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                           name: payment.name,
                           amount: payment.amount,
                           date: payment.date,
+                          before: before,
                           variant: RindeButtonVariant.surface,
                           onError: (error) {
                             if (mounted) setState(() => _error = error == null ? null : (key, error));

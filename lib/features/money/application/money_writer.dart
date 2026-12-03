@@ -109,11 +109,14 @@ class MoneyWriter {
     () => _send(() => _repo.createCommitment(body), () async {
       final name = '${body['name']}'.trim().toLowerCase();
       final cents = ((body['amount'] as num) * 100).round();
-      // El nombre solo no basta: uno que ya existía (otro día u otro monto) daría un falso «Listo».
+      // El nombre solo no basta: uno que ya existía (otro día, otra fecha, otra frecuencia u otro monto)
+      // daría un falso «Listo».
       return (await _repo.profile()).commitments.any(
         (c) =>
             c.name.toLowerCase() == name &&
             c.dayOfMonth == body['dayOfMonth'] &&
+            c.frequency == (body['frequency'] ?? 'monthly') &&
+            c.startDate == body['startDate'] &&
             (c.amount * 100).round() == cents,
       );
     }),
@@ -269,11 +272,11 @@ class MoneyWriter {
   /// «Ya lo pagué» (MoneyPayments.jsx y PendingPayments.jsx): un gasto con el nombre exacto del pago
   /// (así el servidor lo da por pagado), su monto, la fecha de hoy del teléfono (como la web; ver la
   /// pregunta 3 del plan) y sin categoría (la pone el servidor). [key] es `{id}-{date}`.
-  /// - Sin conexión queda en la cola de movimientos; si ya hay en la cola un gasto igual de este mes,
-  ///   no se anota otro.
+  /// - Sin conexión queda en la cola de movimientos; si los gastos iguales de este mes que ya están en la
+  ///   cola cubren este cobro (ver [queuedPayment]), no se anota otro.
   /// - Termina cuando llegan el calendario y el plan nuevos: hasta entonces el botón sigue ocupado.
   /// - En la demostración no se anota: el plan no lo daría por pagado y la plata bajaría dos veces.
-  Future<void> markPaid({required String key, required String name, required num amount}) =>
+  Future<void> markPaid({required String key, required String name, required num amount, int before = 0}) =>
       _once('paid $key', () async {
         if (_repo.isDemo) {
           throw const ApiException(
@@ -286,7 +289,7 @@ class MoneyWriter {
         await _welcomeDone();
         final date = isoDay(_ref.read(todayProvider));
         final queue = await _ref.read(pendingMovementsProvider.future);
-        if (queuedPayment(queue, name: name, amount: amount, date: date)) return;
+        if (queuedPayment(queue, name: name, amount: amount, date: date, before: before)) return;
         final id = '${account?.user.id} $key';
         if (_unseen.contains(id)) {
           afterMoneyChange(_ref.container);
@@ -337,42 +340,70 @@ const _notFound = ApiException(code: 'NOT_FOUND', status: 404, serverMessage: 'C
 Commitment? _commitment(MoneyProfile profile, String id) =>
     profile.commitments.where((c) => c.id == id).firstOrNull;
 
-/// El cuerpo de PUT de un pago guardado: lo que se compara antes de editarlo.
+/// El cuerpo de PUT de un pago guardado: lo que se compara antes de editarlo. Cada campo solo con su
+/// frecuencia (el mes con la anual, la fecha con las de fecha, el segundo día con dos veces al mes).
 Map<String, dynamic> commitmentBody(Commitment c) => {
   'name': c.name,
   'amount': c.amount,
   'dayOfMonth': c.dayOfMonth,
   'kind': c.kind,
   'frequency': c.frequency,
-  'month': c.frequency == 'yearly' ? c.month : null,
+  ..._frequencyFields(c),
 };
 
-/// ¿El pago [c] es [body]? Nombre exacto, centavos, día, tipo, frecuencia y mes; y el aviso si [body]
-/// lo trae: si solo cambió el aviso y no se guardó, lo demás coincide igual y se daría por guardado.
-bool sameCommitment(Commitment? c, Map<String, dynamic> body) =>
-    c != null &&
-    c.name == body['name'] &&
-    _cents(c.amount) == _cents(body['amount'] as num?) &&
-    c.dayOfMonth == body['dayOfMonth'] &&
-    c.kind == (body['kind'] ?? 'fixed') &&
-    c.frequency == (body['frequency'] ?? 'monthly') &&
-    (c.frequency == 'yearly' ? c.month : null) == body['month'] &&
-    (!body.containsKey('reminder') || _sameReminder(c.reminder, readReminder(body['reminder'])));
+/// `month`, `startDate` y `secondDay` de [c] como los guarda el servidor: null si su frecuencia no los
+/// usa. Una frecuencia desconocida los conserva tal cual (no se pisa lo que esta versión no entiende).
+Map<String, dynamic> _frequencyFields(Commitment c) {
+  final f = c.cadence;
+  return {
+    'month': f == null || f == CommitmentFrequency.yearly ? c.month : null,
+    'startDate': f == null || f.anchored ? c.startDate : null,
+    'secondDay': f == null || f == CommitmentFrequency.twiceMonthly ? c.secondDay : null,
+  };
+}
+
+/// ¿El pago [c] es [body]? Nombre exacto, centavos, día, tipo, frecuencia, mes, fecha y segundo día; y el
+/// aviso si [body] lo trae: si solo cambió el aviso y no se guardó, lo demás coincide igual y se daría
+/// por guardado.
+bool sameCommitment(Commitment? c, Map<String, dynamic> body) {
+  if (c == null) return false;
+  final fields = _frequencyFields(c);
+  return c.name == body['name'] &&
+      _cents(c.amount) == _cents(body['amount'] as num?) &&
+      c.dayOfMonth == body['dayOfMonth'] &&
+      c.kind == (body['kind'] ?? 'fixed') &&
+      c.frequency == (body['frequency'] ?? 'monthly') &&
+      fields['month'] == body['month'] &&
+      fields['startDate'] == body['startDate'] &&
+      fields['secondDay'] == body['secondDay'] &&
+      (!body.containsKey('reminder') || _sameReminder(c.reminder, readReminder(body['reminder'])));
+}
 
 bool _sameReminder(Reminder? a, Reminder? b) => a == null || b == null
     ? a == b
     : listEquals(a.daysBefore, b.daysBefore) && a.time == b.time && a.channel == b.channel;
 
-/// ¿Ya hay en la cola un gasto de «Ya lo pagué» para este pago? Misma descripción y monto, del mes de
-/// [date]: el servidor lo da por pagado con cualquier gasto del mes con su nombre (no solo el de hoy).
-bool queuedPayment(PendingState queue, {required String name, required num amount, required String date}) =>
-    queue.items.any(
-      (p) =>
-          p.input.type == MovementType.expense &&
-          p.input.description == name &&
-          _cents(p.input.amount) == _cents(amount) &&
-          p.input.date.startsWith(date.substring(0, 7)),
-    );
+/// ¿Ya hay en la cola un gasto de «Ya lo pagué» para este cobro? Misma descripción y monto, del mes de
+/// [date]: el servidor da por pagados los N primeros cobros del mes con N gastos con su nombre (no solo
+/// el de hoy). Así, con [before] cobros sin pagar antes de este, hacen falta más de [before] en la cola.
+/// Para uno de cada mes ([before] = 0) basta uno.
+bool queuedPayment(
+  PendingState queue, {
+  required String name,
+  required num amount,
+  required String date,
+  int before = 0,
+}) =>
+    queue.items
+        .where(
+          (p) =>
+              p.input.type == MovementType.expense &&
+              p.input.description == name &&
+              _cents(p.input.amount) == _cents(amount) &&
+              p.input.date.startsWith(date.substring(0, 7)),
+        )
+        .length >
+    before;
 
 int? _cents(num? value) => value == null ? null : (value * 100).round();
 

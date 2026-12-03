@@ -127,6 +127,31 @@ List<Map<String, dynamic>> _payments(Map<String, dynamic> raw) => [
   );
 }
 
+/// `pendingDebts` del plan de la demo (pendingDebts de money-plan.service.js): las cuotas de lo que se
+/// debe (cuentas por pagar sin saldar) que vencen antes de [until], sin incluirla, y las atrasadas. Por
+/// fecha.
+List<Map<String, dynamic>> demoPendingDebts(List<Object?> stored, String until) {
+  final out = <Map<String, dynamic>>[];
+  for (final item in stored) {
+    if (item is! Map || item['kind'] != 'payable' || item['settledAt'] != null) continue;
+    final raw = Map<String, dynamic>.from(item);
+    final installments = raw['installments'] is int ? raw['installments'] as int : null;
+    for (final cuota in remaining(
+      amount: readMoney(raw['amount']) ?? 0,
+      paid: _fromCents(_payments(raw).fold<int>(0, (sum, p) => sum + _cents(p['amount']))),
+      installments: installments,
+      frequency: DebtFrequency.fromWire(raw['frequency']),
+      firstDueDate: installments == null ? null : raw['dueDate'] as String?,
+      dueDate: raw['dueDate'] as String?,
+    )) {
+      if (cuota.date.compareTo(until) < 0) {
+        out.add({'debtId': raw['id'], 'name': raw['person'], 'amount': cuota.amount, 'date': cuota.date});
+      }
+    }
+  }
+  return out..sort((a, b) => (a['date'] as String).compareTo(b['date'] as String));
+}
+
 /// La forma de una cuenta de GET /debts a partir de lo guardado.
 Map<String, dynamic> _served(Map<String, dynamic> raw) {
   final p = _progress(raw);
@@ -319,9 +344,22 @@ class DemoDebtsRepository implements DebtsRepository {
     };
     if (raw['installments'] == null) raw['frequency'] = null;
     _validate(raw);
+    final replaces = body['replacesCommitmentId'];
+    if (replaces != null &&
+        (replaces is! String || raw['kind'] != 'payable' || raw['installments'] == null)) {
+      throw _invalid({'replacesCommitmentId': 'Solo con una cuenta por pagar en cuotas'});
+    }
     raw['person'] = (raw['person'] as String).trim();
     raw['amount'] = readMoney(raw['amount']);
     await _save([...all, raw]);
+    // Como el servidor (en la misma operación): quita ese pago fijo y su aviso; si ya no está, nada.
+    if (replaces is String) {
+      final state = await stateStore.read(userId);
+      final list = state.commitmentsWithIds;
+      if (list.any((c) => c['id'] == replaces)) {
+        await stateStore.write(userId, state.withCommitments([...list.where((c) => c['id'] != replaces)]));
+      }
+    }
   });
 
   @override

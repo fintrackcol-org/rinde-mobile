@@ -49,8 +49,12 @@ String reminderSummary(Reminder r, Tr t) {
 /// días, no hay aviso. WhatsApp y Ambos solo los elige quien es Premium (el bot aprobado y vinculado);
 /// un aviso que ya venía por WhatsApp se ve elegido y se puede pasar a Notificación.
 class ReminderBlock extends ConsumerWidget {
-  const ReminderBlock({super.key, required this.value, required this.onChanged});
+  const ReminderBlock({super.key, required this.value, required this.onChanged, this.weekly = false});
   final Reminder value;
+
+  /// Pago de cada semana: «7 días antes» caería en el cobro anterior y no se ofrece (si ya venía
+  /// marcado, desde la web u otro cliente, se ve para poder quitarlo).
+  final bool weekly;
 
   /// null: apagado (mientras se guarda).
   final ValueChanged<Reminder>? onChanged;
@@ -113,18 +117,19 @@ class ReminderBlock extends ConsumerWidget {
             runSpacing: RindeSpace.s2,
             children: [
               for (final MapEntry(key: day, value: text) in _dayOptions.entries)
-                ChoiceChipButton(
-                  pill: true,
-                  label: t(text),
-                  selected: value.daysBefore.contains(day),
-                  onTap: () => _set((
-                    daysBefore: value.daysBefore.contains(day)
-                        ? [...value.daysBefore.where((d) => d != day)]
-                        : ([...value.daysBefore, day]..sort()),
-                    time: value.time,
-                    channel: value.channel,
-                  )),
-                ),
+                if (!weekly || day != 7 || value.daysBefore.contains(day))
+                  ChoiceChipButton(
+                    pill: true,
+                    label: t(text),
+                    selected: value.daysBefore.contains(day),
+                    onTap: () => _set((
+                      daysBefore: value.daysBefore.contains(day)
+                          ? [...value.daysBefore.where((d) => d != day)]
+                          : ([...value.daysBefore, day]..sort()),
+                      time: value.time,
+                      channel: value.channel,
+                    )),
+                  ),
             ],
           ),
           if (active) ...[

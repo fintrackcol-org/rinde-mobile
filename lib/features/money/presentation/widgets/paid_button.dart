@@ -28,8 +28,8 @@ String moneyErrorText(Object e, Tr t) => t(
 );
 
 /// «Ya lo pagué» de un pago (MoneyPayments.jsx y PendingPayments.jsx). Mientras se guarda uno (y hasta
-/// que llega lo nuevo), todos esperan (como la web). Si en la cola ya hay un gasto igual de este mes, en
-/// vez del botón dice «Pendiente de sincronizar»: sin conexión no se anota dos veces (la web sí lo permite).
+/// que llega lo nuevo), todos esperan (como la web). Si en la cola ya hay un gasto igual de este mes que
+/// cubre este cobro, en vez del botón dice «Pendiente de sincronizar»: sin conexión no se anota dos veces (la web sí lo permite).
 class PaidButton extends ConsumerWidget {
   const PaidButton({
     super.key,
@@ -38,6 +38,7 @@ class PaidButton extends ConsumerWidget {
     required this.amount,
     required this.date,
     required this.onError,
+    this.before = 0,
     this.compact = false,
     this.variant = RindeButtonVariant.soft,
   });
@@ -55,6 +56,10 @@ class PaidButton extends ConsumerWidget {
   /// AAAA-MM-DD de la ocurrencia: con el id forma la clave del pago.
   final String date;
 
+  /// Cobros de este mismo pago, del mes y sin pagar, con fecha anterior: los gastos en la cola cubren
+  /// primero esos (el servidor da por pagados los N primeros cobros del mes).
+  final int before;
+
   /// El error para mostrar; null al empezar otro intento.
   final ValueChanged<String?> onError;
 
@@ -66,7 +71,7 @@ class PaidButton extends ConsumerWidget {
     final paying = ref.watch(payingPaymentProvider);
     final queue = ref.watch(pendingMovementsProvider).value;
     final today = isoDay(ref.watch(todayProvider));
-    if (queue != null && queuedPayment(queue, name: name, amount: amount, date: today)) {
+    if (queue != null && queuedPayment(queue, name: name, amount: amount, date: today, before: before)) {
       return Text(t('Pendiente de sincronizar'), style: RindeType.meta.copyWith(color: p.inkMuted));
     }
 
@@ -78,7 +83,7 @@ class PaidButton extends ConsumerWidget {
       busy.set(key);
       onError(null);
       try {
-        await writer.markPaid(key: key, name: name, amount: amount);
+        await writer.markPaid(key: key, name: name, amount: amount, before: before);
       } on Object catch (e) {
         onError(moneyErrorText(e, t));
       } finally {

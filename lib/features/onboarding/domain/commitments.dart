@@ -1,4 +1,4 @@
-/// Pagos de cada mes de la bienvenida (lib/moneyProfile.js y Welcome.jsx de Rinde Web).
+/// Pagos fijos de la bienvenida (lib/moneyProfile.js y Welcome.jsx de Rinde Web).
 ///
 /// Son para PLANEAR: se apartan antes de decir cuánto se puede gastar. No crean movimientos.
 library;
@@ -6,6 +6,8 @@ library;
 import 'dart:math';
 
 import '../../../core/region/money_text.dart';
+import '../../home/domain/home_dates.dart' show isoDay;
+import '../../money/data/money_models.dart' show CommitmentFrequency;
 
 /// Sugerencias, en este orden. Son claves de traducción: el nombre se guarda en el idioma de la
 /// interfaz (en inglés, «Rent»), igual que en la web.
@@ -34,6 +36,8 @@ class CommitmentItem {
     this.kind = 'fixed',
     this.frequency = 'monthly',
     this.month,
+    this.startDate,
+    this.secondDay = '',
   });
 
   factory CommitmentItem.create(String name, {bool custom = false}) =>
@@ -44,13 +48,20 @@ class CommitmentItem {
     final key = json['key'];
     if (key is! String || key.isEmpty) return null;
     String text(Object? v) => v is String ? v : '';
+    String digits(Object? v) => text(v).replaceAll(RegExp(r'\D'), '');
     final name = text(json['name']);
+    final frequency = json['frequency'];
+    final start = json['startDate'];
     return CommitmentItem(
       key: key,
       name: clipCommitmentName(name),
       amount: text(json['amount']),
-      dayOfMonth: text(json['dayOfMonth']).replaceAll(RegExp(r'\D'), ''),
+      dayOfMonth: digits(json['dayOfMonth']),
       custom: json['custom'] == true,
+      // Un borrador de antes no la trae: es de cada mes.
+      frequency: welcomeFrequencies.any((f) => f.wire == frequency) ? frequency as String : 'monthly',
+      startDate: start is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(start) ? start : null,
+      secondDay: digits(json['secondDay']),
     );
   }
 
@@ -60,31 +71,48 @@ class CommitmentItem {
   /// Monto crudo ("250000" o "12.5").
   final String amount;
 
-  /// Día del mes como texto (solo dígitos).
+  /// Día del mes como texto (solo dígitos). En los de fecha lo pone [readCommitment] desde [startDate].
   final String dayOfMonth;
 
   /// Lo agregó con «Otro»: el nombre se puede editar.
   final bool custom;
 
-  /// `fixed` o `subscription`. La bienvenida solo crea pagos fijos de cada mes: estos tres no van al
-  /// borrador (toJson); los usa el formulario de Mi plata.
+  /// `fixed` o `subscription`. La bienvenida solo crea pagos fijos: este y [month] no van al borrador
+  /// (toJson); los usa el formulario de Mi plata.
   final String kind;
 
-  /// `monthly` o `yearly`.
+  /// El `wire` de [CommitmentFrequency] (o uno desconocido que llegó del servidor, que se manda igual).
   final String frequency;
 
   /// 1 a 12; solo cuenta en los anuales.
   final int? month;
 
-  CommitmentItem copyWith({String? name, String? amount, String? dayOfMonth}) => CommitmentItem(
+  /// AAAA-MM-DD: el próximo pago de los semanales y de cada 15 días, o el día del de una sola vez.
+  final String? startDate;
+
+  /// El otro día de los de dos veces al mes, como texto (solo dígitos).
+  final String secondDay;
+
+  CommitmentFrequency? get cadence => CommitmentFrequency.fromWire(frequency);
+
+  CommitmentItem copyWith({
+    String? name,
+    String? amount,
+    String? dayOfMonth,
+    String? frequency,
+    String? startDate,
+    String? secondDay,
+  }) => CommitmentItem(
     key: key,
     name: name ?? this.name,
     amount: amount ?? this.amount,
     dayOfMonth: dayOfMonth ?? this.dayOfMonth,
     custom: custom,
     kind: kind,
-    frequency: frequency,
+    frequency: frequency ?? this.frequency,
     month: month,
+    startDate: startDate ?? this.startDate,
+    secondDay: secondDay ?? this.secondDay,
   );
 
   Map<String, dynamic> toJson() => {
@@ -93,8 +121,20 @@ class CommitmentItem {
     'amount': amount,
     'dayOfMonth': dayOfMonth,
     'custom': custom,
+    'frequency': frequency,
+    'startDate': startDate,
+    'secondDay': secondDay,
   };
 }
+
+/// Las frecuencias que se ofrecen en la bienvenida (la anual, solo en Mi plata).
+const welcomeFrequencies = [
+  CommitmentFrequency.monthly,
+  CommitmentFrequency.twiceMonthly,
+  CommitmentFrequency.biweekly,
+  CommitmentFrequency.weekly,
+  CommitmentFrequency.once,
+];
 
 /// Mensaje de error de un pago, como clave en español + variables (se traduce al mostrarlo).
 class CommitmentProblem {
@@ -104,33 +144,61 @@ class CommitmentProblem {
   final Map<String, Object> vars;
 }
 
-/// Revisa un pago antes de enviar (readCommitmentForm de la web, mismos textos y orden).
-/// Devuelve el cuerpo para el servidor o el problema.
+/// Revisa un pago antes de enviar (readCommitmentForm de la web, mismos textos y orden; los de las
+/// frecuencias nuevas son TEXTO NUEVO). Devuelve el cuerpo para el servidor o el problema. Cada campo
+/// va solo con su frecuencia: `month` con la anual, `startDate` con las de fecha y `secondDay` con dos
+/// veces al mes; en las de fecha, `dayOfMonth` es el día de `startDate` (el servidor lo deriva igual).
+/// Una frecuencia desconocida (llegó de un servidor más nuevo) se manda tal cual, sin revisarla.
 ({Map<String, dynamic>? data, CommitmentProblem? problem}) readCommitment(CommitmentItem item) {
   final name = item.name.trim();
+  ({Map<String, dynamic>? data, CommitmentProblem? problem}) fail(String message) =>
+      (data: null, problem: CommitmentProblem(item.key, message, {'cleanName': name}));
   if (name.isEmpty) return (data: null, problem: CommitmentProblem(item.key, 'Escribe el nombre del pago.'));
   final amount = moneyValue(item.amount) ?? 0;
-  if (!(amount > 0)) {
-    return (
-      data: null,
-      problem: CommitmentProblem(item.key, 'Escribe cuánto pagas por {cleanName}.', {'cleanName': name}),
-    );
+  if (!(amount > 0)) return fail('Escribe cuánto pagas por {cleanName}.');
+  final frequency = item.cadence;
+  bool isDay(int? d) => d != null && d >= 1 && d <= 31;
+  final start = item.startDate;
+  int? day = int.tryParse(item.dayOfMonth);
+  int? second;
+  if (frequency != null && frequency.anchored) {
+    final date = start == null ? null : DateTime.tryParse(start);
+    // Una fecha que no existe (31 de febrero) se corre de mes al leerla: no es la misma.
+    if (date == null || isoDay(date) != start) {
+      return fail(
+        frequency == CommitmentFrequency.once
+            ? 'Elige qué día pagas {cleanName}.'
+            : 'Elige cuándo es el próximo pago de {cleanName}.',
+      );
+    }
+    day = date.day;
+  } else if (frequency != null) {
+    if (!isDay(day)) return fail('Escribe un día entre 1 y 31 para {cleanName}.');
+    if (frequency == CommitmentFrequency.twiceMonthly) {
+      second = int.tryParse(item.secondDay);
+      if (!isDay(second)) return fail('Escribe el segundo día (entre 1 y 31) de {cleanName}.');
+      if (second == day) return fail('Los dos días de {cleanName} tienen que ser distintos.');
+    }
   }
-  final day = int.tryParse(item.dayOfMonth);
-  if (day == null || day < 1 || day > 31) {
-    return (
-      data: null,
-      problem: CommitmentProblem(item.key, 'Escribe un día entre 1 y 31 para {cleanName}.', {
-        'cleanName': name,
-      }),
-    );
-  }
-  final yearly = item.frequency == 'yearly';
+  final yearly = frequency == CommitmentFrequency.yearly;
   final month = item.month;
   if (yearly && (month == null || month < 1 || month > 12)) {
+    return fail('Elige en qué mes se cobra {cleanName}.');
+  }
+  if (frequency == null) {
+    // Desconocida: lo que llegó, sin tocar.
     return (
-      data: null,
-      problem: CommitmentProblem(item.key, 'Elige en qué mes se cobra {cleanName}.', {'cleanName': name}),
+      data: {
+        'name': name,
+        'amount': amount,
+        'dayOfMonth': day,
+        'kind': item.kind,
+        'frequency': item.frequency,
+        'month': month,
+        'startDate': start,
+        'secondDay': int.tryParse(item.secondDay),
+      },
+      problem: null,
     );
   }
   return (
@@ -141,6 +209,8 @@ class CommitmentProblem {
       'kind': item.kind,
       'frequency': item.frequency,
       'month': yearly ? month : null,
+      'startDate': frequency.anchored ? start : null,
+      'secondDay': second,
     },
     problem: null,
   );

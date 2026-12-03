@@ -169,6 +169,25 @@ List<int> _ints(Object? raw) => [
       if (item is int) item,
 ];
 
+/// Un pago fijo como lo guarda el servidor (de la bienvenida o de Mi plata): sin `kind` ni `frequency`
+/// es un pago fijo de cada mes; `month` solo en los anuales, `startDate` solo en los de fecha (y su día es
+/// el `dayOfMonth`) y `secondDay` solo en los de dos veces al mes.
+Map<String, dynamic> demoCommitment(Map<String, dynamic> body) {
+  final frequency = body['frequency'] ?? 'monthly';
+  final anchored = const {'weekly', 'biweekly', 'once'}.contains(frequency);
+  final start = anchored && body['startDate'] is String ? body['startDate'] as String : null;
+  return {
+    'name': '${body['name']}'.trim(),
+    'amount': body['amount'],
+    'dayOfMonth': start != null ? int.parse(start.substring(8)) : body['dayOfMonth'],
+    'kind': body['kind'] ?? 'fixed',
+    'frequency': frequency,
+    'month': frequency == 'yearly' ? body['month'] : null,
+    'startDate': start,
+    'secondDay': frequency == 'twice_monthly' ? body['secondDay'] : null,
+  };
+}
+
 /// La cuenta sintética de un usuario demo: UN solo estado del que salen la bienvenida y el Inicio.
 /// Guarda lo que la bienvenida mandó con las reglas del servidor (money-profile.service.js e
 /// income.logic.js de Rinde Web), para que el recorrido sea coherente de principio a fin.
@@ -225,8 +244,8 @@ class DemoState {
   /// El saldo que la persona dijo. null = no lo ha dicho.
   final num? balance;
 
-  /// Pagos fijos: `{name, amount, dayOfMonth}` (los de Mi plata traen además `id`, `kind`, `frequency` y
-  /// `month`; ver [commitmentsWithIds]).
+  /// Pagos fijos: `{name, amount, dayOfMonth, kind, frequency, month, startDate, secondDay}` (los de Mi
+  /// plata traen además `id` y `reminder`; ver [commitmentsWithIds]).
   final List<Map<String, dynamic>> commitments;
 
   /// `fecha_fija`, `sin_fecha` o null (sin fuentes de ingreso).
@@ -309,11 +328,11 @@ class DemoState {
       commitments: [
         ...commitments,
         // ON CONFLICT (lower(nombre)) DO NOTHING: un nombre que ya está no cambia de monto ni se repite.
-        // Solo quedan nombre, monto y día, como en el servidor.
+        // Quedan nombre, monto, día, tipo y frecuencia (con su mes, fecha o segundo día), como en el servidor.
         if (added is List)
           for (final c in added)
             if (c is Map && names.add('${c['name']}'.toLowerCase()))
-              {'name': c['name'], 'amount': c['amount'], 'dayOfMonth': c['dayOfMonth']},
+              demoCommitment(Map<String, dynamic>.from(c)),
       ],
     );
   }

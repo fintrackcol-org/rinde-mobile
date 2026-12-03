@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,12 +60,8 @@ class MonthCommitments extends ConsumerWidget {
         ),
       );
     } else {
-      // A igual día, el orden del servidor.
-      final fixed = [...commitmentsOfMonth(profile.commitments, today).indexed]
-        ..sort((a, b) {
-          final byDay = a.$2.dayOfMonth.compareTo(b.$2.dayOfMonth);
-          return byDay != 0 ? byDay : a.$1.compareTo(b.$1);
-        });
+      // Una fila por cobro (uno semanal sale cada semana), por fecha; a igual día, el orden del servidor.
+      final fixed = commitmentsOfMonth(profile.commitments, today);
       if (fixed.isEmpty) {
         body = HomeTap(
           onTap: open,
@@ -92,20 +86,21 @@ class MonthCommitments extends ConsumerWidget {
           ),
         );
       } else {
-        final lastDay = DateTime(today.year, today.month + 1, 0).day;
         final month = shortMonthName(today.month, region);
+        final now = isoDay(today);
         body = HomeSurface(
           padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (_, c) in fixed)
+              for (final (:commitment, :date) in fixed)
                 _Row(
-                  // Un día 31 en un mes de 30 cae el último día, como lo cuenta el servidor.
-                  label: '${math.min(c.dayOfMonth, lastDay)} $month · ${c.name}',
-                  amount: money(c.amount),
+                  // La fecha ya trae un 31 corrido al último día del mes, como lo cuenta el servidor.
+                  label: '${int.parse(date.substring(8))} $month · ${commitment.name}',
+                  amount: money(commitment.amount),
                   money: money,
-                  past: c.dayOfMonth < today.day,
+                  // Las fechas AAAA-MM-DD se comparan como texto.
+                  past: date.compareTo(now) < 0,
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,

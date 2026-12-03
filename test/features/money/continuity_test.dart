@@ -35,6 +35,7 @@ import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/money/presentation/fix_balance_screen.dart';
 import 'package:rinde_mobile/features/money/presentation/my_money_screen.dart';
 import 'package:rinde_mobile/features/money/presentation/payments_screen.dart';
+import 'package:rinde_mobile/features/debts/data/demo_debts_store.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart' show pendingStoreProvider;
 import 'package:rinde_mobile/features/movements/data/demo_movements_repository.dart'
     show demoMovementsStoreProvider;
@@ -270,6 +271,7 @@ void main() {
             // El tutorial ya se vio: no tapa nada.
             tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()..seen.add('demo-$scenario')),
             demoMovementsStoreProvider.overrideWithValue(MemoryJsonListStore()),
+            demoDebtsStoreProvider.overrideWithValue(MemoryJsonListStore()),
             pendingStoreProvider.overrideWithValue(MemoryJsonListStore()),
             dismissedStoreProvider.overrideWithValue(MemoryJsonListStore()),
             regionStoreProvider.overrideWithValue(_Regions()),

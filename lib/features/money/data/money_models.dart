@@ -40,6 +40,26 @@ Reminder? readReminder(Object? raw) {
 Map<String, dynamic>? reminderJson(Reminder r) =>
     r.daysBefore.isEmpty ? null : {'daysBefore': r.daysBefore, 'time': r.time, 'channel': r.channel};
 
+/// Cada cuánto se cobra un pago fijo (`frequency` de la API), en el orden en que se ofrece.
+enum CommitmentFrequency {
+  monthly('monthly'),
+  twiceMonthly('twice_monthly'),
+  biweekly('biweekly'),
+  weekly('weekly'),
+  yearly('yearly'),
+  once('once');
+
+  const CommitmentFrequency(this.wire);
+  final String wire;
+
+  static CommitmentFrequency? fromWire(Object? value) => values.where((f) => f.wire == value).firstOrNull;
+
+  /// Van atadas a una fecha (`startDate`) y no a un día del mes.
+  bool get anchored => this == weekly || this == biweekly || this == once;
+}
+
+final _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
 class Commitment {
   const Commitment({
     required this.id,
@@ -49,25 +69,39 @@ class Commitment {
     this.kind = 'fixed',
     this.frequency = 'monthly',
     this.month,
+    this.startDate,
+    this.secondDay,
     this.reminder,
   });
 
   final String id;
   final String name;
   final num amount;
+
+  /// Siempre llega; en los de fecha (semanal, cada 15 días, una sola vez) es el día de [startDate].
   final int dayOfMonth;
 
   /// `fixed` o `subscription`.
   final String kind;
 
-  /// `monthly` o `yearly`.
+  /// Tal como llegó (ver [CommitmentFrequency]): una que esta versión no conoce se conserva para no
+  /// pisarla al guardar.
   final String frequency;
 
   /// 1 a 12, solo los anuales.
   final int? month;
 
+  /// AAAA-MM-DD: el primer o próximo pago de los semanales y de cada 15 días, o el único.
+  final String? startDate;
+
+  /// El otro día de los de dos veces al mes.
+  final int? secondDay;
+
   /// null: sin aviso.
   final Reminder? reminder;
+
+  /// null: una frecuencia que esta versión de la app no conoce.
+  CommitmentFrequency? get cadence => CommitmentFrequency.fromWire(frequency);
 
   static Commitment? tryParse(Object? raw) {
     if (raw is! Map) return null;
@@ -75,14 +109,18 @@ class Commitment {
     final amount = readMoney(raw['amount']);
     final day = raw['dayOfMonth'];
     if (raw['id'] == null || name is! String || amount == null || day is! int) return null;
+    final start = raw['startDate'];
     return Commitment(
       id: '${raw['id']}',
       name: name,
       amount: amount,
       dayOfMonth: day,
       kind: raw['kind'] == 'subscription' ? 'subscription' : 'fixed',
-      frequency: raw['frequency'] == 'yearly' ? 'yearly' : 'monthly',
+      // Sin frecuencia (un servidor de antes) es de cada mes; una desconocida se guarda tal cual.
+      frequency: raw['frequency'] is String ? raw['frequency'] as String : 'monthly',
       month: raw['month'] is int ? raw['month'] as int : null,
+      startDate: start is String && _isoDay.hasMatch(start) ? start : null,
+      secondDay: raw['secondDay'] is int ? raw['secondDay'] as int : null,
       reminder: readReminder(raw['reminder']),
     );
   }
