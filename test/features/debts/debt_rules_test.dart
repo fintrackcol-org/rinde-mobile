@@ -56,6 +56,46 @@ void main() {
       expect([for (final c in cuotas) c.number], [1, 2, 3]);
     });
 
+    test('en pesos (COP) las cuotas van sin centavos, suman exacto y llegan a 360', () {
+      List<num> amounts(int n, String currency) => [
+        for (final c in schedule(
+          amount: 20000000,
+          installments: n,
+          frequency: DebtFrequency.monthly,
+          firstDueDate: '2026-12-15',
+          currency: currency,
+        ))
+          c.amount,
+      ];
+      expect(amounts(3, 'COP'), [6666666, 6666666, 6666668]);
+      expect(amounts(3, 'USD'), [6666666.66, 6666666.66, 6666666.68]);
+      final largo = amounts(360, 'COP');
+      expect(largo.length, 360);
+      expect(largo.every((a) => a == a.roundToDouble()), isTrue);
+      expect(largo.fold<num>(0, (sum, a) => sum + a), 20000000);
+      expect(largo.last, 55755);
+      // Si no alcanza para un peso por cuota, ninguna sale en 0.
+      final poquito = schedule(
+        amount: 300,
+        installments: 360,
+        frequency: DebtFrequency.monthly,
+        firstDueDate: '2026-12-15',
+        currency: 'COP',
+      );
+      expect(poquito.every((c) => c.amount > 0), isTrue);
+      // progress usa la misma regla: el primer abono de 6.666.666 cubre la cuota 1 entera.
+      final p = progress(
+        amount: 20000000,
+        paid: 6666666,
+        installments: 3,
+        frequency: DebtFrequency.monthly,
+        firstDueDate: '2026-12-15',
+        currency: 'COP',
+      );
+      expect(p.paidInstallments, 1);
+      expect(p.next!.amount, 6666666);
+    });
+
     test('3 cuotas mensuales que caen el 31: cada mes en su último día si es más corto', () {
       final cuotas = schedule(
         amount: 90000,
@@ -153,13 +193,18 @@ void main() {
       expect(debtFormProblems(_t, _form(note: 'x' * 201))['note'], 'Máximo 200 caracteres');
     });
 
-    test('en cuotas pide de 2 a 60 y la fecha de la primera, que no sea antes del préstamo', () {
+    test('en cuotas pide de 2 a 360 y la fecha de la primera, que no sea antes del préstamo', () {
       List<String> fields(DebtFormValues v) => debtFormProblems(_t, v).keys.toList();
       expect(fields(_form(inInstallments: true, installments: '1', dueDate: '2026-12-01')), ['installments']);
-      expect(fields(_form(inInstallments: true, installments: '61', dueDate: '2026-12-01')), [
+      expect(fields(_form(inInstallments: true, installments: '361', dueDate: '2026-12-01')), [
         'installments',
       ]);
-      expect(fields(_form(inInstallments: true, installments: '60', dueDate: '2026-12-01')), isEmpty);
+      expect(
+        debtFormProblems(_t, _form(inInstallments: true, installments: '361'))['installments'],
+        'De 2 a 360 cuotas',
+      );
+      expect(fields(_form(inInstallments: true, installments: '120', dueDate: '2026-12-01')), isEmpty);
+      expect(fields(_form(inInstallments: true, installments: '360', dueDate: '2026-12-01')), isEmpty);
       expect(
         debtFormProblems(_t, _form(inInstallments: true))['dueDate'],
         'Elige la fecha de la primera cuota',
@@ -251,7 +296,18 @@ void main() {
             dueDate: '2026-11-15',
           ),
         ),
-        r'3 cuotas de $33333.33 · la última el 15 dic',
+        r'3 cuotas de $33333 · la última el 15 dic',
+      );
+      // En monedas con centavos la vista previa los conserva.
+      expect(
+        debtPlanPreview(
+          _t,
+          _form(amount: '100000', inInstallments: true, installments: '3', dueDate: '2026-11-15'),
+          today: '2026-11-04',
+          region: const Region(country: 'US', currency: 'USD', language: 'en'),
+          money: _money,
+        ),
+        r'3 cuotas de $33333.33 · la última el Jan 15 2027',
       );
       expect(preview(_form(inInstallments: true, installments: '1', dueDate: '2026-12-01')), isNull);
       expect(preview(_form(inInstallments: true)), isNull);

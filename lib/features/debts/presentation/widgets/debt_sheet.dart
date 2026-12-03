@@ -368,7 +368,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             label: t('¿Cuántas cuotas?'),
             controller: _installments,
             keyboardType: TextInputType.number,
-            maxLength: 2,
+            maxLength: 3,
             enabled: !_saving,
             focusNode: _focus['installments'],
             serverError: _errors['installments'],

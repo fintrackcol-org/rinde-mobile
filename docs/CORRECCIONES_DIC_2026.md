@@ -4,10 +4,10 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 
 | # | Punto | Estado | Nota |
 |---|-------|--------|------|
-| 1 | Frecuencias de pago (semanal, quincenal, mensual, única) | Pendiente de aprobación | Implementado y probado en local; falta subir las ramas, QA y el celular |
-| 2 | Cuotas con más de dos cifras | Pendiente | `debt_sheet.dart` tiene maxLength 2 |
-| 3 | Máximo de 60 cuotas | Pendiente | Tope 2..60 en la app, el validador, la base (CHECK) y la demo |
-| 4 | Herramientas centralizadas en Planear | Pendiente de aprobación | Implementado y probado en local, sin commit |
+| 1 | Frecuencias de pago (semanal, quincenal, mensual, única) | Completado | fintrack#250 en develop (QA, parche 041) y rinde-mobile#32 en main; prueba en el celular al final |
+| 2 | Cuotas con más de dos cifras | Pendiente de aprobación | Va junto con el 3: campo de 3 cifras |
+| 3 | Máximo de 60 cuotas | Pendiente de aprobación | Tope 2–360 y cuotas sin centavos en COP |
+| 4 | Herramientas centralizadas en Planear | Completado | rinde-mobile#34 en main; prueba en el celular al final |
 | 5 | Auditoría de usabilidad | Pendiente | |
 | 6 | Términos y privacidad | Pendiente | No se modifica nada sin aprobación expresa |
 | 7 | Formulario: fecha visible y sin Kakeibo | Pendiente | |
@@ -43,6 +43,43 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 
 **Riesgo operativo:** después de desplegar el 041 no se puede volver a una versión anterior con «Rollback» de Render: la 030 vieja vuelve a poner el CHECK de solo mensual/anual. Si algo falla, se revierte con un commit nuevo.
 
+## Puntos 2 y 3: diagnóstico (3-dic)
+
+- El campo «¿Cuántas cuotas?» tenía `maxLength: 2` (`debt_sheet.dart`), así que no cabía un crédito a 120 cuotas.
+- El tope de 2 a 60 estaba en 4 sitios:
+  - la app (`debt_rules.dart`: error y vista previa);
+  - la demo (`demo_debts_repository.dart`);
+  - el validador del servidor (`debts.validator.js`);
+  - el CHECK `cuentas_personales_cuotas_check`, que el 034 volvía a poner en cada arranque.
+- Van juntos: abrir el campo a 3 cifras sin subir el tope solo cambia el mensaje de error.
+- Al repartir una deuda, las cuotas se truncaban a centavos también en pesos («$ 6.666.666,66»).
+
+**Decisiones (David, 3-dic):**
+- Tope de 360 cuotas: un crédito de vivienda a 30 años, mensual.
+- Cuotas en pesos enteros solo en monedas sin centavos (COP y las de 0 decimales en ISO: CLP, PYG, JPY, KRW, VND, XAF). USD, EUR y las demás siguen con centavos.
+
+**Implementado (ramas `feat/cuotas-360`):**
+- Campo de 3 cifras; error «De 2 a 360 cuotas» en la app, la demo y el servidor.
+- Parche `042_cuotas_hasta_360` (no destructivo): rehace el CHECK con 2–360. El 034 ya no repone el CHECK viejo.
+- El servidor manda `currency` con cada deuda (la moneda del usuario).
+- `schedule()` reparte en unidades enteras en esas monedas, y la última cuota absorbe la diferencia. Es la misma regla en `debt-schedule.js` y en `debt_schedule.dart`, que es la vista previa.
+- La PWA no se toca: sigue con su propio tope de 60 al crear o editar desde la web.
+- Revisión independiente (3 lentes, cada hallazgo verificado): se arreglaron tres cosas.
+  - Si el monto no alcanza para un peso por cuota (300 pesos en 360), se reparte con centavos, para que ninguna cuota quede en 0.
+  - La demo guarda la moneda.
+  - Un comentario viejo («De 2 a 60») quedó corregido.
+
+**Pruebas:** servidor 769/769, con una base nueva desde db/init: 46 tablas, 15 categorías y CHECK de 2 a 360. App 1958/1958, y `flutter analyze` sin problemas.
+
+**Validación:** emulador contra el servidor local.
+- En la base que ya existía se aplicó el 042 y la deuda anterior (BancoMoto) siguió intacta.
+- El campo acepta «120» y corta la cuarta cifra.
+- La vista previa dice «120 cuotas de $ 166.666 · la última el 20 nov 2036».
+- Al guardar sale «0 de 120 cuotas · Cuota 1: $ 166.666».
+
+**Riesgos:**
+- Las deudas en COP que ya existen recalculan sus cuotas sin centavos: 6.666.666 en vez de 6.666.666,66. No se pierde nada: el monto y los abonos no cambian, solo el reparto.
+- Igual que con el 041, después del 042 no se puede usar el «Rollback» de Render: el 034 viejo volvería a poner el tope de 60. Se revierte con un commit nuevo.
 ## Punto 4: herramientas centralizadas en Planear (3-dic)
 
 **Diagnóstico**
@@ -54,7 +91,7 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 
 **Decisiones (David, 3-dic):** 3 grupos con lo último en lista; el módulo se llama «Deudas»; Renta y DIAN en «Más herramientas».
 
-**Implementado (rama `feat/planear-central`, sin commit):**
+**Implementado (rinde-mobile#34, fusionada en main el 3-dic):**
 - Planear: «Lo que pagas» (Pagos fijos, Deudas, Tarjetas, Calendario) y «Lo que quieres lograr» (Presupuestos, Metas, Próximos días) en tarjetas; «Más herramientas» (Por confirmar, Consejos, Exportar, Renta y DIAN) en lista.
 - Mi plata sin la cuadrícula: queda el estado de la plata, los presupuestos, los pagos del mes y los ingresos.
 - «Cuentas» pasa a «Deudas» en el título, el selector y los avisos («Ir a Deudas»). Los textos de cada registro («Nueva cuenta», «Guardar cuenta») se revisan en el Punto 5.
