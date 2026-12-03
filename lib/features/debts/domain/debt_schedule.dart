@@ -26,15 +26,22 @@ String addPeriods(String date, DebtFrequency frequency, int k) {
   return isoDay(DateTime.utc(y, m, d + days * k));
 }
 
-/// Las cuotas: el monto se reparte en partes iguales truncadas a centavos y la última absorbe la
-/// diferencia.
+/// Monedas que se pagan sin centavos: las de 0 decimales en ISO 4217 y el peso colombiano
+/// (WHOLE_UNITS de debt-schedule.js).
+const _wholeUnits = {'COP', 'CLP', 'PYG', 'JPY', 'KRW', 'VND', 'XAF'};
+
+/// Las cuotas: el monto se reparte en partes iguales truncadas a centavos (a unidades en COP y las
+/// monedas sin centavos, si alcanza) y la última absorbe la diferencia.
 List<Installment> schedule({
   required num amount,
   required int installments,
   required DebtFrequency frequency,
   required String firstDueDate,
+  String? currency,
 }) {
-  final each = (amount / installments * 100).floor() / 100;
+  // Si el monto no alcanza para una unidad por cuota (300 pesos en 360), se reparte con centavos.
+  final per = _wholeUnits.contains(currency) && amount >= installments ? 1 : 100;
+  final each = (amount / installments * per).floor() / per;
   return [
     for (var i = 0; i < installments; i++)
       Installment(
@@ -54,6 +61,7 @@ List<Installment> schedule({
   DebtFrequency? frequency,
   String? firstDueDate,
   String? dueDate,
+  String? currency,
 }) {
   final total = _cents(paid);
   final pending = math.max<num>(0, _cents(amount - total));
@@ -73,6 +81,7 @@ List<Installment> schedule({
     installments: installments,
     frequency: frequency,
     firstDueDate: firstDueDate,
+    currency: currency,
   )) {
     if (left >= cuota.amount - 0.004) {
       left = _cents(left - cuota.amount);
@@ -94,6 +103,7 @@ List<Installment> remaining({
   DebtFrequency? frequency,
   String? firstDueDate,
   String? dueDate,
+  String? currency,
 }) {
   final next = progress(
     amount: amount,
@@ -102,6 +112,7 @@ List<Installment> remaining({
     frequency: frequency,
     firstDueDate: firstDueDate,
     dueDate: dueDate,
+    currency: currency,
   ).next;
   if (next == null) return const [];
   if (installments == null || frequency == null || firstDueDate == null) return [next];
@@ -112,6 +123,7 @@ List<Installment> remaining({
       installments: installments,
       frequency: frequency,
       firstDueDate: firstDueDate,
+      currency: currency,
     ).skip(next.number),
   ];
 }

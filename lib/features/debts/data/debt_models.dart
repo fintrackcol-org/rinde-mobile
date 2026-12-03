@@ -181,7 +181,7 @@ class Debt {
   final String? transactionId;
   final String? loanDate;
 
-  /// De 2 a 60; null = de una vez.
+  /// De 2 a 360; null = de una vez.
   final int? installments;
   final DebtFrequency? frequency;
   final String? firstDueDate;

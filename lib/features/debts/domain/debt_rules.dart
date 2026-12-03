@@ -153,7 +153,7 @@ Map<String, String> debtFormProblems(Tr t, DebtFormValues v, {num paid = 0, Stri
   };
   if (v.inInstallments) {
     final n = int.tryParse(v.installments.trim());
-    if (n == null || n < 2 || n > 60) problems['installments'] = t('De 2 a 60 cuotas');
+    if (n == null || n < 2 || n > 360) problems['installments'] = t('De 2 a 360 cuotas');
     if (v.dueDate == null) problems['dueDate'] = t('Elige la fecha de la primera cuota');
   }
   if (v.loanDate != null && v.dueDate != null && v.loanDate!.compareTo(v.dueDate!) > 0) {
@@ -191,10 +191,22 @@ String? debtPlanPreview(
 }) {
   final total = moneyValue(v.amount);
   final n = int.tryParse(v.installments.trim());
-  if (!v.inInstallments || total == null || total <= 0 || n == null || n < 2 || n > 60 || v.dueDate == null) {
+  if (!v.inInstallments ||
+      total == null ||
+      total <= 0 ||
+      n == null ||
+      n < 2 ||
+      n > 360 ||
+      v.dueDate == null) {
     return null;
   }
-  final cuotas = schedule(amount: total, installments: n, frequency: v.frequency, firstDueDate: v.dueDate!);
+  final cuotas = schedule(
+    amount: total,
+    installments: n,
+    frequency: v.frequency,
+    firstDueDate: v.dueDate!,
+    currency: region.currency,
+  );
   return t('{n} cuotas de {amount} · la última el {date}', {
     'n': n,
     'amount': money(cuotas.first.amount),

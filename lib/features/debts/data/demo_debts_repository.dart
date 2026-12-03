@@ -124,6 +124,7 @@ List<Map<String, dynamic>> _payments(Map<String, dynamic> raw) => [
     frequency: DebtFrequency.fromWire(raw['frequency']),
     firstDueDate: installments == null ? null : raw['dueDate'] as String?,
     dueDate: raw['dueDate'] as String?,
+    currency: raw['currency'] as String?,
   );
 }
 
@@ -143,6 +144,7 @@ List<Map<String, dynamic>> demoPendingDebts(List<Object?> stored, String until) 
       frequency: DebtFrequency.fromWire(raw['frequency']),
       firstDueDate: installments == null ? null : raw['dueDate'] as String?,
       dueDate: raw['dueDate'] as String?,
+      currency: raw['currency'] as String?,
     )) {
       if (cuota.date.compareTo(until) < 0) {
         out.add({'debtId': raw['id'], 'name': raw['person'], 'amount': cuota.amount, 'date': cuota.date});
@@ -314,8 +316,8 @@ class DemoDebtsRepository implements DebtsRepository {
     if (d['note'] is String && (d['note'] as String).length > 200) fields['note'] = 'Máximo 200 caracteres';
     final n = d['installments'];
     if (n != null) {
-      if (n is! int || n < 2 || n > 60) {
-        fields['installments'] = 'Debe ser un entero entre 2 y 60, o null para fecha fija';
+      if (n is! int || n < 2 || n > 360) {
+        fields['installments'] = 'Debe ser un entero entre 2 y 360, o null para fecha fija';
       }
       if (DebtFrequency.fromWire(d['frequency']) == null) fields['frequency'] = 'Es obligatoria con cuotas';
       if (d['dueDate'] == null) fields['dueDate'] = 'Con cuotas es la fecha de la primera cuota';
@@ -341,6 +343,8 @@ class DemoDebtsRepository implements DebtsRepository {
       'createdAt': _now,
       'updatedAt': _now,
       'payments': const <Object>[],
+      // Como el servidor (usuarios.moneda): en COP las cuotas van sin centavos.
+      'currency': (await stateStore.read(userId)).region?.currency,
     };
     if (raw['installments'] == null) raw['frequency'] = null;
     _validate(raw);

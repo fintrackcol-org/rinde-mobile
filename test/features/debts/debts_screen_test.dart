@@ -515,7 +515,7 @@ void main() {
       expect(repo.bodies, isEmpty);
     });
 
-    testWidgets('en cuotas: de 2 a 60, la primera cuota y la vista previa', (tester) async {
+    testWidgets('en cuotas: de 2 a 360, la primera cuota y la vista previa', (tester) async {
       await _pump(tester);
       await _tap(tester, find.text('Agregar'));
       await tester.enterText(_field('¿Quién te debe?'), 'Laura');
@@ -526,9 +526,14 @@ void main() {
       expect(find.text('Cada mes'), findsOneWidget);
       await tester.enterText(_field('¿Cuántas cuotas?'), '1');
       await _tap(tester, find.text('Guardar cuenta'));
-      expect(find.text('De 2 a 60 cuotas'), findsOneWidget);
+      expect(find.text('De 2 a 360 cuotas'), findsOneWidget);
       expect(find.text('Elige la fecha de la primera cuota'), findsOneWidget);
       expect(repo.bodies, isEmpty);
+
+      // Caben tres cifras (120 cuotas) y la cuarta no entra.
+      await tester.enterText(_field('¿Cuántas cuotas?'), '1200');
+      await tester.pump();
+      expect(tester.widget<TextField>(_field('¿Cuántas cuotas?')).controller!.text, '120');
     });
 
     testWidgets('«Cuota» en Pagos fijos: pregunta si es la misma y, marcada, manda replacesCommitmentId', (
