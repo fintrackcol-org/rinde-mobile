@@ -12,7 +12,8 @@ import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../home/application/home_providers.dart';
 import '../../../home/domain/home_dates.dart';
-import '../../../home/domain/home_view.dart' show UnknownReason;
+import '../../../home/data/home_models.dart' show MonthTotals;
+import '../../../home/domain/home_view.dart' show HeroPlan, PlanTone, UnknownReason;
 import '../../../home/presentation/widgets/balance_links.dart';
 import '../../../home/presentation/widgets/hero_card.dart';
 import '../../../home/presentation/widgets/home_money.dart';
@@ -21,7 +22,7 @@ import '../../application/money_providers.dart';
 import '../../domain/money_view.dart';
 import 'income_overview_card.dart' show moneyOf;
 
-/// «¿Hasta cuándo te alcanza?» de Mi plata (MiPlataMobile.jsx): lo que te queda este mes, hasta cuándo
+/// «¿Hasta cuándo te alcanza?» de Mi plata (MiPlataMobile.jsx): lo que tienes hoy, hasta cuándo
 /// alcanza a tu ritmo, ingresos y gastos, la salida a corregir el saldo y el aviso del primer pago que
 /// no alcanza. Dibuja lo que decide [myMoneyViewProvider]: aquí no se calcula ninguna cifra.
 class MoneyLeftSection extends ConsumerWidget {
@@ -38,9 +39,14 @@ class MoneyLeftSection extends ConsumerWidget {
     final view = ref.watch(myMoneyViewProvider);
     final money = moneyOf(ref);
     final lastDay = DateTime(today.year, today.month + 1, 0).day;
-    final title = '${t('Lo que te queda ·')} ${monthName(today.month, region)}';
+    final title = '${t('Tienes hoy')} · ${monthName(today.month, region)}';
     Text muted(String text) => Text(text, style: const TextStyle(color: RindeBrand.onVioletMuted));
     final dash = ExcludeSemantics(child: Text('—', style: RindeType.amount));
+    Widget totalsLine(MonthTotals totals, Color color) => MoneyText(
+      '${t('Ingresos')} ${money(totals.income)} ${t('· Gastos')} ${money(totals.expense)}.',
+      money: money,
+      style: RindeType.meta.copyWith(color: color),
+    );
 
     final card = switch (view.left) {
       MoneyLeftLoading() => Semantics(
@@ -57,6 +63,36 @@ class MoneyLeftSection extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+      // Los mismos textos y el mismo rojo que la tarjeta del Inicio: las dos pantallas no se contradicen.
+      MoneyLeftValue(alert: HeroPlan(:final plan, :final tone)) => HeroFrame(
+        skin: HeroSkin.negative,
+        gap: RindeSpace.s3,
+        children: [
+          HeroEyebrow(
+            tone == PlanTone.negative ? t('Estás en negativo · estimado') : t('Te faltan · estimado'),
+            color: p.ink.withValues(alpha: 0.85),
+          ),
+          MoneyText(
+            money(tone == PlanTone.negative ? plan.money : plan.shortfall),
+            money: money,
+            fit: true,
+            style: RindeType.amount.copyWith(color: p.negative),
+          ),
+          // En negativo, la nota dice lo mismo que el Inicio y lleva a revisar los gastos.
+          if (tone == PlanTone.negative)
+            const NegativeBalanceNote()
+          else
+            MoneyText(
+              t('para tus pagos. Tienes {money} y vencen {pending}.', {
+                'money': money(plan.money),
+                'pending': money(plan.pendingTotal),
+              }),
+              money: money,
+              style: RindeType.meta.copyWith(color: p.ink.withValues(alpha: 0.85)),
+            ),
+          if (view.totals case final totals?) totalsLine(totals, p.ink.withValues(alpha: 0.85)),
+        ],
       ),
       MoneyLeftValue(money: final value, :final runway) => HeroFrame(
         skin: HeroSkin.violet,
@@ -122,12 +158,7 @@ class MoneyLeftSection extends ConsumerWidget {
           // Lo que falta es el saldo, no un ingreso (el mismo texto del Inicio). Los totales del mes sí
           // se saben: van como en la web.
           muted(t('Todavía no sabemos cuánta plata tienes.')),
-          if (view.totals case final totals?)
-            MoneyText(
-              '${t('Ingresos')} ${money(totals.income)} ${t('· Gastos')} ${money(totals.expense)}.',
-              money: money,
-              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
-            ),
+          if (view.totals case final totals?) totalsLine(totals, RindeBrand.onVioletMuted),
         ],
       ),
       MoneyLeftUnknown(:final reason) => HeroFrame(

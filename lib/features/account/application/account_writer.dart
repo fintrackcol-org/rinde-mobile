@@ -189,33 +189,34 @@ class AccountWriter {
     return moved;
   });
 
-  /// DeleteAccount.jsx (FT-0017): DELETE /users/me con la contraseña; al terminar sale y no deja nada
+  /// DeleteAccount.jsx (FT-0017): DELETE /users/me con la contraseña o con Google; al terminar sale y no deja nada
   /// de la cuenta en el teléfono. En duda (se venció la espera o 5xx) se comprueba leyendo el perfil:
   /// si la cuenta ya no existe, cuenta como eliminada; si sigue o no se sabe, el error llega a la hoja.
   /// Si no se supo, el reintento que da un 401 auténtico (la cuenta ya no está) también cuenta.
   /// En la demostración solo la reinicia y sale.
-  Future<void> deleteAccount(String password) => _once('delete-account', () async {
-    final account = _ref.read(accountProvider);
-    if (account == null) return;
-    if (account.demo) {
-      await _ref.read(demoControlsProvider.notifier).simulate(DemoAccountOperation.write);
-      await _ref.read(demoOnboardingRepositoryProvider(account.user.id)).reset();
-    } else {
-      final auth = _ref.read(authRepositoryProvider);
-      try {
-        await auth.deleteAccount(password);
-      } on ApiException catch (e, stack) {
-        final id = account.user.id;
-        final gone = inDoubt(e) ? await _gone(auth) : _unresolved.contains(id) && _authGone(e);
-        if (gone != true) {
-          if (gone == null) _unresolved.add(id);
-          Error.throwWithStackTrace(e, stack);
+  Future<void> deleteAccount({String? password, String? googleCredential}) =>
+      _once('delete-account', () async {
+        final account = _ref.read(accountProvider);
+        if (account == null) return;
+        if (account.demo) {
+          await _ref.read(demoControlsProvider.notifier).simulate(DemoAccountOperation.write);
+          await _ref.read(demoOnboardingRepositoryProvider(account.user.id)).reset();
+        } else {
+          final auth = _ref.read(authRepositoryProvider);
+          try {
+            await auth.deleteAccount(password: password, googleCredential: googleCredential);
+          } on ApiException catch (e, stack) {
+            final id = account.user.id;
+            final gone = inDoubt(e) ? await _gone(auth) : _unresolved.contains(id) && _authGone(e);
+            if (gone != true) {
+              if (gone == null) _unresolved.add(id);
+              Error.throwWithStackTrace(e, stack);
+            }
+          }
         }
-      }
-    }
-    await _ref.read(sessionControllerProvider.notifier).leaveDeleted();
-    await forgetAccountOnDevice(_ref, account.user.id);
-  });
+        await _ref.read(sessionControllerProvider.notifier).leaveDeleted();
+        await forgetAccountOnDevice(_ref, account.user.id);
+      });
 
   /// Un 401 del servidor, no el sintético del interceptor cuando renovar falló por red
   /// (NETWORK, TIMEOUT o REFRESH_FAILED, también con status 401).

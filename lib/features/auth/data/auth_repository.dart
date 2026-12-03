@@ -50,10 +50,14 @@ class AuthRepository {
     _asMap(await _api.post('/users/me/terms', body: {'version': legalVersion}, auth: true)),
   );
 
-  /// DELETE /users/me {password} → 204 (FT-0017). Borra la cuenta y todos sus datos; no se puede
-  /// deshacer. 403 `CONFIRMATION_FAILED` si la contraseña no coincide. La web también confirma con
-  /// Google; en la app el ingreso con Google aún no existe, así que quien está dentro tiene contraseña.
-  Future<void> deleteAccount(String password) => _api.delete('/users/me', body: {'password': password});
+  /// DELETE /users/me {password} o {googleCredential} → 204 (FT-0017). Borra la cuenta y todos sus datos;
+  /// no se puede deshacer. Quien se registró con Google confirma con un id_token nuevo: su contraseña es
+  /// aleatoria y nadie la sabe. 403 `CONFIRMATION_FAILED` si la contraseña o la cuenta de Google no
+  /// coinciden.
+  Future<void> deleteAccount({String? password, String? googleCredential}) => _api.delete(
+    '/users/me',
+    body: googleCredential != null ? {'googleCredential': googleCredential} : {'password': password},
+  );
 
   /// POST /auth/logout (con sesión) → 204. Revoca solo el refresh token de este dispositivo.
   Future<void> logout(String refreshToken) =>

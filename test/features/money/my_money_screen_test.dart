@@ -738,29 +738,30 @@ void main() {
     final money = find.byType(MoneyLeftSection);
     Finder inMoney(Finder finder) => find.descendant(of: money, matching: finder);
 
-    testWidgets('plan listo: lo que te queda del plan (no del perfil), alcance, ritmo, ingresos y gastos', (
-      tester,
-    ) async {
-      home.onPlan = () async => planOf(money: 412300);
-      repo.onProfile = () async => const MoneyProfile(welcomeDone: true, money: 400000);
-      await _pump(tester);
-      expect(find.text('¿Hasta cuándo te alcanza?'), findsOneWidget);
-      expect(find.text('LO QUE TE QUEDA · NOVIEMBRE'), findsOneWidget);
-      expect(inMoney(find.text(_m(412300))), findsOneWidget);
-      expect(tester.widget<Text>(inMoney(find.text(_m(412300)))).style!.color, RindeBrand.success);
-      expect(find.text(_m(400000)), findsNothing);
-      expect(find.text('Alcanza todo el mes'), findsOneWidget);
-      expect(find.text('1 nov'), findsOneWidget);
-      expect(find.text('30 nov'), findsOneWidget);
-      // 287.700 gastados al día 22: 13.077 al día.
-      expect(
-        find.text('Gastas en promedio ${_m(13077)} al día. Ingresos ${_m(700000)} · Gastos ${_m(287700)}.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Ojo con el'), findsNothing);
-      await _tap(tester, find.text('¿No es tu plata real? Corrígela'));
-      expect(find.text('RUTA ${Routes.fixBalance}'), findsOneWidget);
-    });
+    testWidgets(
+      'plan listo: lo que tienes hoy según el plan (no del perfil), alcance, ritmo, ingresos y gastos',
+      (tester) async {
+        home.onPlan = () async => planOf(money: 412300);
+        repo.onProfile = () async => const MoneyProfile(welcomeDone: true, money: 400000);
+        await _pump(tester);
+        expect(find.text('¿Hasta cuándo te alcanza?'), findsOneWidget);
+        expect(find.text('TIENES HOY · NOVIEMBRE'), findsOneWidget);
+        expect(inMoney(find.text(_m(412300))), findsOneWidget);
+        expect(tester.widget<Text>(inMoney(find.text(_m(412300)))).style!.color, RindeBrand.success);
+        expect(find.text(_m(400000)), findsNothing);
+        expect(find.text('Alcanza todo el mes'), findsOneWidget);
+        expect(find.text('1 nov'), findsOneWidget);
+        expect(find.text('30 nov'), findsOneWidget);
+        // 287.700 gastados al día 22: 13.077 al día.
+        expect(
+          find.text('Gastas en promedio ${_m(13077)} al día. Ingresos ${_m(700000)} · Gastos ${_m(287700)}.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Ojo con el'), findsNothing);
+        await _tap(tester, find.text('¿No es tu plata real? Corrígela'));
+        expect(find.text('RUTA ${Routes.fixBalance}'), findsOneWidget);
+      },
+    );
 
     testWidgets('sin plan, o con el plan fallando: la plata del perfil, sin aviso de error', (tester) async {
       repo.onProfile = () async => const MoneyProfile(welcomeDone: true, money: 400000);
@@ -868,14 +869,46 @@ void main() {
       expect(find.text('No pudimos traer tu plata porque no hay conexión.'), findsOneWidget);
     });
 
-    testWidgets('negativa: la cifra con su signo y la nota que lleva a revisar los gastos', (tester) async {
-      home.onPlan = () async => planOf(money: -35000);
+    testWidgets(
+      'plan en negativo: lo mismo que el Inicio, en rojo, y la nota que lleva a revisar los gastos',
+      (tester) async {
+        home.onPlan = () async => planOf(money: -35000);
+        await _pump(tester);
+        expect(find.text('ESTÁS EN NEGATIVO · ESTIMADO'), findsOneWidget);
+        expect(inMoney(find.text(_m(-35000))), findsOneWidget);
+        final context = tester.element(money);
+        expect(tester.widget<Text>(inMoney(find.text(_m(-35000)))).style!.color, context.palette.negative);
+        expect(find.textContaining('Alcanza'), findsNothing);
+        await _tap(tester, find.textContaining('Tus gastos superan lo que tienes. ¿Anotaste algo mal?'));
+        expect(find.text('RUTA ${Routes.expenses}'), findsOneWidget);
+      },
+    );
+
+    testWidgets('sin plan y con el saldo bajo cero: la cifra en rojo claro sobre el violeta', (tester) async {
+      home.onPlan = () async => const MoneyPlan.notReady();
+      repo.onProfile = () async => const MoneyProfile(welcomeDone: true, money: -35000);
       await _pump(tester);
-      expect(inMoney(find.text(_m(-35000))), findsOneWidget);
-      // En negativo, en rojo claro (legible sobre el violeta); con plata, en verde (pedido de David).
       expect(tester.widget<Text>(inMoney(find.text(_m(-35000)))).style!.color, RindeBrand.onVioletNegative);
-      await _tap(tester, find.textContaining('Tus gastos superan lo que tienes. ¿Anotaste algo mal?'));
-      expect(find.text('RUTA ${Routes.expenses}'), findsOneWidget);
+      expect(find.textContaining('Tus gastos superan lo que tienes.'), findsOneWidget);
+    });
+
+    testWidgets('plan que no alcanza: «Te faltan» como el Inicio, sin «Alcanza…» ni «Ojo con el…»', (
+      tester,
+    ) async {
+      home.onPlan = () async => planOf(money: 50000, free: -223000, shortfall: 223000);
+      repo.onProfile = () async => const MoneyProfile(
+        welcomeDone: true,
+        money: 50000,
+        commitments: [Commitment(id: '3', name: 'Internet', amount: 65000, dayOfMonth: 28)],
+      );
+      await _pump(tester);
+      expect(find.text('TE FALTAN · ESTIMADO'), findsOneWidget);
+      expect(inMoney(find.text(_m(223000))), findsOneWidget);
+      expect(find.text('para tus pagos. Tienes ${_m(50000)} y vencen ${_m(273000)}.'), findsOneWidget);
+      expect(find.textContaining('Alcanza'), findsNothing);
+      expect(find.textContaining('Gastas en promedio'), findsNothing);
+      expect(find.textContaining('Ojo con el'), findsNothing);
+      expect(find.text('TIENES HOY · NOVIEMBRE'), findsNothing);
     });
 
     testWidgets('«Ojo con el…»: el primer pago que a este ritmo no alcanza, con su día y su monto', (
@@ -978,7 +1011,7 @@ void main() {
 
       read(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
       int at(String text) => labels.indexWhere((label) => label.contains(text));
-      expect(at('¿Hasta cuándo te alcanza?'), lessThan(at('LO QUE TE QUEDA')), reason: '$labels');
+      expect(at('¿Hasta cuándo te alcanza?'), lessThan(at('TIENES HOY')), reason: '$labels');
       expect(at('Presupuestos'), lessThan(at('Aún no tienes presupuestos')), reason: '$labels');
       expect(at('Cómo te entra la plata'), lessThan(at('En un mes normal te entran')), reason: '$labels');
       handle.dispose();
@@ -1062,7 +1095,7 @@ void main() {
           ],
         );
         await _pump(tester, size: const Size(320, 568), textScale: 2, theme: theme);
-        expect(find.textContaining('Ojo con el 30 de noviembre.'), findsOneWidget);
+        expect(find.text('ESTÁS EN NEGATIVO · ESTIMADO'), findsOneWidget);
         for (final target in [find.byType(TopBudgets), find.byType(IncomeOverviewCard)]) {
           await tester.ensureVisible(target);
           await tester.pumpAndSettle();

@@ -44,8 +44,8 @@ class _FakeAuth implements AuthRepository {
   int meCalls = 0;
 
   @override
-  Future<void> deleteAccount(String password) async {
-    deleted.add(password);
+  Future<void> deleteAccount({String? password, String? googleCredential}) async {
+    deleted.add(password ?? 'google:$googleCredential');
     if (deleteError case final e?) throw e;
   }
 
@@ -164,7 +164,7 @@ void main() {
       final c = await container(_ana);
       await seed('ana');
 
-      await c.read(accountWriterProvider).deleteAccount('secreta-123');
+      await c.read(accountWriterProvider).deleteAccount(password: 'secreta-123');
 
       expect(auth.deleted, ['secreta-123']);
       final state = c.read(sessionControllerProvider).value!;
@@ -186,6 +186,13 @@ void main() {
       expect('${pending.data}${drafts.data}', isNot(contains('secreta-123')));
     });
 
+    test('con Google: manda el id_token en vez de la contraseña y sale', () async {
+      final c = await container(_ana);
+      await c.read(accountWriterProvider).deleteAccount(googleCredential: 'id-token');
+      expect(auth.deleted, ['google:id-token']);
+      expect(c.read(sessionControllerProvider).value!.deleted, isTrue);
+    });
+
     test('contraseña equivocada (403): el error llega a la hoja y nada se borra', () async {
       final c = await container(_ana);
       await seed('ana');
@@ -196,7 +203,7 @@ void main() {
       );
 
       await expectLater(
-        c.read(accountWriterProvider).deleteAccount('mala'),
+        c.read(accountWriterProvider).deleteAccount(password: 'mala'),
         throwsA(isA<ApiException>().having((e) => e.status, 'status', 403)),
       );
       expect(c.read(sessionControllerProvider).value!.signedIn, isTrue);
@@ -211,7 +218,7 @@ void main() {
         ..deleteError = const ApiException(code: ApiCodes.timeout)
         ..meError = const ApiException(code: ApiCodes.unauthorized, status: 401);
 
-      await c.read(accountWriterProvider).deleteAccount('secreta-123');
+      await c.read(accountWriterProvider).deleteAccount(password: 'secreta-123');
 
       expect(c.read(sessionControllerProvider).value!.deleted, isTrue);
       expect(pending.data.containsKey('ana'), isFalse);
@@ -223,7 +230,7 @@ void main() {
       auth.deleteError = const ApiException(code: 'INTERNAL_ERROR', status: 500);
 
       await expectLater(
-        c.read(accountWriterProvider).deleteAccount('secreta-123'),
+        c.read(accountWriterProvider).deleteAccount(password: 'secreta-123'),
         throwsA(isA<ApiException>()),
       );
       expect(auth.meCalls, 1);
@@ -234,7 +241,7 @@ void main() {
     test('un segundo toque no manda un segundo DELETE', () async {
       final c = await container(_ana);
       final writer = c.read(accountWriterProvider);
-      await Future.wait([writer.deleteAccount('x'), writer.deleteAccount('x')]);
+      await Future.wait([writer.deleteAccount(password: 'x'), writer.deleteAccount(password: 'x')]);
       expect(auth.deleted, hasLength(1));
     });
 
@@ -250,7 +257,7 @@ void main() {
       );
       await seed(id);
 
-      await c.read(accountWriterProvider).deleteAccount('cualquiera');
+      await c.read(accountWriterProvider).deleteAccount(password: 'cualquiera');
 
       expect(auth.deleted, isEmpty);
       final state = c.read(sessionControllerProvider).value!;
@@ -276,7 +283,7 @@ void main() {
           ..meError = ApiException(code: code, status: 401);
 
         await expectLater(
-          c.read(accountWriterProvider).deleteAccount('secreta-123'),
+          c.read(accountWriterProvider).deleteAccount(password: 'secreta-123'),
           throwsA(isA<ApiException>()),
         );
         expect(c.read(sessionControllerProvider).value!.signedIn, isTrue);
@@ -291,10 +298,10 @@ void main() {
       auth
         ..deleteError = const ApiException(code: ApiCodes.timeout)
         ..meError = const ApiException(code: ApiCodes.network, status: 401);
-      await expectLater(writer.deleteAccount('secreta-123'), throwsA(isA<ApiException>()));
+      await expectLater(writer.deleteAccount(password: 'secreta-123'), throwsA(isA<ApiException>()));
 
       auth.deleteError = const ApiException(code: ApiCodes.tokenExpired, status: 401);
-      await writer.deleteAccount('secreta-123');
+      await writer.deleteAccount(password: 'secreta-123');
 
       expect(c.read(sessionControllerProvider).value!.deleted, isTrue);
       expect(pending.data.containsKey('ana'), isFalse);
@@ -307,7 +314,7 @@ void main() {
       auth.deleteError = const ApiException(code: ApiCodes.tokenExpired, status: 401);
 
       await expectLater(
-        c.read(accountWriterProvider).deleteAccount('secreta-123'),
+        c.read(accountWriterProvider).deleteAccount(password: 'secreta-123'),
         throwsA(isA<ApiException>()),
       );
       expect(pending.data.containsKey('ana'), isTrue);

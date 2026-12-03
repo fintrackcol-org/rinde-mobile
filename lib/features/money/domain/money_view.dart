@@ -18,11 +18,15 @@ class MoneyLeftLoading extends MoneyLeft {
   const MoneyLeftLoading();
 }
 
-/// La plata que queda y, si hay gastos del mes con qué medir el ritmo, hasta cuándo alcanza.
+/// La plata que tienes hoy y, si hay gastos del mes con qué medir el ritmo, hasta cuándo alcanza.
 class MoneyLeftValue extends MoneyLeft {
-  const MoneyLeftValue(this.money, {this.runway});
+  const MoneyLeftValue(this.money, {this.runway, this.alert});
   final num money;
   final Runway? runway;
+
+  /// El plan del Inicio dice «Te faltan» o «Estás en negativo»: Mi plata dice lo mismo, en rojo, y no
+  /// muestra el alcance (contaría como libre la plata apartada para los pagos).
+  final HeroPlan? alert;
 }
 
 /// No hay cifra: «—» y el porqué.
@@ -73,6 +77,9 @@ MyMoneyView buildMyMoneyView({
   final freshPlan = plan.failed ? null : plan.value;
   UnknownReason failure() => profile.offline ? UnknownReason.offline : UnknownReason.error;
 
+  final alert = freshPlan != null && freshPlan.ready && (freshPlan.short || freshPlan.negative)
+      ? HeroPlan(freshPlan)
+      : null;
   final MoneyLeft left;
   if (freshPlan != null && freshPlan.ready) {
     left = MoneyLeftValue(freshPlan.money);
@@ -89,11 +96,12 @@ MyMoneyView buildMyMoneyView({
   }
 
   final money = left is MoneyLeftValue ? left.money : null;
-  final r = money == null || totals.failed
+  // Con alerta, sin alcance ni «Ojo con el…»: los pagos ya están en lo que falta.
+  final r = money == null || totals.failed || alert != null
       ? null
       : runway(balance: money, monthExpense: month?.expense, today: today);
   return MyMoneyView(
-    left: money == null ? left : MoneyLeftValue(money, runway: r),
+    left: money == null ? left : MoneyLeftValue(money, runway: r, alert: alert),
     totals: month,
     warn: firstUncovered(p?.commitments ?? const [], r, today),
     stale: (profile.failed && p != null) || (totals.failed && month != null),
