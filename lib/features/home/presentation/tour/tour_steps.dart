@@ -55,21 +55,21 @@ List<CoachStep> coachSteps(Tr t) => [
     TourTarget.planear,
     t('Lo que viene, en Planear'),
     t(
-      'Pagos fijos, calendario, presupuestos, metas, deudas y tarjetas. Ponle fecha a una meta y Rinde te dice cuánto apartar.',
+      'Lo que pagas, lo que quieres lograr y más herramientas: por confirmar, consejos, exportar y renta. Ponle fecha a una meta y Rinde te dice cuánto apartar.',
     ),
   ),
   CoachStep(
     TourSection.pregunta,
     null,
     t('¿Quieres ver lo demás?'),
-    t('Toca tu saldo para ver Mi plata: por confirmar, consejos de la IA, renta y tus próximos días.'),
+    t('Toca tu saldo para ver Mi plata: hasta cuándo te alcanza, tus presupuestos y los pagos del mes.'),
   ),
   CoachStep(
     TourSection.largo,
     TourTarget.saldo,
     t('Mi plata reúne lo demás'),
     t(
-      'Tu saldo, por confirmar, consejos, renta y lo que entra y sale en los próximos días. Todo a un toque.',
+      'Tu saldo, hasta cuándo te alcanza, tus presupuestos, los pagos del mes y cómo te entra la plata. Todo a un toque.',
     ),
   ),
   CoachStep(

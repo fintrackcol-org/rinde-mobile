@@ -7,7 +7,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 1 | Frecuencias de pago (semanal, quincenal, mensual, única) | Pendiente de aprobación | Implementado y probado en local; falta subir las ramas, QA y el celular |
 | 2 | Cuotas con más de dos cifras | Pendiente | `debt_sheet.dart` tiene maxLength 2 |
 | 3 | Máximo de 60 cuotas | Pendiente | Tope 2..60 en la app, el validador, la base (CHECK) y la demo |
-| 4 | Herramientas centralizadas en Planear | Pendiente | |
+| 4 | Herramientas centralizadas en Planear | Pendiente de aprobación | Implementado y probado en local, sin commit |
 | 5 | Auditoría de usabilidad | Pendiente | |
 | 6 | Términos y privacidad | Pendiente | No se modifica nada sin aprobación expresa |
 | 7 | Formulario: fecha visible y sin Kakeibo | Pendiente | |
@@ -42,3 +42,30 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 **Pruebas:** servidor 766/766 y app 1957/1957, en una base local desechable; recorrido completo en el emulador contra el servidor local.
 
 **Riesgo operativo:** después de desplegar el 041 no se puede volver a una versión anterior con «Rollback» de Render: la 030 vieja vuelve a poner el CHECK de solo mensual/anual. Si algo falla, se revierte con un commit nuevo.
+
+## Punto 4: herramientas centralizadas en Planear (3-dic)
+
+**Diagnóstico**
+- «Más de tu plata» vivía en Mi plata (se abre desde la tarjeta del Inicio): 9 accesos, 5 repetidos con Planear.
+- Consejos solo se podía abrir desde ahí (y desde Renta). Próximos días, desde ahí y desde el Calendario.
+- «Cuentas» y «Deudas» son el mismo módulo: la misma ruta `/app/cuentas` y la misma pantalla.
+- El fondo de emergencia se crea dentro de Metas; no es un módulo aparte.
+- Competencia: agrupar por intención como Parker y Lukas (PARKER-SET-002, LUKAS-SET-002); evitar el menú «Más» con demasiadas puertas de Kuma (KUMA-NAV-001).
+
+**Decisiones (David, 3-dic):** 3 grupos con lo último en lista; el módulo se llama «Deudas»; Renta y DIAN en «Más herramientas».
+
+**Implementado (rama `feat/planear-central`, sin commit):**
+- Planear: «Lo que pagas» (Pagos fijos, Deudas, Tarjetas, Calendario) y «Lo que quieres lograr» (Presupuestos, Metas, Próximos días) en tarjetas; «Más herramientas» (Por confirmar, Consejos, Exportar, Renta y DIAN) en lista.
+- Mi plata sin la cuadrícula: queda el estado de la plata, los presupuestos, los pagos del mes y los ingresos.
+- «Cuentas» pasa a «Deudas» en el título, el selector y los avisos («Ir a Deudas»). Los textos de cada registro («Nueva cuenta», «Guardar cuenta») se revisan en el Punto 5.
+- Las filas de lista se sacaron de Cuenta a un componente compartido (`RindeRowGroup`, `RindeLinkRow`); no hay dos versiones.
+- Renta y DIAN cuenta como pestaña Planear. Consejos y Próximos días, abiertos por enlace directo, vuelven a Planear con atrás.
+- No se borró ninguna ruta ni pantalla.
+
+**Revisión independiente (3 revisores y verificación de cada hallazgo):** 2 defectos reales, corregidos:
+- el tutorial seguía diciendo que Por confirmar, Consejos, Renta y Próximos días estaban en Mi plata; ahora los nombra en Planear;
+- las filas de «Más herramientas» no se anunciaban como botón al lector de pantalla; ahora son un solo nodo «botón» con su detalle (también mejora las filas de Yo).
+
+**Pruebas:** análisis limpio; prueba nueva de letra grande en Planear (Galaxy A36 al 170 %, 320 de ancho al doble) y de que cada fila es un botón. Capturas en el emulador: Planear, Mi plata, Deudas y Yo.
+
+**Queda para el Punto 5:** «Ir a Deudas» abre en «Me deben» aunque el aviso sea de algo que debes; los textos «Nueva cuenta» y «Guardar cuenta» dentro de Deudas; la pestaña marcada en Por confirmar (Movimientos). Todo eso ya pasaba antes de este cambio.

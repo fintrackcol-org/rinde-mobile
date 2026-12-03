@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
-import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder, RenderParagraph, SemanticsNode;
+import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +30,6 @@ import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/money/presentation/my_money_screen.dart';
 import 'package:rinde_mobile/features/money/presentation/widgets/income_overview_card.dart';
-import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/money/presentation/widgets/money_left_card.dart';
 import 'package:rinde_mobile/features/money/presentation/widgets/top_budgets.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
@@ -787,20 +786,16 @@ void main() {
       expect(inMoney(find.text(_m(350000))), findsOneWidget);
     });
 
-    for (final (region, question, more, budgets, fix, enough) in const [
+    for (final (region, question, fix, enough) in const [
       (
         Region(country: 'US', currency: 'USD', language: 'en'),
         'How long will your money last?',
-        'More of your money',
-        'Budgets',
         'Not your real money? Fix it',
         'Enough for the whole month',
       ),
       (
         Region(country: 'BR', currency: 'BRL', language: 'pt'),
         'Até quando o dinheiro dá?',
-        'Mais do seu dinheiro',
-        'Orçamentos',
         'Não é seu dinheiro real? Corrija',
         'Dá para o mês todo',
       ),
@@ -814,11 +809,6 @@ void main() {
         expect(inMoney(find.text(formatFor(region).money(412300))), findsOneWidget);
         expect(find.text(enough), findsOneWidget);
         expect(find.text(fix), findsOneWidget);
-        await tester.ensureVisible(find.text(more));
-        expect(
-          find.descendant(of: find.byType(MoneyShortcuts), matching: find.text(budgets)),
-          findsOneWidget,
-        );
         expect(find.text('¿Hasta cuándo te alcanza?'), findsNothing);
       });
     }
@@ -1017,61 +1007,14 @@ void main() {
       expect(find.text('+ 1 presupuesto más'), findsOneWidget);
     });
 
-    testWidgets('«Más de tu plata»: los 9 accesos de la web, cada uno a su ruta', (tester) async {
-      for (final (label, hint, route) in [
-        ('Presupuestos', 'Topes por categoría', Routes.budgets),
-        ('Calendario', 'Pagos fijos del mes', Routes.calendar),
-        ('Cuentas', 'Lo que te deben y debes', Routes.debts),
-        ('Tarjetas', 'Cupo y fechas de pago', Routes.cards),
-        ('Por confirmar', 'Gastos que llegaron solos', Routes.toConfirm),
-        ('Consejos', 'Tu semana y la IA', Routes.insights),
-        ('Exportar', 'Excel o PDF', Routes.export),
-        ('Renta y DIAN', 'Si te toca declarar', Routes.renta),
-        ('Próximos días', 'Lo que entra y sale', Routes.liquidity),
-      ]) {
-        await _pump(tester);
-        expect(find.text('Más de tu plata'), findsOneWidget);
-        // «Pagos fijos del mes» también es el título de su sección (4C).
-        final shortcut = find.descendant(of: find.byType(MoneyShortcuts), matching: find.text(hint));
-        expect(shortcut, findsOneWidget, reason: label);
-        await _tap(tester, shortcut);
-        expect(find.text('RUTA $route'), findsOneWidget, reason: label);
+    testWidgets('Mi plata no repite las herramientas de Planear', (tester) async {
+      await _pump(tester);
+      await tester.ensureVisible(find.byType(IncomeOverviewCard));
+      await tester.pumpAndSettle();
+      for (final gone in ['Más de tu plata', 'Excel o PDF', 'Tu semana y la IA', 'Cupo y fechas de pago']) {
+        expect(find.text(gone), findsNothing, reason: gone);
       }
     });
-
-    testWidgets(
-      '«Más de tu plata»: siempre dos columnas como la web, también con letra grande; ninguna palabra se parte',
-      (tester) async {
-        final grid = find.byType(MoneyShortcuts);
-        for (final (size, scaler) in [
-          (const Size(800, 1200), TextScaler.linear(1.0)),
-          (const Size(800, 1200), TextScaler.linear(1.3)),
-          (const Size(320, 568), TextScaler.linear(1.0)),
-          (const Size(360, 640), TextScaler.linear(1.3)),
-          (const Size(390, 844), TextScaler.linear(1.15)),
-          // El Galaxy A36 de David: 411 de ancho y la letra al 170 %, que Android 14+ aplica sin proporción.
-          (const Size(411, 891), const _AndroidScaler()),
-          (const Size(411, 891), TextScaler.linear(1.7)),
-          (const Size(320, 568), TextScaler.linear(2.0)),
-        ]) {
-          final at = '$size ×${scaler.scale(16) / 16}';
-          await _pump(tester, size: size, scaler: scaler);
-          await tester.ensureVisible(find.text('Más de tu plata'));
-          await tester.pumpAndSettle();
-          double top(String label) =>
-              tester.getTopLeft(find.descendant(of: grid, matching: find.text(label))).dy;
-          expect(top('Calendario'), top('Presupuestos'), reason: '$at: dos por fila');
-          for (final element in find.descendant(of: grid, matching: find.byType(RichText)).evaluate()) {
-            final text = element.renderObject! as RenderParagraph;
-            expect(
-              text.getMinIntrinsicWidth(double.infinity),
-              lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
-              reason: '$at: ${text.text.toPlainText()}',
-            );
-          }
-        }
-      },
-    );
 
     testWidgets('montos ocultos: la plata, el ritmo y los presupuestos sin un dígito', (tester) async {
       final handle = tester.ensureSemantics();
@@ -1120,7 +1063,7 @@ void main() {
         );
         await _pump(tester, size: const Size(320, 568), textScale: 2, theme: theme);
         expect(find.textContaining('Ojo con el 30 de noviembre.'), findsOneWidget);
-        for (final target in [find.text('Más de tu plata'), find.text('Excel o PDF')]) {
+        for (final target in [find.byType(TopBudgets), find.byType(IncomeOverviewCard)]) {
           await tester.ensureVisible(target);
           await tester.pumpAndSettle();
         }
@@ -1128,19 +1071,4 @@ void main() {
       });
     }
   });
-}
-
-/// La letra grande de Android 14+: no lineal, los textos pequeños crecen más que los grandes (con «170 %»,
-/// 12 → ×1,7 pero 18 → ×1,35). Con ella se vio «Presupuesto/s» partido en el teléfono de David.
-class _AndroidScaler extends TextScaler {
-  const _AndroidScaler();
-
-  @override
-  double scale(double fontSize) => fontSize * (fontSize <= 14 ? 1.7 : 1.35);
-
-  @override
-  double get textScaleFactor => 1.7;
-
-  @override
-  TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) => this;
 }

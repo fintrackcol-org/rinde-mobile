@@ -1,41 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/routes.dart';
-import '../../../../core/i18n/tr.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 
-/// «Más de tu plata» (MORE_OF_YOUR_MONEY de MiPlata.jsx + common/ShortcutGrid.jsx): los accesos a lo
-/// demás de la plata, en el orden de la web.
-class MoneyShortcuts extends ConsumerWidget {
-  const MoneyShortcuts({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final items = [
-      (Routes.budgets, t('Presupuestos'), t('Topes por categoría'), RindeIcons.target),
-      (Routes.calendar, t('Calendario'), t('Pagos fijos del mes'), RindeIcons.calendarDays),
-      (Routes.debts, t('Cuentas'), t('Lo que te deben y debes'), RindeIcons.handCoins),
-      (Routes.cards, t('Tarjetas'), t('Cupo y fechas de pago'), RindeIcons.creditCard),
-      (Routes.toConfirm, t('Por confirmar'), t('Gastos que llegaron solos'), RindeIcons.inbox),
-      (Routes.insights, t('Consejos'), t('Tu semana y la IA'), RindeIcons.sparkles),
-      (Routes.export, t('Exportar'), t('Excel o PDF'), RindeIcons.download),
-      (Routes.renta, t('Renta y DIAN'), t('Si te toca declarar'), RindeIcons.landmark),
-      (Routes.liquidity, t('Próximos días'), t('Lo que entra y sale'), RindeIcons.trendingUp),
-    ];
-    return ShortcutGrid(title: t('Más de tu plata'), items: items);
-  }
-}
-
-/// Una cuadrícula de accesos (common/ShortcutGrid.jsx): «Más de tu plata» y «Tus planes».
+/// Una cuadrícula de accesos (common/ShortcutGrid.jsx): los grupos de Planear y «En grupo» de Metas.
 class ShortcutGrid extends StatelessWidget {
   const ShortcutGrid({super.key, required this.title, required this.items, this.stretchLone = false});
 

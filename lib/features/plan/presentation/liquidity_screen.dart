@@ -99,7 +99,7 @@ class LiquidityScreen extends ConsumerWidget {
 
     return PushedFrame(
       title: t('Tu plata en los próximos días'),
-      fallback: Routes.myMoney,
+      fallback: Routes.plan,
       child: RefreshIndicator(
         color: p.brandSolid,
         backgroundColor: p.surface,

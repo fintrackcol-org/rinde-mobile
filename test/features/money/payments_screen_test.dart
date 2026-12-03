@@ -324,7 +324,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await _tap(tester, find.text('Ir a Cuentas').last);
+      await _tap(tester, find.text('Ir a Deudas').last);
       expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
     });
 
@@ -1186,7 +1186,7 @@ void main() {
       await _pump(tester, route: Routes.myMoney);
       expect(inNotice(find.text('Cuota a Banco vence el 25 de noviembre')), findsOneWidget);
       expect(inNotice(_paid), findsNothing);
-      await _tap(tester, inNotice(find.text('Ir a Cuentas')));
+      await _tap(tester, inNotice(find.text('Ir a Deudas')));
       expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
     });
 
