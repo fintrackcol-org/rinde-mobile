@@ -15,6 +15,8 @@ import '../../../home/application/home_providers.dart';
 import '../../../home/data/home_models.dart';
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
+import '../../../../core/region/region_provider.dart';
+import '../../../money/application/money_providers.dart' show moneyProfileProvider;
 import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../../plan/application/plan_providers.dart';
 import '../../application/movement_saver.dart';
@@ -67,6 +69,12 @@ class SavedView extends ConsumerWidget {
     // Saldo: el plan recién pedido (afterMovementChange lo invalida), nunca el de antes de guardar.
     final plan = saved.pending ? null : ref.watch(homePlanProvider(account));
     final balance = plan == null || plan.isLoading || !plan.hasValue ? null : plan.value!;
+    // El saldo que dijo ya incluía lo de antes de ese día: el servidor no lo vuelve a contar.
+    // shortcut: el día va en la zona del teléfono, no en la de la cuenta; si llegan a diferir, usar la
+    // de la cuenta.
+    final balanceAt = saved.pending ? null : ref.watch(moneyProfileProvider(account)).value?.balanceAt;
+    final balanceDay = balanceAt == null ? null : DateTime.tryParse(balanceAt)?.toLocal();
+    final beforeBalance = balanceDay != null && saved.date.compareTo(isoDay(balanceDay)) < 0;
     final month = saved.date.substring(0, 7);
     final budget = movementBudget(ref, saved);
     // «Te quedan» solo si el gasto es de este mes, como la web.
@@ -104,7 +112,19 @@ class SavedView extends ConsumerWidget {
           ),
         )
       else ...[
-        if (balance case MoneyPlan(ready: true, money: final m)) row(t('Tu saldo ahora'), money(m)),
+        if (beforeBalance)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: RindeSpace.s4),
+            child: Text(
+              t(
+                'Tu saldo no cambia: este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
+                {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
+              ),
+              style: RindeType.control.copyWith(color: _onViolet),
+            ),
+          )
+        else if (balance case MoneyPlan(ready: true, money: final m))
+          row(t('Tu saldo ahora'), money(m)),
         if (left != null)
           row('${t('Te quedan en')} $categoryName', money(left))
         else if (categoryName != null)
@@ -152,6 +172,13 @@ class SavedView extends ConsumerWidget {
                           money: money,
                           style: RindeType.lead.copyWith(color: _onViolet),
                         ),
+                        // Sin conexión aún no tiene id en el servidor: no hay qué abrir.
+                        if (!saved.pending)
+                          RindeTextLink(
+                            label: t('Cambiar'),
+                            color: _onViolet,
+                            onPressed: () => context.pushReplacement(Routes.editMovement(saved.id)),
+                          ),
                         if (rows.isNotEmpty) ...[
                           const SizedBox(height: RindeSpace.s8),
                           DecoratedBox(

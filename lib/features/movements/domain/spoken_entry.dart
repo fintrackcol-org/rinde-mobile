@@ -10,6 +10,7 @@ class SpokenEntry {
     required this.date,
     required this.dateSaid,
     required this.ambiguous,
+    this.incomeCue,
   });
 
   final MovementType type;
@@ -30,6 +31,9 @@ class SpokenEntry {
 
   /// Se dijo más de un número: hay que revisar el monto.
   final bool ambiguous;
+
+  /// La frase que lo volvió ingreso («me pagaron»), para decirle a la persona por qué.
+  final String? incomeCue;
 }
 
 /// El tope de la API (MAX_AMOUNT de lib/money.js).
@@ -38,10 +42,16 @@ const _maxAmount = 9999999999.99;
 RegExp _re(String source, {bool ignoreCase = false}) =>
     RegExp(source, unicode: true, caseSensitive: !ignoreCase);
 
-/// Palabras que indican que entró plata; todo lo demás se toma como gasto.
-final _incomeWords = _re(
-  r'(?<!\p{L})(me pagaron|pagaron|recib[ií]|me consignaron|me dieron|me entr[oó]|me entraron|me transfirieron|me depositaron|me giraron|me abonaron|me devolvieron|gan[eé]|cobr[eé]|vend[ií]|salario|sueldo|prima|ingreso|got paid|paid me|received|earned|salary|paycheck|income|refund|me pagaram|pagaram|recebi|ganhei|sal[aá]rio|renda)(?!\p{L})',
-);
+/// Verbos que indican que entró plata; todo lo demás se toma como gasto.
+const _incomeVerbs =
+    r'me pagaron|pagaron|recib[ií]|me consignaron|me dieron|me entr[oó]|me entraron|me transfirieron|me depositaron|me giraron|me abonaron|me devolvieron|gan[eé]|cobr[eé]|vend[ií]|got paid|paid me|received|earned|me pagaram|pagaram|recebi|ganhei';
+
+/// Sustantivos que suelen ser ingreso pero también nombran gastos («prima del seguro», «sueldo de la
+/// empleada»): cuentan al dictar y en WhatsApp, no al escribir en Anotar.
+const _incomeNouns = r'salario|sueldo|prima|ingreso|salary|paycheck|income|refund|sal[aá]rio|renda';
+
+final _incomeWords = _re('(?<!\\p{L})($_incomeVerbs|$_incomeNouns)(?!\\p{L})');
+final _incomeVerbsOnly = _re('(?<!\\p{L})($_incomeVerbs)(?!\\p{L})');
 
 /// «Hice 38 mil»: lo que ganó quien trabaja por días (FT-0038), solo si el monto va justo después.
 final _workIncome = _re(r'(?<!\p{L})(?:(?:me\s+)?hice|i\s+made|made|fiz)(?=\s+\$?\s?\d)', ignoreCase: true);
@@ -240,12 +250,14 @@ String _iso(DateTime d) =>
 /// parseSpokenTransaction de la web (lib/voiceEntry.js), el mismo intérprete del dictado, de Anotar y
 /// de WhatsApp. Corre en el teléfono, sin red ni IA: la categoría la elige el servidor al guardar.
 /// [smallMeansThousands]: «almuerzo 15» son 15 mil (en pesos sí; en dólares no). [receivedLabel]: la
-/// descripción de un ingreso que solo dice el monto.
+/// descripción de un ingreso que solo dice el monto. [nounsMeanIncome]: false en el formulario escrito,
+/// donde solo un verbo («me pagaron») vuelve ingreso lo escrito.
 SpokenEntry parseSpokenEntry(
   String text, {
   required DateTime now,
   bool smallMeansThousands = true,
   String receivedLabel = 'Pago recibido',
+  bool nounsMeanIncome = true,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   // La fecha se quita primero para que su número («el 12 de octubre») no se tome como monto.
@@ -267,8 +279,10 @@ SpokenEntry parseSpokenEntry(
     (m) => '${(m[1]!.toLowerCase() == 'un' ? 1 : int.parse(m[1]!)) * 1000000 + int.parse(m[2]!) * 1000}',
   );
   final lower = spoken.toLowerCase();
-  final workIncome = _workIncome.hasMatch(lower);
-  final type = workIncome || _incomeWords.hasMatch(lower) ? MovementType.income : MovementType.expense;
+  final work = _workIncome.firstMatch(lower);
+  final workIncome = work != null;
+  final cue = (work ?? (nounsMeanIncome ? _incomeWords : _incomeVerbsOnly).firstMatch(lower))?[0];
+  final type = cue != null ? MovementType.income : MovementType.expense;
 
   final found = <_Found>[
     for (final m in _number.allMatches(lower))
@@ -349,5 +363,6 @@ SpokenEntry parseSpokenEntry(
     date: _iso(said ?? today),
     dateSaid: said != null,
     ambiguous: amounts.length > 1,
+    incomeCue: cue,
   );
 }

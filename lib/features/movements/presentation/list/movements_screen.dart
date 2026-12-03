@@ -68,6 +68,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
   /// Se acaba de eliminar uno sin conexión: queda en la cola (el aviso de MovementList.jsx).
   bool _deletedOffline = false;
 
+  /// El que se acaba de eliminar con conexión, para «Eliminado: …».
+  Movement? _deleted;
+
   /// La consulta que esta pantalla pidió por última vez.
   MovementQuery? _wanted;
 
@@ -175,7 +178,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       // Un aviso a la vez, el último (MovementList.jsx): algo nuevo en la cola empieza otra cuenta y lo
       // que llega reemplaza a «Eliminado sin conexión». Los de una pasada llegan de a uno: se suman.
       if (b.waitingCount > a.waitingCount && _synced > 0) setState(() => _synced = 0);
-      if (synced > 0) setState(() => (_synced += synced, _deletedOffline = false));
+      if (synced > 0) setState(() => (_synced += synced, _deletedOffline = false, _deleted = null));
       // Un borrado que ya no espera (perdió el conflicto o se rechazó) tampoco se «borra al volver internet».
       if (_deletedOffline && !b.changes.any((c) => c.op == 'delete' && c.waiting)) {
         setState(() => _deletedOffline = false);
@@ -244,6 +247,21 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
             message: t('Eliminado sin conexión: se borra en el servidor al volver internet.'),
           ),
         ),
+      if (_deleted case final d?)
+        () {
+          final message = t('Eliminado: {description} · {amount}', {
+            'description': d.description,
+            'amount': money(d.amount),
+          });
+          return Padding(
+            padding: const EdgeInsets.only(top: RindeSpace.s3),
+            child: RindeBanner(
+              tone: RindeBannerTone.success,
+              message: message,
+              semanticsLabel: money.spoken(message),
+            ),
+          );
+        },
       if (_synced > 0)
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s3),
@@ -302,12 +320,25 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       else if (loaded && rows.isEmpty && !s.loading && s.error == null)
         () => Padding(
           padding: const EdgeInsets.symmetric(vertical: RindeSpace.s8),
-          child: Text(
-            _filtered
-                ? t('Ningún movimiento coincide con la búsqueda.')
-                : t('No hay movimientos en {toLowerCase}.', {'toLowerCase': label.toLowerCase()}),
-            textAlign: TextAlign.center,
-            style: RindeType.body.copyWith(color: p.inkMuted),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RindeSpace.s3,
+            children: [
+              Text(
+                // Se dice el periodo: la búsqueda no mira fuera de él.
+                _filtered
+                    ? t('Ningún movimiento coincide en {period}.', {'period': label.toLowerCase()})
+                    : t('No hay movimientos en {toLowerCase}.', {'toLowerCase': label.toLowerCase()}),
+                textAlign: TextAlign.center,
+                style: RindeType.body.copyWith(color: p.inkMuted),
+              ),
+              if (_filtered && _period != MovementPeriod.year)
+                RindeButton(
+                  label: t('Buscar en todo el año'),
+                  variant: RindeButtonVariant.soft,
+                  onPressed: () => _setPeriod(MovementPeriod.year, _date),
+                ),
+            ],
           ),
         ),
       // «7 movimientos · gastos $ 144.600 · ingresos $ 700.000» (summaryLine de la web).
@@ -337,7 +368,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
             ),
           );
         },
-      ..._groups(rows, now, region, t, names, money, pending),
+      // La pista va antes de las filas: al final no la ve quien no baja hasta allá.
       if (rows.any((r) => r is Movement))
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s2),
@@ -347,6 +378,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
             style: RindeType.meta.copyWith(color: p.inkMuted),
           ),
         ),
+      ..._groups(rows, now, region, t, names, money, pending),
       if (s.hasMore && s.server.isNotEmpty)
         () => Padding(
           padding: const EdgeInsets.only(top: RindeSpace.s4),
@@ -425,7 +457,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
               money: money,
               t: t,
               sync: queue!.openChangeOf(m.id)!.waiting ? MovementSync.pending : MovementSync.rejected,
-              onTap: () => context.push(Routes.movement(m.id)),
+              onTap: () => _open(m),
             ),
             // Se desliza a la izquierda para editar o eliminar (MovementList.jsx con SwipeRow).
             final m as Movement => SwipeRow(
@@ -439,7 +471,7 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
                 category: movementCategoryName(m, names, t),
                 money: money,
                 t: t,
-                onTap: () => context.push(Routes.movement(m.id)),
+                onTap: () => _open(m),
               ),
             ),
           },
@@ -455,10 +487,20 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
       isScrollControlled: true,
       builder: (_) => DeleteMovementSheet(movement: m, money: money),
     );
-    // Sin conexión quedó en la cola: se dice que el servidor lo borra al volver internet.
-    if (deleted == true && mounted && ref.read(pendingMovementsProvider).value?.openChangeOf(m.id) != null) {
-      setState(() => (_deletedOffline = true, _synced = 0));
-    }
+    if (deleted == true && mounted) _deletedNotice(m);
+  }
+
+  /// El detalle devuelve true si se eliminó desde allá.
+  Future<void> _open(Movement m) async {
+    final deleted = await context.push<bool>(Routes.movement(m.id));
+    if (deleted == true && mounted) _deletedNotice(m);
+  }
+
+  /// Un aviso a la vez: sin conexión quedó en la cola y el servidor lo borra al volver internet; con
+  /// conexión, «Eliminado: …» dice cuál se fue.
+  void _deletedNotice(Movement m) {
+    final queued = ref.read(pendingMovementsProvider).value?.openChangeOf(m.id) != null;
+    setState(() => (_deletedOffline = queued, _deleted = queued ? null : m, _synced = 0));
   }
 
   Future<void> _openCategories() => showRindeSheet<void>(

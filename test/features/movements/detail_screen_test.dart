@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
+import 'package:rinde_mobile/features/movements/data/attachments_repository.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
@@ -47,6 +49,9 @@ class _NoStore extends HiddenAmountsStore {
 
 final _now = DateTime(2026, 11, 22, 10);
 
+/// Lo que el detalle le devolvió a la lista al cerrarse.
+Object? _closedWith;
+
 const _lunch = Movement(
   id: 'm1',
   type: MovementType.expense,
@@ -70,6 +75,7 @@ Future<GoRouter> _pump(
   FakeHomeRepository? home,
   MemoryJsonListStore? store,
   FakeCardsRepository? cards,
+  AttachmentsRepository? attachments,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -81,7 +87,7 @@ Future<GoRouter> _pump(
         path: Routes.movements,
         builder: (context, _) => Scaffold(
           body: TextButton(
-            onPressed: () => context.push('/app/transacciones/m1'),
+            onPressed: () async => _closedWith = await context.push<bool>('/app/transacciones/m1'),
             child: const Text('LISTA'),
           ),
         ),
@@ -116,6 +122,7 @@ Future<GoRouter> _pump(
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
         if (home != null) homeRepositoryProvider.overrideWithValue(home),
         if (cards != null) cardsRepositoryProvider.overrideWithValue(cards),
+        if (attachments != null) attachmentsRepositoryProvider.overrideWithValue(attachments),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -148,7 +155,9 @@ void main() {
   testWidgets('muestra lo que trae el servidor, como la web', (tester) async {
     await _pump(tester, repo);
     expect(repo.calls, contains('get m1'));
-    expect(find.text('Gasto · Alimentación'), findsOneWidget);
+    // La categoría va solo en la pastilla, no también arriba.
+    expect(find.text('Gasto'), findsOneWidget);
+    expect(find.text('Gasto · Alimentación'), findsNothing);
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.textContaining('− '), findsOneWidget);
     expect(find.textContaining('12.500'), findsOneWidget);
@@ -289,6 +298,42 @@ void main() {
     expect(find.text('Transacción no encontrada'), findsOneWidget);
   });
 
+  testWidgets('la pastilla de categoría es un botón que abre la edición', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, repo);
+    final pill = find.ancestor(
+      of: find.textContaining('Alimentación', findRichText: true),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getSize(pill).height, greaterThanOrEqualTo(48));
+    final data = tester.getSemantics(pill).getSemanticsData();
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.label, 'Alimentación · sugerida por la IA');
+    handle.dispose();
+    await tester.tap(pill);
+    await tester.pumpAndSettle();
+    expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
+  });
+
+  testWidgets('Editar y Eliminar van antes de la reflexión', (tester) async {
+    await _pump(tester, repo);
+    expect(
+      tester.getTopLeft(find.text('Eliminar gasto')).dy,
+      lessThan(tester.getTopLeft(find.text('¿Cómo te sentiste?')).dy),
+    );
+  });
+
+  testWidgets('la hoja de eliminar dice cuántos soportes se van con él', (tester) async {
+    final files = DemoAttachmentsRepository();
+    await files.upload('m1', Uint8List(1), 'a.jpg');
+    await files.upload('m1', Uint8List(1), 'b.jpg');
+    await _pump(tester, repo, attachments: files);
+    await tester.ensureVisible(find.text('Eliminar gasto'));
+    await tester.tap(find.text('Eliminar gasto'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Se borra para siempre, con sus 2 soportes.'), findsOneWidget);
+  });
+
   testWidgets('Editar abre la ruta de edición', (tester) async {
     await _pump(tester, repo);
     await tester.ensureVisible(find.text('Editar gasto'));
@@ -304,7 +349,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¿Eliminar este movimiento?'), findsOneWidget);
     expect(find.textContaining('Almuerzo · \$'), findsOneWidget);
-    expect(find.textContaining('Se quita de tus totales.'), findsOneWidget);
+    expect(find.textContaining('Se borra para siempre.'), findsOneWidget);
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(repo.calls.where((c) => c.startsWith('delete')), isEmpty);
@@ -328,6 +373,7 @@ void main() {
     done.complete();
     await tester.pumpAndSettle();
     expect(find.text('LISTA'), findsOneWidget);
+    expect(_closedWith, isTrue, reason: 'la lista muestra «Eliminado: …»');
   });
 
   testWidgets('si eliminar falla, el movimiento se queda y se dice por qué', (tester) async {

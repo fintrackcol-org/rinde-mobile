@@ -113,7 +113,10 @@ Future<void> _pump(
       GoRoute(path: Routes.movements, builder: (_, _) => const MovementsScreen()),
       GoRoute(
         path: '/app/transacciones/:id',
-        builder: (_, state) => Scaffold(body: Text('RUTA ${state.uri}')),
+        // Tocarla cierra el detalle como si se hubiera eliminado allá.
+        builder: (context, state) => Scaffold(
+          body: TextButton(onPressed: () => context.pop(true), child: Text('RUTA ${state.uri}')),
+        ),
       ),
       GoRoute(
         path: '/app/transacciones/:id/editar',
@@ -281,7 +284,9 @@ void main() {
 
     testWidgets('a la izquierda muestra Editar y Eliminar; Editar abre la edición', (tester) async {
       await _pump(tester, repo);
-      expect(find.text('Desliza una fila a la izquierda para editarla o eliminarla.'), findsOneWidget);
+      const hint = 'Desliza una fila a la izquierda para editarla o eliminarla.';
+      expect(find.text(hint), findsOneWidget);
+      expect(tester.getTopLeft(find.text(hint)).dy, lessThan(tester.getTopLeft(find.text('Almuerzo')).dy));
       expect(find.text('Editar'), findsNothing);
       await swipe(tester, 'Almuerzo');
       expect(find.text('Editar'), findsOneWidget);
@@ -389,7 +394,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.queries.last.search, 'café');
     expect(repo.queries.last.page, 1);
-    expect(find.text('Ningún movimiento coincide con la búsqueda.'), findsOneWidget);
+    expect(find.text('Ningún movimiento coincide en noviembre.'), findsOneWidget);
+    await tester.tap(find.text('Buscar en todo el año'));
+    await tester.pumpAndSettle();
+    final q = repo.queries.last;
+    expect((q.from, q.to, q.search), ('2026-01-01', '2026-12-31', 'café'));
+    expect(find.text('Ningún movimiento coincide en 2026.'), findsOneWidget);
+    expect(find.text('Buscar en todo el año'), findsNothing);
   });
 
   testWidgets('la categoría se elige en la hoja y cambiar el tipo la borra', (tester) async {
@@ -655,7 +666,8 @@ void main() {
         change('update', 'm2', 'Salario', resolution: 'server_wins'),
         change('delete', 'm3', 'Taxi', resolution: 'client_wins', removed: true),
       ]);
-      await _pump(tester, repo, store: store, size: _tall);
+      // Más alto: con la pista de deslizar arriba, las filas quedan debajo de los tres paneles.
+      await _pump(tester, repo, store: store, size: const Size(390, 2000));
       expect(
         find.text('Editar: Almuerzo grande · No se pudo sincronizar: Monto: Debe ser mayor que 0'),
         findsOneWidget,
@@ -768,6 +780,18 @@ void main() {
       await tester.tap(find.text('Sí, eliminar'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('con conexión dice cuál se eliminó, también si fue desde el detalle', (tester) async {
+      await _pump(tester, repo, size: _tall);
+      await deleteRow(tester, 'Taxi');
+      expect(find.textContaining('Eliminado: Taxi · \$'), findsOneWidget);
+      await tester.tap(find.text('Almuerzo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('RUTA /app/transacciones/m1'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Eliminado: Almuerzo · \$'), findsOneWidget);
+      expect(find.textContaining('Eliminado: Taxi'), findsNothing, reason: 'un aviso a la vez');
+    });
 
     testWidgets('un aviso a la vez, el último y arriba: lo que llega reemplaza al anterior y no se acumula', (
       tester,

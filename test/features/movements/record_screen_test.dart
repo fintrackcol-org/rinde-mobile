@@ -22,6 +22,8 @@ import 'package:rinde_mobile/features/cards/data/cards_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
+import 'package:rinde_mobile/features/money/data/money_models.dart';
+import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
 import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
 import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
@@ -39,6 +41,7 @@ import 'package:rinde_mobile/features/movements/data/exchange_rates_repository.d
 import '../../support/card_fixtures.dart';
 import '../../support/fake_cards_repository.dart';
 import '../../support/fake_home_repository.dart';
+import '../../support/fake_money_repository.dart';
 import '../../support/fake_movements_repository.dart';
 import '../../support/home_fixtures.dart';
 
@@ -113,6 +116,7 @@ Future<ProviderContainer> _pump(
   PickPhoto? pick,
   Region? region,
   ExchangeRatesRepository? rates,
+  FakeMoneyRepository? money,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -161,6 +165,7 @@ Future<ProviderContainer> _pump(
         if (pick != null) pickPhotoProvider.overrideWithValue(pick),
         if (region != null) initialRegionProvider.overrideWithValue(region),
         if (rates != null) exchangeRatesRepositoryProvider.overrideWithValue(rates),
+        moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -320,6 +325,43 @@ void main() {
     expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
     await _tap(tester, find.text('Volver al inicio'));
     expect(find.text('INICIO'), findsOneWidget);
+  });
+
+  testWidgets('«Cambiar» en el cierre abre la edición en su lugar', (tester) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'srv-1',
+      type: MovementType.expense,
+      amount: 12500,
+      description: 'Almuerzo',
+      source: 'ia',
+      date: '2026-11-22',
+      category: 'alimentacion',
+    );
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Cambiar'));
+    expect(find.text('Gasto guardado'), findsNothing);
+    expect(find.text('Guardar cambios'), findsOneWidget);
+    expect(repo.calls, contains('get srv-1'));
+  });
+
+  testWidgets('un gasto de antes del día del saldo dice que el saldo no cambia', (tester) async {
+    final money = FakeMoneyRepository()
+      ..onProfile = () async =>
+          const MoneyProfile(welcomeDone: true, balance: 500000, balanceAt: '2026-11-22T12:00:00Z');
+    final home = FakeHomeRepository()..onPlan = (() async => planOf(money: 500000));
+    await _pump(tester, money: money, home: home);
+    await _fill(tester, description: 'ayer taxi');
+    await _tap(tester, _save());
+    expect(inputs.single.date, '2026-11-21');
+    expect(
+      find.text(
+        'Tu saldo no cambia: este movimiento es de antes del 22 de noviembre, cuando nos dijiste cuánto tenías.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Tu saldo ahora'), findsNothing);
   });
 
   testWidgets('el cierre: saldo de ahora, lo que queda del presupuesto y la alerta del servidor', (
@@ -693,6 +735,32 @@ void main() {
         (inputs.single.type, inputs.single.amount, inputs.single.description),
         (MovementType.income, 300000, 'Pago recibido'),
       );
+    });
+
+    testWidgets('lo avisa al volverlo ingreso solo; «Era un gasto» lo regresa y ya no cambia', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await write(tester, 'me pagaron 300 mil');
+      expect(find.text('Lo marcamos como ingreso por «me pagaron».'), findsOneWidget);
+      await _tap(tester, find.text('Era un gasto'));
+      expect(find.text('Anotar un gasto'), findsOneWidget);
+      expect(find.text('Lo marcamos como ingreso por «me pagaron».'), findsNothing);
+      await write(tester, 'me pagaron 300 mil por la venta');
+      expect(find.text('Anotar un gasto'), findsOneWidget);
+    });
+
+    testWidgets('«Prima del seguro» y «primaria» siguen siendo gasto y no borran la categoría', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Alimentación'));
+      for (final text in ['prima', 'primaria', 'Prima del seguro 80 mil']) {
+        await write(tester, text);
+        expect(find.text('Anotar un gasto'), findsOneWidget, reason: text);
+      }
+      await _tap(tester, _save());
+      expect((inputs.single.type, inputs.single.category), (MovementType.expense, 'alimentacion'));
     });
 
     testWidgets('con ?tipo= el tipo elegido en el enlace no cambia solo', (tester) async {
@@ -1085,9 +1153,14 @@ void main() {
       await _pump(tester, initial: '/app/anotar?tarjeta=t1');
       await _fill(tester);
       await _tap(tester, find.textContaining('Más detalles'));
-      await tester.enterText(_cuotas, '49');
+      // 3 cifras: «120» no queda «12» en silencio.
+      await tester.enterText(_cuotas, '120');
       await _tap(tester, _save());
-      expect(find.text('De 1 a 48 cuotas'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+      expect(
+        find.text('Las tarjetas van de 1 a 48 cuotas. Si es un crédito, anótalo en Deudas.'),
+        findsOneWidget,
+      );
       expect(inputs, isEmpty);
     });
 
