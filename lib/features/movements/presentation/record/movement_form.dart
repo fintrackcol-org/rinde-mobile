@@ -79,7 +79,9 @@ Map<String, String> movementProblems(
     if (expense && card != null)
       if (installments.trim().isEmpty)
         'installments': t('Ingresa las cuotas')
-      else if (cuotas == null || cuotas < 1 || cuotas > 48)
+      else if (cuotas != null && cuotas > 48)
+        'installments': t('Las tarjetas van de 1 a 48 cuotas. Si es un crédito, anótalo en Deudas.')
+      else if (cuotas == null || cuotas < 1)
         'installments': t('De 1 a 48 cuotas'),
   };
 }
@@ -216,6 +218,9 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   /// El tipo se eligió a mano o en `?tipo=`; un dictado no cuenta (lo que dice el siguiente manda).
   late bool _typeChosen = widget.typeChosen;
+
+  /// La frase escrita que lo volvió ingreso solo («me pagaron»), para avisarlo; null si no fue así.
+  String? _incomeCue;
 
   /// «2 almuerzos de 12 mil»: el precio y el total, para elegir.
   List<double> _options = const [];
@@ -442,15 +447,22 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   void _pickType(MovementType type) {
     _typeTouched = _typeChosen = true;
+    _incomeCue = null;
     _applyType(type);
   }
 
   /// readDescription de Anotar.jsx: lo escrito en «¿En qué fue?» leído como al dictar. Si el monto ya
   /// se escribió en su casilla, un número en la descripción es parte del nombre («iPhone 15»).
   /// `date` solo si se dijo una fecha (la web pondría hoy y pisaría «Ayer» elegido a mano).
-  ({double? amount, List<double> options, String description, String? date, MovementType type}) _read(
-    String text,
-  ) {
+  ({
+    double? amount,
+    List<double> options,
+    String description,
+    String? date,
+    MovementType type,
+    String? incomeCue,
+  })
+  _read(String text) {
     final region = ref.read(appRegionProvider);
     final read = parseSpokenEntry(
       text,
@@ -458,9 +470,18 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       // «almuerzo 15» son 15 mil solo en pesos; en dólares son 15.
       smallMeansThousands: region.currency == 'COP',
       receivedLabel: ref.read(trProvider)('Pago recibido'),
+      // «Prima del seguro» o «sueldo de la empleada» son gastos: al escribir solo cuenta un verbo.
+      nounsMeanIncome: false,
     );
     if (_manualAmount && read.amount != null) {
-      return (amount: null, options: const [], description: text.trim(), date: null, type: read.type);
+      return (
+        amount: null,
+        options: const [],
+        description: text.trim(),
+        date: null,
+        type: read.type,
+        incomeCue: read.incomeCue,
+      );
     }
     return (
       amount: _manualAmount ? null : read.amount,
@@ -468,6 +489,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       description: read.description,
       date: read.dateSaid ? read.date : null,
       type: read.type,
+      incomeCue: read.incomeCue,
     );
   }
 
@@ -483,7 +505,9 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       if (read.date case final date?) _date = date;
       if (!_manualAmount) _amount = read.amount == null ? '' : _raw(read.amount!);
     });
-    if (!_typeTouched && read.type != _type) _applyType(read.type);
+    if (_typeTouched) return;
+    _incomeCue = read.incomeCue;
+    if (read.type != _type) _applyType(read.type);
   }
 
   /// Al escribir en «Monto»: si el monto venía de la descripción, la descripción queda sin él.
@@ -641,7 +665,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
             // La ayuda solo está en Anotar (en la edición de la web va sin ella).
             helper: _editing ? null : t('De 1 a 48. A más de una cuota el banco suele cobrar intereses.'),
             keyboardType: TextInputType.number,
-            maxLength: 2,
+            // 3 cifras: «120» se ve y recibe su error en vez de quedar «12» en silencio.
+            maxLength: 3,
             serverError: problem('installments'),
             onChanged: (_) => _edit('installments', () {}),
           ),
@@ -789,6 +814,17 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         serverError: problem('description'),
         onChanged: _editing ? (_) => _edit('description', () {}) : _write,
       ),
+      if (_incomeCue case final cue? when !_typeTouched && !_expense) ...[
+        const SizedBox(height: RindeSpace.s2),
+        RindeBanner(
+          tone: RindeBannerTone.info,
+          message: t('Lo marcamos como ingreso por «{phrase}».', {'phrase': cue}),
+          action: RindeTextLink(
+            label: t('Era un gasto'),
+            onPressed: _saving ? null : () => _pickType(MovementType.expense),
+          ),
+        ),
+      ],
       const SizedBox(height: RindeSpace.s5),
       if (_editing) ...[date, const SizedBox(height: RindeSpace.s5)],
       MovementCategoryPicker(

@@ -30,7 +30,7 @@ import 'debt_date_field.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
-/// Abre «Nueva cuenta» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar cuenta».
+/// Abre «Nueva deuda» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar deuda».
 /// Devuelve el aviso que la pantalla debe mostrar al cerrarse (sin confirmar, ya saldada, ya no
 /// existe), o null. Al crear, [onCreated] recibe el lado de la cuenta nueva. [dueDate] precarga la
 /// fecha de pago de una nueva (el «Agregar a este día» del Calendario).
@@ -50,10 +50,12 @@ Future<String?> showDebtSheet(
 /// El formulario de una cuenta (DebtForm.jsx) en DOS pasos: «Quién y cuánto» y «Cómo se paga». El
 /// paso 3, «Cuándo avisar», no se porta (plan §6.1: sin `reminder` el servidor avisa 1 día antes y,
 /// al editar, conserva el aviso que había).
-/// - Al crear se elige el lado; al editar no. El préstamo es de hoy por defecto.
+/// - Al crear se elige el lado; al editar no. La fecha del préstamo empieza vacía: con «hoy» por
+///   defecto, un crédito en curso chocaba con su primera cuota pasada sin que la persona la tocara.
 /// - Con cuotas, la primera cuota se precarga con `firstDueDate`: el `dueDate` leído es la PRÓXIMA.
 /// - Un 422 vuelve al paso de su primer campo con error y le pone el foco.
-/// - Editar agrega «Abonos» (cada uno con «Borrar abono» en línea) y «Borrar cuenta».
+/// - Editar agrega «Abonos» (cada uno con «Borrar abono» en línea) y «Borrar deuda».
+/// - En el paso 2, el atrás del sistema vuelve al paso 1, como el botón «Atrás».
 class DebtSheet extends ConsumerStatefulWidget {
   const DebtSheet({super.key, this.initial, this.kind = DebtKind.receivable, this.onCreated, this.dueDate});
 
@@ -77,12 +79,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   int _step = 0;
   late final _person = TextEditingController(text: widget.initial?.person ?? '');
   late String _amount = widget.initial == null ? '' : _raw(widget.initial!.amount);
-  late String? _loanDate = widget.initial == null
-      ? isoDay(ref.read(clockProvider)())
-      : widget.initial!.loanDate;
+  late String? _loanDate = widget.initial?.loanDate;
   late final _note = TextEditingController(text: widget.initial?.note ?? '');
   late bool _inInstallments = widget.initial?.installments != null;
-  late final _installments = TextEditingController(text: '${widget.initial?.installments ?? 4}');
+  // Al crear empieza vacío: con un número escrito, «12» quedaba «412».
+  late final _installments = TextEditingController(text: widget.initial?.installments?.toString() ?? '');
   late DebtFrequency _frequency = widget.initial?.frequency ?? DebtFrequency.monthly;
 
   /// Con cuotas es la PRIMERA cuota (DebtForm.jsx:47-48): nunca el `dueDate` leído, que ya es la
@@ -131,9 +132,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     if (_errors.containsKey(field)) setState(() => _errors = {..._errors}..remove(field));
   }
 
-  Map<String, String> _problems(Tr t, HomeMoney money) =>
-      // Oculto dice «Monto oculto» (también al lector), no la máscara: va dentro del error del campo.
-      debtFormProblems(t, _values, paid: _debt?.paid ?? 0, paidText: money.spoken(money(_debt?.paid ?? 0)));
+  Map<String, String> _problems(Tr t, HomeMoney money) => debtFormProblems(
+    t,
+    _values,
+    paid: _debt?.paid ?? 0,
+    // Oculto dice «Monto oculto» (también al lector), no la máscara: va dentro del error del campo.
+    paidText: money.spoken(money(_debt?.paid ?? 0)),
+    dateText: (date) => debtShortDate(date, isoDay(ref.read(clockProvider)()), ref.read(appRegionProvider)),
+  );
 
   /// Marca los errores, vuelve al paso del primero y le pone el foco (DebtForm.jsx:104-113).
   void _show(Map<String, String> errors, String? error) {
@@ -232,6 +238,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     }
   }
 
+  void _back() => setState(() {
+    _step = 0;
+    _error = null;
+  });
+
   Future<void> _deleteDebt() async {
     await ref.read(debtsWriterProvider).delete(_debt!.id);
     _close();
@@ -267,20 +278,20 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       if (_step == 0) ...[
         if (!_editing) ...[
           ExcludeSemantics(
-            child: Text(t('¿Quién debe?'), style: RindeType.label.copyWith(color: p.inkLabel)),
+            child: Text(t('¿Tú debes o te deben?'), style: RindeType.label.copyWith(color: p.inkLabel)),
           ),
           const SizedBox(height: RindeSpace.s2),
           // Píldoras sueltas, como el ChipGroup de DebtForm.jsx.
           Semantics(
             container: true,
-            label: t('¿Quién debe?'),
+            label: t('¿Tú debes o te deben?'),
             child: Wrap(
               spacing: RindeSpace.s2,
               runSpacing: RindeSpace.s2,
               children: [
                 for (final (kind, label) in [
                   (DebtKind.receivable, t('Me deben')),
-                  (DebtKind.payable, t('Debo')),
+                  (DebtKind.payable, t('Yo debo')),
                 ])
                   ChoiceChipButton(
                     pill: true,
@@ -313,6 +324,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           // TEXTO ajustado: la web dice «¿Cuánto? (COP)» fijo aunque la moneda sea otra.
           label: t('¿Cuánto? ({currency})', {'currency': region.currency}),
           semanticLabel: t('¿Cuánto? ({currency})', {'currency': region.currency}),
+          // Con lo prestado en vez del total, las cuotas salían más bajas y la deuda se saldaba antes.
+          helper: receivable ? null : t('Lo que vas a pagar en total. Si es un crédito, con intereses.'),
           enabled: !_saving,
           focusNode: _focus['amount'],
           errorText: _errors['amount'],
@@ -367,8 +380,10 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           RindeTextField(
             label: t('¿Cuántas cuotas?'),
             controller: _installments,
+            hint: t('Ej.: 12'),
+            helper: t('De 2 a 360 cuotas'),
             keyboardType: TextInputType.number,
-            maxLength: 3,
+            // Sin tope de largo: recortar en silencio guardaba otro plazo; lo que sobre lo dice el error.
             enabled: !_saving,
             focusNode: _focus['installments'],
             serverError: _errors['installments'],
@@ -412,6 +427,16 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               _errors = {..._errors}..remove('dueDate');
             }),
           ),
+          // Un crédito en curso con la cuota 1 en el pasado quedaba con todas esas cuotas vencidas.
+          if (!_editing && !receivable && _dueDate != null && _dueDate!.compareTo(today) < 0) ...[
+            const SizedBox(height: RindeSpace.s3),
+            RindeBanner(
+              tone: RindeBannerTone.info,
+              message: t(
+                '¿Ya vas pagando? Escribe lo que te falta, las cuotas que te quedan y la fecha de tu próxima cuota.',
+              ),
+            ),
+          ],
           if (preview != null) ...[
             const SizedBox(height: RindeSpace.s3),
             DecoratedBox(
@@ -462,7 +487,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       ],
     ];
 
-    return PopScope(
+    final sheet = PopScope(
       canPop: !_saving,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -474,7 +499,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               Semantics(
                 header: true,
                 child: Text(
-                  _editing ? t('Editar cuenta') : t('Nueva cuenta'),
+                  _editing ? t('Editar deuda') : t('Nueva deuda'),
                   style: RindeType.title.copyWith(color: p.ink),
                 ),
               ),
@@ -521,19 +546,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                         label: t('Atrás'),
                         variant: RindeButtonVariant.outline,
                         expand: false,
-                        onPressed: _saving
-                            ? null
-                            : () => setState(() {
-                                _step = 0;
-                                _error = null;
-                              }),
+                        onPressed: _saving ? null : _back,
                       ),
                 primary: RindeButton(
                   label: _step == 0
                       ? t('Siguiente')
                       : _editing
                       ? t('Guardar cambios')
-                      : t('Guardar cuenta'),
+                      : t('Guardar deuda'),
                   loading: _saving,
                   loadingLabel: t('Guardando…'),
                   onPressed: _next,
@@ -548,10 +568,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 ],
                 const SizedBox(height: RindeSpace.s4),
                 ConfirmInline(
-                  label: t('Borrar cuenta'),
-                  question: t('¿Borrar la cuenta de {person}? No se puede deshacer.', {
-                    'person': debt.person,
-                  }),
+                  label: t('Borrar deuda'),
+                  question: t('¿Borrar la deuda de {person}? No se puede deshacer.', {'person': debt.person}),
                   confirmLabel: t('Sí, borrar'),
                   cancelLabel: t('Cancelar'),
                   onConfirm: _deleteDebt,
@@ -563,6 +581,16 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         ),
       ),
     );
+    // Solo el atrás del sistema vuelve del paso 2 al 1; la X, el fondo y arrastrar cierran la hoja.
+    return Router.maybeOf(context)?.backButtonDispatcher == null
+        ? sheet
+        : BackButtonListener(onBackButtonPressed: _systemBack, child: sheet);
+  }
+
+  Future<bool> _systemBack() async {
+    if (_saving || _step == 0) return false;
+    _back();
+    return true;
   }
 }
 

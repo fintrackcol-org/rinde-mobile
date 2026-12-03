@@ -35,16 +35,30 @@ import 'widgets/side_switch.dart';
 /// Como la web, no hay avisos de éxito: la hoja se cierra y la lista se recarga. Solo se avisa lo que
 /// hay que revisar (un abono o una cuenta sin confirmar, una cuenta ya saldada o que ya no existe), y
 /// ese aviso se borra con la siguiente acción.
+///
+/// Abre en [side] (`?lado=` de los enlaces de una cuota) o, sin él, en el lado que tiene pendientes:
+/// abrir siempre en «Me deben» mostraba «Nadie te debe nada» a quien venía a ver su cuota.
 class DebtsScreen extends ConsumerStatefulWidget {
-  const DebtsScreen({super.key});
+  const DebtsScreen({super.key, this.side});
+
+  final DebtKind? side;
 
   @override
   ConsumerState<DebtsScreen> createState() => _DebtsScreenState();
 }
 
 class _DebtsScreenState extends ConsumerState<DebtsScreen> {
-  var _tab = DebtKind.receivable;
+  /// El lado elegido (por la ruta, la persona o la última acción); null: el que tenga pendientes.
+  late DebtKind? _chosen = widget.side;
   String? _notice;
+
+  DebtKind _side(DebtsList? data) {
+    if (_chosen case final chosen?) return chosen;
+    bool pending(DebtKind kind) => data?.items.any((d) => d.kind == kind && !d.settled) ?? false;
+    return !pending(DebtKind.receivable) && pending(DebtKind.payable)
+        ? DebtKind.payable
+        : DebtKind.receivable;
+  }
 
   /// La copia en memoria de una visita anterior: no se muestra hasta volver a pedirla.
   late bool _stale = ref.read(debtsProvider(ref.read(accountProvider)).exists);
@@ -69,7 +83,11 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
 
   /// Abre una hoja y, al cerrarse, deja su aviso (o ninguno).
   Future<void> _open(Future<String?> Function() sheet) async {
-    setState(() => _notice = null);
+    // El lado queda fijo: saldar la última de «Debo» no debe saltar solo a «Me deben».
+    setState(() {
+      _notice = null;
+      _chosen = _side(ref.read(debtsProvider(ref.read(accountProvider))).value);
+    });
     final notice = await sheet();
     if (mounted) setState(() => _notice = notice);
   }
@@ -77,10 +95,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   void _add() => _open(
     () => showDebtSheet(
       context,
-      kind: _tab,
+      kind: _chosen!,
       // Como la web: tras crear, la pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
       onCreated: (kind) {
-        if (mounted) setState(() => _tab = kind);
+        if (mounted) setState(() => _chosen = kind);
       },
     ),
   );
@@ -96,6 +114,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     final data = async.isReloading ? null : async.value;
     final money = moneyOf(ref);
     final today = isoDay(ref.watch(todayProvider));
+    final tab = _side(data);
 
     Widget retry() => RindeBanner(
       message: moneyErrorText(async.error!, t),
@@ -150,19 +169,19 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       }
       children.addAll([
         DebtSideSwitch(
-          value: _tab,
+          value: tab,
           data: data,
           money: money,
-          onChanged: (kind) => setState(() => _tab = kind),
+          onChanged: (kind) => setState(() => _chosen = kind),
         ),
         const SizedBox(height: RindeSpace.s5),
         Semantics(
           container: true,
-          label: debtWords(t, _tab).tab,
+          label: debtWords(t, tab).tab,
           explicitChildNodes: true,
           child: _DebtList(
-            items: data.items.where((d) => d.kind == _tab).toList(),
-            kind: _tab,
+            items: data.items.where((d) => d.kind == tab).toList(),
+            kind: tab,
             money: money,
             today: today,
             add: add(),

@@ -90,6 +90,22 @@ void main() {
       expect(v.negative, isTrue);
     });
 
+    test('plan que no alcanza o en negativo: alerta del plan, sin alcance ni «Ojo con el…»', () {
+      final profile = Block.data(_profile(money: 50000, commitments: [_c('Internet', 28)]));
+      for (final (plan, tone) in [
+        (planOf(money: 50000, free: -223000, shortfall: 223000), PlanTone.short),
+        (planOf(money: -35000), PlanTone.negative),
+      ]) {
+        final v = _view(profile: profile, plan: Block.data(plan));
+        final left = v.left as MoneyLeftValue;
+        expect(left.alert?.tone, tone);
+        expect(left.runway, isNull);
+        expect(v.warn, isNull);
+      }
+      // Con plata libre, sin alerta.
+      expect((_view(plan: Block.data(planOf())).left as MoneyLeftValue).alert, isNull);
+    });
+
     test('datos viejos: el perfil o los gastos del mes no se pudieron actualizar', () {
       expect(
         _view(

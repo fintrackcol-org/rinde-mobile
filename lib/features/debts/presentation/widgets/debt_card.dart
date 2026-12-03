@@ -174,7 +174,7 @@ class DebtCard extends ConsumerWidget {
               minimumSize: const Size(double.infinity, RindeSize.button),
               textStyle: RindeType.bodyMedium,
             ),
-            child: Text(words.settleAll, textAlign: TextAlign.center),
+            child: Text(debtSettleLabel(t, debt), textAlign: TextAlign.center),
           ),
         ],
       ),

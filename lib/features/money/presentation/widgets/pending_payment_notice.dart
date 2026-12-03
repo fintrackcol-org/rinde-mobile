@@ -133,7 +133,7 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                           label: t('Ir a Deudas'),
                           variant: RindeButtonVariant.surface,
                           expand: false,
-                          onPressed: () => context.push(Routes.debts),
+                          onPressed: () => context.push(Routes.debtsPayable),
                         ),
                       )
                     // El del mes siguiente (fecha fija) no se marca: solo se avisa.

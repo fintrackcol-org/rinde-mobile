@@ -13,10 +13,11 @@ import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorTex
 import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
+import '../../../home/presentation/widgets/home_money.dart' show MoneyText;
 import 'debt_payment_sheet.dart' show DebtMovementBox;
 import '../../../../design/widgets/rinde_sheet.dart';
 
-/// Abre «Ya me pagó todo» / «Ya pagué todo». Devuelve el aviso para la pantalla (la cuenta ya no
+/// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Devuelve el aviso para la pantalla (la cuenta ya no
 /// existe) o null.
 Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
   context: context,
@@ -26,7 +27,8 @@ Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => s
 );
 
 /// SettleForm de Debts.jsx: salda lo que falta y, con la casilla (marcada), registra el movimiento por
-/// lo que faltaba. No manda fecha, como la web: el servidor usa el hoy del usuario.
+/// lo que faltaba. No manda fecha, como la web: el servidor usa el hoy del usuario. Avisa que no se puede
+/// deshacer (una saldada no se reabre) y, con cuotas, cuántas quedan; tiene «Cancelar».
 class SettleSheet extends ConsumerStatefulWidget {
   const SettleSheet({super.key, required this.debt});
 
@@ -78,6 +80,14 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
         ? t('{person} te pagó lo que faltaba: ', {'person': debt.person})
         : t('Le pagaste a {person} lo que faltaba: ', {'person': debt.person});
     final text = '$lead${money(debt.pending)}.';
+    final label = debtSettleLabel(t, debt);
+    final installments = debt.installments;
+    final warning = !receivable && installments != null
+        ? t('Te quedan {n} cuotas por {amount}. Esto cierra la deuda y no se puede deshacer.', {
+            'n': installments - debt.paidInstallments,
+            'amount': money(debt.pending),
+          })
+        : t('Esto cierra la deuda y no se puede deshacer.');
 
     return PopScope(
       canPop: !_busy,
@@ -88,7 +98,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
           children: [
             Semantics(
               header: true,
-              child: Text(words.settleAll, style: RindeType.title.copyWith(color: p.ink)),
+              child: Text(label, style: RindeType.title.copyWith(color: p.ink)),
             ),
             const SizedBox(height: RindeSpace.s4),
             // El monto en negrita (Debts.jsx).
@@ -106,6 +116,12 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
               semanticsLabel: money.spoken(text),
               style: RindeType.body.tabular.copyWith(color: p.ink),
             ),
+            const SizedBox(height: RindeSpace.s2),
+            MoneyText(
+              warning,
+              money: money,
+              style: RindeType.small.copyWith(color: p.inkMuted),
+            ),
             const SizedBox(height: RindeSpace.s4),
             DebtMovementBox(
               title: words.movement,
@@ -121,7 +137,15 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
               RindeBanner(message: error),
             ],
             const SizedBox(height: RindeSpace.s5),
-            RindeButton(label: words.settleAll, loading: _busy, onPressed: _confirm),
+            RindeButtonRow(
+              primary: RindeButton(label: label, loading: _busy, onPressed: _confirm),
+              secondary: RindeButton(
+                label: t('Cancelar'),
+                variant: RindeButtonVariant.outline,
+                expand: false,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
+            ),
           ],
         ),
       ),

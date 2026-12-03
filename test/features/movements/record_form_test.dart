@@ -74,8 +74,14 @@ void main() {
     test('cuotas: de 1 a 48 y solo con tarjeta (lib/validation/transaction.js)', () {
       expect(_problems(installments: ''), isEmpty, reason: 'sin tarjeta no se piden');
       expect(_problems(card: 't1', installments: ''), {'installments': 'Ingresa las cuotas'});
-      for (final bad in ['0', '49', '2.5', 'x']) {
+      for (final bad in ['0', '2.5', 'x']) {
         expect(_problems(card: 't1', installments: bad), {'installments': 'De 1 a 48 cuotas'}, reason: bad);
+      }
+      // Más de 48 suele ser un crédito: se dice dónde va.
+      for (final many in ['49', '120']) {
+        expect(_problems(card: 't1', installments: many), {
+          'installments': 'Las tarjetas van de 1 a 48 cuotas. Si es un crédito, anótalo en Deudas.',
+        });
       }
       expect(_problems(card: 't1', installments: '48'), isEmpty);
       expect(_problems(card: 't1', installments: ' 3 '), isEmpty);

@@ -200,11 +200,11 @@ void main() {
     expect(find.byType(DebtsScreen), findsOneWidget);
 
     await tap(tester, find.text('Agregar').first);
-    await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+    await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
     await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
-    await tap(tester, find.text('Guardar cuenta'));
+    await tap(tester, find.text('Guardar deuda'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tap(tester, find.text('Registrar abono'));
@@ -241,11 +241,11 @@ void main() {
     await tap(tester, find.text('Agregar tarjeta').last);
     await openShortcut(tester, router, 'Lo que te deben y debes');
     await tap(tester, find.text('Agregar').first);
-    await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Debo')));
+    await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
     await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
-    await tap(tester, find.text('Guardar cuenta'));
+    await tap(tester, find.text('Guardar deuda'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

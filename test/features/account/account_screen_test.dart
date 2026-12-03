@@ -16,6 +16,8 @@ import 'package:rinde_mobile/features/account/presentation/widgets/whatsapp_shee
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
+import 'package:rinde_mobile/features/auth/presentation/widgets/google_section.dart'
+    show googleCredentialProvider;
 import 'package:rinde_mobile/features/cards/data/demo_cards_store.dart';
 import 'package:rinde_mobile/features/debts/data/demo_debts_store.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
@@ -39,6 +41,7 @@ Future<ProviderContainer> _pump(
   ThemeData? theme,
   List<Object> overrides = const [],
   String location = Routes.account,
+  bool google = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -67,7 +70,12 @@ Future<ProviderContainer> _pump(
       key: UniqueKey(),
       overrides: [
         appConfigProvider.overrideWithValue(
-          const AppConfig(apiBaseUrl: '', environment: 'local', demoMode: true),
+          AppConfig(
+            apiBaseUrl: '',
+            environment: 'local',
+            demoMode: true,
+            googleServerClientId: google ? 'cliente-web' : '',
+          ),
         ),
         sessionStorageProvider.overrideWithValue(MemorySessionStorage(Session.demo(scenario))),
         demoStateStoreProvider.overrideWithValue(MemoryDemoStateStore()),
@@ -409,6 +417,59 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(container.read(sessionControllerProvider).value?.signedIn, isFalse);
+  });
+
+  testWidgets('eliminar cuenta con Google: sin marcar no se puede; si se cancela lo dice; luego sale', (
+    tester,
+  ) async {
+    String? token;
+    var asked = 0;
+    final container = await _pump(
+      tester,
+      google: true,
+      overrides: [
+        googleCredentialProvider.overrideWithValue(() async {
+          asked++;
+          return token;
+        }),
+      ],
+    );
+    await _open(tester, 'Eliminar cuenta');
+    final google = find.widgetWithText(RindeButton, 'Confirmar con Google');
+    expect(find.text('o'), findsOneWidget);
+    expect(tester.widget<RindeButton>(google).onPressed, isNull);
+
+    final check = find.text('Entiendo que mi cuenta y mis datos se borran y no se pueden recuperar.');
+    await tester.ensureVisible(check);
+    await tester.tap(check);
+    await tester.pump();
+    // Sin contraseña: Google basta.
+    expect(tester.widget<RindeButton>(google).onPressed, isNotNull);
+
+    await tester.ensureVisible(google);
+    await tester.tap(google);
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(find.text('No elegiste una cuenta de Google. Tu cuenta sigue igual.'), findsOneWidget);
+    expect(container.read(sessionControllerProvider).value?.signedIn, isTrue);
+
+    token = 'id-token';
+    await tester.ensureVisible(google);
+    await tester.tap(google);
+    // Sin pumpAndSettle: en este router mínimo la hoja sigue abierta con la rueda girando.
+    await tester.pump(const Duration(seconds: 1));
+    expect(container.read(sessionControllerProvider).value?.signedIn, isFalse);
+    // Que termine lo que la pantalla de este router mínimo pide sin sesión.
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  testWidgets('eliminar cuenta sin el cliente de Google configurado: solo la contraseña', (tester) async {
+    await _pump(tester);
+    await _open(tester, 'Eliminar cuenta');
+    expect(find.text('Confirmar con Google'), findsNothing);
   });
 
   for (final (name, theme) in [('claro', RindeTheme.light), ('oscuro', RindeTheme.dark)]) {

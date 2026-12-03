@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
@@ -60,7 +61,10 @@ Future<List<String>> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
-    routes: [GoRoute(path: '/', builder: (_, _) => const ToConfirmScreen())],
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const ToConfirmScreen()),
+      GoRoute(path: Routes.movements, builder: (_, _) => const Text('MOVIMIENTOS')),
+    ],
   );
   addTearDown(router.dispose);
   final sent = <String>[];
@@ -105,6 +109,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Descartar el pago en Café X'));
     await tester.pump();
+    await tester.tap(find.text('Sí, descartar'));
+    await tester.pump();
     expect(find.text('Café X'), findsNothing);
     expect(find.text('1 pago sin revisar'), findsOneWidget);
 
@@ -114,6 +120,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taxi'), findsNothing);
     expect(sent, ['discard p2', 'confirm p1']);
+  });
+
+  testWidgets('la pregunta de «Descartar» se queda en su pago aunque otro salga de la lista', (tester) async {
+    final sent = await _pump(tester);
+    await tester.tap(find.bySemanticsLabel('Descartar el pago en Café X'));
+    await tester.pump();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anotar el gasto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taxi'), findsNothing);
+    expect(find.text('¿Descartar este pago? No se anota y no lo puedes recuperar.'), findsOneWidget);
+    await tester.tap(find.text('Sí, descartar'));
+    await tester.pumpAndSettle();
+    expect(sent, ['confirm p1', 'discard p2']);
+  });
+
+  testWidgets('«Descartar» pregunta antes; «Cancelar» lo deja y «Ver movimientos» lleva a Movimientos', (
+    tester,
+  ) async {
+    final sent = await _pump(tester);
+    await tester.tap(find.bySemanticsLabel('Descartar el pago en Café X'));
+    await tester.pump();
+    expect(find.text('¿Descartar este pago? No se anota y no lo puedes recuperar.'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pump();
+    expect(find.text('Café X'), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await tester.tap(find.bySemanticsLabel('Descartar el pago en Café X'));
+    await tester.pump();
+    await tester.tap(find.text('Sí, descartar'));
+    await tester.pumpAndSettle();
+    expect(sent, ['discard p2']);
+    await tester.tap(find.text('Ver movimientos'));
+    await tester.pumpAndSettle();
+    expect(find.text('MOVIMIENTOS'), findsOneWidget);
   });
 
   testWidgets('con los montos ocultos, el aviso «Anotado» se lee «Monto oculto»', (tester) async {
