@@ -45,8 +45,8 @@ class MyMoneyView {
   /// Ingresos y gastos del mes en curso; null si no llegaron (la línea no sale).
   final MonthTotals? totals;
 
-  /// «Ojo con el …»: el primer pago que a este ritmo no alcanza.
-  final Commitment? warn;
+  /// «Ojo con el …»: el primer cobro que a este ritmo no alcanza.
+  final Occurrence? warn;
 
   /// Hay cifras a la vista que no se pudieron actualizar.
   final bool stale;

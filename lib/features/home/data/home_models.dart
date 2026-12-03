@@ -23,16 +23,30 @@ List<Object?> readList(Object? data) =>
 
 final _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
-/// Un pago fijo que falta (`pending[]` de GET /money-profile/plan). Puede estar vencido.
+/// Un pago fijo que falta (`pending[]` de GET /money-profile/plan) o la cuota de una cuenta por pagar
+/// (`pendingDebts[]`, con [debtId]). Puede estar vencido.
 class PendingPayment {
-  const PendingPayment({required this.id, required this.name, required this.amount, required this.date});
+  const PendingPayment({
+    required this.id,
+    required this.name,
+    required this.amount,
+    required this.date,
+    this.debtId,
+  });
 
   final String id;
+
+  /// El del pago fijo; en una cuota, la persona o entidad a quien se le debe.
   final String name;
   final num amount;
 
   /// AAAA-MM-DD.
   final String date;
+
+  /// Solo en las cuotas: no tienen «Ya lo pagué» (se abonan desde Cuentas).
+  final String? debtId;
+
+  bool get isDebt => debtId != null;
 
   static PendingPayment? tryParse(Object? raw) {
     if (raw is! Map) return null;
@@ -41,6 +55,21 @@ class PendingPayment {
     final date = raw['date'];
     if (amount == null || name is! String || date is! String || !_isoDate.hasMatch(date)) return null;
     return PendingPayment(id: '${raw['id']}', name: name, amount: amount, date: date);
+  }
+
+  /// Una de `pendingDebts[]`: `{debtId, name, amount, date}`.
+  static PendingPayment? tryParseDebt(Object? raw) {
+    if (raw is! Map || raw['debtId'] == null) return null;
+    final read = tryParse({...raw, 'id': 'deuda-${raw['debtId']}'});
+    return read == null
+        ? null
+        : PendingPayment(
+            id: read.id,
+            name: read.name,
+            amount: read.amount,
+            date: read.date,
+            debtId: '${raw['debtId']}',
+          );
   }
 }
 
@@ -55,6 +84,7 @@ class MoneyPlan {
     this.perDay,
     this.nextPay,
     this.pending = const [],
+    this.pendingDebts = const [],
     this.ledger,
   }) : ready = true;
 
@@ -69,6 +99,7 @@ class MoneyPlan {
       perDay = null,
       nextPay = null,
       pending = const [],
+      pendingDebts = const [],
       ledger = null;
 
   factory MoneyPlan.fromJson(Object? data) {
@@ -87,6 +118,11 @@ class MoneyPlan {
       pending: [
         if (json['pending'] is List)
           for (final item in json['pending'] as List) ?PendingPayment.tryParse(item),
+      ],
+      // Opcional: un servidor de antes no lo manda.
+      pendingDebts: [
+        if (json['pendingDebts'] is List)
+          for (final item in json['pendingDebts'] as List) ?PendingPayment.tryParseDebt(item),
       ],
       ledger: readMoney(json['ledger']),
     );
@@ -113,6 +149,20 @@ class MoneyPlan {
   /// AAAA-MM-DD, solo en `daily`.
   final String? nextPay;
   final List<PendingPayment> pending;
+
+  /// Las cuotas de cuentas por pagar que ya cuentan en [pendingTotal], por fecha.
+  final List<PendingPayment> pendingDebts;
+
+  /// [pending] y [pendingDebts] juntos: [pending] en el orden del servidor y cada cuota antes del
+  /// primer pago fijo de fecha posterior (a igual fecha, primero los pagos fijos).
+  List<PendingPayment> get allPending {
+    final all = [...pending];
+    for (final debt in pendingDebts) {
+      final at = all.indexWhere((p) => !p.isDebt && p.date.compareTo(debt.date) > 0);
+      all.insert(at < 0 ? all.length : at, debt);
+    }
+    return all;
+  }
 
   /// Lo que dicen los movimientos (todos los ingresos menos todos los gastos). Corregir saldo lo
   /// ofrece con «Usar lo que dicen mis movimientos». null si no llegó.

@@ -131,6 +131,50 @@ void main() {
       expect((await debts('demo-sinPlan').list()).items, isEmpty, reason: 'otro usuario no la ve');
     });
 
+    test(
+      'replacesCommitmentId: quita ese pago fijo; si ya no está, nada; solo por pagar en cuotas',
+      () async {
+        final states = c.read(demoStateStoreProvider);
+        await states.write(
+          _journey,
+          const DemoState().withCommitments([
+            {'name': 'Cuota moto', 'amount': 250000, 'dayOfMonth': 12},
+            {'name': 'Arriendo', 'amount': 900000, 'dayOfMonth': 5},
+          ]),
+        );
+        final cuota = (await states.read(_journey)).commitmentsWithIds.first['id'];
+        await expectLater(
+          debts(_journey).create({..._body(), 'replacesCommitmentId': cuota}),
+          throwsA(isA<ApiException>().having((e) => e.status, 'status', 422)),
+        );
+        final payable = _body(kind: 'payable', installments: 12, frequency: 'monthly', dueDate: '2026-12-12');
+        await debts(_journey).create({...payable, 'replacesCommitmentId': cuota});
+        expect([for (final c in (await states.read(_journey)).commitments) c['name']], ['Arriendo']);
+        // Un reintento con el mismo id ya no encuentra el pago: se ignora.
+        await debts(_journey).create({...payable, 'person': 'Otro', 'replacesCommitmentId': cuota});
+        expect((await states.read(_journey)).commitments, hasLength(1));
+      },
+    );
+
+    test('pendingDebts del plan: las cuotas por pagar antes de la fecha, con las atrasadas', () async {
+      await debts(_journey).create(
+        _body(
+          kind: 'payable',
+          person: 'Banco',
+          amount: 300000,
+          installments: 3,
+          frequency: 'biweekly',
+          dueDate: '2026-11-10',
+        ),
+      );
+      await debts(_journey).create(_body(amount: 50000, dueDate: '2026-11-20'));
+      final stored = await debtsStore.read(_journey) ?? const <Object?>[];
+      expect(demoPendingDebts(stored, '2026-12-01').map((d) => (d['name'], d['amount'], d['date'])), [
+        ('Banco', 100000, '2026-11-10'),
+        ('Banco', 100000, '2026-11-25'),
+      ]);
+    });
+
     test('las validaciones del servidor que se ven: cuotas, frecuencia y fecha', () async {
       await expectLater(
         debts(_journey).create(_body(installments: 1, dueDate: '2026-12-01')),

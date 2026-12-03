@@ -41,7 +41,12 @@ class PlanScreen extends ConsumerWidget {
           ShortcutGrid(
             title: t('Tus planes'),
             items: [
-              (Routes.payments, t('Pagos fijos'), t('Lo que se repite cada mes'), RindeIcons.repeat),
+              (
+                Routes.payments,
+                t('Pagos fijos'),
+                t('Lo que pagas cada mes, quincena o semana'),
+                RindeIcons.repeat,
+              ),
               (Routes.calendar, t('Calendario'), t('Qué toca pagar y cuándo'), RindeIcons.calendarDays),
               (Routes.budgets, t('Presupuestos'), t('Topes por categoría'), RindeIcons.target),
               (Routes.goals, t('Metas'), t('Para qué estás ahorrando'), RindeIcons.flag),

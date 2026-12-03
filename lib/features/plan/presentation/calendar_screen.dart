@@ -66,11 +66,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     if (!mounted || choice == null) return;
     // Lo que se agrega sale del mismo formulario de Mi plata o de Cuentas; después se vuelve a pedir el mes.
     if (choice == _AddChoice.payment) {
-      await showCommitmentSheet(
-        context,
-        day: int.parse(day.substring(8)),
-        month: int.parse(day.substring(5, 7)),
-      );
+      await showCommitmentSheet(context, date: day);
     } else {
       await showDebtSheet(context, kind: DebtKind.payable, dueDate: day);
     }
@@ -747,10 +743,10 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
       content = [
         option(
           RindeIcons.calendarClock,
-          t('Pago de cada mes'),
-          t('Arriendo, servicios, cuotas. Se repite el día {Number} de cada mes.', {
-            'Number': int.parse(day.substring(8)),
-          }),
+          t('Pago fijo'),
+          // TEXTO NUEVO: ya no solo se repite cada mes. Sin «desde el {date}»: los de cada mes, dos veces
+          // al mes y una vez al año no guardan fecha de inicio y cuentan todo el mes.
+          t('Arriendo, servicios, cuotas. Tú eliges cada cuánto se repite.'),
           _AddChoice.payment,
         ),
         const SizedBox(height: RindeSpace.s2),

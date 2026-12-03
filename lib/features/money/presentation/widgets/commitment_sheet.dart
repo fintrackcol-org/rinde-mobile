@@ -14,39 +14,42 @@ import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
+import '../../../debts/presentation/widgets/debt_date_field.dart';
+import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
+import '../../../home/application/home_providers.dart' show todayProvider;
 import '../../../home/data/home_models.dart' show readMoney;
 import '../../../home/domain/home_dates.dart';
 import '../../../notifications/application/push_controller.dart';
 import '../../../onboarding/domain/commitments.dart';
 import '../../application/money_writer.dart';
 import '../../data/money_models.dart';
+import '../../domain/commitment_rules.dart' show commitmentFrequencyLabel, commitmentOccurrences;
 import 'paid_button.dart' show moneyErrorText;
 import '../../../../design/widgets/rinde_sheet.dart';
 import 'reminder_block.dart';
 
 /// Abre «Nuevo pago» o, con [commitment], «Editar pago». Devuelve un aviso para la pantalla (el pago
-/// cambió en otro lado y se está recargando) o null. [day] y [month] precargan uno nuevo (el
-/// «Agregar a este día» del Calendario).
-Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitment, int? day, int? month}) =>
+/// cambió en otro lado y se está recargando) o null. [date] (AAAA-MM-DD) precarga uno nuevo: su día, su
+/// mes si se vuelve anual y la fecha si se vuelve de fecha (el «Agregar a este día» del Calendario).
+Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitment, String? date}) =>
     showRindeSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => CommitmentSheet(commitment: commitment, day: day, month: month),
+      builder: (_) => CommitmentSheet(commitment: commitment, date: date),
     );
 
 /// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx) con «Avisarme»: uno
 /// nuevo nace con «1 día antes» por notificación; al editar se ve y se cambia el aviso que tenga.
 class CommitmentSheet extends ConsumerStatefulWidget {
-  const CommitmentSheet({super.key, this.commitment, this.day, this.month});
+  const CommitmentSheet({super.key, this.commitment, this.date});
 
   final Commitment? commitment;
 
-  /// Día del mes y mes (1 a 12, solo si se vuelve anual) con que arranca uno nuevo.
-  final int? day;
-  final int? month;
+  /// AAAA-MM-DD con que arranca uno nuevo.
+  final String? date;
 
   @override
   ConsumerState<CommitmentSheet> createState() => _CommitmentSheetState();
@@ -59,18 +62,52 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
     'Escribe cuánto pagas por {cleanName}.': 'amount',
     'Escribe un día entre 1 y 31 para {cleanName}.': 'dayOfMonth',
     'Elige en qué mes se cobra {cleanName}.': 'month',
+    'Escribe el segundo día (entre 1 y 31) de {cleanName}.': 'secondDay',
+    'Los dos días de {cleanName} tienen que ser distintos.': 'secondDay',
+    'Elige cuándo es el próximo pago de {cleanName}.': 'startDate',
+    'Elige qué día pagas {cleanName}.': 'startDate',
   };
 
   late final _name = TextEditingController(text: widget.commitment?.name ?? '');
-  late final _day = TextEditingController(text: '${widget.commitment?.dayOfMonth ?? widget.day ?? ''}');
+  late final _day = TextEditingController(
+    text:
+        '${widget.commitment?.dayOfMonth ?? (widget.date == null ? '' : int.parse(widget.date!.substring(8)))}',
+  );
+  late final _second = TextEditingController(text: '${widget.commitment?.secondDay ?? ''}');
   late String _amount = widget.commitment == null ? '' : '${readMoney(widget.commitment!.amount)}';
   late String _kind = widget.commitment?.kind ?? 'fixed';
+
+  /// Tal como llegó: una desconocida se conserva (y se manda igual) sin poder cambiarla.
   late String _frequency = widget.commitment?.frequency ?? 'monthly';
-  late int? _month = widget.commitment?.month ?? widget.month;
+  late final bool _unknown = CommitmentFrequency.fromWire(_frequency) == null;
+  late int? _month =
+      widget.commitment?.month ?? (widget.date == null ? null : int.parse(widget.date!.substring(5, 7)));
+
+  /// Lo que muestra la fecha al abrir. En uno de cada semana o cada 15 días es el próximo cobro desde hoy
+  /// (lo que pregunta el campo), no el primero guardado, que puede ser de hace meses.
+  late final String? _shownStart = _nextStart();
+  late String? _startDate = _shownStart;
   late Reminder _reminder = widget.commitment == null
       ? newPaymentReminder
       : widget.commitment!.reminder ?? (daysBefore: const <int>[], time: null, channel: 'push');
-  final _focus = {for (final field in _fieldOf.values) field: FocusNode()};
+  final _focus = {for (final field in _fieldOf.values.toSet()) field: FocusNode()};
+
+  String? _nextStart() {
+    final c = widget.commitment;
+    final start = c?.startDate;
+    if (c == null || start == null) return start ?? widget.date;
+    if (c.cadence != CommitmentFrequency.weekly && c.cadence != CommitmentFrequency.biweekly) return start;
+    final today = ref.read(todayProvider);
+    final from = isoDay(today);
+    if (start.compareTo(from) >= 0) return start;
+    return commitmentOccurrences(c, from, isoDay(DateTime(today.year, today.month, today.day + 15))).first;
+  }
+
+  /// La fecha que se manda: si no se tocó ni la frecuencia, la guardada. Correrla al próximo cobro
+  /// quitaría los cobros de este mes ya pasados y cambiaría cuáles cuentan como pagados.
+  String? get _sentStart => _startDate == _shownStart && _frequency == widget.commitment?.frequency
+      ? widget.commitment?.startDate ?? _startDate
+      : _startDate;
 
   /// Problema por campo (`name`, `amount`, `dayOfMonth`, `month`): local o del servidor.
   Map<String, String> _errors = const {};
@@ -81,6 +118,7 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   void dispose() {
     _name.dispose();
     _day.dispose();
+    _second.dispose();
     for (final node in _focus.values) {
       node.dispose();
     }
@@ -111,6 +149,8 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
         kind: _kind,
         frequency: _frequency,
         month: _month,
+        startDate: _sentStart,
+        secondDay: _second.text.replaceAll(RegExp(r'\D'), ''),
       ),
     );
     if (read.problem case final problem?) {
@@ -160,6 +200,21 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
     }
   }
 
+  /// Cambia la frecuencia; los errores de los campos que se van, también. En una semanal no se avisa 7
+  /// días antes (sería el mismo día del cobro anterior).
+  void _pick(CommitmentFrequency f) => setState(() {
+    _frequency = f.wire;
+    _errors = {..._errors}
+      ..removeWhere((key, _) => const {'dayOfMonth', 'secondDay', 'startDate', 'month'}.contains(key));
+    if (f == CommitmentFrequency.weekly && _reminder.daysBefore.contains(7)) {
+      _reminder = (
+        daysBefore: [..._reminder.daysBefore.where((d) => d != 7)],
+        time: _reminder.time,
+        channel: _reminder.channel,
+      );
+    }
+  });
+
   Future<void> _delete() async {
     final deleted = await showRindeSheet<bool>(
       context: context,
@@ -189,16 +244,99 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
       focusNode: _focus['amount'],
       errorText: _errors['amount'],
     );
-    final day = RindeTextField(
-      label: t('Día'),
-      controller: _day,
-      hint: '30',
-      keyboardType: TextInputType.number,
-      maxLength: 2,
-      focusNode: _focus['dayOfMonth'],
-      serverError: _errors['dayOfMonth'],
-      onChanged: (_) => _clear('dayOfMonth'),
+    Widget dayField(String label, String field, TextEditingController controller, String hint) =>
+        RindeTextField(
+          label: label,
+          controller: controller,
+          hint: hint,
+          keyboardType: TextInputType.number,
+          maxLength: 2,
+          focusNode: _focus[field],
+          serverError: _errors[field],
+          onChanged: (_) => _clear(field),
+        );
+    // En «Dos veces al mes» los ejemplos son la quincena de siempre: 15 y 30.
+    final day = dayField(t('Día'), 'dayOfMonth', _day, _frequency == 'twice_monthly' ? '15' : '30');
+    final cadence = CommitmentFrequency.fromWire(_frequency);
+    // Con la letra agrandada (o en pantallas angostas) los dos días van uno debajo del otro.
+    final twoDays = largeText(context)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              day,
+              const SizedBox(height: RindeSpace.s4),
+              dayField(t('Segundo día'), 'secondDay', _second, '30'),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: day),
+              const SizedBox(width: RindeSpace.s3),
+              Expanded(child: dayField(t('Segundo día'), 'secondDay', _second, '30')),
+            ],
+          );
+    Widget date(String label) => DebtDateField(
+      label: label,
+      value: _startDate,
+      enabled: !_saving,
+      focusNode: _focus['startDate'],
+      error: _errors['startDate'],
+      onChanged: (date) => setState(() {
+        _startDate = date;
+        _errors = {..._errors}..remove('startDate');
+      }),
     );
+    // Solo los campos de la frecuencia elegida.
+    final schedule = <Widget>[
+      ...switch (cadence) {
+        CommitmentFrequency.monthly || CommitmentFrequency.yearly => [day],
+        CommitmentFrequency.twiceMonthly => [twoDays],
+        CommitmentFrequency.weekly ||
+        CommitmentFrequency.biweekly => [date(t('¿Cuándo es el próximo pago?'))],
+        CommitmentFrequency.once => [date(t('¿Qué día?'))],
+        // TEXTO NUEVO: una frecuencia de una versión más nueva se guarda como estaba.
+        null => [
+          Text(
+            t(
+              'Este pago se repite de una forma que esta versión de Rinde no conoce. Actualiza la app para cambiarla.',
+            ),
+            style: RindeType.small.copyWith(color: p.inkMuted),
+          ),
+        ],
+      },
+      if (cadence == CommitmentFrequency.yearly) ...[
+        const SizedBox(height: RindeSpace.s4),
+        _Label(t('Mes del cobro')),
+        Semantics(
+          label: t('Mes del cobro'),
+          child: DropdownButtonFormField<int>(
+            initialValue: _month,
+            focusNode: _focus['month'],
+            isExpanded: true,
+            hint: Text(t('Elige el mes')),
+            forceErrorText: _errors['month'],
+            style: RindeType.body.copyWith(color: p.ink),
+            dropdownColor: p.surface,
+            decoration: InputDecoration(
+              errorMaxLines: 3,
+              errorStyle: RindeType.small.copyWith(color: p.negative),
+              constraints: const BoxConstraints(minHeight: RindeSize.field),
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(RindeSpace.s4, 14, RindeSpace.s3, 14),
+            ),
+            items: [
+              for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text(monthName(m, region))),
+            ],
+            onChanged: _saving
+                ? null
+                : (m) => setState(() {
+                    _month = m;
+                    _clear('month');
+                  }),
+          ),
+        ),
+      ],
+    ];
 
     return PopScope(
       // Mientras guarda no se cierra: el resultado tiene que verse.
@@ -244,73 +382,35 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
                 onChanged: (_) => _clear('name'),
               ),
               const SizedBox(height: RindeSpace.s4),
-              // Con la letra agrandada el día baja: al lado no cabría.
-              if (largeText(context)) ...[
-                amount,
-                const SizedBox(height: RindeSpace.s4),
-                day,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: amount),
-                    const SizedBox(width: RindeSpace.s3),
-                    SizedBox(width: 96, child: day),
-                  ],
-                ),
+              amount,
               const SizedBox(height: RindeSpace.s4),
               _Label(t('¿Cada cuánto?')),
-              RindeSegmented<String>(
-                semanticLabel: t('¿Cada cuánto?'),
-                options: {'monthly': t('Cada mes'), 'yearly': t('Una vez al año')},
-                value: _frequency,
-                onChanged: _saving
-                    ? null
-                    : (frequency) => setState(() {
-                        _frequency = frequency;
-                        _clear('month');
-                      }),
-              ),
-              if (_frequency == 'yearly') ...[
-                const SizedBox(height: RindeSpace.s4),
-                _Label(t('Mes del cobro')),
+              if (!_unknown) ...[
+                // Píldoras sueltas, como «¿Cada cuánto?» de las cuentas.
                 Semantics(
-                  label: t('Mes del cobro'),
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _month,
-                    focusNode: _focus['month'],
-                    isExpanded: true,
-                    hint: Text(t('Elige el mes')),
-                    forceErrorText: _errors['month'],
-                    style: RindeType.body.copyWith(color: p.ink),
-                    dropdownColor: p.surface,
-                    decoration: InputDecoration(
-                      errorMaxLines: 3,
-                      errorStyle: RindeType.small.copyWith(color: p.negative),
-                      constraints: const BoxConstraints(minHeight: RindeSize.field),
-                      contentPadding: const EdgeInsetsDirectional.fromSTEB(
-                        RindeSpace.s4,
-                        14,
-                        RindeSpace.s3,
-                        14,
-                      ),
-                    ),
-                    items: [
-                      for (var m = 1; m <= 12; m++)
-                        DropdownMenuItem(value: m, child: Text(monthName(m, region))),
+                  container: true,
+                  label: t('¿Cada cuánto?'),
+                  child: Wrap(
+                    spacing: RindeSpace.s2,
+                    runSpacing: RindeSpace.s2,
+                    children: [
+                      for (final f in CommitmentFrequency.values)
+                        ChoiceChipButton(
+                          pill: true,
+                          label: commitmentFrequencyLabel(t, f),
+                          selected: cadence == f,
+                          onTap: _saving ? null : () => _pick(f),
+                        ),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (m) => setState(() {
-                            _month = m;
-                            _clear('month');
-                          }),
                   ),
                 ),
+                const SizedBox(height: RindeSpace.s4),
               ],
+              ...schedule,
               const SizedBox(height: RindeSpace.s5),
               ReminderBlock(
                 value: _reminder,
+                weekly: cadence == CommitmentFrequency.weekly,
                 onChanged: _saving ? null : (reminder) => setState(() => _reminder = reminder),
               ),
               if (_error case final error?) ...[

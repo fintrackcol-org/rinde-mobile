@@ -186,6 +186,8 @@ void main() {
         'kind': 'fixed',
         'frequency': 'monthly',
         'month': null,
+        'startDate': null,
+        'secondDay': null,
       });
       expect(readCommitment(_item('Cuota', amount: '12.5', day: '1')).data?['amount'], 12.5);
       expect(readCommitment(_item('Cuota', day: '1')).problem, isNull);

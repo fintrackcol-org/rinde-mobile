@@ -28,6 +28,8 @@ import 'package:rinde_mobile/features/onboarding/presentation/finish_views.dart'
 import 'package:rinde_mobile/features/onboarding/presentation/money_invite.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/payments/payment_widgets.dart';
+import 'package:rinde_mobile/features/onboarding/domain/commitments.dart';
+import 'package:rinde_mobile/features/money/data/money_models.dart' show CommitmentFrequency;
 
 /// La demostración sin espera, para no depender de los 700 ms por defecto.
 class _FastDemoControls extends DemoControlsNotifier {
@@ -293,7 +295,7 @@ void main() {
 
       await tester.tap(find.text('Seguir'));
       await tester.pumpAndSettle();
-      expect(said.last, '¿Qué pagas cada mes?\nPaso 9 de 9');
+      expect(said.last, '¿Qué pagos fijos tienes?\nPaso 9 de 9');
       // Volver a dibujar el mismo paso no lo repite.
       await tester.tap(_pill('Arriendo'));
       await tester.pumpAndSettle();
@@ -398,6 +400,8 @@ void main() {
           'kind': 'fixed',
           'frequency': 'monthly',
           'month': null,
+          'startDate': null,
+          'secondDay': null,
         },
       ]);
       expect(find.text('Demostración terminada'), findsOneWidget);
@@ -409,6 +413,56 @@ void main() {
       await _end(tester);
     });
   });
+
+  testWidgets(
+    'cada pago elige cada cuánto: a 320 y letra al 130 %, el borrador la guarda y va en el cuerpo',
+    (tester) async {
+      final c = await _pump(tester, size: const Size(320, 568), textScale: 1.3);
+      final repo = c.read(onboardingRepositoryProvider) as DemoOnboardingRepository;
+      await tester.ensureVisible(_pill('Arriendo'));
+      await tester.tap(_pill('Arriendo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cada mes'), findsOneWidget);
+      final picker = find.byType(DropdownButtonFormField<CommitmentFrequency>);
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      for (final label in ['Dos veces al mes', 'Cada 15 días', 'Cada semana', 'Una sola vez']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(find.text('Una vez al año'), findsNothing);
+      await tester.tap(find.text('Dos veces al mes').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Precarga 15 y 30 (la quincena de un sueldo).
+      final item = _state(c).draft.items.single;
+      expect((item.frequency, item.dayOfMonth, item.secondDay), ('twice_monthly', '15', '30'));
+      expect(find.text('Segundo día'), findsOneWidget);
+      final saved = (_state(c).draft.toJson()['items'] as List).single as Map;
+      expect((saved['frequency'], saved['secondDay']), ('twice_monthly', '30'));
+      expect(CommitmentItem.fromJson(saved)!.frequency, 'twice_monthly');
+
+      await tester.enterText(_cardFields().at(0), '800000');
+      await tester.pump();
+      await tester.ensureVisible(find.text('Ver mi plata'));
+      await tester.tap(find.text('Ver mi plata'));
+      await tester.pumpAndSettle();
+      final welcome = repo.calls.singleWhere((call) => call.operation == DemoOperation.welcome);
+      expect((welcome.body! as Map<String, dynamic>)['commitments'], [
+        {
+          'name': 'Arriendo',
+          'amount': 800000,
+          'dayOfMonth': 15,
+          'kind': 'fixed',
+          'frequency': 'twice_monthly',
+          'month': null,
+          'startDate': null,
+          'secondDay': 30,
+        },
+      ]);
+      await _end(tester);
+    },
+  );
 
   group('Monto y Día de un pago', () {
     Future<(Rect, Rect)> fields(WidgetTester tester, {required Size size, double textScale = 1}) async {

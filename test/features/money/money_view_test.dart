@@ -132,7 +132,7 @@ void main() {
       );
       // 50.000 × 22 ÷ 287.700 = 3,8: alcanza hasta el 25.
       expect((v.left as MoneyLeftValue).runway!.until, DateTime(2026, 11, 25));
-      expect(v.warn?.name, 'Internet');
+      expect(v.warn?.commitment.name, 'Internet');
     });
   });
 
@@ -148,12 +148,12 @@ void main() {
 
     test('el más próximo después del día en que se acaba; no los que ya pasaron ni los cubiertos', () {
       final all = [_c('Gimnasio', 29), _c('Arriendo', 5), _c('Celular', 24), _c('Internet', 27)];
-      expect(firstUncovered(all, until(25), _today)?.name, 'Internet');
+      expect(firstUncovered(all, until(25), _today)?.commitment.name, 'Internet');
       expect(firstUncovered(all, until(29), _today), isNull);
     });
 
     test('a igual día gana el primero de la lista (el orden del servidor)', () {
-      expect(firstUncovered([_c('Luz', 28), _c('Agua', 28)], until(25), _today)?.name, 'Luz');
+      expect(firstUncovered([_c('Luz', 28), _c('Agua', 28)], until(25), _today)?.commitment.name, 'Luz');
     });
 
     test('los anuales solo cuentan en su mes', () {
@@ -161,8 +161,8 @@ void main() {
         _c('Seguro', 27, frequency: 'yearly', month: 3),
         _c('Dominio', 28, frequency: 'yearly', month: 11),
       ];
-      expect(firstUncovered(yearly, until(25), _today)?.name, 'Dominio');
-      expect(commitmentsOfMonth(yearly, _today).map((c) => c.name), ['Dominio']);
+      expect(firstUncovered(yearly, until(25), _today)?.commitment.name, 'Dominio');
+      expect(commitmentsOfMonth(yearly, _today).map((o) => o.commitment.name), ['Dominio']);
     });
   });
 }

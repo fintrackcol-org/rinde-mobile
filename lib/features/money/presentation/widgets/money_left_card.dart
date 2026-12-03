@@ -173,12 +173,12 @@ class MoneyLeftSection extends ConsumerWidget {
         if (warn != null) ...[
           const SizedBox(height: RindeSpace.s1),
           _Warn(
-            // Un día 31 en un mes de 30 vence el último día, como lo cuenta el servidor.
+            // La fecha del cobro ya trae el 31 corrido al último día del mes, como el servidor.
             day:
-                '${t('Ojo con el')} ${math.min(warn.dayOfMonth, lastDay)} ${t('de')} '
+                '${t('Ojo con el')} ${int.parse(warn.date.substring(8))} ${t('de')} '
                 '${monthName(today.month, region)}.',
             detail:
-                '${t('Vence')} ${warn.name} (${money(warn.amount)}'
+                '${t('Vence')} ${warn.commitment.name} (${money(warn.commitment.amount)}'
                 '${t(') y a este ritmo no alcanza. Anota los ingresos que esperas o baja algún presupuesto.')}',
             money: money,
           ),

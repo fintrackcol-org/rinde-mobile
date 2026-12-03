@@ -544,26 +544,30 @@ void main() {
       expect(refreshes(), (money: 2, plan: 2, movement: 2));
     });
 
-    test('abonar SIN la casilla, crear, editar y borrar la cuenta: Mi plata no se toca', () async {
-      final (c, _) = await open(
-        (o) => switch (o.method) {
-          'POST' when o.path == '/debts' => jsonBody(201, _created),
-          'POST' => jsonBody(201, {'debt': _afterPayment, 'payment': {}, 'transaction': null}),
-          'PUT' => jsonBody(200, _afterPayment),
-          'DELETE' => ResponseBody.fromString('', 204),
-          _ => _list([_created]),
-        },
-      );
-      await watchMoney(c);
-      final writer = c.read(debtsWriterProvider);
-      await writer.pay(_id, amount: 100000, date: '2026-11-23', createTransaction: false);
-      await writer.create({'kind': 'payable', 'person': 'x', 'amount': 1});
-      await writer.update(_id, {'amount': 2});
-      await writer.delete(_id);
-      await writer.settle(_id, createTransaction: false);
-      await pumpEventQueue();
-      expect(refreshes(), (money: 1, plan: 1, movement: 1));
-    });
+    test(
+      'abonar SIN la casilla, crear, editar, borrar y saldar: Mi plata se vuelve a pedir; Movimientos no',
+      () async {
+        final (c, _) = await open(
+          (o) => switch (o.method) {
+            'POST' when o.path == '/debts' => jsonBody(201, _created),
+            'POST' => jsonBody(201, {'debt': _afterPayment, 'payment': {}, 'transaction': null}),
+            'PUT' => jsonBody(200, _afterPayment),
+            'DELETE' => ResponseBody.fromString('', 204),
+            _ => _list([_created]),
+          },
+        );
+        await watchMoney(c);
+        final writer = c.read(debtsWriterProvider);
+        await writer.pay(_id, amount: 100000, date: '2026-11-23', createTransaction: false);
+        await writer.create({'kind': 'payable', 'person': 'x', 'amount': 1});
+        await writer.update(_id, {'amount': 2});
+        await writer.delete(_id);
+        await writer.settle(_id, createTransaction: false);
+        await pumpEventQueue();
+        // Las cuotas de las cuentas por pagar restan en el plan (pendingDebts): cada cambio lo recarga.
+        expect(refreshes(), (money: 6, plan: 6, movement: 1));
+      },
+    );
 
     test('saldar con la casilla refresca Mi plata; borrar un abono con movimiento también', () async {
       final (c, _) = await open(

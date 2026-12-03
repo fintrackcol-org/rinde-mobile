@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/features/debts/data/demo_debts_store.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart' show pendingStoreProvider;
 import 'package:rinde_mobile/features/movements/data/demo_movements_repository.dart'
     show demoMovementsStoreProvider;
@@ -119,6 +120,7 @@ void main() {
           draftStoreProvider.overrideWithValue(drafts),
           tourSeenStoreProvider.overrideWithValue(seen),
           demoMovementsStoreProvider.overrideWithValue(MemoryJsonListStore()),
+          demoDebtsStoreProvider.overrideWithValue(MemoryJsonListStore()),
           pendingStoreProvider.overrideWithValue(MemoryJsonListStore()),
           regionStoreProvider.overrideWithValue(regions),
           systemLocalesProvider.overrideWithValue(const [Locale('es', 'CO')]),

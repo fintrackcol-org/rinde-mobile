@@ -13,6 +13,7 @@ import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
@@ -248,7 +249,17 @@ void main() {
     await tester.tap(find.text('Agregar a este día'));
     await tester.pumpAndSettle();
     expect(find.text('Agregar al 27 nov'), findsOneWidget);
-    expect(find.text('Arriendo, servicios, cuotas. Se repite el día 27 de cada mes.'), findsOneWidget);
+    expect(find.text('Pago fijo'), findsOneWidget);
+    expect(find.text('Arriendo, servicios, cuotas. Tú eliges cada cuánto se repite.'), findsOneWidget);
+    // El formulario arranca con el día tocado: su día del mes y, si se vuelve de fecha, esa fecha.
+    await tester.tap(find.text('Pago fijo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nuevo pago'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '27'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cada semana'));
+    await tester.tap(find.text('Cada semana'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(DebtDateField), matching: find.text('27 nov')), findsOneWidget);
   });
 
   testWidgets('Próximos días: el resumen, por qué pasa y cómo evitarlo salen de la proyección del servidor', (

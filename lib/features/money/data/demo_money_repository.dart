@@ -9,6 +9,7 @@ import '../../home/data/home_models.dart' show readMoney;
 import '../../home/domain/home_dates.dart';
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import '../../plan/data/plan_models.dart';
+import '../domain/commitment_rules.dart' show monthlyAmount;
 import 'money_models.dart';
 import 'money_repository.dart';
 
@@ -101,7 +102,15 @@ class DemoMoneyRepository implements MoneyRepository {
         ? [
             // El id es fijo (el mismo del plan del recorrido): no cambia al renombrar.
             for (final c in state.commitmentsWithIds)
-              {'kind': 'fixed', 'frequency': 'monthly', 'month': null, 'reminder': null, ...c},
+              {
+                'kind': 'fixed',
+                'frequency': 'monthly',
+                'month': null,
+                'startDate': null,
+                'secondDay': null,
+                'reminder': null,
+                ...c,
+              },
           ]
         : [
             for (final p in demoFixedPending(scenario, state, _day))
@@ -116,11 +125,11 @@ class DemoMoneyRepository implements MoneyRepository {
                 'reminder': null,
               },
           ];
-    // Como subscriptionsSummary del servidor: las anuales cuentan su doceava parte.
+    // Como subscriptionsSummary del servidor: cada una pesa lo de un mes normal (monthlyAmount).
     final subscriptions = [
       for (final c in commitments)
         if (c['kind'] == 'subscription')
-          (readMoney(c['amount']) ?? 0) / (c['frequency'] == 'yearly' ? 12 : 1),
+          if (Commitment.tryParse(c) case final parsed?) monthlyAmount(parsed),
     ];
     final now = clock();
     return MoneyProfile.fromJson({
@@ -492,16 +501,10 @@ class DemoMoneyRepository implements MoneyRepository {
     serverMessage: 'Compromiso no encontrado',
   );
 
-  /// Lo que guarda el servidor: sin `kind` ni `frequency` es un pago fijo de cada mes.
-  static Map<String, dynamic> _commitment(Map<String, dynamic> body) => {
-    'name': '${body['name']}'.trim(),
-    'amount': body['amount'],
-    'dayOfMonth': body['dayOfMonth'],
-    'kind': body['kind'] ?? 'fixed',
-    'frequency': body['frequency'] ?? 'monthly',
-    'month': body['frequency'] == 'yearly' ? body['month'] : null,
-    'reminder': body['reminder'],
-  };
+  /// Lo que guarda el servidor: sin `kind` ni `frequency` es un pago fijo de cada mes; cada campo solo
+  /// con su frecuencia y, en las de fecha, el día del mes sale de `startDate`.
+  static Map<String, dynamic> _commitment(Map<String, dynamic> body) =>
+      demoCommitment(body)..['reminder'] = body['reminder'];
 
   /// Como el servidor: el nombre no se repite (sin distinguir mayúsculas).
   static bool _taken(List<Map<String, dynamic>> list, Object? name, {String? except}) =>

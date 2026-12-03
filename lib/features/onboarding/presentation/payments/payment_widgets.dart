@@ -12,9 +12,12 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_motion.dart';
 import '../../domain/commitments.dart';
+import '../../../debts/presentation/widgets/debt_date_field.dart';
+import '../../../money/data/money_models.dart' show CommitmentFrequency;
+import '../../../money/domain/commitment_rules.dart' show commitmentFrequencyLabel;
 import '../../../../design/widgets/rinde_icon.dart';
 
-/// Pastilla de «¿Qué pagas cada mes?» (Welcome.jsx:284-306): 44 de alto, radio completo, texto 15
+/// Pastilla de «¿Qué pagos fijos tienes?» (Welcome.jsx:284-306): 44 de alto, radio completo, texto 15
 /// medium. Elegida: brand-soft, borde brand y check. `dashed`: «Otro», borde punteado y sin estado.
 /// El área táctil es de 48 (2 arriba y 2 abajo, transparentes).
 class PaymentPill extends StatefulWidget {
@@ -126,8 +129,10 @@ class _DashedStadiumPainter extends CustomPainter {
   bool shouldRepaint(_DashedStadiumPainter old) => old.color != color;
 }
 
-/// Tarjeta de un pago (Welcome.jsx:309-358): nombre (fijo o editable), quitar, Monto y Día.
-/// Lo escrito va directo al borrador por los callbacks; aquí solo viven los controladores de texto.
+/// Tarjeta de un pago (Welcome.jsx:309-358): nombre (fijo o editable), quitar, «¿Cada cuánto?» (un
+/// desplegable compacto, «Cada mes» por defecto), Monto y los campos de esa frecuencia: Día; Día y
+/// Segundo día; o la fecha del próximo pago (o del único). Lo escrito va directo al borrador por los
+/// callbacks; aquí solo viven los controladores de texto.
 class PaymentCard extends ConsumerStatefulWidget {
   const PaymentCard({
     super.key,
@@ -143,7 +148,15 @@ class PaymentCard extends ConsumerStatefulWidget {
 
   /// Es el pago del error de «Ver mi plata».
   final bool highlighted;
-  final void Function({String? name, String? amount, String? dayOfMonth}) onChanged;
+  final void Function({
+    String? name,
+    String? amount,
+    String? dayOfMonth,
+    String? frequency,
+    String? startDate,
+    String? secondDay,
+  })
+  onChanged;
   final VoidCallback onRemove;
 
   @override
@@ -153,9 +166,12 @@ class PaymentCard extends ConsumerStatefulWidget {
 class PaymentCardState extends ConsumerState<PaymentCard> {
   late final _name = TextEditingController(text: widget.item.name);
   late final _day = TextEditingController(text: widget.item.dayOfMonth);
+  late final _second = TextEditingController(text: widget.item.secondDay);
   final _nameFocus = FocusNode();
   final _amountFocus = FocusNode();
   final _dayFocus = FocusNode();
+  final _secondFocus = FocusNode();
+  final _dateFocus = FocusNode();
 
   @override
   void didUpdateWidget(PaymentCard oldWidget) {
@@ -163,15 +179,19 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
     // El borrador manda: si el controlador no aceptó un cambio (o lo recortó), el campo lo refleja.
     if (_name.text != widget.item.name) _name.text = widget.item.name;
     if (_day.text != widget.item.dayOfMonth) _day.text = widget.item.dayOfMonth;
+    if (_second.text != widget.item.secondDay) _second.text = widget.item.secondDay;
   }
 
   @override
   void dispose() {
     _name.dispose();
     _day.dispose();
+    _second.dispose();
     _nameFocus.dispose();
     _amountFocus.dispose();
     _dayFocus.dispose();
+    _secondFocus.dispose();
+    _dateFocus.dispose();
     super.dispose();
   }
 
@@ -189,6 +209,9 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
     final node = switch (readCommitment(widget.item).problem?.message) {
       'Escribe cuánto pagas por {cleanName}.' => _amountFocus,
       'Escribe un día entre 1 y 31 para {cleanName}.' => _dayFocus,
+      'Escribe el segundo día (entre 1 y 31) de {cleanName}.' ||
+      'Los dos días de {cleanName} tienen que ser distintos.' => _secondFocus,
+      'Elige cuándo es el próximo pago de {cleanName}.' || 'Elige qué día pagas {cleanName}.' => _dateFocus,
       _ => widget.item.custom ? _nameFocus : null,
     };
     node?.requestFocus();
@@ -260,6 +283,11 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
               ],
             ),
             const SizedBox(height: RindeSpace.s2),
+            _FrequencyPicker(
+              value: item.cadence ?? CommitmentFrequency.monthly,
+              onChanged: (f) => widget.onChanged(frequency: f.wire),
+            ),
+            const SizedBox(height: RindeSpace.s3),
             LayoutBuilder(
               builder: (context, box) {
                 final amount = RindeMoneyField(
@@ -272,16 +300,21 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
                   focusNode: _amountFocus,
                   textInputAction: TextInputAction.next,
                 );
-                final day = Column(
+                Widget dayField(
+                  String label,
+                  TextEditingController controller,
+                  FocusNode focus,
+                  String key,
+                ) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ExcludeSemantics(child: Text(t('Día'), style: labelStyle)),
+                    ExcludeSemantics(child: Text(label, style: labelStyle)),
                     const SizedBox(height: 6),
                     Semantics(
-                      label: t('Día'),
+                      label: label,
                       child: TextField(
-                        controller: _day,
-                        focusNode: _dayFocus,
+                        controller: controller,
+                        focusNode: focus,
                         keyboardType: TextInputType.number,
                         textInputAction: TextInputAction.done,
                         inputFormatters: [
@@ -290,41 +323,129 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
                         ],
                         style: fieldStyle.tabular,
                         cursorColor: RindeBrand.violet,
-                        onChanged: (v) => widget.onChanged(dayOfMonth: v),
+                        onChanged: (v) => key == 'secondDay'
+                            ? widget.onChanged(secondDay: v)
+                            : widget.onChanged(dayOfMonth: v),
                         decoration: const InputDecoration(hintText: '30'),
                       ),
                     ),
                   ],
                 );
-                // Con texto grande el monto no cabe al lado del día: van uno debajo del otro.
-                final stack =
-                    box.maxWidth - dayWidth - RindeSpace.s3 < MediaQuery.textScalerOf(context).scale(108);
-                if (stack) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      amount,
-                      const SizedBox(height: RindeSpace.s3),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: SizedBox(width: dayWidth, child: day),
-                      ),
-                    ],
-                  );
+                final day = dayField(t('Día'), _day, _dayFocus, 'dayOfMonth');
+                switch (item.cadence) {
+                  case CommitmentFrequency.twiceMonthly:
+                    // Los dos días van juntos debajo del monto: caben a 320 de ancho con la letra al 130 %.
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        amount,
+                        const SizedBox(height: RindeSpace.s3),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: day),
+                            const SizedBox(width: RindeSpace.s3),
+                            Expanded(child: dayField(t('Segundo día'), _second, _secondFocus, 'secondDay')),
+                          ],
+                        ),
+                      ],
+                    );
+                  case CommitmentFrequency.weekly || CommitmentFrequency.biweekly || CommitmentFrequency.once:
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        amount,
+                        const SizedBox(height: RindeSpace.s3),
+                        DebtDateField(
+                          label: item.cadence == CommitmentFrequency.once
+                              ? t('¿Qué día?')
+                              : t('¿Cuándo es el próximo pago?'),
+                          value: item.startDate,
+                          focusNode: _dateFocus,
+                          onChanged: (date) {
+                            if (date != null) widget.onChanged(startDate: date);
+                          },
+                        ),
+                      ],
+                    );
+                  default:
+                    // Con texto grande el monto no cabe al lado del día: van uno debajo del otro.
+                    final stack =
+                        box.maxWidth - dayWidth - RindeSpace.s3 < MediaQuery.textScalerOf(context).scale(108);
+                    if (stack) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          amount,
+                          const SizedBox(height: RindeSpace.s3),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SizedBox(width: dayWidth, child: day),
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: amount),
+                        const SizedBox(width: RindeSpace.s3),
+                        SizedBox(width: dayWidth, child: day),
+                      ],
+                    );
                 }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: amount),
-                    const SizedBox(width: RindeSpace.s3),
-                    SizedBox(width: dayWidth, child: day),
-                  ],
-                );
               },
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// «¿Cada cuánto?» de un pago de la bienvenida: un desplegable de una línea, para que la tarjeta no
+/// crezca con cinco píldoras más.
+class _FrequencyPicker extends ConsumerWidget {
+  const _FrequencyPicker({required this.value, required this.onChanged});
+
+  final CommitmentFrequency value;
+  final ValueChanged<CommitmentFrequency> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(t('¿Cada cuánto?'), style: RindeType.label.copyWith(color: p.inkLabel)),
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          label: t('¿Cada cuánto?'),
+          child: DropdownButtonFormField<CommitmentFrequency>(
+            initialValue: value,
+            isExpanded: true,
+            style: RindeType.body.copyWith(color: p.ink),
+            dropdownColor: p.surface,
+            decoration: const InputDecoration(
+              constraints: BoxConstraints(minHeight: RindeSize.field),
+              contentPadding: EdgeInsetsDirectional.fromSTEB(RindeSpace.s4, 14, RindeSpace.s3, 14),
+            ),
+            items: [
+              for (final f in welcomeFrequencies)
+                DropdownMenuItem(
+                  value: f,
+                  child: Text(commitmentFrequencyLabel(t, f), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (f) {
+              if (f != null) onChanged(f);
+            },
+          ),
+        ),
+      ],
     );
   }
 }

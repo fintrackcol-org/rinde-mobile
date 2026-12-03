@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
+import '../../money/application/money_providers.dart' show afterMoneyChange;
 import '../../money/application/money_writer.dart' show inDoubt;
 import '../../movements/application/movement_saver.dart' show MovementSaver, afterMovementChange;
 import '../../onboarding/data/onboarding_repository.dart' show pendingSourcesProvider;
@@ -66,9 +67,15 @@ class DebtsWriter {
     }
   }
 
+  /// Mi plata se vuelve a pedir siempre: resta las cuotas de las cuentas por pagar (pendingDebts), así
+  /// que crear, editar, borrar, abonar o saldar una cuenta lo cambia aunque no haya movimiento.
   void _refresh({bool movement = false}) {
     _ref.container.invalidate(debtsProvider, asReload: true);
-    if (movement) afterMovementChange(_ref.container);
+    if (movement) {
+      afterMovementChange(_ref.container);
+    } else {
+      afterMoneyChange(_ref.container);
+    }
   }
 
   /// Una lectura fresca de GET /debts, o null si no se pudo (y entonces nada se da por hecho).
@@ -88,7 +95,9 @@ class DebtsWriter {
   static int _cents(num value) => (value * 100).round();
 
   /// POST /debts. En duda, una cuenta NUEVA (id que no estaba en la foto previa) con el mismo lado,
-  /// la misma persona (sin espacios a los lados) y el mismo monto cuenta como guardada.
+  /// la misma persona (sin espacios a los lados) y el mismo monto cuenta como guardada. Una por pagar
+  /// cambia lo que resta Mi plata (sus cuotas) y, con `replacesCommitmentId`, el servidor quita ese pago
+  /// fijo en la misma operación: Mi plata se vuelve a pedir.
   Future<void> create(Map<String, dynamic> body) => _once('debt-create', () async {
     final account = _ref.read(accountProvider);
     await _welcomeDone();

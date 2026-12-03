@@ -21,6 +21,10 @@ import '../../../money/presentation/widgets/income_overview_card.dart' show mone
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
+import '../../../auth/application/session_controller.dart' show accountProvider;
+import '../../../money/application/money_providers.dart' show moneyProfileProvider;
+import '../../../money/data/money_models.dart' show Commitment;
+import '../../../../design/widgets/rinde_checkbox.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
@@ -87,6 +91,9 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       ? widget.dueDate
       : (widget.initial!.installments != null ? widget.initial!.firstDueDate : widget.initial!.dueDate);
   final _focus = {for (final field in _focusOrder) field: FocusNode()};
+
+  /// El pago fijo «Cuota…» que la cuenta nueva reemplaza (la casilla marcada); null: ninguno.
+  String? _replaces;
   Map<String, String> _errors = const {};
   String? _error;
   bool _saving = false;
@@ -179,7 +186,12 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       if (widget.initial case final initial?) {
         await writer.update(initial.id, debtBody(_values));
       } else {
-        await writer.create(debtBody(_values, kind: _kind));
+        await writer.create({
+          ...debtBody(_values, kind: _kind),
+          // Solo una por pagar en cuotas reemplaza un pago fijo.
+          if (_kind == DebtKind.payable && _inInstallments && _replaces != null)
+            'replacesCommitmentId': _replaces,
+        });
         widget.onCreated?.call(_kind);
       }
       _close();
@@ -242,6 +254,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     final stepTitle = _step == 0 ? t('Quién y cuánto') : t('Cómo se paga');
     final stepText = '${t('Paso')} ${_step + 1} ${t('de')} 2 · $stepTitle';
     final preview = debtPlanPreview(t, _values, today: today, region: region, money: money.call);
+    // Al crear una por pagar en cuotas: ¿ya está como pago fijo «Cuota…»? Se contaría dos veces.
+    final lookalikes = !_editing && _kind == DebtKind.payable && _inInstallments
+        ? installmentLookalikes(
+            ref.watch(moneyProfileProvider(ref.watch(accountProvider))).value?.commitments ?? const [],
+            t,
+          )
+        : const <Commitment>[];
+    final replaces = lookalikes.where((c) => c.id == _replaces).firstOrNull;
 
     final form = <Widget>[
       if (_step == 0) ...[
@@ -406,6 +426,16 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               ),
             ),
           ],
+          if (lookalikes.isNotEmpty) ...[
+            const SizedBox(height: RindeSpace.s4),
+            _SameInstallment(
+              lookalikes: lookalikes,
+              selected: replaces,
+              enabled: !_saving,
+              money: money,
+              onChanged: (c) => setState(() => _replaces = c?.id),
+            ),
+          ],
         ] else
           DebtDateField(
             label: t('¿Para cuándo? (opcional)'),
@@ -421,7 +451,12 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           ),
         const SizedBox(height: RindeSpace.s4),
         Text(
-          t('Esto no cambia lo que tienes en Mi plata hasta que registres un abono.'),
+          // Las cuotas de lo que debe se apartan en Mi plata (pendingDebts); el saldo baja con cada abono.
+          _kind == DebtKind.payable && _inInstallments
+              ? t(
+                  'Mi plata aparta las cuotas que vencen antes de tu próximo ingreso. Tu saldo baja cuando registras un abono.',
+                )
+              : t('Esto no cambia lo que tienes en Mi plata hasta que registres un abono.'),
           style: RindeType.small.copyWith(color: p.inkMuted),
         ),
       ],
@@ -612,6 +647,88 @@ class _Payments extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// «¿Es la misma cuota que tienes en Pagos fijos?»: una casilla, desmarcada, para quitar ese pago fijo al
+/// crear la cuenta (el servidor lo hace en la misma operación). Con varios «Cuota…», al marcarla se
+/// elige cuál.
+class _SameInstallment extends ConsumerWidget {
+  const _SameInstallment({
+    required this.lookalikes,
+    required this.selected,
+    required this.enabled,
+    required this.money,
+    required this.onChanged,
+  });
+
+  final List<Commitment> lookalikes;
+  final Commitment? selected;
+  final bool enabled;
+  final HomeMoney money;
+  final ValueChanged<Commitment?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    String named(Commitment c) => '${c.name} · ${money(c.amount)}';
+    final one = lookalikes.length == 1;
+    final label = one
+        ? t('Sí, quitar "{name}" de Pagos fijos para no contarla dos veces', {
+            'name': named(lookalikes.first),
+          })
+        : t('Sí, quitar una de Pagos fijos para no contarla dos veces');
+    return DecoratedBox(
+      decoration: BoxDecoration(color: p.wash, borderRadius: RindeRadius.brXl),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(RindeSpace.s3, RindeSpace.s3, RindeSpace.s3, RindeSpace.s2),
+        child: IgnorePointer(
+          ignoring: !enabled,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t('¿Es la misma cuota que tienes en Pagos fijos?'),
+                style: RindeType.small.w(FontWeight.w500).copyWith(color: p.ink),
+              ),
+              RindeCheckboxField(
+                // Al volver a este paso (o a «En cuotas») se ve como quedó.
+                initialValue: selected != null,
+                semanticLabel: money.spoken(label),
+                onChanged: (checked) => onChanged(checked ? lookalikes.first : null),
+                label: MoneyText(
+                  label,
+                  money: money,
+                  style: RindeType.small.copyWith(color: p.ink),
+                ),
+              ),
+              if (!one && selected != null) ...[
+                Semantics(
+                  container: true,
+                  label: t('¿Cuál?'),
+                  child: Wrap(
+                    spacing: RindeSpace.s2,
+                    runSpacing: RindeSpace.s2,
+                    children: [
+                      for (final c in lookalikes)
+                        ChoiceChipButton(
+                          pill: true,
+                          label: named(c),
+                          semanticsLabel: money.spoken(named(c)),
+                          selected: selected?.id == c.id,
+                          onTap: () => onChanged(c),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: RindeSpace.s2),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

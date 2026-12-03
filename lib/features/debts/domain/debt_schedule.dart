@@ -84,3 +84,34 @@ List<Installment> schedule({
   }
   return (paid: total, pending: pending, paidInstallments: paidInstallments, next: next);
 }
+
+/// Lo que falta pagar, cuota por cuota (`remaining` del servidor): la próxima con lo que le falta y las
+/// siguientes completas. A fecha fija es una sola, lo pendiente en la fecha límite; sin fecha, nada.
+List<Installment> remaining({
+  required num amount,
+  required num paid,
+  int? installments,
+  DebtFrequency? frequency,
+  String? firstDueDate,
+  String? dueDate,
+}) {
+  final next = progress(
+    amount: amount,
+    paid: paid,
+    installments: installments,
+    frequency: frequency,
+    firstDueDate: firstDueDate,
+    dueDate: dueDate,
+  ).next;
+  if (next == null) return const [];
+  if (installments == null || frequency == null || firstDueDate == null) return [next];
+  return [
+    next,
+    ...schedule(
+      amount: amount,
+      installments: installments,
+      frequency: frequency,
+      firstDueDate: firstDueDate,
+    ).skip(next.number),
+  ];
+}

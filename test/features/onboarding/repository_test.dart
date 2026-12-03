@@ -270,9 +270,18 @@ void main() {
       expect(state.balance, 850000.46);
       expect(state.incomeType, isNull);
       expect(state.payDays, isEmpty);
-      // Solo nombre, monto y día: lo demás el servidor lo descarta.
+      // Como el servidor: guarda el pago con su frecuencia (sin frecuencia, cada mes).
       expect(state.commitments, [
-        {'name': 'Arriendo', 'amount': 900000, 'dayOfMonth': 5},
+        {
+          'name': 'Arriendo',
+          'amount': 900000,
+          'dayOfMonth': 5,
+          'kind': 'fixed',
+          'frequency': 'monthly',
+          'month': null,
+          'startDate': null,
+          'secondDay': null,
+        },
       ]);
     });
 

@@ -631,6 +631,8 @@ void main() {
             'kind': 'fixed',
             'frequency': 'monthly',
             'month': null,
+            'startDate': null,
+            'secondDay': null,
           },
         ],
       });
@@ -660,6 +662,23 @@ void main() {
       n.updateItem('k9', dayOfMonth: '3');
       expect(stateOf(c).error, isNull);
       expect(stateOf(c).errorItemKey, isNull);
+    });
+
+    test('«Dos veces al mes» respeta el día ya escrito y solo precarga lo vacío', () async {
+      final (c, n) = await atPayments(
+        items: const [
+          CommitmentItem(key: 'a', name: 'Arriendo', amount: '800000', dayOfMonth: '5'),
+          CommitmentItem(key: 'b', name: 'Internet', amount: '90000', dayOfMonth: '30'),
+          CommitmentItem(key: 'c', name: 'Gimnasio', amount: '50000', dayOfMonth: ''),
+        ],
+      );
+      for (final key in ['a', 'b', 'c']) {
+        n.updateItem(key, frequency: 'twice_monthly');
+      }
+      expect(
+        [for (final i in stateOf(c).draft.items) (i.frequency, i.dayOfMonth, i.secondDay)],
+        [('twice_monthly', '5', '30'), ('twice_monthly', '30', '15'), ('twice_monthly', '15', '30')],
+      );
     });
 
     test('welcome falla: no llama sources, conserva el borrador, sin outcome y con mensaje', () async {

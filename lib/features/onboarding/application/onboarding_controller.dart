@@ -13,6 +13,7 @@ import '../../auth/application/session_controller.dart';
 import '../data/draft_store.dart';
 import '../data/onboarding_repository.dart';
 import '../domain/commitments.dart';
+import '../../money/data/money_models.dart' show CommitmentFrequency;
 import '../domain/income_sources.dart';
 import '../domain/onboarding_draft.dart';
 import '../domain/onboarding_flow.dart';
@@ -453,17 +454,41 @@ class OnboardingController extends Notifier<OnboardingState> {
     return item.key;
   }
 
-  void updateItem(String key, {String? name, String? amount, String? dayOfMonth}) {
+  /// Cambia lo escrito de un pago. Al pasarlo a «Dos veces al mes» sin segundo día, precarga 15 y 30
+  /// (la quincena de un sueldo) solo en lo vacío: el día ya escrito se respeta y el segundo es 30 (o 15
+  /// si el primero es 30), que la persona puede cambiar.
+  void updateItem(
+    String key, {
+    String? name,
+    String? amount,
+    String? dayOfMonth,
+    String? frequency,
+    String? startDate,
+    String? secondDay,
+  }) {
     if (_blocked || state.paymentsLocked) return;
+    String? digits(String? v) => v?.replaceAll(RegExp(r'\D'), '');
     final items = [
       for (final i in state.draft.items)
-        i.key == key
-            ? i.copyWith(
-                name: name == null ? null : clipCommitmentName(name),
-                amount: amount,
-                dayOfMonth: dayOfMonth?.replaceAll(RegExp(r'\D'), ''),
-              )
-            : i,
+        if (i.key != key)
+          i
+        else if (frequency == CommitmentFrequency.twiceMonthly.wire &&
+            i.frequency != frequency &&
+            i.secondDay.isEmpty)
+          i.copyWith(
+            frequency: frequency,
+            dayOfMonth: i.dayOfMonth.isEmpty ? '15' : i.dayOfMonth,
+            secondDay: i.dayOfMonth == '30' ? '15' : '30',
+          )
+        else
+          i.copyWith(
+            name: name == null ? null : clipCommitmentName(name),
+            amount: amount,
+            dayOfMonth: digits(dayOfMonth),
+            frequency: frequency,
+            startDate: startDate,
+            secondDay: digits(secondDay),
+          ),
     ];
     _setDraft(state.draft.copyWith(items: items), clearError: true);
   }

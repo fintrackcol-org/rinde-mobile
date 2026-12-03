@@ -490,7 +490,7 @@ void main() {
     expect(find.byType(PlanScreen), findsOneWidget);
     expect(find.text('Tus planes'), findsOneWidget);
     for (final (hint, screen) in [
-      ('Lo que se repite cada mes', MoneyPaymentsScreen),
+      ('Lo que pagas cada mes, quincena o semana', MoneyPaymentsScreen),
       ('Qué toca pagar y cuándo', CalendarScreen),
       ('Topes por categoría', BudgetsScreen),
       ('Para qué estás ahorrando', MetasScreen),
