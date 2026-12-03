@@ -8,9 +8,9 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 2 | Cuotas con más de dos cifras | Completado | Va junto con el 3: fintrack#251 en develop (QA, parche 042) y rinde-mobile#33 en main; prueba en el celular al final |
 | 3 | Máximo de 60 cuotas | Completado | Tope 2–360 y cuotas sin centavos en COP; mismo PR que el 2 |
 | 4 | Herramientas centralizadas en Planear | Completado | rinde-mobile#34 en main; prueba en el celular al final |
-| 5 | Auditoría de usabilidad | En validación | Auditoría hecha; paquetes 1 y 2 en rinde-mobile#35, hacia main |
-| 6 | Términos y privacidad | Pendiente | No se modifica nada sin aprobación expresa |
-| 7 | Formulario: fecha visible y sin Kakeibo | Pendiente | |
+| 5 | Auditoría de usabilidad | Completado | Paquetes 1 y 2 en main (rinde-mobile#35); el paquete 3 queda para después |
+| 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
+| 7 | Formulario: fecha visible y sin Kakeibo | En revisión | Subido con el OK de David (rama `feat/formulario-fecha`), PR hacia `main` |
 | 8 | Kakeibo y reflexión después de guardar | Pendiente | |
 | 9 | Sistema de confirmaciones | Pendiente | |
 
@@ -148,3 +148,26 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 **Sin probar en el emulador:** «Confirmar con Google» al eliminar la cuenta (necesita el cliente de Google; probar en el celular contra QA con una cuenta creada con Google), el tono rojo de Mi plata cuando faltan, y el aviso «Eliminado».
 
 **Para después (paquete 3 y Puntos 7 a 9):** según la auditoría.
+
+## Punto 7: fecha a la vista y Kakeibo fuera del formulario (3-dic)
+
+**Antes:** la fecha y «¿Podías evitarlo?» (Kakeibo) estaban dentro de «Más detalles», cerrado por defecto («Más detalles · Hoy · Efectivo o débito»).
+
+**Implementado (rama `feat/formulario-fecha`):**
+- Orden del formulario: tipo, monto, descripción, categoría, **fecha**, «Más detalles», Guardar.
+- La fecha queda a la vista con «Hoy» (fecha local del teléfono), «Ayer» y «Otra fecha» con el selector. Al editar se conserva la fecha guardada. El chip sigue a la fecha aunque cambie al escribir o dictar («ayer taxi»).
+- Si el único problema es la fecha (futura, o el error 422 del servidor), la pantalla la lleva a la vista con el teclado cerrado.
+- «Más detalles» lleva solo «Pagado con» (con las cuotas de la tarjeta) y los soportes. Cerrado resume «Efectivo o débito» o «Tarjeta» y los soportes; en ingresos dice «Soportes».
+- «Recibido en»: la app no tiene un campo de cuenta para los ingresos (las tarjetas solo aplican a gastos), así que no hay texto que cambiar.
+- El Kakeibo salió del formulario y se pregunta en «Gasto guardado», debajo de «¿Cómo te sentiste?», como opcional y con su pista. Se guarda sobre el mismo gasto por su id (no crea otro). Si falla, vuelve a como estaba. «Ahora no» lo quita.
+- No se borró lógica, datos ni campos: al editar se conserva el Kakeibo guardado, el detalle lo sigue mostrando y el servidor no cambió.
+
+**Revisión independiente (3 revisores, cada hallazgo verificado):** 7 hallazgos confirmados y arreglados: el error de fecha fuera de la vista, el chip «Otra fecha» pegado, el error del servidor que no se borraba, la pista del Kakeibo que se había perdido, «(opcional)» con poco contraste y las pruebas que faltaban.
+
+**Pruebas:** análisis limpio y suite completa en verde. Emulador contra el servidor local: fecha a la vista con «Hoy»; «Ayer» guarda el 2-dic; «Más detalles» sin fecha ni Kakeibo; «Deseo» elegido en «Gasto guardado» quedó en el mismo gasto en la base (una sola fila, `kakeibo = deseo`).
+
+**Límites conocidos:**
+- Un gasto guardado sin conexión no muestra «¿Podías evitarlo?» (aún no tiene id en el servidor). El Kakeibo se puede poner después en el detalle. Lo retoma el Punto 8.
+- En la tarjeta morada, los textos pequeños de las opciones (también los de «¿Cómo te sentiste?», que ya estaban así) tienen un contraste de ≈ 3,3:1. Lo retoma el Punto 9.
+- La pantalla «Gasto guardado» queda más larga: «Volver al inicio» se ve al desplazar. Lo retoman los Puntos 8 y 9.
+

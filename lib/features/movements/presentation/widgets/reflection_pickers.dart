@@ -179,6 +179,83 @@ class KakeiboCards extends ConsumerWidget {
   }
 }
 
+/// «¿Podías evitarlo?» en una fila de 4 (la que tenía el formulario de Anotar). [light]: sobre el
+/// violeta de «Gasto guardado». Tocar el elegido lo quita.
+class KakeiboChips extends ConsumerWidget {
+  const KakeiboChips({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+    this.light = false,
+  });
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+  final bool enabled;
+  final bool light;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    return Row(
+      spacing: 6,
+      children: [
+        for (final (key, label, _) in kKakeibo)
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final on = value == key;
+                final (bg, fg, side) = light
+                    ? (on
+                          ? (RindeBrand.white, RindeBrand.violet, BorderSide.none)
+                          : (RindeBrand.white.withValues(alpha: 0.15), RindeBrand.white, BorderSide.none))
+                    : (on
+                          ? (p.brandSolid, RindeBrand.white, BorderSide.none)
+                          : (p.surface, p.ink, BorderSide(color: p.line)));
+                return Semantics(
+                  button: true,
+                  selected: on,
+                  enabled: enabled,
+                  child: Opacity(
+                    opacity: enabled ? 1 : 0.6,
+                    child: Material(
+                      color: bg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(RindeRadius.sm),
+                        side: side,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: enabled ? () => onChanged(toggleChoice(value, key)) : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s1),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  t(label),
+                                  style: RindeType.caption.w(FontWeight.w600).copyWith(color: fg),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Texto centrado que nunca parte una palabra: si la más larga no cabe en el ancho (los 4 botones de
 /// «¿Cómo te sentiste?» en un teléfono de 360 dp), la letra se achica lo justo para que quepa entera.
 class WholeWordsText extends StatelessWidget {

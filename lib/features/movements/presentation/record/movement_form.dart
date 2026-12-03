@@ -27,7 +27,6 @@ import '../../application/movements_controller.dart';
 import '../../data/exchange_rates_repository.dart';
 import '../list/movement_dates.dart' show parseIsoDay, shortDate;
 import '../../domain/movement.dart';
-import '../widgets/reflection_pickers.dart';
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
@@ -40,9 +39,7 @@ const kBigAmount = 5000000;
 const _visibleCategories = 5;
 
 /// Campos del formulario que el servidor puede marcar en un 422.
-const _formFields = {'type', 'amount', 'description', 'date', 'category', 'kakeibo', 'card', 'installments'};
-
-const _kakeibo = kKakeibo;
+const _formFields = {'type', 'amount', 'description', 'date', 'category', 'card', 'installments'};
 
 /// Lo que falta o no cuadra, por campo, con los textos de la web (Anotar o TransactionForm al editar).
 /// La fecha futura solo cuenta si cambió: el servidor deja corregir uno viejo con fecha futura.
@@ -182,6 +179,9 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   final _amountFocus = FocusNode();
   final _descriptionFocus = FocusNode();
 
+  /// La fecha ya no está en «Más detalles»: si su error es lo único que falta, se lleva a la vista.
+  final _dateKey = GlobalKey();
+
   /// Lo guardado al abrir: se compara contra esto aunque la pantalla de abajo se refresque.
   late final Movement? _saved = widget.initial;
   late final _description = TextEditingController(text: _saved?.description ?? '');
@@ -208,7 +208,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   final _rate = TextEditingController();
   final _rateFocus = FocusNode();
   bool _editingRate = false;
-  String? _kakeibo;
 
   /// El monto se escribió en su casilla: la descripción ya no lo llena (manualAmount de Anotar.jsx).
   bool _manualAmount = false;
@@ -318,6 +317,12 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _rateFocus.requestFocus());
   }
 
+  /// Una fecha leída de lo escrito o dictado (dentro de un setState): el error que tenía la fecha se va.
+  void _setDate(String date) {
+    _date = date;
+    if (_serverFields.containsKey('date')) _serverFields = {..._serverFields}..remove('date');
+  }
+
   void _edit(String field, VoidCallback change) => setState(() {
     change();
     if (_serverFields.containsKey(field)) _serverFields = {..._serverFields}..remove(field);
@@ -327,6 +332,15 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     context.canPop() ? context.pop() : context.go(Routes.app);
     if (message != null) messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Lleva la fecha (y su error) a la vista, con el teclado cerrado para que no la tape.
+  void _showDate() {
+    FocusScope.of(context).unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _dateKey.currentContext;
+      if (at != null && at.mounted) Scrollable.ensureVisible(at, alignment: 0.3, duration: RindeMotion.fast);
+    });
   }
 
   Future<void> _save() async {
@@ -350,7 +364,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     if (problems.isNotEmpty) {
       setState(() {
         _tried = true;
-        if (problems.containsKey('date') || problems.containsKey('installments')) _details = true;
+        if (problems.containsKey('installments')) _details = true;
       });
       if (problems.containsKey('amount')) {
         _amountFocus.requestFocus();
@@ -358,6 +372,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         _descriptionFocus.requestFocus();
       } else if (problems.containsKey('installments')) {
         _installmentsFocus.requestFocus();
+      } else if (problems.containsKey('date')) {
+        _showDate();
       }
       return;
     }
@@ -396,7 +412,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         category: _category,
         card: card,
         installments: installments,
-        kakeibo: _expense ? _kakeibo : null,
       );
     }
     if (needsBigConfirm(input.amount, before: _saved?.amount) && _askBig != input.amount) {
@@ -434,10 +449,13 @@ class _MovementFormState extends ConsumerState<MovementForm> {
                 },
                 fallback: ApiMessages.generic,
               );
-        if (known.containsKey('date') || known.containsKey('card') || known.containsKey('installments')) {
+        if (known.containsKey('card') || known.containsKey('installments')) {
           _details = true;
         }
       });
+      if (known.containsKey('date') && !known.containsKey('amount') && !known.containsKey('description')) {
+        _showDate();
+      }
     } catch (_) {
       if (mounted) setState(() => _error = ApiMessages.generic);
     } finally {
@@ -502,7 +520,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final read = _read(text);
     _edit('description', () {
       _options = read.options.length > 1 ? read.options : const [];
-      if (read.date case final date?) _date = date;
+      if (read.date case final date?) _setDate(date);
       if (!_manualAmount) _amount = read.amount == null ? '' : _raw(read.amount!);
     });
     if (_typeTouched) return;
@@ -542,7 +560,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       _options = const [];
       if (draft.amount case final amount?) _amount = _raw(amount);
       _description.text = draft.description;
-      if (draft.date case final date?) _date = date;
+      if (draft.date case final date?) _setDate(date);
     });
     _applyType(draft.type);
     // «Guardar gasto» de la hoja: el mismo guardado que el botón de abajo (mismo localId, cola sin
@@ -557,16 +575,26 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void _applyType(MovementType type) {
     if (type == _type) return; // tocar el mismo tipo no borra la categoría
     setState(() {
-      // La categoría era del otro tipo; el Kakeibo solo va en gastos.
+      // La categoría era del otro tipo.
       _type = type;
       _category = null;
-      _kakeibo = null;
       _askBig = null;
       // Al volver a gasto vuelve la tarjeta de `?tarjeta=` (o efectivo), no la última tocada
       // (Anotar.jsx:423). Al editar, la web conserva lo elegido.
       if (!_editing) _card = type == MovementType.expense ? widget.initialCard : null;
     });
     widget.onTypeChanged?.call(type);
+  }
+
+  /// Lo que lleva «Más detalles» cerrado: cómo se pagó (gastos) y cuántos soportes. Un ingreso sin
+  /// soportes dice qué hay adentro.
+  String _detailsSummary(Tr t, {required String? card}) {
+    final files = _files.isEmpty
+        ? ''
+        : t(' · {length} soporte{v2}', {'length': _files.length, 'v2': _files.length == 1 ? '' : 's'});
+    if (_expense) return '${card == null ? t('Efectivo o débito') : t('Tarjeta')}$files';
+    // El texto de los soportes empieza con « · » en todos los idiomas: sin «Pagado con» delante, sobra.
+    return files.isEmpty ? t('Soportes') : files.replaceFirst(' · ', '');
   }
 
   @override
@@ -675,6 +703,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     ];
 
     final date = _DateQuickPick(
+      key: _dateKey,
       value: _date,
       today: _today(),
       region: region,
@@ -826,7 +855,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         ),
       ],
       const SizedBox(height: RindeSpace.s5),
-      if (_editing) ...[date, const SizedBox(height: RindeSpace.s5)],
       MovementCategoryPicker(
         type: _type,
         value: _category,
@@ -836,40 +864,18 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         onShowAll: () => setState(() => _allCategories = true),
         onChanged: (c) => _edit('category', () => _category = c),
       ),
+      // La fecha va a la vista, no en «Más detalles»: anotar lo de ayer no debe esconderse.
+      const SizedBox(height: RindeSpace.s5),
+      date,
       if (_editing) ...paidWith,
       if (!_editing) ...[
         const SizedBox(height: RindeSpace.s5),
         _Details(
           open: _details,
-          summary:
-              [
-                if (_date == _today())
-                  t('Hoy')
-                else if (_date == _dayBefore(_today()))
-                  t('Ayer')
-                else
-                  dayAndMonth(_date, region),
-                if (_expense) card == null ? t('Efectivo o débito') : t('Tarjeta'),
-                if (_expense && _kakeibo != null) t(_kakeiboLabel(_kakeibo!)),
-              ].join(' · ') +
-              (_files.isEmpty
-                  ? ''
-                  : t(' · {length} soporte{v2}', {
-                      'length': _files.length,
-                      'v2': _files.length == 1 ? '' : 's',
-                    })),
+          summary: _detailsSummary(t, card: card),
           onToggle: () => setState(() => _details = !_details),
           children: [
-            date,
             ...paidWith,
-            if (_expense) ...[
-              const SizedBox(height: RindeSpace.s5),
-              _KakeiboPicker(
-                value: _kakeibo,
-                error: problem('kakeibo'),
-                onChanged: (k) => _edit('kakeibo', () => _kakeibo = k),
-              ),
-            ],
             if (widget.onFilesChanged case final changed?)
               AttachmentPicker(
                 files: _files,
@@ -947,8 +953,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     );
   }
 }
-
-String _kakeiboLabel(String key) => _kakeibo.firstWhere((k) => k.$1 == key, orElse: () => (key, key, '')).$2;
 
 /// Píldora elegible de 48 de alto (ChipGroup y los botones de categoría de la web).
 class ChoiceChipButton extends StatelessWidget {
@@ -1028,33 +1032,17 @@ class ChoiceChipButton extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend(this.text, {this.trailing});
+  const _Legend(this.text);
   final String text;
-  final String? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: RindeSpace.s2),
-      child: Semantics(
-        header: true,
-        child: Text.rich(
-          TextSpan(
-            text: text,
-            children: [
-              if (trailing != null)
-                TextSpan(
-                  text: ' $trailing',
-                  style: RindeType.caption.copyWith(color: p.inkMuted),
-                ),
-            ],
-          ),
-          style: RindeType.eyebrow.copyWith(color: p.inkMuted),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: RindeSpace.s2),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: RindeType.eyebrow.copyWith(color: context.palette.inkMuted)),
+    ),
+  );
 }
 
 class _ErrorText extends StatelessWidget {
@@ -1232,6 +1220,7 @@ class PaidWithPicker extends ConsumerWidget {
 /// DateQuickPick: «Hoy», «Ayer» u «Otra fecha» (hasta hoy).
 class _DateQuickPick extends ConsumerStatefulWidget {
   const _DateQuickPick({
+    super.key,
     required this.value,
     required this.today,
     required this.region,
@@ -1250,8 +1239,6 @@ class _DateQuickPick extends ConsumerStatefulWidget {
 }
 
 class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
-  bool _other = false;
-
   String get _yesterday => _dayBefore(widget.today);
 
   Future<void> _pick() async {
@@ -1265,7 +1252,6 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
       helpText: ref.read(trProvider)('Fecha del movimiento'),
     );
     if (picked == null || !mounted) return;
-    setState(() => _other = true);
     widget.onChanged(isoDay(picked));
   }
 
@@ -1273,9 +1259,8 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final mode = _other
-        ? 'other'
-        : widget.value == widget.today
+    // El chip sale solo de la fecha: si cambia al escribir o dictar («ayer taxi»), el chip la sigue.
+    final mode = widget.value == widget.today
         ? 'today'
         : widget.value == _yesterday
         ? 'yesterday'
@@ -1296,19 +1281,13 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
               pill: true,
               label: t('Hoy'),
               selected: mode == 'today',
-              onTap: () {
-                setState(() => _other = false);
-                widget.onChanged(widget.today);
-              },
+              onTap: () => widget.onChanged(widget.today),
             ),
             ChoiceChipButton(
               pill: true,
               label: t('Ayer'),
               selected: mode == 'yesterday',
-              onTap: () {
-                setState(() => _other = false);
-                widget.onChanged(_yesterday);
-              },
+              onTap: () => widget.onChanged(_yesterday),
             ),
             ChoiceChipButton(pill: true, label: t('Otra fecha'), selected: mode == 'other', onTap: _pick),
           ],
@@ -1327,77 +1306,6 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
             ),
           ),
         if (widget.error != null) _ErrorText(widget.error!),
-      ],
-    );
-  }
-}
-
-/// «¿Podías evitarlo?» (opcional, solo gastos). Tocar el elegido lo quita.
-class _KakeiboPicker extends ConsumerWidget {
-  const _KakeiboPicker({required this.value, required this.onChanged, this.error});
-
-  final String? value;
-  final String? error;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    final chosen = _kakeibo.where((k) => k.$1 == value).firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Legend(t('¿Podías evitarlo?'), trailing: t('(opcional)')),
-        Row(
-          spacing: 6,
-          children: [
-            for (final (key, label, _) in _kakeibo)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: value == key,
-                  child: Material(
-                    color: value == key ? p.brandSolid : p.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(RindeRadius.sm),
-                      side: value == key ? BorderSide.none : BorderSide(color: p.line),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => onChanged(toggleChoice(value, key)),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s1),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                t(label),
-                                style: RindeType.caption
-                                    .w(FontWeight.w600)
-                                    .copyWith(color: value == key ? RindeBrand.white : p.ink),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: RindeSpace.s2),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            t(chosen?.$3 ?? 'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.'),
-            style: RindeType.caption.copyWith(color: p.inkMuted),
-          ),
-        ),
-        if (error != null) _ErrorText(error!),
       ],
     );
   }

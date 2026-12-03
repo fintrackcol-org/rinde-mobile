@@ -32,6 +32,7 @@ import 'package:rinde_mobile/features/movements/presentation/widgets/attachments
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
@@ -876,19 +877,58 @@ void main() {
     });
   });
 
-  testWidgets('categoría elegida, «Ver todas», Kakeibo y «Ayer» viajan al servidor', (tester) async {
+  testWidgets(
+    'categoría, «Ver todas» y «Ayer» viajan al servidor: la fecha está a la vista y el Kakeibo ya no va',
+    (tester) async {
+      await _pump(tester);
+      await _fill(tester);
+      expect(find.text('Educación'), findsNothing);
+      await _tap(tester, find.text('Ver todas'));
+      await _tap(tester, find.text('Educación'));
+      // Sin abrir «Más detalles»: la fecha arranca en «Hoy» y se cambia ahí mismo.
+      expect(find.text('Más detalles · Efectivo o débito', findRichText: true), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Hoy' && w.selected),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Ayer'));
+      expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+      await _tap(tester, find.textContaining('Más detalles'));
+      expect(find.text('Deseo'), findsNothing);
+      expect(
+        find.text('Fecha'),
+        findsOneWidget,
+        reason: 'una sola fecha: no se repite dentro de «Más detalles»',
+      );
+      await _tap(tester, _save());
+      expect(inputs.single.category, 'educacion');
+      expect(inputs.single.date, '2026-11-21');
+      expect(inputs.single.kakeibo, isNull);
+    },
+  );
+
+  testWidgets('el Kakeibo se pregunta después de guardar y queda en el mismo gasto (no crea otro)', (
+    tester,
+  ) async {
+    final updated = <String>[];
+    Map<String, dynamic>? body;
+    repo.onUpdate = (id, input) async {
+      updated.add(id);
+      body = input.changesFrom(repo.froms.last!);
+      return movementOf(id);
+    };
     await _pump(tester);
     await _fill(tester);
-    expect(find.text('Educación'), findsNothing);
-    await _tap(tester, find.text('Ver todas'));
-    await _tap(tester, find.text('Educación'));
-    await _tap(tester, find.textContaining('Más detalles'));
-    await _tap(tester, find.text('Ayer'));
-    await _tap(tester, find.text('Deseo'));
     await _tap(tester, _save());
-    expect(inputs.single.category, 'educacion');
-    expect(inputs.single.date, '2026-11-21');
-    expect(inputs.single.kakeibo, 'deseo');
+    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsOneWidget);
+    await _tap(tester, find.text('Deseo'));
+    expect(updated, ['srv-1']);
+    expect(body, {'kakeibo': 'deseo'});
+    expect(inputs, hasLength(1));
+    // Omitirlo no borra nada: el gasto sigue guardado.
+    await _tap(tester, find.text('Ahora no'));
+    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+    expect(find.text('Gasto guardado'), findsOneWidget);
   });
 
   testWidgets('«+ Nueva» crea una categoría con su ícono y color sin salir y la deja elegida', (
@@ -1013,6 +1053,53 @@ void main() {
     expect(find.text('Anotar un gasto'), findsOneWidget);
   });
 
+  testWidgets('422 de la fecha: su error se ve sin abrir «Más detalles»', (tester) async {
+    await _pump(tester);
+    repo.onCreate = (_, _) async => throw const ApiException(
+      code: ApiCodes.validation,
+      status: 422,
+      serverMessage: 'Datos inválidos',
+      fields: {'date': 'La fecha no puede ser futura'},
+    );
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('La fecha no puede ser futura'), findsOneWidget);
+    expect(find.text('Soportes'), findsNothing, reason: '«Más detalles» sigue cerrado');
+    // Al decir otra fecha, el error se va y el chip la sigue.
+    await tester.enterText(_description, 'ayer almuerzo');
+    await tester.pumpAndSettle();
+    expect(find.text('La fecha no puede ser futura'), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Ayer' && w.selected),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ingreso: «Más detalles» cerrado dice que adentro van los soportes', (tester) async {
+    await _pump(tester);
+    await _tap(tester, find.text('Ingreso'));
+    expect(find.text('Más detalles · Soportes', findRichText: true), findsOneWidget);
+    expect(find.text('Pagado con'), findsNothing);
+  });
+
+  testWidgets('Kakeibo después de guardar: si el servidor falla, vuelve a como estaba y el gasto sigue', (
+    tester,
+  ) async {
+    repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Deseo'));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.selected == true && w.properties.button == true,
+      ),
+      findsNothing,
+    );
+    expect(inputs, hasLength(1));
+    expect(find.text('Gasto guardado'), findsOneWidget);
+  });
+
   testWidgets('sin conexión queda pendiente con un aviso honesto', (tester) async {
     await _pump(tester);
     repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
@@ -1020,8 +1107,9 @@ void main() {
     await _tap(tester, _save());
     expect(find.text('Gasto guardado'), findsOneWidget);
     expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
-    // Sin id del servidor no hay cómo guardar la emoción.
+    // Sin id del servidor no hay cómo guardar la emoción ni el Kakeibo: se ponen luego en el detalle.
     expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
     expect(store.data['a'], contains('Almuerzo'));
   });
 
