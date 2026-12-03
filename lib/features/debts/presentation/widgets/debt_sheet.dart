@@ -432,7 +432,9 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             const SizedBox(height: RindeSpace.s3),
             RindeBanner(
               tone: RindeBannerTone.info,
-              message: t('¿Ya vas pagando? Escribe lo que te falta y la fecha de tu próxima cuota.'),
+              message: t(
+                '¿Ya vas pagando? Escribe lo que te falta, las cuotas que te quedan y la fecha de tu próxima cuota.',
+              ),
             ),
           ],
           if (preview != null) ...[
@@ -485,11 +487,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       ],
     ];
 
-    return PopScope(
-      canPop: !_saving && _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving && _step == 1) _back();
-      },
+    final sheet = PopScope(
+      canPop: !_saving,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(
@@ -582,6 +581,16 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         ),
       ),
     );
+    // Solo el atrás del sistema vuelve del paso 2 al 1; la X, el fondo y arrastrar cierran la hoja.
+    return Router.maybeOf(context)?.backButtonDispatcher == null
+        ? sheet
+        : BackButtonListener(onBackButtonPressed: _systemBack, child: sheet);
+  }
+
+  Future<bool> _systemBack() async {
+    if (_saving || _step == 0) return false;
+    _back();
+    return true;
   }
 }
 

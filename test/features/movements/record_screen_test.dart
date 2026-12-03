@@ -346,7 +346,9 @@ void main() {
     expect(repo.calls, contains('get srv-1'));
   });
 
-  testWidgets('un gasto de antes del día del saldo dice que el saldo no cambia', (tester) async {
+  testWidgets('un gasto de antes del día del saldo: el saldo de ahora y por qué puede no cambiar', (
+    tester,
+  ) async {
     final money = FakeMoneyRepository()
       ..onProfile = () async =>
           const MoneyProfile(welcomeDone: true, balance: 500000, balanceAt: '2026-11-22T12:00:00Z');
@@ -357,11 +359,11 @@ void main() {
     expect(inputs.single.date, '2026-11-21');
     expect(
       find.text(
-        'Tu saldo no cambia: este movimiento es de antes del 22 de noviembre, cuando nos dijiste cuánto tenías.',
+        'Si tu saldo no cambió, es porque este movimiento es de antes del 22 de noviembre, cuando nos dijiste cuánto tenías.',
       ),
       findsOneWidget,
     );
-    expect(find.text('Tu saldo ahora'), findsNothing);
+    expect(find.text('Tu saldo ahora'), findsOneWidget);
   });
 
   testWidgets('el cierre: saldo de ahora, lo que queda del presupuesto y la alerta del servidor', (

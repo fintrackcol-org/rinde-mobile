@@ -162,6 +162,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
           ),
           const SizedBox(height: RindeSpace.s4),
           Semantics(
+            key: const ValueKey('pagos-por-confirmar'),
             container: true,
             label: t('Pagos por confirmar'),
             // Cada pago con sus botones: si no, TalkBack lee todos los pagos y después todos los «Confirmar».
@@ -172,6 +173,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
               children: [
                 for (final payment in items)
                   _PaymentRow(
+                    key: ValueKey(payment.id),
                     payment: payment,
                     money: money,
                     online: online,
@@ -209,6 +211,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
 /// el lugar de los botones, para que un toque de más junto a «Confirmar» no borre el pago.
 class _PaymentRow extends ConsumerStatefulWidget {
   const _PaymentRow({
+    super.key,
     required this.payment,
     required this.money,
     required this.online,

@@ -112,19 +112,19 @@ class SavedView extends ConsumerWidget {
           ),
         )
       else ...[
+        if (balance case MoneyPlan(ready: true, money: final m)) row(t('Tu saldo ahora'), money(m)),
+        // Solo una posible razón: el servidor descuenta lo anterior al saldo según el perfil, y la app no lo sabe.
         if (beforeBalance)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: RindeSpace.s4),
+            padding: const EdgeInsets.only(bottom: RindeSpace.s4),
             child: Text(
               t(
-                'Tu saldo no cambia: este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
+                'Si tu saldo no cambió, es porque este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
                 {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
               ),
               style: RindeType.control.copyWith(color: _onViolet),
             ),
-          )
-        else if (balance case MoneyPlan(ready: true, money: final m))
-          row(t('Tu saldo ahora'), money(m)),
+          ),
         if (left != null)
           row('${t('Te quedan en')} $categoryName', money(left))
         else if (categoryName != null)

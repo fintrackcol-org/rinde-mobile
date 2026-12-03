@@ -567,7 +567,8 @@ void main() {
       await tester.enterText(_money('¿Cuánto? (COP)'), '3000000');
       await _tap(tester, find.text('Siguiente'));
       await _tap(tester, find.text('En cuotas'));
-      const help = '¿Ya vas pagando? Escribe lo que te falta y la fecha de tu próxima cuota.';
+      const help =
+          '¿Ya vas pagando? Escribe lo que te falta, las cuotas que te quedan y la fecha de tu próxima cuota.';
       expect(find.text(help), findsNothing);
       await tester.enterText(_field('¿Cuántas cuotas?'), '30');
       // El calendario abre en hoy (23 nov): se elige el 1 del mes, que ya pasó.
@@ -615,6 +616,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DebtSheet), findsNothing);
       expect(find.byType(DebtsScreen), findsOneWidget);
+    });
+
+    testWidgets('en el paso 2, «Cerrar» cierra la hoja (no vuelve al paso 1)', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar'));
+      await tester.enterText(_field('¿Quién te debe?'), 'Laura');
+      await tester.enterText(_money('¿Cuánto? (COP)'), '90000');
+      await _tap(tester, find.text('Siguiente'));
+      expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Cerrar'));
+      expect(find.byType(DebtSheet), findsNothing);
     });
 
     testWidgets('«Cuota» en Pagos fijos: pregunta si es la misma y, marcada, manda replacesCommitmentId', (

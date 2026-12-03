@@ -8,7 +8,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 2 | Cuotas con más de dos cifras | Pendiente de aprobación | Va junto con el 3: campo de 3 cifras |
 | 3 | Máximo de 60 cuotas | Pendiente de aprobación | Tope 2–360 y cuotas sin centavos en COP |
 | 4 | Herramientas centralizadas en Planear | Completado | rinde-mobile#34 en main; prueba en el celular al final |
-| 5 | Auditoría de usabilidad | Pendiente | |
+| 5 | Auditoría de usabilidad | En validación | Auditoría hecha; paquetes 1 y 2 en PR hacia feat/cuotas-360 (se fusiona después de #33) |
 | 6 | Términos y privacidad | Pendiente | No se modifica nada sin aprobación expresa |
 | 7 | Formulario: fecha visible y sin Kakeibo | Pendiente | |
 | 8 | Kakeibo y reflexión después de guardar | Pendiente | |
@@ -106,3 +106,45 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 **Pruebas:** análisis limpio; prueba nueva de letra grande en Planear (Galaxy A36 al 170 %, 320 de ancho al doble) y de que cada fila es un botón. Capturas en el emulador: Planear, Mi plata, Deudas y Yo.
 
 **Queda para el Punto 5:** «Ir a Deudas» abre en «Me deben» aunque el aviso sea de algo que debes; los textos «Nueva cuenta» y «Guardar cuenta» dentro de Deudas; la pestaña marcada en Por confirmar (Movimientos). Todo eso ya pasaba antes de este cambio.
+
+## Punto 5: auditoría de usabilidad (3-dic)
+
+**Auditoría:** `docs/AUDITORIA_USABILIDAD_DIC_2026.md`.
+- Es una simulación de IA: un recorrido del código pensando como principiante y las 10 tareas hechas en el emulador contra un servidor local. No es una prueba con personas.
+- Salieron 122 hallazgos. Los 29 graves pasaron una verificación adversarial y quedaron 7 altos.
+
+**Decisión de David (3-dic):** implementar los paquetes 1 y 2.
+
+**Implementado (rama `feat/usabilidad`, sobre #33; sin commit de subida):**
+- **Deudas:**
+  - Cuotas: el campo empieza vacío, con «Ej.: 12» y «De 2 a 360 cuotas», y no se recorta nada en silencio.
+  - La fecha del préstamo empieza vacía, y el error dice la fecha y dónde corregirla.
+  - Ayuda «¿Ya vas pagando?» si la primera cuota ya pasó, y ayuda «¿Cuánto?» con intereses.
+  - Deudas abre en el lado correcto (`?lado=debo` desde cuotas, avisos, Pagos fijos y Calendario; sin parámetro, el lado con pendientes).
+  - «¿Tú debes o te deben?», «Nueva deuda», «Guardar deuda» y «Borrar deuda».
+  - «Ya pagué toda la deuda», con aviso de que no se puede deshacer y botón Cancelar.
+  - El atrás del sistema vuelve del paso 2 al paso 1.
+- **Anotar y Movimientos:**
+  - «prima», «sueldo» o «ingreso» ya no convierten un gasto en ingreso en el formulario escrito. Cuando el tipo cambia solo, aparece «Lo marcamos como ingreso por …» con «Era un gasto».
+  - Cuotas de tarjeta sin recorte, con un mensaje que manda los créditos a Deudas.
+  - En el detalle, «Editar» y «Eliminar» quedan arriba, y la categoría es un botón.
+  - «Cambiar» en la confirmación.
+  - Aviso «Eliminado: …», y la hoja de borrar dice que es definitivo y cuántos soportes se borran.
+  - La búsqueda dice en qué mes busca y ofrece «Buscar en todo el año».
+  - «Tu saldo no cambia» cuando el movimiento es de antes del saldo inicial.
+- **Cuenta, Mi plata y Por confirmar:**
+  - Eliminar la cuenta con «Confirmar con Google».
+  - Mi plata dice «Tienes hoy», y usa el mismo tono rojo y el mismo texto que el Inicio cuando faltan para los pagos.
+  - En Por confirmar, «Ver movimientos» lleva a Movimientos y «Descartar» pide confirmación.
+
+**Revisión independiente (3 revisores, cada hallazgo verificado):** 5 defectos reales, corregidos:
+- la X, el fondo y arrastrar ya cierran la hoja de Deudas en el paso 2 (solo el atrás del sistema vuelve al paso 1);
+- «¿Ya vas pagando?» pide también las cuotas que quedan;
+- la nota del saldo ya no afirma algo que la app no puede saber: muestra el saldo y dice por qué puede no haber cambiado;
+- en Por confirmar, la pregunta de «Descartar» ya no salta a otro pago (claves estables).
+
+**Pruebas:** análisis limpio y 1982/1982. Emulador: Deudas abre en «Debo» desde la cuota del Inicio; «Nueva deuda» con «Yo debo» y la ayuda del monto; cuotas vacías con «Ej.: 12» y «De 2 a 360»; «Prima del seguro» sigue como gasto y «me pagaron» muestra «Era un gasto»; Mi plata «Tienes hoy»; Editar y Eliminar arriba en el detalle; búsqueda «en diciembre» con «Buscar en todo el año».
+
+**Sin probar en el emulador:** «Confirmar con Google» al eliminar la cuenta (necesita el cliente de Google; probar en el celular contra QA con una cuenta creada con Google), el tono rojo de Mi plata cuando faltan, y el aviso «Eliminado».
+
+**Para después (paquete 3 y Puntos 7 a 9):** según la auditoría.
