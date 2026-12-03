@@ -97,7 +97,7 @@ class DebtSideSwitch extends ConsumerWidget {
 
     return Semantics(
       container: true,
-      label: t('Cuentas'),
+      label: t('Deudas'),
       child: HomeSurface(
         padding: const EdgeInsets.all(RindeSpace.s1),
         // Las dos del mismo alto aunque una parta en dos líneas con la letra grande.

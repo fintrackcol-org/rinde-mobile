@@ -12,7 +12,6 @@ import '../../shell/presentation/pushed_frame.dart';
 import '../application/money_providers.dart';
 import 'widgets/income_overview_card.dart';
 import 'widgets/money_left_card.dart';
-import 'widgets/money_shortcuts.dart';
 import 'widgets/month_commitments.dart';
 import 'widgets/pending_payment_notice.dart';
 import 'widgets/top_budgets.dart';
@@ -53,7 +52,6 @@ class MyMoneyScreen extends ConsumerWidget {
       const TopBudgets(),
       const MonthCommitments(),
       const IncomeOverviewCard(),
-      const MoneyShortcuts(),
     ];
 
     return PushedFrame(

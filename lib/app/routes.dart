@@ -54,7 +54,7 @@ abstract final class Routes {
   static const cards = '/app/tarjetas';
   static String card(String id) => '/app/tarjetas/$id';
 
-  // Accesos de «Más de tu plata» (MiPlata.jsx).
+  // Herramientas de Planear (antes «Más de tu plata» de MiPlata.jsx).
   static const calendar = '/app/calendario';
   static const debts = '/app/cuentas';
   static const insights = '/app/insights';

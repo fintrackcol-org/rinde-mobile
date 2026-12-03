@@ -28,7 +28,6 @@ const _subScreenTabs = {
   Routes.myMoney: RindeTab.home,
   Routes.income: RindeTab.home,
   Routes.expenses: RindeTab.home,
-  Routes.renta: RindeTab.home,
   Routes.toConfirm: RindeTab.movements,
   Routes.calendar: RindeTab.plan,
   Routes.budgets: RindeTab.plan,
@@ -36,6 +35,7 @@ const _subScreenTabs = {
   Routes.vacas: RindeTab.plan,
   Routes.debts: RindeTab.plan,
   Routes.cards: RindeTab.plan,
+  Routes.renta: RindeTab.plan,
 };
 
 /// La pestaña de la subpantalla en [path], o null si esa pantalla va sin barra.

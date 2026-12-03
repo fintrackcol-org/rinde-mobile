@@ -26,7 +26,6 @@ import 'package:rinde_mobile/features/debts/presentation/widgets/debt_sheet.dart
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/application/tour_controller.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/home_notice_card.dart';
-import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart' show pendingStoreProvider;
 import 'package:rinde_mobile/features/movements/data/demo_movements_repository.dart'
     show demoMovementsStoreProvider;
@@ -129,9 +128,9 @@ void main() {
   }
 
   Future<void> openShortcut(WidgetTester tester, GoRouter router, String hint) async {
-    router.go(Routes.myMoney);
+    router.go(Routes.plan);
     await settle(tester);
-    await tap(tester, find.descendant(of: find.byType(MoneyShortcuts), matching: find.text(hint)));
+    await tap(tester, find.text(hint));
   }
 
   testWidgets('tarjeta: agregar, anotar con ella, «Pagado con», el aviso del Inicio y abonar', (

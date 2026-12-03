@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
+import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart';
 import 'package:rinde_mobile/features/plan/data/plan_models.dart';
@@ -136,6 +138,7 @@ Future<GoRouter> _pump(
   String initial, {
   Size size = const Size(390, 844),
   double textScale = 1,
+  TextScaler? scaler,
   ThemeData? theme,
   PaymentCalendar? calendar,
   Liquidity? liquidity,
@@ -188,7 +191,7 @@ Future<GoRouter> _pump(
         theme: theme ?? RindeTheme.light,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: true),
+              .copyWith(textScaler: scaler ?? TextScaler.linear(textScale), disableAnimations: true),
           child: child!,
         ),
       ),
@@ -328,4 +331,74 @@ void main() {
       }
     }
   });
+
+  testWidgets(
+    'Planear: las tarjetas siempre en dos columnas, también con letra grande; ninguna palabra se parte',
+    (tester) async {
+      for (final (size, scaler) in [
+        (const Size(800, 1200), TextScaler.linear(1.0)),
+        (const Size(320, 568), TextScaler.linear(1.0)),
+        (const Size(360, 640), TextScaler.linear(1.3)),
+        // El Galaxy A36 de David: 411 de ancho y la letra al 170 %, que Android 14+ aplica sin proporción.
+        (const Size(411, 891), const _AndroidScaler()),
+        (const Size(411, 891), TextScaler.linear(1.7)),
+        (const Size(320, 568), TextScaler.linear(2.0)),
+      ]) {
+        final at = '$size ×${scaler.scale(16) / 16}';
+        await _pump(tester, Routes.plan, size: size, scaler: scaler);
+        double top(String label) => tester.getTopLeft(find.text(label)).dy;
+        expect(top('Deudas'), top('Pagos fijos'), reason: '$at: dos por fila');
+        await tester.scrollUntilVisible(find.text('Metas'), 300);
+        expect(top('Metas'), top('Presupuestos'), reason: '$at: dos por fila');
+        final texts = find.descendant(of: find.byType(ShortcutGrid), matching: find.byType(RichText));
+        for (final element in texts.evaluate()) {
+          final text = element.renderObject! as RenderParagraph;
+          expect(
+            text.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(text.constraints.maxWidth + 0.01),
+            reason: '$at: ${text.text.toPlainText()}',
+          );
+        }
+        await tester.scrollUntilVisible(find.text('Si te toca declarar'), 300);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: at);
+      }
+    },
+  );
+
+  testWidgets('Planear: cada fila de «Más herramientas» es un botón que dice su nombre y su detalle', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, Routes.plan);
+    for (final (label, detail) in [
+      ('Por confirmar', 'Gastos que llegaron solos'),
+      ('Consejos', 'Tu semana y la IA'),
+      ('Exportar', 'Excel o PDF'),
+      ('Renta y DIAN', 'Si te toca declarar'),
+    ]) {
+      await tester.scrollUntilVisible(find.text(detail), 300);
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: '$label\n$detail', isButton: true, hasTapAction: true),
+        reason: label,
+      );
+    }
+    handle.dispose();
+  });
+}
+
+/// La letra grande de Android 14+: no lineal, los textos pequeños crecen más que los grandes (con «170 %»,
+/// 12 → ×1,7 pero 18 → ×1,35). Con ella se vio «Presupuesto/s» partido en el teléfono de David.
+class _AndroidScaler extends TextScaler {
+  const _AndroidScaler();
+
+  @override
+  double scale(double fontSize) => fontSize * (fontSize <= 14 ? 1.7 : 1.35);
+
+  @override
+  double get textScaleFactor => 1.7;
+
+  @override
+  TextScaler clamp({double minScaleFactor = 0, double maxScaleFactor = double.infinity}) => this;
 }
