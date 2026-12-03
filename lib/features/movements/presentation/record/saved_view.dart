@@ -370,16 +370,19 @@ class _FeelingPrompt extends ConsumerStatefulWidget {
 class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
   late Movement _current = widget.movement;
   late String? _emotion = widget.movement.emotion;
+  late String? _kakeibo = widget.movement.kakeibo;
   bool _closed = false;
   bool _saving = false;
   String? _error;
 
-  Future<void> _pick(String? emotion) async {
+  /// Guarda la cara o el Kakeibo sobre el gasto ya guardado (por su id: nunca crea otro).
+  Future<void> _pick({required String? emotion, required String? kakeibo}) async {
     if (_saving) return;
     final t = ref.read(trProvider);
     final before = _current;
     setState(() {
       _emotion = emotion;
+      _kakeibo = kakeibo;
       _saving = true;
       _error = null;
     });
@@ -388,7 +391,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
           .read(movementSaverProvider)
           .update(
             before.id,
-            MovementInput.of(before).withReflection(emotion: emotion, kakeibo: before.kakeibo),
+            MovementInput.of(before).withReflection(emotion: emotion, kakeibo: kakeibo),
             from: before,
           );
       if (mounted) setState(() => _current = saved);
@@ -396,6 +399,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
       if (mounted) {
         setState(() {
           _emotion = before.emotion;
+          _kakeibo = before.kakeibo;
           _error = movementErrorText(e, t);
         });
       }
@@ -439,7 +443,12 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
               ],
             ),
             const SizedBox(height: RindeSpace.s3),
-            EmotionPicker(value: _emotion, onChanged: _pick, enabled: !_saving, light: true),
+            EmotionPicker(
+              value: _emotion,
+              onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
+              enabled: !_saving,
+              light: true,
+            ),
             const SizedBox(height: RindeSpace.s3),
             Semantics(
               liveRegion: true,
@@ -451,6 +460,42 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                             'label': t(chosen.$2),
                           })),
                 style: RindeType.meta.copyWith(color: _onViolet.withValues(alpha: 0.85)),
+              ),
+            ),
+            // El Kakeibo salió del formulario: se pregunta aquí, opcional, con el gasto ya guardado.
+            const SizedBox(height: RindeSpace.s4),
+            Semantics(
+              header: true,
+              child: Text.rich(
+                TextSpan(
+                  text: t('¿Podías evitarlo?'),
+                  children: [
+                    TextSpan(
+                      text: ' ${t('(opcional)')}',
+                      style: RindeType.meta.copyWith(color: _onViolet),
+                    ),
+                  ],
+                ),
+                style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
+              ),
+            ),
+            const SizedBox(height: RindeSpace.s2),
+            KakeiboChips(
+              value: _kakeibo,
+              onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
+              enabled: !_saving,
+              light: true,
+            ),
+            const SizedBox(height: RindeSpace.s2),
+            // La pista del grupo elegido, como la tenía el formulario.
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                t(
+                  kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
+                      'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
+                ),
+                style: RindeType.meta.copyWith(color: _onViolet),
               ),
             ),
           ],
