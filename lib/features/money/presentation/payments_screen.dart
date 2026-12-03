@@ -229,7 +229,7 @@ class _MonthPayments extends ConsumerWidget {
       ),
     );
     final pending = total(t('Falta por pagar'), totals.pending, p.ink);
-    // Las cuotas de Cuentas también se apartan en Mi plata (pendingDebts). Se nombran aquí para que
+    // Las cuotas de Deudas también se apartan en Mi plata (pendingDebts). Se nombran aquí para que
     // «Falta por pagar» (solo pagos fijos) no parezca menos de lo que aparta el Inicio.
     final plan = ref.watch(homePlanProvider(account)).value;
     final debtCents = plan == null || !plan.ready
@@ -299,7 +299,7 @@ class _MonthPayments extends ConsumerWidget {
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: RindeTextLink(label: t('Ir a Cuentas'), onPressed: () => context.push(Routes.debts)),
+            child: RindeTextLink(label: t('Ir a Deudas'), onPressed: () => context.push(Routes.debts)),
           ),
         ],
         if (subscriptions > 0 && profile.subscriptionsMonthly != null) ...[

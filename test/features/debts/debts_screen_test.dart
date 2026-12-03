@@ -179,7 +179,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester);
-      expect(find.text('Cuentas'), findsOneWidget);
+      expect(find.text('Deudas'), findsOneWidget);
       expect(find.text('Quién te debe y a quién le debes.'), findsOneWidget);
       expect(find.text('Agregar'), findsOneWidget);
       expect(find.text('Me deben · 1'), findsOneWidget);

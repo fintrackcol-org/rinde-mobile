@@ -127,7 +127,7 @@ class InsightsScreen extends ConsumerWidget {
 
     return PushedFrame(
       title: t('Consejos'),
-      fallback: Routes.myMoney,
+      fallback: Routes.plan,
       child: Stack(
         children: [
           RefreshIndicator(

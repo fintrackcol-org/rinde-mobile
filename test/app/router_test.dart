@@ -36,7 +36,6 @@ import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/presentation/fix_balance_screen.dart';
 import 'package:rinde_mobile/features/money/presentation/my_money_screen.dart';
 import 'package:rinde_mobile/features/money/presentation/payments_screen.dart';
-import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart' show homeTotalsProvider;
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
@@ -324,7 +323,7 @@ void main() {
       // Sin pantalla anterior (backPath de la web).
       for (final (route, back) in [
         (Routes.notifications, Routes.app),
-        (Routes.insights, Routes.myMoney),
+        (Routes.insights, Routes.plan),
         (Routes.export, Routes.account),
         (Routes.renta, Routes.insights),
         (Routes.invite, Routes.account),
@@ -458,37 +457,12 @@ void main() {
     expect(_location(router), Routes.plan);
   });
 
-  testWidgets('«Más de tu plata»: Tarjetas, Cuentas, Calendario, Por confirmar y Próximos días abren sus '
-      'pantallas', (tester) async {
-    final router = await _pumpApp(tester, session: _session);
-    router.go(Routes.myMoney);
-    await _settle(tester);
-    for (final (hint, screen) in [
-      ('Cupo y fechas de pago', CardsScreen),
-      ('Lo que te deben y debes', DebtsScreen),
-      ('Topes por categoría', BudgetsScreen),
-      ('Pagos fijos del mes', CalendarScreen),
-      ('Gastos que llegaron solos', ToConfirmScreen),
-      ('Lo que entra y sale', LiquidityScreen),
-    ]) {
-      final shortcut = find.descendant(of: find.byType(MoneyShortcuts), matching: find.text(hint));
-      await tester.ensureVisible(shortcut);
-      await tester.pump();
-      await tester.tap(shortcut);
-      await _settle(tester);
-      expect(find.byType(screen), findsOneWidget, reason: hint);
-      await tester.tap(find.byTooltip('Volver'));
-      await _settle(tester);
-      expect(_location(router), Routes.myMoney, reason: hint);
-    }
-  });
-
   testWidgets('Planear: cada acceso abre su pantalla encima y «Volver» regresa', (tester) async {
     final router = await _pumpApp(tester, session: _session);
     router.go(Routes.plan);
     await _settle(tester);
     expect(find.byType(PlanScreen), findsOneWidget);
-    expect(find.text('Tus planes'), findsOneWidget);
+    expect(find.text('Lo que pagas'), findsOneWidget);
     for (final (hint, screen) in [
       ('Lo que pagas cada mes, quincena o semana', MoneyPaymentsScreen),
       ('Qué toca pagar y cuándo', CalendarScreen),
@@ -496,6 +470,11 @@ void main() {
       ('Para qué estás ahorrando', MetasScreen),
       ('Lo que te deben y debes', DebtsScreen),
       ('Cupo y fechas de pago', CardsScreen),
+      ('Lo que entra y sale', LiquidityScreen),
+      ('Gastos que llegaron solos', ToConfirmScreen),
+      ('Tu semana y la IA', InsightsScreen),
+      ('Excel o PDF', ExportScreen),
+      ('Si te toca declarar', RentaScreen),
     ]) {
       final shortcut = find.text(hint);
       await tester.ensureVisible(shortcut);
@@ -512,14 +491,14 @@ void main() {
 
   testWidgets(
     'por enlace directo, atrás: Presupuestos y Calendario a Planear, un presupuesto a Presupuestos y '
-    'Próximos días a Mi plata',
+    'Próximos días a Planear',
     (tester) async {
       final router = await _pumpApp(tester, session: _session);
       for (final (route, screen, back) in [
         (Routes.budgets, BudgetsScreen, Routes.plan),
         (Routes.calendar, CalendarScreen, Routes.plan),
         (Routes.budget('alimentacion', '2026-11'), BudgetDetailScreen, Routes.budgets),
-        (Routes.liquidity, LiquidityScreen, Routes.myMoney),
+        (Routes.liquidity, LiquidityScreen, Routes.plan),
       ]) {
         router.go(route);
         await _settle(tester);

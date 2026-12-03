@@ -130,7 +130,7 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
                         child: RindeButton(
-                          label: t('Ir a Cuentas'),
+                          label: t('Ir a Deudas'),
                           variant: RindeButtonVariant.surface,
                           expand: false,
                           onPressed: () => context.push(Routes.debts),

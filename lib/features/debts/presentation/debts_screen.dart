@@ -183,7 +183,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     }
 
     return PushedFrame(
-      title: t('Cuentas'),
+      title: t('Deudas'),
       fallback: Routes.plan,
       child: RefreshIndicator(
         color: p.brandSolid,

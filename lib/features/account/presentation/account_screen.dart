@@ -12,6 +12,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_row_group.dart';
 import '../../../design/widgets/rinde_segmented.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show tourRequestedProvider;
@@ -117,11 +118,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             onTap: () => _sheet(t('Tu perfil'), const ProfileSheet()),
           ),
           const SizedBox(height: RindeSpace.s6),
-          _RowGroup(
+          RindeRowGroup(
             label: t('Tu app'),
             children: [
               // Siempre, como MobileAccount de la web: `available` solo cambia lo que trae la hoja.
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.messageCircle,
                 label: t('Anotar por WhatsApp'),
                 end: whatsapp.hasValue
@@ -142,22 +143,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ? ref.read(themeModeProvider.notifier).set(mode)
                     : ref.read(themeModeProvider.notifier).choose(mode),
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.bell,
                 label: t('Avisos y recordatorios'),
                 onTap: () => _sheet(t('Avisos y recordatorios'), const RemindersSheet()),
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.tags,
                 label: t('Mis categorías'),
                 onTap: () => _sheet(t('Mis categorías'), const CategoriesSheet()),
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.download,
                 label: t('Exportar reportes'),
                 onTap: () => context.push(Routes.export),
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.globe,
                 label: t('País'),
                 end: Text(
@@ -168,7 +169,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
                 onTap: () => _sheet(t('Tu país'), const CountrySheet()),
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.languages,
                 label: t('Idioma'),
                 end: Text(
@@ -181,10 +182,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ],
           ),
           const SizedBox(height: RindeSpace.s6),
-          _RowGroup(
+          RindeRowGroup(
             label: t('Ayuda'),
             children: [
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.graduationCap,
                 label: t('Ver el tutorial otra vez'),
                 onTap: () {
@@ -192,13 +193,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   context.go(Routes.app);
                 },
               ),
-              _Row(
+              RindeLinkRow(
                 icon: RindeIcons.userPlus,
                 label: t('Invitar amigos'),
                 onTap: () => context.push(Routes.invite),
               ),
-              _Row(icon: RindeIcons.crown, label: t('Planes'), onTap: () => context.push(Routes.plans)),
-              _Row(
+              RindeLinkRow(
+                icon: RindeIcons.crown,
+                label: t('Planes'),
+                onTap: () => context.push(Routes.plans),
+              ),
+              RindeLinkRow(
                 icon: RindeIcons.lightbulb,
                 label: t('Lo que viene'),
                 onTap: () => context.push(Routes.roadmap),
@@ -316,78 +321,6 @@ class ProfileInitial extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: soft ? p.brand : RindeBrand.obsidian,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Grupo de filas en una tarjeta, con su nombre arriba (RowGroup de la web).
-class _RowGroup extends StatelessWidget {
-  const _RowGroup({required this.label, required this.children});
-  final String label;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(RindeSpace.s1, 0, RindeSpace.s1, RindeSpace.s2),
-          child: Semantics(
-            header: true,
-            child: Text(label, style: RindeType.label.copyWith(color: p.inkMuted)),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: RindeRadius.brX2,
-            border: Border.all(color: p.line),
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-                children[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Fila: ícono, texto, algo a la derecha (estado o valor) y la flecha.
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.onTap, this.end});
-  final RindeIcons icon;
-  final String label;
-  final VoidCallback onTap;
-  final Widget? end;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Row(
-          children: [
-            RindeIcon(icon, color: p.ink.withValues(alpha: 0.7)),
-            const SizedBox(width: RindeSpace.s3),
-            Expanded(
-              child: Text(label, style: RindeType.control.copyWith(color: p.ink)),
-            ),
-            if (end case final end?) ...[const SizedBox(width: RindeSpace.s2), Flexible(child: end)],
-            const SizedBox(width: RindeSpace.s2),
-            RindeIcon(RindeIcons.chevronRight, size: 18, color: p.ink.withValues(alpha: 0.4)),
-          ],
         ),
       ),
     );
