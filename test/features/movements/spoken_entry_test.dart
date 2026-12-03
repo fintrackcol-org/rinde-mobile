@@ -32,6 +32,25 @@ void main() {
     expect((c.type, c.description), (_gasto, 'Hice mercado'));
   });
 
+  test('al escribir en Anotar solo un verbo lo vuelve ingreso; los sustantivos cuentan al dictar', () {
+    SpokenEntry typed(String text) =>
+        parseSpokenEntry(text, now: DateTime(2026, 10, 28), nounsMeanIncome: false);
+    for (final text in [
+      'Prima del seguro de la moto 80 mil',
+      'Sueldo de la empleada',
+      'Ingreso al parque',
+      'primaria',
+    ]) {
+      expect((typed(text).type, typed(text).incomeCue), (_gasto, null), reason: text);
+    }
+    expect(
+      (typed('me pagaron 300 mil').type, typed('me pagaron 300 mil').incomeCue),
+      (_ingreso, 'me pagaron'),
+    );
+    expect((p('sueldo 2 millones').type, p('sueldo 2 millones').incomeCue), (_ingreso, 'sueldo'));
+    expect(p('hice 38 mil').incomeCue, 'hice');
+  });
+
   test('acepta millones con coma o punto decimal', () {
     expect(p('me pagaron 1,2 millones').amount, 1200000);
     expect(p('me pagaron 1.2 millones').amount, 1200000);

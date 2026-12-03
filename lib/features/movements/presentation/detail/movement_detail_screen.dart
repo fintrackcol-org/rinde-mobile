@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +32,7 @@ import '../list/movement_row.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../widgets/attachments_panel.dart';
+import '../../data/attachments_repository.dart';
 
 /// La copia que trajo la lista, sin crear la lista si no existe: con ella se ve y se edita sin conexión.
 Movement? listedMovement(WidgetRef ref, String id) => ref.read(movementsControllerProvider.exists)
@@ -59,7 +62,8 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
       isScrollControlled: true,
       builder: (_) => DeleteMovementSheet(movement: m, money: money),
     );
-    if (deleted == true && mounted) _back();
+    // true a quien lo abrió (la lista): así muestra «Eliminado: …».
+    if (deleted == true && mounted) context.canPop() ? context.pop(true) : context.go(Routes.movements);
   }
 
   @override
@@ -310,7 +314,11 @@ class _Body extends ConsumerWidget {
           ),
           const SizedBox(height: RindeSpace.s2),
         ],
-        Text('$kind · $category', style: RindeType.meta.copyWith(color: p.inkMuted)),
+        // Con categoría, su nombre va en la pastilla de abajo: aquí no se repite.
+        Text(
+          m.category == null ? '$kind · $category' : kind,
+          style: RindeType.meta.copyWith(color: p.inkMuted),
+        ),
         const SizedBox(height: RindeSpace.s2),
         Semantics(
           header: true,
@@ -325,29 +333,44 @@ class _Body extends ConsumerWidget {
         ),
         if (m.category != null) ...[
           const SizedBox(height: RindeSpace.s2),
+          // Parece un botón, así que lo es: abre la edición para cambiar la categoría.
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
+            child: Semantics(
+              button: true,
+              child: Material(
                 color: p.brandSolid,
                 borderRadius: BorderRadius.circular(RindeRadius.sm),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 36),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s2),
-                  child: Text.rich(
-                    TextSpan(
-                      text: category,
-                      children: [
-                        if (m.source == 'ia')
-                          TextSpan(
-                            text: ' ${t('· sugerida por la IA')}',
-                            style: const TextStyle(fontWeight: FontWeight.w400),
+                child: InkWell(
+                  onTap: onEdit,
+                  borderRadius: BorderRadius.circular(RindeRadius.sm),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: RindeSpace.s2,
+                        children: [
+                          Flexible(
+                            child: Text.rich(
+                              TextSpan(
+                                text: category,
+                                children: [
+                                  if (m.source == 'ia')
+                                    TextSpan(
+                                      text: ' ${t('· sugerida por la IA')}',
+                                      style: const TextStyle(fontWeight: FontWeight.w400),
+                                    ),
+                                ],
+                              ),
+                              style: RindeType.meta.w(FontWeight.w600).copyWith(color: RindeBrand.white),
+                            ),
                           ),
-                      ],
+                          const RindeIcon(RindeIcons.pencil, size: 14, color: RindeBrand.white),
+                        ],
+                      ),
                     ),
-                    style: RindeType.meta.w(FontWeight.w600).copyWith(color: RindeBrand.white),
                   ),
                 ),
               ),
@@ -390,13 +413,8 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ),
-        if (!income) ...[
-          const SizedBox(height: RindeSpace.s6),
-          _Reflection(key: ValueKey(m.id), movement: m),
-        ],
-        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
-        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
-        const SizedBox(height: RindeSpace.s6),
+        // Corregir queda junto a los datos, no después de la reflexión y los soportes.
+        const SizedBox(height: RindeSpace.s4),
         RindeButton(
           label: income ? t('Editar ingreso') : t('Editar gasto'),
           leading: const RindeIcon(RindeIcons.pencil, size: 18, color: RindeBrand.white),
@@ -404,6 +422,12 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: RindeSpace.s2),
         _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
+        if (!income) ...[
+          const SizedBox(height: RindeSpace.s6),
+          _Reflection(key: ValueKey(m.id), movement: m),
+        ],
+        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
+        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
       ],
     );
   }
@@ -572,6 +596,20 @@ class _DeleteMovementSheetState extends ConsumerState<DeleteMovementSheet> {
   bool _removing = false;
   String? _error;
 
+  /// Los soportes que se van con él; si no se pudieron contar, la hoja no los nombra.
+  int _files = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      ref
+          .read(attachmentsRepositoryProvider)
+          .list(widget.movement.id)
+          .then((l) => mounted ? setState(() => _files = l.items.length) : null, onError: (_) {}),
+    );
+  }
+
   Future<void> _remove() async {
     final t = ref.read(trProvider);
     setState(() => (_removing = true, _error = null));
@@ -588,10 +626,12 @@ class _DeleteMovementSheetState extends ConsumerState<DeleteMovementSheet> {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final m = widget.movement;
-    final description = t('{description} · {v2}. Se quita de tus totales.', {
-      'description': m.description,
-      'v2': widget.money(m.amount),
-    });
+    final vars = {'description': m.description, 'v2': widget.money(m.amount), 'n': _files};
+    final description = switch (_files) {
+      0 => t('{description} · {v2}. Se borra para siempre.', vars),
+      1 => t('{description} · {v2}. Se borra para siempre, con su soporte.', vars),
+      _ => t('{description} · {v2}. Se borra para siempre, con sus {n} soportes.', vars),
+    };
     return PopScope(
       // Mientras borra no se cierra: el resultado tiene que verse.
       canPop: !_removing,
