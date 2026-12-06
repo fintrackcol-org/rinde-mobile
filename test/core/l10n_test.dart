@@ -47,6 +47,9 @@ void main() {
       ),
       '¿Qué tipo de gasto fue?': ('What kind of expense was it?', 'Que tipo de gasto foi?'),
       'Tipo de gasto · Kakeibo': ('Type of expense · Kakeibo', 'Tipo de gasto · Kakeibo'),
+      // Confirmaciones (Punto 9): el cierre guardado sin conexión.
+      'Gasto guardado en tu celular': ('Expense saved on your phone', 'Gasto salvo no seu celular'),
+      'Ingreso guardado en tu celular': ('Income saved on your phone', 'Receita salva no seu celular'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',

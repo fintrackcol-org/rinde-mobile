@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_done_view.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
@@ -28,26 +28,28 @@ import '../widgets/attachments_panel.dart' show attachedText;
 
 const _onViolet = RindeBrand.white;
 
+/// Los presupuestos del mes de un gasto, si aplica: null si no es gasto, no tiene categoría o está
+/// pendiente (sin conexión la alerta la daría el servidor).
+AsyncValue<List<BudgetStatus>>? _monthBudgets(WidgetRef ref, Movement m) =>
+    m.pending || m.isIncome || m.category == null
+    ? null
+    : ref.watch(budgetsMonthProvider((ref.watch(accountProvider), m.date.substring(0, 7))));
+
 /// El presupuesto de la categoría de un gasto en su mes: el mismo estado que el servidor manda como
 /// `alert` en POST y PUT /transactions (getTransactionAlert). null si no es gasto, no tiene categoría,
-/// está pendiente o esa categoría no tiene presupuesto.
+/// está pendiente, esa categoría no tiene presupuesto o la cifra nueva aún no llega (tras guardar se
+/// vuelve a pedir: nunca se muestra la de antes).
 BudgetStatus? movementBudget(WidgetRef ref, Movement m) {
-  final category = m.category;
-  if (m.pending || m.isIncome || category == null) return null;
-  return ref
-      .watch(budgetsMonthProvider((ref.watch(accountProvider), m.date.substring(0, 7))))
-      .value
-      ?.where((b) => b.category == category)
-      .firstOrNull;
+  final budgets = _monthBudgets(ref, m);
+  if (budgets == null || budgets.isLoading || budgets.hasError) return null;
+  return budgets.value?.where((b) => b.category == m.category).firstOrNull;
 }
 
-final _box = RindeBrand.white.withValues(alpha: 0.15);
-
-/// «Gasto guardado» / «Ingreso guardado» (el cierre de Anotar.jsx): lo anotado, el saldo de ahora,
-/// cuánto queda en el presupuesto de la categoría (o la categoría que eligió la IA), la alerta de
-/// presupuesto, «¿Cómo te sentiste?» y «Volver al inicio» / «Anotar otro». Las cifras son del
-/// servidor y llegan después: «listo» no las espera.
-class SavedView extends ConsumerWidget {
+/// «Gasto guardado» / «Ingreso guardado» (el cierre de Anotar.jsx), nivel 1 de las confirmaciones: lo
+/// anotado, el saldo de ahora, cuánto queda en el presupuesto de la categoría (o la categoría que eligió
+/// la IA), la alerta de presupuesto, «¿Cómo te sentiste?» y «Volver al inicio» / «Anotar otro». Las
+/// cifras son del servidor y llegan después: mientras tanto se ve el bloque de carga.
+class SavedView extends ConsumerStatefulWidget {
   const SavedView({super.key, required this.saved, required this.onAgain, this.attached});
 
   final Movement saved;
@@ -57,7 +59,18 @@ class SavedView extends ConsumerWidget {
   final ({int uploaded, List<String> failed})? attached;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SavedView> createState() => _SavedViewState();
+}
+
+class _SavedViewState extends ConsumerState<SavedView> {
+  // Manda la primera respuesta después de guardar: antes no se muestra ninguna cifra vieja. Las recargas
+  // siguientes (tocar una cara vuelve a pedir todo) dejan a la vista lo ya confirmado, sin saltos.
+  bool _planSeen = false;
+  bool _budgetsSeen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = widget.saved;
     final t = ref.watch(trProvider);
     final account = ref.watch(accountProvider);
     final money = moneyOf(ref);
@@ -70,7 +83,7 @@ class SavedView extends ConsumerWidget {
 
     // Saldo: el plan recién pedido (afterMovementChange lo invalida), nunca el de antes de guardar.
     final plan = saved.pending ? null : ref.watch(homePlanProvider(account));
-    final balance = plan == null || plan.isLoading || !plan.hasValue ? null : plan.value!;
+    if (plan != null && !plan.isLoading && !plan.hasError) _planSeen = true;
     // El saldo que dijo ya incluía lo de antes de ese día: el servidor no lo vuelve a contar.
     // shortcut: el día va en la zona del teléfono, no en la de la cuenta; si llegan a diferir, usar la
     // de la cuenta.
@@ -78,31 +91,15 @@ class SavedView extends ConsumerWidget {
     final balanceDay = balanceAt == null ? null : DateTime.tryParse(balanceAt)?.toLocal();
     final beforeBalance = balanceDay != null && saved.date.compareTo(isoDay(balanceDay)) < 0;
     final month = saved.date.substring(0, 7);
-    final budget = movementBudget(ref, saved);
+    final budgets = _monthBudgets(ref, saved);
+    if (budgets != null && !budgets.isLoading && !budgets.hasError) _budgetsSeen = true;
+    final budget = _budgetsSeen ? budgets?.value?.where((b) => b.category == category).firstOrNull : null;
     // «Te quedan» solo si el gasto es de este mes, como la web.
     final left = budget != null && month == isoMonth(ref.watch(todayProvider))
         ? (budget.amount - budget.consumed).clamp(0, double.infinity)
         : null;
 
-    Widget row(String label, String value) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: RindeSpace.s2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(label, style: RindeType.control.copyWith(color: _onViolet)),
-            ),
-            const SizedBox(width: RindeSpace.s4),
-            MoneyText(
-              value,
-              money: money,
-              style: RindeType.lead.w(FontWeight.w600).copyWith(color: _onViolet),
-            ),
-          ],
-        ),
-      ),
-    );
+    Widget amount(String value) => MoneyText(value, money: money, style: RindeDoneRow.valueStyle);
 
     final rows = <Widget>[
       if (saved.pending)
@@ -114,7 +111,11 @@ class SavedView extends ConsumerWidget {
           ),
         )
       else ...[
-        if (balance case MoneyPlan(ready: true, money: final m)) row(t('Tu saldo ahora'), money(m)),
+        // Mientras llega, el bloque de carga; si falló o aún no hay saldo, sin fila.
+        if (plan != null && !_planSeen && plan.isLoading)
+          RindeDoneRow(label: t('Tu saldo ahora'))
+        else if (plan?.value case MoneyPlan(ready: true, money: final m) when _planSeen)
+          RindeDoneRow(label: t('Tu saldo ahora'), value: amount(money(m))),
         // Solo una posible razón: el servidor descuenta lo anterior al saldo según el perfil, y la app no lo sabe.
         if (beforeBalance)
           Padding(
@@ -128,155 +129,75 @@ class SavedView extends ConsumerWidget {
             ),
           ),
         if (left != null)
-          row('${t('Te quedan en')} $categoryName', money(left))
+          RindeDoneRow(label: '${t('Te quedan en')} $categoryName', value: amount(money(left)))
         else if (categoryName != null)
-          row(saved.source == 'ia' ? t('Categoría (sugerida por IA)') : t('Categoría'), categoryName),
+          RindeDoneRow(
+            label: saved.source == 'ia' ? t('Categoría (sugerida por IA)') : t('Categoría'),
+            value: Text(categoryName, style: RindeDoneRow.valueStyle),
+          ),
       ],
     ];
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      child: Scaffold(
-        backgroundColor: RindeBrand.violet,
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.all(RindeSpace.s4),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight - RindeSpace.s4 * 2),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: RindeSpace.s6),
-                        Container(
-                          width: 64,
-                          height: 64,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: RindeBrand.white, shape: BoxShape.circle),
-                          child: const RindeIcon(RindeIcons.checkBold, size: 32, color: RindeBrand.violet),
-                        ),
-                        const SizedBox(height: RindeSpace.s6),
-                        Semantics(
-                          liveRegion: true,
-                          header: true,
-                          child: Text(
-                            expense ? t('Gasto guardado') : t('Ingreso guardado'),
-                            style: RindeType.display.copyWith(color: _onViolet),
-                          ),
-                        ),
-                        const SizedBox(height: RindeSpace.s2),
-                        MoneyText(
-                          '${saved.description} · ${money(saved.amount)}',
-                          money: money,
-                          style: RindeType.lead.copyWith(color: _onViolet),
-                        ),
-                        // Sin conexión aún no tiene id en el servidor: no hay qué abrir.
-                        if (!saved.pending)
-                          RindeTextLink(
-                            label: t('Cambiar'),
-                            color: _onViolet,
-                            onPressed: () => context.pushReplacement(Routes.editMovement(saved.id)),
-                          ),
-                        if (rows.isNotEmpty) ...[
-                          const SizedBox(height: RindeSpace.s8),
-                          DecoratedBox(
-                            decoration: BoxDecoration(color: _box, borderRadius: RindeRadius.brX2),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4),
-                              child: Column(
-                                children: [
-                                  for (final (i, r) in rows.indexed) ...[
-                                    if (i > 0)
-                                      Divider(height: 1, color: RindeBrand.white.withValues(alpha: 0.3)),
-                                    r,
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (attached case final a?) ...[
-                          const SizedBox(height: RindeSpace.s4),
-                          Semantics(
-                            liveRegion: a.failed.isNotEmpty,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(color: _box, borderRadius: RindeRadius.brX2),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: RindeSpace.s4,
-                                  vertical: RindeSpace.s3,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 2),
-                                      child: RindeIcon(
-                                        RindeIcons.paperclip,
-                                        size: 16,
-                                        color: RindeBrand.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: RindeSpace.s2),
-                                    Expanded(
-                                      child: Text(
-                                        attachedText(a, t),
-                                        style: RindeType.lead.copyWith(color: RindeBrand.white),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (budget != null && budget.level != BudgetLevel.none) ...[
-                          const SizedBox(height: RindeSpace.s4),
-                          BudgetAlertNote(budget: budget, categoryName: categoryName),
-                        ],
-                        // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no
-                        // dijo «Ahora no».
-                        if (expense && !saved.pending && !snoozed) ...[
-                          const SizedBox(height: RindeSpace.s4),
-                          _FeelingPrompt(movement: saved),
-                        ],
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: RindeSpace.s8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: RindeSpace.s2,
-                        children: [
-                          RindeButton(
-                            label: t('Volver al inicio'),
-                            variant: RindeButtonVariant.onBrand,
-                            size: RindeButtonSize.lg,
-                            onPressed: () => context.go(Routes.app),
-                          ),
-                          TextButton(
-                            onPressed: onAgain,
-                            style: TextButton.styleFrom(
-                              foregroundColor: _onViolet,
-                              minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-                              textStyle: RindeType.buttonLg,
-                            ),
-                            child: Text(t('Anotar otro')),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+    return RindeDoneView(
+      title: switch ((expense, saved.pending)) {
+        (true, false) => t('Gasto guardado'),
+        (true, true) => t('Gasto guardado en tu celular'),
+        (false, false) => t('Ingreso guardado'),
+        (false, true) => t('Ingreso guardado en tu celular'),
+      },
+      pending: saved.pending,
+      // Vibra al confirmar, pero no si el gasto prendió una alerta del presupuesto: no se celebra pasarse.
+      // Primero isLoading: al recargar tras un error, el estado tiene error y carga a la vez.
+      haptic: budgets == null
+          ? true
+          : _budgetsSeen
+          ? (budget?.level ?? BudgetLevel.none) == BudgetLevel.none
+          : budgets.isLoading
+          ? null
+          : true,
+      summary: [
+        MoneyText(
+          '${saved.description} · ${money(saved.amount)}',
+          money: money,
+          style: RindeType.lead.copyWith(color: _onViolet),
+        ),
+        // Sin conexión aún no tiene id en el servidor: no hay qué abrir.
+        if (!saved.pending)
+          RindeTextLink(
+            label: t('Cambiar'),
+            color: _onViolet,
+            onPressed: () => context.pushReplacement(Routes.editMovement(saved.id)),
+          ),
+      ],
+      rows: rows,
+      notes: [
+        if (widget.attached case final a?)
+          Semantics(
+            liveRegion: a.failed.isNotEmpty,
+            child: RindeDoneBox(
+              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: RindeIcon(RindeIcons.paperclip, size: 16, color: RindeBrand.white),
+                  ),
+                  const SizedBox(width: RindeSpace.s2),
+                  Expanded(
+                    child: Text(attachedText(a, t), style: RindeType.lead.copyWith(color: RindeBrand.white)),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      ),
+        if (budget != null && budget.level != BudgetLevel.none)
+          BudgetAlertNote(budget: budget, categoryName: categoryName),
+        // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no dijo «Ahora no».
+        if (expense && !saved.pending && !snoozed) _FeelingPrompt(movement: saved),
+      ],
+      primary: (label: t('Volver al inicio'), onPressed: () => context.go(Routes.app)),
+      secondary: (label: t('Anotar otro'), onPressed: widget.onAgain),
     );
   }
 }
@@ -446,101 +367,97 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
     if (_closed) return const SizedBox.shrink();
     final t = ref.watch(trProvider);
     final chosen = kEmotions.where((e) => e.$1 == _emotion).firstOrNull;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: _box, borderRadius: RindeRadius.brX2),
-      child: Padding(
-        padding: const EdgeInsets.all(RindeSpace.s4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      t('¿Cómo te sentiste?'),
-                      style: RindeType.lead.w(FontWeight.w600).copyWith(color: _onViolet),
-                    ),
+    return RindeDoneBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    t('¿Cómo te sentiste?'),
+                    style: RindeType.lead.w(FontWeight.w600).copyWith(color: _onViolet),
                   ),
                 ),
-                TextButton.icon(
-                  // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
-                  onPressed: _emotion == null
-                      ? ref.read(_feelingSnoozeProvider.notifier).snooze
-                      : () => setState(() => _closed = true),
-                  style: TextButton.styleFrom(
-                    foregroundColor: _onViolet.withValues(alpha: 0.8),
-                    minimumSize: const Size(44, 44),
-                  ),
-                  icon: RindeIcon(RindeIcons.x, size: 16, color: _onViolet.withValues(alpha: 0.8)),
-                  label: Text(t('Ahora no'), style: RindeType.control),
+              ),
+              TextButton.icon(
+                // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
+                onPressed: _emotion == null
+                    ? ref.read(_feelingSnoozeProvider.notifier).snooze
+                    : () => setState(() => _closed = true),
+                style: TextButton.styleFrom(
+                  foregroundColor: RindeBrand.onVioletMuted,
+                  minimumSize: const Size(44, 44),
                 ),
-              ],
+                icon: RindeIcon(RindeIcons.x, size: 16, color: RindeBrand.onVioletMuted),
+                label: Text(t('Ahora no'), style: RindeType.control),
+              ),
+            ],
+          ),
+          const SizedBox(height: RindeSpace.s3),
+          EmotionPicker(
+            value: _emotion,
+            onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
+            enabled: !_saving,
+            light: true,
+          ),
+          const SizedBox(height: RindeSpace.s3),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _error ??
+                  // Si se cayó la red al tocar, la respuesta quedó en la cola: decirlo, no «Anotado».
+                  (_current.pending
+                      ? t('Guardado sin conexión. Se sincronizará cuando vuelva internet.')
+                      : chosen == null
+                      ? ''
+                      : t('Anotado como «{label}». Lo verás en tu reflexión de la semana.', {
+                          'label': t(chosen.$2),
+                        })),
+              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
             ),
-            const SizedBox(height: RindeSpace.s3),
-            EmotionPicker(
-              value: _emotion,
-              onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
+          ),
+          // El Kakeibo salió del formulario: segundo paso, opcional, después de la cara.
+          if (_second) ...[
+            const SizedBox(height: RindeSpace.s4),
+            Semantics(
+              header: true,
+              child: Text.rich(
+                TextSpan(
+                  text: t('¿Qué tipo de gasto fue?'),
+                  children: [
+                    TextSpan(
+                      text: ' ${t('(opcional)')}',
+                      style: RindeType.meta.copyWith(color: _onViolet),
+                    ),
+                  ],
+                ),
+                style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
+              ),
+            ),
+            const SizedBox(height: RindeSpace.s2),
+            KakeiboChips(
+              value: _kakeibo,
+              onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
               enabled: !_saving,
               light: true,
             ),
-            const SizedBox(height: RindeSpace.s3),
+            const SizedBox(height: RindeSpace.s2),
+            // La pista del grupo elegido, como la tenía el formulario.
             Semantics(
               liveRegion: true,
               child: Text(
-                _error ??
-                    // Si se cayó la red al tocar, la respuesta quedó en la cola: decirlo, no «Anotado».
-                    (_current.pending
-                        ? t('Guardado sin conexión. Se sincronizará cuando vuelva internet.')
-                        : chosen == null
-                        ? ''
-                        : t('Anotado como «{label}». Lo verás en tu reflexión de la semana.', {
-                            'label': t(chosen.$2),
-                          })),
-                style: RindeType.meta.copyWith(color: _onViolet.withValues(alpha: 0.85)),
+                t(
+                  kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
+                      'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
+                ),
+                style: RindeType.meta.copyWith(color: _onViolet),
               ),
             ),
-            // El Kakeibo salió del formulario: segundo paso, opcional, después de la cara.
-            if (_second) ...[
-              const SizedBox(height: RindeSpace.s4),
-              Semantics(
-                header: true,
-                child: Text.rich(
-                  TextSpan(
-                    text: t('¿Qué tipo de gasto fue?'),
-                    children: [
-                      TextSpan(
-                        text: ' ${t('(opcional)')}',
-                        style: RindeType.meta.copyWith(color: _onViolet),
-                      ),
-                    ],
-                  ),
-                  style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
-                ),
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              KakeiboChips(
-                value: _kakeibo,
-                onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
-                enabled: !_saving,
-                light: true,
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              // La pista del grupo elegido, como la tenía el formulario.
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  t(
-                    kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
-                        'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
-                  ),
-                  style: RindeType.meta.copyWith(color: _onViolet),
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
