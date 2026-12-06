@@ -11,8 +11,8 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 5 | Auditoría de usabilidad | Completado | Paquetes 1 y 2 en main (rinde-mobile#35); el paquete 3 queda para después |
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
-| 8 | Kakeibo y reflexión después de guardar | En revisión | Propuesta aprobada por David el 6-dic; subido con su OK (rama `feat/reflexion`), PR hacia `main` |
-| 9 | Sistema de confirmaciones | Pendiente | |
+| 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
+| 9 | Sistema de confirmaciones | En curso | Recomendación aprobada el 6-dic; fase 1 de 5 en la rama `feat/confirmaciones` |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -194,3 +194,29 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 
 **Riesgos:** menos gastos con Kakeibo (solo lo ve quien responde la cara; si no llega al 30 %, se invierte el orden); la web sigue con los textos viejos; las respuestas viejas se leen con el texto nuevo.
 
+
+## Punto 9: sistema de confirmaciones (6-dic)
+
+**Recomendación aprobada por David el 6-dic:** no se muestra la pantalla completa en todo. Hay tres niveles, según si la acción mueve plata o abre o cierra una deuda, si el servidor devuelve un dato nuevo y si es una acción suelta.
+
+| Nivel | Acciones | Cómo se ve |
+|---|---|---|
+| 1. Pantalla violeta | Gasto, ingreso, crear deuda o crédito, pagar cuota, saldar deuda, pagar tarjeta, crear meta | Resumen de lo que el servidor confirmó: sin confeti, sin temporizador, sin Rin ni sonido; entra en 240 ms y vibra una vez |
+| 2. Compacto | Presupuesto, fecha de pago, editar deuda o meta, crear tarjeta, «Ya lo pagué» y Apple Pay | Aviso violeta dentro de la pantalla (tono nuevo; el verde de éxito no cambia) |
+| 3. Sutil | Categoría, descripción, emoji, preferencias, apariencia | Aviso abajo que se va solo |
+
+**Decisiones:** crear meta en nivel 1; «Ya lo pagué» y Apple Pay en nivel 2; el verde de éxito se queda; Rin fuera de las confirmaciones en esta versión; vibración del sistema, sin interruptor propio; deshacer fuera de esta versión (necesita el servidor); «Anotar otro» también después de un ingreso.
+
+**Fases (una PR cada una):** F1 pantalla común; F2 avisos del nivel 3; F3 tono violeta del nivel 2; F4 deudas en nivel 1; F5 pago de tarjeta en nivel 1.
+
+**F1 (rama `feat/confirmaciones`):**
+- `RindeDoneView` (`lib/design/widgets/rinde_done_view.dart`) sale de «Gasto guardado»: título, resumen, cifras en la caja, avisos debajo y dos botones. Los módulos le pasan sus filas; no se hace otra pantalla violeta.
+- Sin conexión: reloj en vez del chulo, «Gasto guardado en tu celular» / «Ingreso guardado en tu celular», sin cifras y sin vibrar.
+- Las cifras nuevas llegan después: mientras tanto se ve el bloque de carga («Cargando…» para el lector de pantalla). Si no llegan, la fila no se muestra. Arreglado: «Te quedan en…» y la alerta podían mostrar el presupuesto de antes de guardar mientras se volvía a pedir.
+- Vibra una vez cuando el servidor confirma, pero no si el gasto prendió una alerta del presupuesto.
+- Contraste: la caja pasa a `#553AE0` (blanco encima 6,8:1) y «Ahora no» y el texto de la respuesta pasan a `onVioletMuted`.
+**Revisión independiente de F1 (2 revisores, cada hallazgo verificado):** 3 problemas confirmados.
+- Al tocar una cara, las cifras ya confirmadas volvían a cargar, saltaban o se perdían (guardar la cara vuelve a pedir el saldo y los presupuestos). Arreglado: solo la primera respuesta después de guardar espera; las recargas siguientes dejan a la vista lo ya confirmado.
+- Si los presupuestos venían de un error, podía vibrar aunque el gasto prendiera la alerta. Arreglado: primero se mira si está cargando.
+- «Te quedan en…» no tiene bloque de carga: mientras llega se ve «Categoría», que es un dato cierto. Se deja así a propósito: la mayoría de los gastos no tienen presupuesto, y anunciar «Te quedan en…» para luego cambiarlo sería peor.
+Cada arreglo tiene su prueba, y se comprobó que falla si se quita el arreglo.

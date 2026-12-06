@@ -15,6 +15,9 @@ abstract final class RindeBrand {
   /// Texto secundario sobre fondo violeta. La web usa blanco/80 (4,2:1); aquí 90 % para llegar a AA (4,8:1).
   static const onVioletMuted = Color(0xE6FFFFFF);
 
+  /// Caja hundida sobre el violeta (negro al 12 % sobre [violet]): el blanco encima llega a 6,8:1.
+  static const violetSunken = Color(0xFF553AE0);
+
   /// Rojo claro legible sobre el violeta (contraste mayor que 3:1 para cifras grandes).
   static const onVioletNegative = Color(0xFFFFB4AB);
 }

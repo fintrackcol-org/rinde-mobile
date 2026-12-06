@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import 'package:rinde_mobile/features/movements/application/movements_controller
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -35,6 +37,7 @@ import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
+import 'package:rinde_mobile/features/plan/application/plan_providers.dart' show budgetsMonthProvider;
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
 import 'package:rinde_mobile/features/movements/data/exchange_rates_repository.dart';
@@ -290,6 +293,19 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Las vibraciones pedidas en la prueba (HapticFeedback va por el canal de la plataforma).
+List<Object?> _haptics(WidgetTester tester) {
+  final calls = <Object?>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments);
+    return null;
+  });
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return calls;
+}
+
 void main() {
   setUp(() {
     repo = FakeMovementsRepository()..onCategories = () async => _categories;
@@ -412,6 +428,138 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('el cierre vibra una sola vez cuando el servidor confirma', (tester) async {
+    final haptics = _haptics(tester);
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+  });
+
+  testWidgets('con el presupuesto superado el cierre no vibra: pasarse no se celebra', (tester) async {
+    final haptics = _haptics(tester);
+    final home = FakeHomeRepository()
+      ..onBudgets = () async => [budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104)];
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.textContaining('Presupuesto superado', findRichText: true), findsOneWidget);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('mientras llegan las cifras nuevas se ve el bloque de carga, nunca las de antes', (
+    tester,
+  ) async {
+    final plan = Completer<MoneyPlan>();
+    final budgets = Completer<List<BudgetStatus>>();
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => planOf(money: 300000))
+      ..onBudgets = () async => [
+        budgetOf(BudgetLevel.none, category: 'alimentacion', amount: 450000, consumed: 100000),
+      ];
+    final container = await _pump(tester, home: home);
+    // Antes de guardar ya estaban en memoria el saldo y el presupuesto viejos.
+    await container.read(homePlanProvider(container.read(accountProvider)).future);
+    // Planear abierto detrás mantiene vivos los presupuestos del mes.
+    final month = budgetsMonthProvider((container.read(accountProvider), '2026-11'));
+    container.listen(month, (_, _) {});
+    await container.read(month.future);
+    home
+      ..onPlan = (() => plan.future)
+      ..onBudgets = () => budgets.future;
+    await _fill(tester);
+    await tester.ensureVisible(_save());
+    await tester.tap(_save());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.byType(RindeSkeleton), findsOneWidget);
+    expect(find.textContaining('300.000'), findsNothing);
+    expect(find.text('Te quedan en Alimentación'), findsNothing);
+    plan.complete(planOf(money: 287500));
+    budgets.complete([
+      budgetOf(BudgetLevel.none, category: 'alimentacion', amount: 450000, consumed: 112500),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(RindeSkeleton), findsNothing);
+    expect(find.textContaining('287.500'), findsOneWidget);
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    expect(find.textContaining('337.500'), findsOneWidget);
+  });
+
+  testWidgets('al tocar una cara las cifras ya confirmadas se quedan mientras se vuelven a pedir', (
+    tester,
+  ) async {
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => planOf(money: 400000))
+      ..onBudgets = () async => [
+        budgetOf(
+          BudgetLevel.warning,
+          category: 'alimentacion',
+          amount: 450000,
+          consumed: 400000,
+          percentage: 88.89,
+        ),
+      ];
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    // Guardar la cara vuelve a pedir el saldo y los presupuestos; esta vez no responden.
+    home
+      ..onPlan = (() => Completer<MoneyPlan>().future)
+      ..onBudgets = () => Completer<List<BudgetStatus>>().future;
+    await tester.tap(find.text('Normal'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('Anotado como «Normal»'), findsOneWidget);
+    expect(find.byType(RindeSkeleton), findsNothing);
+    expect(find.textContaining('400.000'), findsOneWidget);
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    expect(find.textContaining('Cerca del límite', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('si los presupuestos venían de un error, espera la cifra nueva para decidir si vibra', (
+    tester,
+  ) async {
+    final haptics = _haptics(tester);
+    final home = FakeHomeRepository()
+      ..onBudgets = () async => throw const ApiException(code: ApiCodes.network);
+    final container = await _pump(tester, home: home);
+    // Planear abierto detrás se quedó con el error de cuando no había señal.
+    final month = budgetsMonthProvider((container.read(accountProvider), '2026-11'));
+    container.listen(month, (_, _) {});
+    await expectLater(container.read(month.future), throwsA(isA<ApiException>()));
+    final fresh = Completer<List<BudgetStatus>>();
+    home.onBudgets = () => fresh.future;
+    await _fill(tester);
+    await tester.ensureVisible(_save());
+    await tester.tap(_save());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(haptics, isEmpty);
+    fresh.complete([budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104)]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Presupuesto superado', findRichText: true), findsOneWidget);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('si el saldo nuevo no llega, el cierre no muestra esa fila', (tester) async {
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => throw const ApiException(code: ApiCodes.network));
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Tu saldo ahora'), findsNothing);
+    expect(find.byType(RindeSkeleton), findsNothing);
   });
 
   testWidgets('«¿Cómo te sentiste?» del cierre guarda solo la emoción; «Ahora no» lo quita', (tester) async {
@@ -553,7 +701,7 @@ void main() {
       repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
       await _tap(tester, find.text('Listo'));
       await _tap(tester, inSheet('Guardar gasto'));
-      expect(find.text('Gasto guardado'), findsOneWidget);
+      expect(find.text('Gasto guardado en tu celular'), findsOneWidget);
       expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
       expect(store.data['a'], contains('Almuerzo'));
     });
@@ -1211,7 +1359,7 @@ void main() {
     repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Gasto guardado en tu celular'), findsOneWidget);
     expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
     // Sin id del servidor no hay cómo guardar la emoción ni el Kakeibo: se ponen luego en el detalle.
     expect(find.text('¿Cómo te sentiste?'), findsNothing);
