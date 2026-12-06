@@ -12,7 +12,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
 | 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
-| 9 | Sistema de confirmaciones | En curso | Recomendación aprobada el 6-dic; fase 1 de 5 en la rama `feat/confirmaciones` |
+| 9 | Sistema de confirmaciones | En curso | F1 en main (rinde-mobile#38); F2 en la rama `feat/confirmaciones-f2` |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -220,3 +220,15 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 - Si los presupuestos venían de un error, podía vibrar aunque el gasto prendiera la alerta. Arreglado: primero se mira si está cargando.
 - «Te quedan en…» no tiene bloque de carga: mientras llega se ve «Categoría», que es un dato cierto. Se deja así a propósito: la mayoría de los gastos no tienen presupuesto, y anunciar «Te quedan en…» para luego cambiarlo sería peor.
 Cada arreglo tiene su prueba, y se comprobó que falla si se quita el arreglo.
+
+**F2 (rama `feat/confirmaciones-f2`): avisos breves del nivel 3.**
+- `showRindeNotice` (`lib/design/widgets/rinde_feedback.dart`): aviso abajo con los colores del tema, 4 s, vibración mínima; uno nuevo reemplaza al anterior. Reemplaza el SnackBar suelto de `movement_form.dart`.
+- Regla: si la pantalla sigue a la vista, el propio cambio es la respuesta; si se cierra sin dejar nada a la vista, va el aviso.
+- Lugares que antes se cerraban en silencio: eliminar tarjeta («Tarjeta eliminada.»), borrar deuda («Deuda de {persona} borrada.»), borrar pago fijo («Pago fijo borrado.»), eliminar presupuesto («Presupuesto de {categoría} eliminado.»), salir de una vaca, eliminar vaca o meta, y guardar el país («País guardado.»). Traducidos al inglés y al portugués.
+- Sin cambios: categorías, nombre, recordatorios e idioma ya avisan dentro de su hoja; apariencia y ocultar montos cambian a la vista.
+- El aviso queda a 96 px del borde de abajo: encima de la barra de pestañas y de los botones fijos.
+**Revisión independiente de F2 (lentes de calidad, cada hallazgo verificado):** 3 confirmados, todos arreglados.
+- El aviso tapaba la barra de pestañas (se vio en el emulador al eliminar una meta). Arreglado con el margen de abajo; hay una prueba que mide que la tarjeta queda encima de la barra.
+- 4 textos nuevos no se iban a traducir: el exportador de traducciones no ve `ref.read(trProvider)('…')`. Arreglado con `t` local.
+- Faltaban pruebas: sin ScaffoldMessenger no vibra, el color del texto y el tema oscuro, y guardar el país. Agregadas.
+Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla para vaca y presupuesto (el aviso ya tiene su prueba y esas pantallas no cambian de comportamiento).

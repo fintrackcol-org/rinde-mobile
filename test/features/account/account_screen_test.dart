@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/app.dart' show themeModeProvider;
+import 'package:rinde_mobile/features/shell/presentation/rinde_tab_scaffold.dart' show RindeTabBar;
+import 'package:rinde_mobile/features/onboarding/presentation/steps/country_step.dart' show CountryField;
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/region/region.dart';
@@ -321,6 +323,28 @@ void main() {
     );
     await _open(tester, 'País');
     expect(find.textContaining('Tus cuentas siguen en Peso colombiano (COP)'), findsOneWidget);
+  });
+
+  testWidgets('guardar el país cierra la hoja con el aviso breve «País guardado.»', (tester) async {
+    await _pump(tester);
+    await _open(tester, 'País');
+    await tester.tap(find.byType(CountryField));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Méx');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('México').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar país'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar país'), findsNothing);
+    expect(find.text('País guardado.'), findsOneWidget);
+    // Encima de la barra de pestañas: no tapa Anotar.
+    expect(
+      tester
+          .getRect(find.descendant(of: find.byType(SnackBar), matching: find.byType(Material)).first)
+          .bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(RindeTabBar)).top),
+    );
   });
 
   testWidgets('«Ver el tutorial otra vez» lo pide y va al Inicio', (tester) async {

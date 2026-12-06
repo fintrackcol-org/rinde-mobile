@@ -835,6 +835,7 @@ void main() {
       await _tap(tester, find.text('Sí, borrar'));
       expect(repo.calls, contains('delete d2'));
       expect(find.byType(DebtSheet), findsNothing);
+      expect(find.text('Deuda de Laura Gómez borrada.'), findsOneWidget);
     });
 
     testWidgets('guardar y borrar a la vez: la hoja se cierra una vez y la persona sigue en Cuentas', (

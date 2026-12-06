@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/rinde_colors.dart';
@@ -6,6 +9,33 @@ import '../tokens/rinde_typography.dart';
 import 'rinde_icon.dart';
 
 enum RindeBannerTone { error, success, info, neutral }
+
+/// Altura del aviso breve sobre el borde de abajo: lo deja encima de la barra de pestañas.
+const noticeBottom = 96.0;
+
+/// Nivel 3 de las confirmaciones (Punto 9): un aviso breve abajo que se va solo, para lo que cierra la
+/// pantalla sin dejar nada a la vista (borrar, cambiar una preferencia). Si la pantalla sigue a la
+/// vista, el propio cambio es la respuesta y no hace falta. Reemplaza al que estaba, para no apilarlos.
+void showRindeNotice(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final p = context.palette;
+  unawaited(HapticFeedback.selectionClick());
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message, style: RindeType.control.copyWith(color: p.canvas)),
+        backgroundColor: p.ink,
+        behavior: SnackBarBehavior.floating,
+        // Encima de la barra de pestañas (64 + 12 de margen + 12 que sobresale Anotar) y de los botones
+        // fijos de abajo: no tapa la siguiente acción.
+        margin: const EdgeInsets.fromLTRB(RindeSpace.s4, 0, RindeSpace.s4, noticeBottom),
+        shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
+        duration: const Duration(seconds: 4),
+      ),
+    );
+}
 
 /// Avisos de Rinde Web: error del servidor (destructive/10), éxito (mint/10), invitación
 /// (violet/15) y neutro (white/10). Se anuncian al lector de pantalla al aparecer.

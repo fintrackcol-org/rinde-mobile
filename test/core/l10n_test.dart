@@ -50,6 +50,18 @@ void main() {
       // Confirmaciones (Punto 9): el cierre guardado sin conexión.
       'Gasto guardado en tu celular': ('Expense saved on your phone', 'Gasto salvo no seu celular'),
       'Ingreso guardado en tu celular': ('Income saved on your phone', 'Receita salva no seu celular'),
+      // Avisos breves del nivel 3 (Punto 9, fase 2).
+      'Tarjeta eliminada.': ('Card deleted.', 'Cartão excluído.'),
+      'Deuda de {person} borrada.': ('Debt with {person} deleted.', 'Dívida de {person} excluída.'),
+      'Pago fijo borrado.': ('Fixed payment deleted.', 'Pagamento fixo excluído.'),
+      'Presupuesto de {category} eliminado.': (
+        '{category} budget deleted.',
+        'Orçamento de {category} excluído.',
+      ),
+      'Saliste de la vaca.': ('You left the pool.', 'Você saiu da vaquinha.'),
+      'Meta eliminada.': ('Goal deleted.', 'Meta excluída.'),
+      'Vaca eliminada.': ('Pool deleted.', 'Vaquinha excluída.'),
+      'País guardado.': ('Country saved.', 'País salvo.'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',
