@@ -63,6 +63,8 @@ class SavedView extends ConsumerWidget {
     final money = moneyOf(ref);
     final names = ref.watch(movementCategoriesProvider(account)).value?.names ?? const <String, String>{};
     final expense = !saved.isIncome;
+    ref.watch(_feelingSnoozeProvider);
+    final snoozed = ref.read(_feelingSnoozeProvider.notifier).active;
     final category = saved.category;
     final categoryName = category == null ? null : t(names[category] ?? category);
 
@@ -236,8 +238,9 @@ class SavedView extends ConsumerWidget {
                           const SizedBox(height: RindeSpace.s4),
                           BudgetAlertNote(budget: budget, categoryName: categoryName),
                         ],
-                        // Solo con el gasto ya en el servidor (sin conexión aún no tiene id).
-                        if (expense && !saved.pending) ...[
+                        // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no
+                        // dijo «Ahora no».
+                        if (expense && !saved.pending && !snoozed) ...[
                           const SizedBox(height: RindeSpace.s4),
                           _FeelingPrompt(movement: saved),
                         ],
@@ -356,8 +359,31 @@ class BudgetAlertNote extends ConsumerWidget {
   }
 }
 
-/// «¿Cómo te sentiste?» del cierre (FeelingPrompt.jsx): opcional, se quita con «Ahora no». Elegir una
-/// cara la guarda de una vez; tocarla otra vez la quita. Si falla, vuelve a como estaba.
+/// «Ahora no» en «Gasto guardado»: no vuelve a preguntar hasta el día siguiente, para que quien anota
+/// varios gastos seguidos no vea la pregunta en cada uno. Vive en memoria (cerrar la app lo reinicia)
+/// y se borra al cambiar de cuenta.
+class _FeelingSnooze extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    ref.watch(accountProvider.select((s) => s?.user.id));
+    return null;
+  }
+
+  DateTime _today() {
+    final now = ref.read(clockProvider)();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  void snooze() => state = _today();
+
+  bool get active => state == _today();
+}
+
+final _feelingSnoozeProvider = NotifierProvider<_FeelingSnooze, DateTime?>(_FeelingSnooze.new);
+
+/// «¿Cómo te sentiste?» del cierre (FeelingPrompt.jsx): opcional, «Ahora no» la quita por hoy. Elegir
+/// una cara la guarda de una vez; tocarla otra vez la quita. Si falla, vuelve a como estaba. El tipo de
+/// gasto (Kakeibo) es el segundo paso: aparece cuando ya se guardó una cara.
 class _FeelingPrompt extends ConsumerStatefulWidget {
   const _FeelingPrompt({required this.movement});
 
@@ -371,6 +397,8 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
   late Movement _current = widget.movement;
   late String? _emotion = widget.movement.emotion;
   late String? _kakeibo = widget.movement.kakeibo;
+  // Una vez a la vista, el segundo paso se queda aunque se quite la cara (no salta la pantalla).
+  late bool _second = widget.movement.emotion != null || widget.movement.kakeibo != null;
   bool _closed = false;
   bool _saving = false;
   String? _error;
@@ -394,7 +422,12 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
             MovementInput.of(before).withReflection(emotion: emotion, kakeibo: kakeibo),
             from: before,
           );
-      if (mounted) setState(() => _current = saved);
+      if (mounted) {
+        setState(() {
+          _current = saved;
+          if (emotion != null) _second = true;
+        });
+      }
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -432,7 +465,10 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => setState(() => _closed = true),
+                  // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
+                  onPressed: _emotion == null
+                      ? ref.read(_feelingSnoozeProvider.notifier).snooze
+                      : () => setState(() => _closed = true),
                   style: TextButton.styleFrom(
                     foregroundColor: _onViolet.withValues(alpha: 0.8),
                     minimumSize: const Size(44, 44),
@@ -454,7 +490,10 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
               liveRegion: true,
               child: Text(
                 _error ??
-                    (chosen == null
+                    // Si se cayó la red al tocar, la respuesta quedó en la cola: decirlo, no «Anotado».
+                    (_current.pending
+                        ? t('Guardado sin conexión. Se sincronizará cuando vuelva internet.')
+                        : chosen == null
                         ? ''
                         : t('Anotado como «{label}». Lo verás en tu reflexión de la semana.', {
                             'label': t(chosen.$2),
@@ -462,42 +501,44 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                 style: RindeType.meta.copyWith(color: _onViolet.withValues(alpha: 0.85)),
               ),
             ),
-            // El Kakeibo salió del formulario: se pregunta aquí, opcional, con el gasto ya guardado.
-            const SizedBox(height: RindeSpace.s4),
-            Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
-                  text: t('¿Podías evitarlo?'),
-                  children: [
-                    TextSpan(
-                      text: ' ${t('(opcional)')}',
-                      style: RindeType.meta.copyWith(color: _onViolet),
-                    ),
-                  ],
+            // El Kakeibo salió del formulario: segundo paso, opcional, después de la cara.
+            if (_second) ...[
+              const SizedBox(height: RindeSpace.s4),
+              Semantics(
+                header: true,
+                child: Text.rich(
+                  TextSpan(
+                    text: t('¿Qué tipo de gasto fue?'),
+                    children: [
+                      TextSpan(
+                        text: ' ${t('(opcional)')}',
+                        style: RindeType.meta.copyWith(color: _onViolet),
+                      ),
+                    ],
+                  ),
+                  style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
                 ),
-                style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
               ),
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            KakeiboChips(
-              value: _kakeibo,
-              onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
-              enabled: !_saving,
-              light: true,
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            // La pista del grupo elegido, como la tenía el formulario.
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                t(
-                  kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
-                      'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
+              const SizedBox(height: RindeSpace.s2),
+              KakeiboChips(
+                value: _kakeibo,
+                onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
+                enabled: !_saving,
+                light: true,
+              ),
+              const SizedBox(height: RindeSpace.s2),
+              // La pista del grupo elegido, como la tenía el formulario.
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  t(
+                    kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
+                        'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
+                  ),
+                  style: RindeType.meta.copyWith(color: _onViolet),
                 ),
-                style: RindeType.meta.copyWith(color: _onViolet),
               ),
-            ),
+            ],
           ],
         ),
       ),

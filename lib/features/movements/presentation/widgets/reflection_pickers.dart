@@ -8,18 +8,19 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 
 /// Las 4 caras de «¿Cómo te sentiste?» (reflection.js de la web), de la mejor a la peor. Las claves
-/// son las de la API (`emotion`).
+/// son las de la API (`emotion`). Los textos hablan del gasto, no juzgan a la persona: las claves
+/// viejas se conservan (CHECK de la base), solo cambia lo que se lee.
 const kEmotions = [
   ('valio_la_pena', 'Valió la pena', RindeIcons.laugh),
   ('normal', 'Normal', RindeIcons.meh),
-  ('no_lo_necesitaba', 'No lo necesitaba', RindeIcons.annoyed),
-  ('me_arrepiento', 'Me arrepiento', RindeIcons.frown),
+  ('no_lo_necesitaba', 'Pudo esperar', RindeIcons.annoyed),
+  ('me_arrepiento', 'No me convenció', RindeIcons.frown),
 ];
 
 /// Los 4 grupos Kakeibo con su pista (claves de la API: `kakeibo`).
 const kKakeibo = [
   ('necesidad', 'Necesidad', 'Lo que no puedes dejar: comida, arriendo, transporte.'),
-  ('deseo', 'Deseo', 'Gustos que podrías recortar: domicilios, ropa, salidas.'),
+  ('deseo', 'Deseo', 'Gustos y antojos: domicilios, ropa, salidas.'),
   ('cultura', 'Cultura', 'Lo que te hace crecer: libros, cursos, museos.'),
   ('imprevisto', 'Imprevisto', 'Lo que no estaba en los planes: un arreglo, una multa.'),
 ];
@@ -107,7 +108,7 @@ class EmotionPicker extends ConsumerWidget {
   }
 }
 
-/// «¿Podías evitarlo?» en tarjetas de a dos, cada una con su pista (KakeiboPicker variant="cards").
+/// «¿Qué tipo de gasto fue?» en tarjetas de a dos, cada una con su pista (KakeiboPicker variant="cards").
 class KakeiboCards extends ConsumerWidget {
   const KakeiboCards({super.key, required this.value, required this.onChanged, this.enabled = true});
 
@@ -179,7 +180,7 @@ class KakeiboCards extends ConsumerWidget {
   }
 }
 
-/// «¿Podías evitarlo?» en una fila de 4 (la que tenía el formulario de Anotar). [light]: sobre el
+/// «¿Qué tipo de gasto fue?» en una fila de 4 (la que tenía el formulario de Anotar). [light]: sobre el
 /// violeta de «Gasto guardado». Tocar el elegido lo quita.
 class KakeiboChips extends ConsumerWidget {
   const KakeiboChips({

@@ -10,8 +10,8 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 4 | Herramientas centralizadas en Planear | Completado | rinde-mobile#34 en main; prueba en el celular al final |
 | 5 | Auditoría de usabilidad | Completado | Paquetes 1 y 2 en main (rinde-mobile#35); el paquete 3 queda para después |
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
-| 7 | Formulario: fecha visible y sin Kakeibo | En revisión | Subido con el OK de David (rama `feat/formulario-fecha`), PR hacia `main` |
-| 8 | Kakeibo y reflexión después de guardar | Pendiente | |
+| 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
+| 8 | Kakeibo y reflexión después de guardar | En revisión | Propuesta aprobada por David el 6-dic; subido con su OK (rama `feat/reflexion`), PR hacia `main` |
 | 9 | Sistema de confirmaciones | Pendiente | |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
@@ -170,4 +170,27 @@ Estados posibles: Pendiente · En análisis · En implementación · En validaci
 - Un gasto guardado sin conexión no muestra «¿Podías evitarlo?» (aún no tiene id en el servidor). El Kakeibo se puede poner después en el detalle. Lo retoma el Punto 8.
 - En la tarjeta morada, los textos pequeños de las opciones (también los de «¿Cómo te sentiste?», que ya estaban así) tienen un contraste de ≈ 3,3:1. Lo retoma el Punto 9.
 - La pantalla «Gasto guardado» queda más larga: «Volver al inicio» se ve al desplazar. Lo retoman los Puntos 8 y 9.
+
+## Punto 8: la reflexión después de guardar (6-dic)
+
+**Investigación (app, servidor y estudio de la competencia, verificada contra el código):**
+- Cada gasto guarda dos datos opcionales: la emoción (`valio_la_pena`, `normal`, `no_lo_necesitaba`, `me_arrepiento`) y el Kakeibo (`necesidad`, `deseo`, `cultura`, `imprevisto`). La base solo acepta esos valores y solo en gastos (parche 031).
+- Los usan «Tu semana» de Consejos, la barra Kakeibo de Periodos, las preguntas de la semana del servidor y, en el plan de la v1, la lección «Necesidad o gusto» (necesita 30 % de gastos con Kakeibo). Rin no usa ninguno. Quitar cualquiera rompe esas pantallas: no se elimina ninguno.
+- Se repetían: «No lo necesitaba» y «¿Podías evitarlo?» preguntaban casi lo mismo, y ese título no encaja con Cultura ni con Imprevisto.
+- Saltar la pregunta no rompe nada: el gasto ya está guardado y las pantallas tratan el vacío como «sin emoción» o «Sin grupo».
+
+**Implementado (rama `feat/reflexion`):**
+- «Gasto guardado» pregunta primero «¿Cómo te sentiste?» (un toque). El tipo de gasto (Kakeibo) es el segundo paso: aparece cuando la cara ya se guardó, con el título «¿Qué tipo de gasto fue? (opcional)». Si se quita la cara, el segundo paso se queda (la pantalla no salta).
+- Textos sin culpa, con las mismas claves en la base: «No lo necesitaba» → «Pudo esperar», «Me arrepiento» → «No me convenció», la pista de Deseo → «Gustos y antojos: domicilios, ropa, salidas.», «¿Podías evitarlo?» → «¿Qué tipo de gasto fue?» (también en el detalle) y «¿Podías evitarlo? · Kakeibo» → «Tipo de gasto · Kakeibo» (Periodos). Traducidos al inglés y al portugués.
+- «Ahora no» deja de preguntar en los gastos de ese día. Vive en memoria: cerrar la app o cambiar de cuenta lo reinicia, y al otro día vuelve a preguntar.
+- Si se cae la red al tocar una cara, la respuesta queda en la cola y la pantalla dice «Guardado sin conexión. Se sincronizará cuando vuelva internet.» (antes decía «Anotado como…»).
+- Sin cambios: el detalle del gasto (sigue mostrando las dos preguntas para completar después), los ingresos (sin pregunta), los gastos guardados sin conexión (se completan en el detalle) y el servidor.
+
+**Revisión independiente (3 revisores, cada hallazgo verificado):** 1 problema confirmado y arreglado: «Ahora no» con la cara ya elegida también silenciaba el día. Ahora, si ya respondió, solo cierra ese gasto. Se agregó la prueba de que cambiar de cuenta reinicia «Ahora no» (y se comprobó que falla si se quita ese reinicio).
+
+**Pruebas:** formato y análisis limpios; suite completa 1990/1990. Emulador contra el servidor local: una sola pregunta al guardar, con «Pudo esperar» y «No me convenció»; al tocar la cara aparece «¿Qué tipo de gasto fue? (opcional)»; «Deseo» muestra «Gustos y antojos…»; en la base quedó una sola fila con `no_lo_necesitaba` y `deseo`. «Ahora no» con cara elegida: el siguiente gasto vuelve a preguntar; «Ahora no» sin cara: el siguiente gasto del día ya no pregunta. «Volver al inicio» se ve sin desplazar mientras no se responde.
+
+**Fuera de este punto (decidido):** el repaso semanal en lote de los gastos sin reflexión queda para después de la v1. La regla del servidor «Gastaste más en deseos que en necesidades» no cuenta los gastos sin grupo; se propondrá aparte.
+
+**Riesgos:** menos gastos con Kakeibo (solo lo ve quien responde la cara; si no llega al 30 %, se invierte el orden); la web sigue con los textos viejos; las respuestas viejas se leen con el texto nuevo.
 

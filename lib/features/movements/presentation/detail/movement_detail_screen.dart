@@ -440,7 +440,7 @@ class _Body extends ConsumerWidget {
   }
 }
 
-/// «¿Cómo te sentiste?» y «¿Podías evitarlo?» de un gasto (FT-0070), ambos opcionales. El cambio se
+/// «¿Cómo te sentiste?» y «¿Qué tipo de gasto fue?» de un gasto (FT-0070), ambos opcionales. El cambio se
 /// ve al instante y se guarda solo con lo que cambió; sin conexión queda en la cola, como Editar
 /// (saveTransactionChanges.js); si falla, vuelve a como estaba.
 class _Reflection extends ConsumerStatefulWidget {
@@ -528,7 +528,7 @@ class _ReflectionState extends ConsumerState<_Reflection> {
               onChanged: (e) => _save(emotion: e, kakeibo: _kakeibo),
             ),
             const SizedBox(height: RindeSpace.s5),
-            Semantics(header: true, child: Text(t('¿Podías evitarlo?'), style: heading)),
+            Semantics(header: true, child: Text(t('¿Qué tipo de gasto fue?'), style: heading)),
             Text(
               t('El grupo Kakeibo del gasto. Cámbialo cuando quieras.'),
               style: RindeType.meta.copyWith(color: p.inkMuted),

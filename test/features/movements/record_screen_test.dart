@@ -60,6 +60,9 @@ class _Sessions extends SessionController {
 
   @override
   Future<SessionState> build() => SynchronousFuture(SessionState(session: session));
+
+  /// Otra cuenta entra en el mismo proceso (cerrar sesión y entrar con otra).
+  void become(Session other) => state = AsyncData(SessionState(session: other));
 }
 
 const _categories = CategoryLists(
@@ -102,6 +105,18 @@ class _Accounts implements AccountRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Lo que devolvería el servidor tras guardar la reflexión: el gasto con la emoción y el Kakeibo pedidos.
+Movement _reflected(String id, MovementInput input) => Movement(
+  id: id,
+  type: MovementType.expense,
+  amount: 1000,
+  description: 'Café',
+  source: 'manual',
+  date: '2026-11-20',
+  emotion: input.emotion,
+  kakeibo: input.kakeibo,
+);
+
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   String initial = '/app/anotar',
@@ -118,6 +133,7 @@ Future<ProviderContainer> _pump(
   Region? region,
   ExchangeRatesRepository? rates,
   FakeMoneyRepository? money,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -157,7 +173,7 @@ Future<ProviderContainer> _pump(
         movementsRepositoryProvider.overrideWithValue(repo),
         cardsRepositoryProvider.overrideWithValue(cards),
         pendingStoreProvider.overrideWithValue(store),
-        clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
+        clockProvider.overrideWithValue(clock ?? () => DateTime(2026, 11, 22, 10)),
         homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
         if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
         if (mic != null) voiceCaptureProvider.overrideWithValue(mic),
@@ -892,7 +908,7 @@ void main() {
         findsOneWidget,
       );
       await _tap(tester, find.text('Ayer'));
-      expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+      expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
       await _tap(tester, find.textContaining('Más detalles'));
       expect(find.text('Deseo'), findsNothing);
       expect(
@@ -907,28 +923,117 @@ void main() {
     },
   );
 
-  testWidgets('el Kakeibo se pregunta después de guardar y queda en el mismo gasto (no crea otro)', (
+  testWidgets('el tipo de gasto es el segundo paso: sale después de la cara y queda en el mismo gasto', (
     tester,
   ) async {
     final updated = <String>[];
-    Map<String, dynamic>? body;
+    final bodies = <Map<String, dynamic>>[];
     repo.onUpdate = (id, input) async {
       updated.add(id);
-      body = input.changesFrom(repo.froms.last!);
-      return movementOf(id);
+      bodies.add(input.changesFrom(repo.froms.last!));
+      return _reflected(id, input);
     };
     await _pump(tester);
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsOneWidget);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
+    expect(find.text('Deseo'), findsNothing);
+    await _tap(tester, find.text('Pudo esperar'));
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsOneWidget);
     await _tap(tester, find.text('Deseo'));
-    expect(updated, ['srv-1']);
-    expect(body, {'kakeibo': 'deseo'});
+    expect(updated, ['srv-1', 'srv-1']);
+    expect(bodies, [
+      {'emotion': 'no_lo_necesitaba'},
+      {'kakeibo': 'deseo'},
+    ]);
     expect(inputs, hasLength(1));
+    // Quitar la cara no esconde el segundo paso (la pantalla no salta).
+    await _tap(tester, find.text('Pudo esperar'));
+    expect(bodies.last, {'emotion': null});
+    expect(find.text('Deseo'), findsOneWidget);
     // Omitirlo no borra nada: el gasto sigue guardado.
     await _tap(tester, find.text('Ahora no'));
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
     expect(find.text('Gasto guardado'), findsOneWidget);
+  });
+
+  testWidgets('«Ahora no» no vuelve a preguntar en los gastos de hoy; al otro día, sí', (tester) async {
+    var now = DateTime(2026, 11, 22, 10);
+    await _pump(tester, clock: () => now);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Ahora no'));
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    now = DateTime(2026, 11, 23, 8);
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+    expect(inputs, hasLength(3));
+  });
+
+  testWidgets('«Ahora no» con la cara ya elegida cierra solo ese gasto: el siguiente vuelve a preguntar', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Normal'));
+    await _tap(tester, find.text('Ahora no'));
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+  });
+
+  testWidgets('«Ahora no» es de cada cuenta: si entra otra el mismo día, a ella sí se le pregunta', (
+    tester,
+  ) async {
+    final container = await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Ahora no'));
+    (container.read(sessionControllerProvider.notifier) as _Sessions).become(
+      const Session(
+        user: AuthUser(id: 'b', email: 'beto@rinde.co', name: 'Beto'),
+        accessToken: 'b',
+        refreshToken: 'r',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+  });
+
+  testWidgets('si se cae la red al tocar la cara, dice que quedó sin conexión (no «Anotado»)', (
+    tester,
+  ) async {
+    repo.onCreate = (input, localId) async => Movement(
+      id: 'srv-$localId',
+      type: MovementType.expense,
+      amount: input.amount,
+      description: input.description,
+      source: 'manual',
+      date: input.date,
+      updatedAt: DateTime.utc(2026, 11, 22, 15),
+    );
+    repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+    final container = await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Normal'));
+    expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
+    expect(find.textContaining('Anotado como'), findsNothing);
+    final queued = (await container.read(pendingMovementsProvider.future)).changes.single;
+    expect(queued.serverId, startsWith('srv-'), reason: 'sobre el gasto ya guardado, no uno nuevo');
+    expect(queued.changes, {'emotion': 'normal'});
   });
 
   testWidgets('«+ Nueva» crea una categoría con su ícono y color sin salir y la deja elegida', (
@@ -1082,14 +1187,15 @@ void main() {
     expect(find.text('Pagado con'), findsNothing);
   });
 
-  testWidgets('Kakeibo después de guardar: si el servidor falla, vuelve a como estaba y el gasto sigue', (
+  testWidgets('reflexión después de guardar: si el servidor falla, vuelve a como estaba y el gasto sigue', (
     tester,
   ) async {
     repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
     await _pump(tester);
     await _fill(tester);
     await _tap(tester, _save());
-    await _tap(tester, find.text('Deseo'));
+    await _tap(tester, find.text('Normal'));
+    expect(find.text('Deseo'), findsNothing, reason: 'la cara no se guardó: no hay segundo paso');
     expect(
       find.byWidgetPredicate(
         (w) => w is Semantics && w.properties.selected == true && w.properties.button == true,
@@ -1109,7 +1215,7 @@ void main() {
     expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
     // Sin id del servidor no hay cómo guardar la emoción ni el Kakeibo: se ponen luego en el detalle.
     expect(find.text('¿Cómo te sentiste?'), findsNothing);
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
     expect(store.data['a'], contains('Almuerzo'));
   });
 
