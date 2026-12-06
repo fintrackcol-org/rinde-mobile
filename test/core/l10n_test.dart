@@ -38,6 +38,15 @@ void main() {
       ),
       // En la web es la parte de una vaca («Share»); aquí es la cuota de un crédito.
       'Cuota': ('Loan payment', 'Prestação'),
+      // Reflexión después de guardar (Punto 8): textos sin culpa; las claves de la API no cambian.
+      'Pudo esperar': ('Could have waited', 'Podia esperar'),
+      'No me convenció': ('Didn’t win me over', 'Não me convenceu'),
+      'Gustos y antojos: domicilios, ropa, salidas.': (
+        'Treats and cravings: deliveries, clothes, going out.',
+        'Gostos e vontades: delivery, roupas, saídas.',
+      ),
+      '¿Qué tipo de gasto fue?': ('What kind of expense was it?', 'Que tipo de gasto foi?'),
+      'Tipo de gasto · Kakeibo': ('Type of expense · Kakeibo', 'Tipo de gasto · Kakeibo'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',

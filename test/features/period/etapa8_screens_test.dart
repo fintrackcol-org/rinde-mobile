@@ -180,7 +180,7 @@ void main() {
     expect(find.text(_m(430000)), findsOneWidget, reason: 'Balance: 700.000 − 220.000 − 50.000');
     expect(find.text('${_m(172000)} · 78 %'), findsOneWidget);
     expect(find.text('Sin clasificar'), findsWidgets);
-    expect(find.text('¿PODÍAS EVITARLO? · KAKEIBO'), findsOneWidget);
+    expect(find.text('TIPO DE GASTO · KAKEIBO'), findsOneWidget);
     expect(
       find.text('En deseos llevas ${_m(172000)}. Bajarlos un 10 % te deja ${_m(17200)} más.'),
       findsOneWidget,

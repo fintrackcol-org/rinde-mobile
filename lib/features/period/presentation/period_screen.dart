@@ -392,7 +392,7 @@ List<Color> kakeiboColors(Brightness brightness) => brightness == Brightness.dar
     ? const [Color(0xFF3987E5), Color(0xFFD95926), Color(0xFF199E70), Color(0xFFC98500)]
     : const [Color(0xFF2A78D6), Color(0xFFEB6834), Color(0xFF1BAF7A), Color(0xFFEDA100)];
 
-/// «¿Podías evitarlo? · Kakeibo» (KakeiboSplit.jsx): la barra de los 4 grupos del periodo con sus
+/// «Tipo de gasto · Kakeibo» (KakeiboSplit.jsx): la barra de los 4 grupos del periodo con sus
 /// porcentajes en texto y una idea sobre los deseos. Sin todos los gastos del periodo no se muestra.
 class _Kakeibo extends ConsumerWidget {
   const _Kakeibo({required this.from, required this.to, required this.money});
@@ -439,7 +439,7 @@ class _Kakeibo extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              t('¿Podías evitarlo? · Kakeibo').toUpperCase(),
+              t('Tipo de gasto · Kakeibo').toUpperCase(),
               style: RindeType.eyebrow.copyWith(color: p.inkMuted),
             ),
           ),

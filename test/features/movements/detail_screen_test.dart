@@ -181,7 +181,7 @@ void main() {
       };
       await _pump(tester, repo);
       expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
-      expect(find.text('¿Podías evitarlo?'), findsOneWidget);
+      expect(find.text('¿Qué tipo de gasto fue?'), findsOneWidget);
       await tester.ensureVisible(find.text('Normal'));
       await tester.tap(find.text('Normal'));
       await tester.pumpAndSettle();
