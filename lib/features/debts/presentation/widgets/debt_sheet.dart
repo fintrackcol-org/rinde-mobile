@@ -244,7 +244,12 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   });
 
   Future<void> _deleteDebt() async {
+    final person = _debt!.person;
     await ref.read(debtsWriterProvider).delete(_debt!.id);
+    if (mounted) {
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Deuda de {person} borrada.', {'person': person}));
+    }
     _close();
   }
 

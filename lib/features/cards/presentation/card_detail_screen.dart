@@ -121,8 +121,10 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
   Future<void> _deleteCard() async {
     _setNotice(null);
     await ref.read(cardsWriterProvider).deleteCard(widget.cardId);
-    // Como la web: al terminar vuelve a la lista, sin mensaje (CardDetail.jsx:257-260).
+    // Vuelve a la lista con un aviso breve: la tarjeta ya no está a la vista (Punto 9, nivel 3).
     if (mounted) {
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Tarjeta eliminada.'));
       context.canPop() ? context.pop() : context.go(Routes.cards);
     }
   }

@@ -1167,6 +1167,7 @@ void main() {
       await _tap(tester, find.text('Eliminar pago').last);
       expect(repo.deleted, ['c2']);
       expect(find.text('Editar pago'), findsNothing);
+      expect(find.text('Pago fijo borrado.'), findsOneWidget);
       expect(find.text('¿Eliminar Internet?'), findsNothing);
     });
   });

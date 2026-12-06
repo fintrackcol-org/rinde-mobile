@@ -462,6 +462,7 @@ void main() {
       await _tap(tester, find.text('Sí, eliminar'));
       expect(repo.calls, contains('delete t1'));
       expect(find.text('Debes en total'), findsOneWidget, reason: 'volvió a la lista');
+      expect(find.text('Tarjeta eliminada.'), findsOneWidget);
     });
 
     testWidgets('eliminar un pago: confirmación en línea, DELETE y «Pago eliminado.»', (tester) async {

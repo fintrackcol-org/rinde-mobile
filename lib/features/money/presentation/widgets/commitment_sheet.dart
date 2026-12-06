@@ -221,7 +221,11 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
       isScrollControlled: true,
       builder: (_) => DeleteCommitmentSheet(commitment: widget.commitment!),
     );
-    if (deleted == true && mounted) Navigator.of(context).pop();
+    if (deleted == true && mounted) {
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Pago fijo borrado.'));
+      Navigator.of(context).pop();
+    }
   }
 
   @override

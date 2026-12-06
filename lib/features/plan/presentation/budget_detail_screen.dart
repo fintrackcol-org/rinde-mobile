@@ -89,9 +89,11 @@ class _Detail extends ConsumerWidget {
   final String month;
   final HomeMoney money;
 
-  Future<void> _edit(BuildContext context) async {
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
     final result = await showBudgetSheet(context, month: month, initial: budget, canDelete: true);
     if (result == BudgetSheetResult.deleted && context.mounted) {
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Presupuesto de {category} eliminado.', {'category': name}));
       context.canPop() ? context.pop() : context.go(Routes.budgets);
     }
   }
@@ -185,7 +187,7 @@ class _Detail extends ConsumerWidget {
             RindeCircleAction(
               label: t('Modificar presupuesto'),
               icon: RindeIcons.pencil,
-              onTap: () => _edit(context),
+              onTap: () => _edit(context, ref),
             ),
           ],
         ),

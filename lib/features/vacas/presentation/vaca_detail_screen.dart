@@ -194,7 +194,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 errorText: (e) => moneyErrorText(e, t),
                 onConfirm: () async {
                   await writer.leave(vaca.id);
-                  if (sheet.mounted) Navigator.of(sheet).pop('gone');
+                  if (sheet.mounted) Navigator.of(sheet).pop('left');
                 },
               ),
               const SizedBox(height: RindeSpace.s3),
@@ -212,7 +212,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 errorText: (e) => moneyErrorText(e, t),
                 onConfirm: () async {
                   await writer.delete(vaca.id);
-                  if (sheet.mounted) Navigator.of(sheet).pop('gone');
+                  if (sheet.mounted) Navigator.of(sheet).pop('deleted');
                 },
               ),
           ],
@@ -220,7 +220,18 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
       ),
     );
     if (!mounted) return;
-    if (result == 'gone') return _leave();
+    // Ya no hay detalle que mirar: un aviso breve dice qué pasó (Punto 9, nivel 3).
+    if (result == 'left' || result == 'deleted') {
+      showRindeNotice(
+        context,
+        result == 'left'
+            ? t('Saliste de la vaca.')
+            : vaca.personal
+            ? t('Meta eliminada.')
+            : t('Vaca eliminada.'),
+      );
+      return _leave();
+    }
     if (result == 'edit') {
       final saved = await showVacaSheet(context, initial: vaca);
       if (saved != null) _setNotice(t('Cambios guardados.'));

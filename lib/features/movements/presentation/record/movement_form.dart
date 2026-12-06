@@ -329,9 +329,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   });
 
   void _close([String? message]) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (message != null) showRindeNotice(context, message);
     context.canPop() ? context.pop() : context.go(Routes.app);
-    if (message != null) messenger?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Lleva la fecha (y su error) a la vista, con el teclado cerrado para que no la tape.
