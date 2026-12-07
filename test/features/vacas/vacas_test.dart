@@ -41,6 +41,7 @@ import 'package:rinde_mobile/features/home/presentation/widgets/home_money.dart'
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
 import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
     show
@@ -476,6 +477,7 @@ void main() {
       List<Vaca>? list,
       String language = 'es',
       double textScale = 2,
+      VacasWriter Function(Ref ref)? writer,
     }) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -515,6 +517,7 @@ void main() {
             initialRegionProvider.overrideWithValue(
               Region(country: 'CO', currency: 'COP', language: language),
             ),
+            if (writer != null) vacasWriterProvider.overrideWith(writer),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -548,6 +551,29 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(detailReads, before + 1);
+    });
+
+    testWidgets('editar la vaca desde sus opciones confirma «Cambios guardados.» en violeta (Punto 9)', (
+      tester,
+    ) async {
+      final bodies = <Map<String, dynamic>>[];
+      await pump(tester, Routes.vaca(_id), textScale: 1, writer: (ref) => _Recorder(ref, bodies));
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip('Opciones de la vaca'));
+      await tap(find.text('Editar nombre, meta y reparto'));
+      await tap(find.text('Guardar cambios'));
+      expect(bodies, hasLength(1));
+      // El detalle sigue a la vista: la confirmación va dentro de la pantalla (nivel 2).
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Cambios guardados.')).tone,
+        RindeBannerTone.confirm,
+      );
     });
 
     testWidgets('sin pagos fijos, la meta del colchón sigue en Metas para poder abrirla', (tester) async {

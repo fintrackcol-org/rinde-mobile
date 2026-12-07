@@ -9,6 +9,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
@@ -38,6 +39,9 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
   /// El error de «Ya lo pagué» y de qué pago (`{id}-{date}`): no se queda pegado al siguiente.
   (String, String)? _error;
 
+  /// «Pago de … registrado.» (nivel 2 del Punto 9): va debajo, porque la tarjeta pagada se va.
+  String? _done;
+
   @override
   Widget build(BuildContext context) {
     final plan = blockOf(ref.watch(homePlanProvider(ref.watch(accountProvider))));
@@ -51,9 +55,21 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
               if (!dismissed.contains(dismissKey(payment.id, payment.date))) payment,
           ];
     final still = MediaQuery.disableAnimationsOf(context);
-    final child = visible.isEmpty
+    final stack = visible.isEmpty
         ? const SizedBox(width: double.infinity)
         : _stack(context, visible, value!.pending, still);
+    final child = _done == null
+        ? stack
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              stack,
+              Padding(
+                padding: EdgeInsets.only(top: visible.isEmpty ? RindeSpace.s5 : RindeSpace.s1),
+                child: RindeBanner(message: _done!, tone: RindeBannerTone.confirm),
+              ),
+            ],
+          );
     // AnimatedSize con duración cero falla al dibujarse: sin animaciones va directo.
     if (still) return child;
     // Al irse el último, el espacio se cierra y lo de abajo sube (exit de la web: 260 ms).
@@ -120,7 +136,10 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                      onPressed: () => ref.read(dismissedPaymentsProvider.notifier).dismiss(key),
+                      onPressed: () {
+                        setState(() => _done = null);
+                        ref.read(dismissedPaymentsProvider.notifier).dismiss(key);
+                      },
                       tooltip: t('Cerrar el aviso de {name}', {'name': name}),
                       style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
                       icon: RindeIcon(RindeIcons.x, size: 16, color: p.ink.withValues(alpha: 0.7)),
@@ -149,7 +168,14 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                           before: before,
                           variant: RindeButtonVariant.surface,
                           onError: (error) {
-                            if (mounted) setState(() => _error = error == null ? null : (key, error));
+                            if (!mounted) return;
+                            setState(() {
+                              _error = error == null ? null : (key, error);
+                              if (error == null) _done = null;
+                            });
+                          },
+                          onPaid: (done) {
+                            if (mounted) setState(() => _done = done);
                           },
                         ),
                       ),

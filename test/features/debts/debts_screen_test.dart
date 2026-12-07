@@ -10,6 +10,7 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/design/widgets/rinde_date_box.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/routes.dart';
@@ -510,6 +511,7 @@ void main() {
           'note': 'el almuerzo',
         });
         expect(find.byType(DebtSheet), findsNothing);
+        expect(find.byType(RindeBanner), findsNothing, reason: 'crear todavía cierra sin aviso (fase 4)');
         // La pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
         expect(find.text('Prueba QA'), findsOneWidget);
         handle.dispose();
@@ -787,8 +789,32 @@ void main() {
       await _tap(tester, find.text('Siguiente'));
       await _tap(tester, find.text('Guardar cambios'));
       expect(find.byType(DebtSheet), findsNothing);
-      expect(find.text('Esta cuenta ya está saldada'), findsOneWidget);
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Esta cuenta ya está saldada')).tone,
+        RindeBannerTone.error,
+      );
     });
+
+    testWidgets(
+      'guardar cambios: arriba queda «Cambios guardados.» en violeta y se borra al abrir otra hoja',
+      (tester) async {
+        await _pump(tester);
+        await _tap(tester, find.byTooltip('Editar la cuenta de Laura Gómez'));
+        await _tap(tester, find.text('Siguiente'));
+        await _tap(tester, find.text('Guardar cambios'));
+        expect(repo.calls, contains('update d2'));
+        expect(find.byType(DebtSheet), findsNothing);
+        final banner = find.widgetWithText(RindeBanner, 'Cambios guardados.');
+        expect(tester.widget<RindeBanner>(banner).tone, RindeBannerTone.confirm);
+        expect(
+          tester.getTopLeft(banner).dy,
+          lessThan(tester.getTopLeft(find.text('Laura Gómez')).dy),
+          reason: 'arriba de la lista',
+        );
+        await _tap(tester, find.text('Agregar'));
+        expect(find.text('Cambios guardados.'), findsNothing);
+      },
+    );
 
     testWidgets('«Abonos»: borrar uno con confirmación en línea; la hoja muestra la cuenta como quedó', (
       tester,

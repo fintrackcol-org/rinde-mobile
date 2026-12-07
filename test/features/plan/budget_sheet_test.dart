@@ -11,12 +11,14 @@ import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/movements/application/movements_controller.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/plan/application/budgets_writer.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart';
+import 'package:rinde_mobile/features/plan/presentation/budget_detail_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/budgets_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/widgets/budget_sheet.dart';
 
@@ -24,6 +26,15 @@ const _food = BudgetStatus(
   id: 'p1',
   category: 'alimentacion',
   amount: 200000,
+  consumed: 0,
+  percentage: 0,
+  level: BudgetLevel.none,
+);
+
+const _ocio = BudgetStatus(
+  id: 'p2',
+  category: 'ocio',
+  amount: 50000,
   consumed: 0,
   percentage: 0,
   level: BudgetLevel.none,
@@ -42,7 +53,11 @@ class _Writer extends BudgetsWriter {
   }
 
   @override
-  Future<void> update(BudgetStatus budget, String month, num amount) async => sent.add('PUT ${budget.id}');
+  Future<void> update(BudgetStatus budget, String month, num amount) async {
+    sent.add('PUT ${budget.id}');
+    // Como el de verdad: el mes vuelve a «Cargando…» mientras se relee.
+    ref.container.invalidate(budgetsMonthProvider, asReload: true);
+  }
 
   @override
   Future<void> create({required String category, required String month, required num amount}) async {
@@ -158,18 +173,12 @@ void main() {
   testWidgets('el aviso «Presupuesto … creado.» no sigue ahí al volver del detalle (se vio contra QA)', (
     tester,
   ) async {
-    const ocio = BudgetStatus(
-      id: 'p2',
-      category: 'ocio',
-      amount: 50000,
-      consumed: 0,
-      percentage: 0,
-      level: BudgetLevel.none,
-    );
     var reads = 0;
     await _pump(tester, const BudgetsScreen(), [
       budgetsWriterProvider.overrideWith(_Writer.new),
-      budgetsMonthProvider.overrideWith((ref, _) async => reads++ == 0 ? const [_food] : const [_food, ocio]),
+      budgetsMonthProvider.overrideWith(
+        (ref, _) async => reads++ == 0 ? const [_food] : const [_food, _ocio],
+      ),
     ]);
     await tester.tap(find.text('Nuevo presupuesto'));
     await tester.pumpAndSettle();
@@ -178,6 +187,10 @@ void main() {
     await tester.tap(find.text('Crear presupuesto'));
     await tester.pumpAndSettle();
     expect(find.text('Presupuesto de Ocio creado.'), findsOneWidget);
+    expect(
+      tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Presupuesto de Ocio creado.')).tone,
+      RindeBannerTone.confirm,
+    );
 
     await tester.tap(find.text('Ocio'));
     await tester.pumpAndSettle();
@@ -186,4 +199,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Presupuesto de Ocio creado.'), findsNothing);
   });
+
+  testWidgets(
+    'detalle: «Presupuesto de … actualizado.» sigue tras la recarga del mes y se va al volver a la hoja',
+    (tester) async {
+      late _Writer writer;
+      var reads = 0;
+      await _pump(tester, const BudgetDetailScreen(category: 'ocio', month: '2026-11'), [
+        budgetsWriterProvider.overrideWith((ref) => writer = _Writer(ref)),
+        // La relectura tarda: el detalle pasa por «Cargando…» y _Detail se desmonta.
+        budgetsMonthProvider.overrideWith((ref, _) async {
+          if (reads++ > 0) await Future<void>.delayed(const Duration(milliseconds: 50));
+          return const [_ocio];
+        }),
+        budgetMovementsProvider.overrideWith(
+          (ref, _) async => const MovementPage(items: [], page: 1, pageSize: 50, total: 0),
+        ),
+      ]);
+      await tester.tap(find.text('Modificar presupuesto'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '80000');
+      await tester.tap(find.text('Guardar límite'));
+      await tester.pump();
+      expect(find.text('Cargando…'), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      expect(writer.sent, ['PUT p2']);
+      expect(reads, 2);
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Presupuesto de Ocio actualizado.')).tone,
+        RindeBannerTone.confirm,
+      );
+
+      await tester.tap(find.text('Modificar presupuesto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Presupuesto de Ocio actualizado.'), findsNothing);
+    },
+  );
 }

@@ -117,11 +117,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       ),
       const SizedBox(height: RindeSpace.s4),
       if (_notice case final notice?) ...[
-        Semantics(
-          liveRegion: true,
-          child: Text(notice, style: RindeType.small.copyWith(color: p.positive)),
-        ),
-        const SizedBox(height: RindeSpace.s2),
+        RindeBanner(message: notice, tone: RindeBannerTone.confirm),
+        const SizedBox(height: RindeSpace.s4),
       ],
       if (async.hasError && !async.isLoading)
         RindeBanner(

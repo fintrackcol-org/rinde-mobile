@@ -31,16 +31,17 @@ import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Abre «Nueva deuda» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar deuda».
-/// Devuelve el aviso que la pantalla debe mostrar al cerrarse (sin confirmar, ya saldada, ya no
-/// existe), o null. Al crear, [onCreated] recibe el lado de la cuenta nueva. [dueDate] precarga la
-/// fecha de pago de una nueva (el «Agregar a este día» del Calendario).
-Future<String?> showDebtSheet(
+/// Devuelve el aviso que la pantalla debe mostrar al cerrarse, con su tono: lo editado (nivel 2 del
+/// Punto 9) o lo que hay que revisar (sin confirmar, ya saldada, ya no existe); null si no hay aviso.
+/// Al crear, [onCreated] recibe el lado de la cuenta nueva. [dueDate] precarga la fecha de pago de una
+/// nueva (el «Agregar a este día» del Calendario).
+Future<(String, RindeBannerTone)?> showDebtSheet(
   BuildContext context, {
   Debt? initial,
   DebtKind kind = DebtKind.receivable,
   ValueChanged<DebtKind>? onCreated,
   String? dueDate,
-}) => showRindeSheet<String>(
+}) => showRindeSheet<(String, RindeBannerTone)>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -200,7 +201,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         });
         widget.onCreated?.call(_kind);
       }
-      _close();
+      // Crear todavía cierra sin aviso: su confirmación es la fase 4.
+      _close(_editing ? t('Cambios guardados.') : null, RindeBannerTone.confirm);
     } on ApiException catch (e) {
       if (!mounted) return;
       // En duda sin confirmar, ya saldada o ya no existe: la hoja se cierra y la pantalla (ya
@@ -255,8 +257,10 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
 
   /// Cierra la hoja UNA vez: guardar y borrar pueden terminar los dos (o la hoja ya se cerró con
   /// atrás), y un segundo pop durante la salida, que no mira PopScope, sacaría de Cuentas.
-  void _close([String? notice]) {
-    if (mounted && (ModalRoute.of(context)?.isActive ?? false)) Navigator.of(context).pop(notice);
+  void _close([String? notice, RindeBannerTone tone = RindeBannerTone.error]) {
+    if (mounted && (ModalRoute.of(context)?.isActive ?? false)) {
+      Navigator.of(context).pop(notice == null ? null : (notice, tone));
+    }
   }
 
   @override

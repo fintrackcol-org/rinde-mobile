@@ -38,6 +38,7 @@ class PaidButton extends ConsumerWidget {
     required this.amount,
     required this.date,
     required this.onError,
+    this.onPaid,
     this.before = 0,
     this.compact = false,
     this.variant = RindeButtonVariant.soft,
@@ -63,6 +64,10 @@ class PaidButton extends ConsumerWidget {
   /// El error para mostrar; null al empezar otro intento.
   final ValueChanged<String?> onError;
 
+  /// El aviso cuando el servidor ya lo tiene (nivel 2 del Punto 9). Sin conexión no se llama: la fila ya
+  /// dice «Pendiente de sincronizar».
+  final ValueChanged<String>? onPaid;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
@@ -83,7 +88,9 @@ class PaidButton extends ConsumerWidget {
       busy.set(key);
       onError(null);
       try {
-        await writer.markPaid(key: key, name: name, amount: amount, before: before);
+        if (await writer.markPaid(key: key, name: name, amount: amount, before: before)) {
+          onPaid?.call(t('Pago de {name} registrado.', {'name': name}));
+        }
       } on Object catch (e) {
         onError(moneyErrorText(e, t));
       } finally {

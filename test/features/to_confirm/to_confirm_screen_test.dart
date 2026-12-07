@@ -21,6 +21,8 @@ import 'package:rinde_mobile/features/to_confirm/data/to_confirm_repository.dart
 import 'package:rinde_mobile/features/to_confirm/presentation/to_confirm_screen.dart';
 import 'package:rinde_mobile/core/network/online.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/core/region/region.dart';
 
 import '../../support/card_fixtures.dart';
 
@@ -113,6 +115,12 @@ void main() {
     await tester.pump();
     expect(find.text('Café X'), findsNothing);
     expect(find.text('1 pago sin revisar'), findsOneWidget);
+    // Descartar no guarda nada: el aviso va neutro, no en el violeta de las confirmaciones.
+    const discarded = 'Descartado: Café X. No se anotó nada.';
+    expect(
+      tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, discarded)).tone,
+      RindeBannerTone.neutral,
+    );
 
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
@@ -120,6 +128,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taxi'), findsNothing);
     expect(sent, ['discard p2', 'confirm p1']);
+    // Anotado sí se guardó: confirmación de nivel 2 (violeta con chulo) que reemplaza al aviso anterior.
+    final noted = 'Anotado: Taxi, ${formatFor(kDefaultRegion).money(12400)}.';
+    expect(tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, noted)).tone, RindeBannerTone.confirm);
+    expect(find.text(discarded), findsNothing);
   });
 
   testWidgets('la pregunta de «Descartar» se queda en su pago aunque otro salga de la lista', (tester) async {

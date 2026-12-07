@@ -62,6 +62,15 @@ void main() {
       'Meta eliminada.': ('Goal deleted.', 'Meta excluída.'),
       'Vaca eliminada.': ('Pool deleted.', 'Vaquinha excluída.'),
       'País guardado.': ('Country saved.', 'País salvo.'),
+      // Confirmaciones del nivel 2 (Punto 9, fase 3).
+      'Presupuesto de {category} actualizado.': (
+        '{category} budget updated.',
+        'Orçamento de {category} atualizado.',
+      ),
+      'Pago fijo creado.': ('Fixed payment created.', 'Pagamento fixo criado.'),
+      'Suscripción creada.': ('Subscription created.', 'Assinatura criada.'),
+      'Pago de {name} registrado.': ('{name} payment recorded.', 'Pagamento de {name} registrado.'),
+      'Tarjeta agregada.': ('Card added.', 'Cartão adicionado.'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',

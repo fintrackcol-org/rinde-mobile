@@ -22,9 +22,13 @@ import 'paid_button.dart' show moneyErrorText;
 /// PUT /money-profile reemplaza también el saldo y gana el último: solo se escribe si
 /// [canWriteBalance] (demo o perfil con `version`). Si no, queda en solo lectura y dice dónde cambiarlo.
 class SalarySection extends ConsumerStatefulWidget {
-  const SalarySection({super.key, required this.profile});
+  const SalarySection({super.key, required this.profile, this.onNotice});
 
   final MoneyProfile profile;
+
+  /// «Cambios guardados.» al guardar y null al empezar a editar: el aviso es de la pantalla, que lo
+  /// borra con la siguiente acción (nivel 2 del Punto 9).
+  final ValueChanged<String?>? onNotice;
 
   @override
   ConsumerState<SalarySection> createState() => _SalarySectionState();
@@ -37,11 +41,14 @@ class _SalarySectionState extends ConsumerState<SalarySection> {
   bool _saving = false;
   String? _error;
 
-  void _edit() => setState(() {
-    _type = widget.profile.incomeType ?? '';
-    _days = widget.profile.payDays;
-    _error = null;
-  });
+  void _edit() {
+    widget.onNotice?.call(null);
+    setState(() {
+      _type = widget.profile.incomeType ?? '';
+      _days = widget.profile.payDays;
+      _error = null;
+    });
+  }
 
   Future<void> _save() async {
     final t = ref.read(trProvider);
@@ -57,7 +64,10 @@ class _SalarySectionState extends ConsumerState<SalarySection> {
     });
     try {
       await ref.read(moneyWriterProvider).saveIncomeType(widget.profile, type.isEmpty ? null : type, _days);
-      if (mounted) setState(() => _type = null);
+      if (mounted) {
+        setState(() => _type = null);
+        widget.onNotice?.call(t('Cambios guardados.'));
+      }
     } on Object catch (e) {
       // El conflicto y la duda traen su propio texto (ver MoneyWriter).
       if (mounted) setState(() => _error = moneyErrorText(e, t));

@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +15,13 @@ import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
+import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
+import 'package:rinde_mobile/features/money/application/money_writer.dart';
 import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart';
@@ -133,6 +138,26 @@ Map<String, dynamic> _huge(Map<String, dynamic> json) =>
     jsonDecode(jsonEncode(json), reviver: (_, v) => v is num && v != 0 ? v.sign * 9999999999 : v)
         as Map<String, dynamic>;
 
+/// Crear un pago fijo sin servidor: solo guarda lo que se mandó.
+class _MoneyWriter extends MoneyWriter {
+  _MoneyWriter(super.ref);
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> createCommitment(Map<String, dynamic> body) async => sent.add(body);
+}
+
+/// El campo de texto de un formulario por su etiqueta.
+Finder _field(String label) => find.descendant(
+  of: find
+      .ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((w) => w is RindeTextField || w is RindeMoneyField),
+      )
+      .first,
+  matching: find.byType(EditableText),
+);
+
 Future<GoRouter> _pump(
   WidgetTester tester,
   String initial, {
@@ -142,6 +167,7 @@ Future<GoRouter> _pump(
   ThemeData? theme,
   PaymentCalendar? calendar,
   Liquidity? liquidity,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -185,6 +211,7 @@ Future<GoRouter> _pump(
         ),
         calendarMonthProvider.overrideWith((ref, _) async => calendar ?? _calendar),
         liquidityProvider.overrideWith((ref, _) async => liquidity ?? _liquidity),
+        ...overrides,
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -263,6 +290,41 @@ void main() {
     await tester.tap(find.text('Cada semana'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(DebtDateField), matching: find.text('27 nov')), findsOneWidget);
+  });
+
+  testWidgets('Calendario: «Pago fijo creado.» queda arriba del calendario y cambiar de mes lo borra', (
+    tester,
+  ) async {
+    late _MoneyWriter writer;
+    await _pump(
+      tester,
+      Routes.calendar,
+      // Alta: el formulario entero cabe sin desplazarse.
+      size: const Size(390, 2000),
+      overrides: [moneyWriterProvider.overrideWith((ref) => writer = _MoneyWriter(ref))],
+    );
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar a este día'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pago fijo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Nombre'), 'Gimnasio');
+    await tester.enterText(_field('Monto'), '90000');
+    await tester.tap(find.text('Guardar pago'));
+    await tester.pumpAndSettle();
+
+    expect(writer.sent.single, containsPair('dayOfMonth', 27));
+    final banner = find.widgetWithText(RindeBanner, 'Pago fijo creado.');
+    expect(tester.widget<RindeBanner>(banner).tone, RindeBannerTone.confirm);
+    expect(
+      tester.getTopLeft(banner).dy,
+      lessThan(tester.getTopLeft(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento'))).dy),
+    );
+
+    await tester.tap(find.byTooltip('Mes siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pago fijo creado.'), findsNothing);
   });
 
   testWidgets('Próximos días: el resumen, por qué pasa y cómo evitarlo salen de la proyección del servidor', (
