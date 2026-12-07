@@ -27,25 +27,28 @@ import '../../../money/data/money_models.dart' show Commitment;
 import '../../../../design/widgets/rinde_checkbox.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Abre «Nueva deuda» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar deuda».
 /// Devuelve el aviso que la pantalla debe mostrar al cerrarse, con su tono: lo editado (nivel 2 del
 /// Punto 9) o lo que hay que revisar (sin confirmar, ya saldada, ya no existe); null si no hay aviso.
-/// Al crear, [onCreated] recibe el lado de la cuenta nueva. [dueDate] precarga la fecha de pago de una
-/// nueva (el «Agregar a este día» del Calendario).
+/// Al crear, [onCreated] recibe el lado de la cuenta nueva y la hoja da paso a «Deuda guardada»
+/// (nivel 1), cuyo botón principal dice [back]. [dueDate] precarga la fecha de pago de una nueva (el
+/// «Agregar a este día» del Calendario).
 Future<(String, RindeBannerTone)?> showDebtSheet(
   BuildContext context, {
   Debt? initial,
   DebtKind kind = DebtKind.receivable,
   ValueChanged<DebtKind>? onCreated,
   String? dueDate,
+  String? back,
 }) => showRindeSheet<(String, RindeBannerTone)>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => DebtSheet(initial: initial, kind: kind, onCreated: onCreated, dueDate: dueDate),
+  builder: (_) => DebtSheet(initial: initial, kind: kind, onCreated: onCreated, dueDate: dueDate, back: back),
 );
 
 /// El formulario de una cuenta (DebtForm.jsx) en DOS pasos: «Quién y cuánto» y «Cómo se paga». El
@@ -58,7 +61,14 @@ Future<(String, RindeBannerTone)?> showDebtSheet(
 /// - Editar agrega «Abonos» (cada uno con «Borrar abono» en línea) y «Borrar deuda».
 /// - En el paso 2, el atrás del sistema vuelve al paso 1, como el botón «Atrás».
 class DebtSheet extends ConsumerStatefulWidget {
-  const DebtSheet({super.key, this.initial, this.kind = DebtKind.receivable, this.onCreated, this.dueDate});
+  const DebtSheet({
+    super.key,
+    this.initial,
+    this.kind = DebtKind.receivable,
+    this.onCreated,
+    this.dueDate,
+    this.back,
+  });
 
   final Debt? initial;
   final DebtKind kind;
@@ -66,6 +76,9 @@ class DebtSheet extends ConsumerStatefulWidget {
 
   /// AAAA-MM-DD con que arranca la fecha de pago de una cuenta nueva.
   final String? dueDate;
+
+  /// El botón principal de «Deuda guardada»; por defecto «Volver a Deudas».
+  final String? back;
 
   @override
   ConsumerState<DebtSheet> createState() => _DebtSheetState();
@@ -192,17 +205,41 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     try {
       if (widget.initial case final initial?) {
         await writer.update(initial.id, debtBody(_values));
+        _close(t('Cambios guardados.'), RindeBannerTone.confirm);
       } else {
-        await writer.create({
-          ...debtBody(_values, kind: _kind),
+        final kind = _kind;
+        final person = _values.person.trim();
+        final replaces = kind == DebtKind.payable && _inInstallments ? _replaces : null;
+        // El nombre se toma antes: al guardar, Mi plata se vuelve a pedir sin ese pago fijo.
+        final name = ref
+            .read(moneyProfileProvider(ref.read(accountProvider)))
+            .value
+            ?.commitments
+            .where((c) => c.id == replaces)
+            .firstOrNull
+            ?.name;
+        final (created, replaced) = await writer.create({
+          ...debtBody(_values, kind: kind),
           // Solo una por pagar en cuotas reemplaza un pago fijo.
-          if (_kind == DebtKind.payable && _inInstallments && _replaces != null)
-            'replacesCommitmentId': _replaces,
+          'replacesCommitmentId': ?replaces,
         });
-        widget.onCreated?.call(_kind);
+        widget.onCreated?.call(kind);
+        if (mounted) {
+          showDebtDone(
+            context,
+            DebtDoneView(
+              action: DebtDoneAction.create,
+              kind: kind,
+              person: created?.person ?? person,
+              debt: created,
+              // Solo si el servidor dice que quitó ESE pago fijo.
+              replaced: replaced != null && replaced == replaces ? name : null,
+              inInstallments: _inInstallments,
+              back: widget.back,
+            ),
+          );
+        }
       }
-      // Crear todavía cierra sin aviso: su confirmación es la fase 4.
-      _close(_editing ? t('Cambios guardados.') : null, RindeBannerTone.confirm);
     } on ApiException catch (e) {
       if (!mounted) return;
       // En duda sin confirmar, ya saldada o ya no existe: la hoja se cierra y la pantalla (ya

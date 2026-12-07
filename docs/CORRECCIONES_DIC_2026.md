@@ -12,7 +12,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
 | 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
-| 9 | Sistema de confirmaciones | En curso | F1 y F2 en main (rinde-mobile#38, #39); F3 en la rama `feat/confirmaciones-f3` |
+| 9 | Sistema de confirmaciones | En curso | F1, F2 y F3 en main (rinde-mobile#38, #39, #40); F4 en la rama `feat/confirmaciones-f4` |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -232,7 +232,7 @@ Cada arreglo tiene su prueba, y se comprobó que falla si se quita el arreglo.
 - 4 textos nuevos no se iban a traducir: el exportador de traducciones no ve `ref.read(trProvider)('…')`. Arreglado con `t` local.
 - Faltaban pruebas: sin ScaffoldMessenger no vibra, el color del texto y el tema oscuro, y guardar el país. Agregadas.
 Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla para vaca y presupuesto (el aviso ya tiene su prueba y esas pantallas no cambian de comportamiento).
-**F3 (rama `feat/confirmaciones-f3`): confirmaciones del nivel 2 en violeta.**
+**F3 (en main, rinde-mobile#40): confirmaciones del nivel 2 en violeta.**
 - Tono nuevo `RindeBannerTone.confirm` en `RindeBanner`: fondo violeta suave, chulo violeta y texto en tinta (se lee en claro, oscuro y el tema público; hay prueba de contraste). Se distingue de `info`, que es violeta sin ícono (invitaciones y pistas). El verde de éxito se queda donde estaba (por ejemplo «Pago registrado.» al pagar la tarjeta).
 - Dónde sale (dentro de la pantalla que queda a la vista; se borra con la siguiente acción):
 
@@ -259,3 +259,24 @@ Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla 
 - «Cambios guardados.» de «Tu sueldo» se quedaba pegado junto a la siguiente confirmación. Ahora es el aviso de la pantalla y se reemplaza.
 - En Pagos del mes la confirmación salía debajo de todas las listas, fuera de la vista. Ahora va encima de los totales.
 - Crear una suscripción decía «Pago fijo creado.». Ahora dice «Suscripción creada.».
+
+**F4 (rama `feat/confirmaciones-f4`): crear, abonar y saldar deudas en el nivel 1.**
+- Las tres acciones terminan en la pantalla violeta común (`RindeDoneView`, a través de `DebtDoneView`), con lo que confirmó el servidor. Antes la hoja se cerraba sin decir nada y la lista se recargaba.
+
+| Acción | Título | Lo que muestra |
+|---|---|---|
+| Crear deuda o crédito | «Deuda guardada» | «{persona} te debe» / «Le debes a {persona}»; total; cuotas y frecuencia; próxima cuota con su fecha («Venció hace N días» si un crédito en curso ya la pasó) o la fecha límite; el pago fijo quitado, solo si el servidor dice que quitó ese; la nota de Mi plata de la hoja |
+| Registrar abono o pagar cuota | «Abono registrado» («Deuda saldada» si la cierra) | «Abono a/de {persona} · monto»; «Tu saldo ahora» (si se anotó el movimiento); lo que falta; cuotas pagadas «x de n»; próxima cuota o fecha límite |
+| Saldar | «Deuda saldada» | «{persona} te pagó todo» / «Le pagaste todo a {persona}»; «Tu saldo ahora»; «Te pagó» / «Pagaste» = lo que faltaba |
+
+- «Volver a Deudas» (desde el Calendario, «Volver al calendario») y «Ver el movimiento» cuando hay uno; atrás desde el movimiento llega a Deudas. Sin movimiento dice «No se anotó en Movimientos: tu saldo no cambió.». Vibra una vez; nunca lleva el reloj (Deudas no tiene cola sin conexión).
+- Datos: el repositorio, la demo y `DebtsWriter` devuelven la cuenta de la respuesta, o la que se leyó al confirmar una duda (con el movimiento del abono que se emparejó). Una respuesta 2xx que no se puede leer cuenta como hecha y sale sin cifras: crear no tiene llave de reintento y un error invitaría a duplicarla. Sin conexión o en duda sin confirmar, todo sigue como antes (la hoja abierta o el aviso para revisar).
+- «Tu saldo ahora» salió de «Gasto guardado» a `BalanceNow` (`saved_view.dart`) y lo usan las dos pantallas: no se duplica.
+- Las cifras de la caja ya no desbordan con letra al doble en 320 de ancho: una muy larga se parte en dos líneas.
+- Arreglado de paso: crear una deuda desde el Calendario perdía el aviso «No pudimos confirmar si se guardó».
+- Traducciones: 19 textos nuevos en inglés y portugués.
+
+**Revisión independiente de F4 (3 lentes, cada hallazgo verificado):** 2 confirmados y arreglados con su prueba (las dos fallan si se quita el arreglo); 1 descartado.
+- Con una respuesta ilegible, un crédito en cuotas decía «Esto no cambia lo que tienes en Mi plata», que es falso para cuotas. Ahora la nota sale de lo que se envió.
+- Faltaba probar que «Quitamos «…» de tus pagos fijos» no sale si el servidor no confirma que quitó ese pago fijo.
+- Descartado: que «Tu saldo ahora» pudiera mostrar el saldo de antes (el escritor invalida el plan antes de abrir la pantalla y ya tiene su prueba).

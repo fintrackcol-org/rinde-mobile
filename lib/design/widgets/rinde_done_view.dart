@@ -204,21 +204,28 @@ class RindeDoneRow extends ConsumerWidget {
     constraints: const BoxConstraints(minHeight: 60),
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: RindeSpace.s2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: RindeType.control.copyWith(color: RindeBrand.white)),
-          ),
-          const SizedBox(width: RindeSpace.s4),
-          value ??
-              Semantics(
-                label: ref.watch(trProvider)('Cargando…'),
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(color: RindeBrand.white),
-                  child: const RindeSkeleton(width: 96, height: 22),
-                ),
-              ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(
+              child: Text(label, style: RindeType.control.copyWith(color: RindeBrand.white)),
+            ),
+            const SizedBox(width: RindeSpace.s4),
+            // Una cifra muy larga (letra al doble en 320 de ancho) se parte en vez de desbordar.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+              child:
+                  value ??
+                  Semantics(
+                    label: ref.watch(trProvider)('Cargando…'),
+                    child: DefaultTextStyle.merge(
+                      style: const TextStyle(color: RindeBrand.white),
+                      child: const RindeSkeleton(width: 96, height: 22),
+                    ),
+                  ),
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -18,6 +18,9 @@ import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
+import 'package:rinde_mobile/core/network/api_exception.dart';
+import 'package:rinde_mobile/features/debts/application/debts_writer.dart';
+import 'package:rinde_mobile/features/debts/data/debt_models.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
@@ -31,6 +34,8 @@ import 'package:rinde_mobile/features/plan/presentation/budgets_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/calendar_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/liquidity_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/plan_screen.dart';
+
+import '../../support/debt_fixtures.dart';
 
 String _m(num value) => formatFor(kDefaultRegion).money(value);
 
@@ -145,6 +150,18 @@ class _MoneyWriter extends MoneyWriter {
 
   @override
   Future<void> createCommitment(Map<String, dynamic> body) async => sent.add(body);
+}
+
+/// Crear una deuda responde la cuenta guardada, o [fail].
+class _DebtsWriter extends DebtsWriter {
+  _DebtsWriter(super.ref);
+  Object? fail;
+
+  @override
+  Future<(Debt?, String?)> create(Map<String, dynamic> body) async {
+    if (fail case final e?) throw e;
+    return (Debt.fromJson(onceJson(kind: 'payable', person: '${body['person']}', dueDate: null)), null);
+  }
 }
 
 /// El campo de texto de un formulario por su etiqueta.
@@ -326,6 +343,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pago fijo creado.'), findsNothing);
   });
+
+  testWidgets(
+    'Calendario: una deuda nueva abre «Deuda guardada» y vuelve al calendario; sin confirmar, el aviso '
+    'se queda (antes se perdía)',
+    (tester) async {
+      late _DebtsWriter writer;
+      await _pump(
+        tester,
+        Routes.calendar,
+        size: const Size(390, 2000),
+        overrides: [debtsWriterProvider.overrideWith((ref) => writer = _DebtsWriter(ref))],
+      );
+      Future<void> create() async {
+        for (final step in [
+          find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')),
+          find.text('Agregar a este día'),
+        ]) {
+          await tester.tap(step);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Cuenta'));
+        await tester.pumpAndSettle();
+        await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
+        await tester.enterText(_field('¿Cuánto? (COP)'), '120000');
+        await tester.tap(find.text('Siguiente'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Guardar deuda'));
+        await tester.pumpAndSettle();
+      }
+
+      await create();
+      expect(find.text('Deuda guardada'), findsOneWidget);
+      expect(find.text('Le debes a Tío Jorge'), findsOneWidget);
+      await tester.tap(find.text('Volver al calendario'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.byType(RindeBanner), findsNothing);
+
+      writer.fail = const ApiException(
+        code: ApiCodes.unconfirmed,
+        serverMessage: DebtsWriter.unconfirmedText,
+      );
+      await create();
+      expect(find.text('Deuda guardada'), findsNothing);
+      expect(find.widgetWithText(RindeBanner, DebtsWriter.unconfirmedText), findsOneWidget);
+    },
+  );
 
   testWidgets('Próximos días: el resumen, por qué pasa y cómo evitarlo salen de la proyección del servidor', (
     tester,

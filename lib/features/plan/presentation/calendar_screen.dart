@@ -74,7 +74,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       final notice = await showCommitmentSheet(context, date: day);
       if (mounted) setState(() => _notice = notice);
     } else {
-      await showDebtSheet(context, kind: DebtKind.payable, dueDate: day);
+      final t = ref.read(trProvider);
+      final notice = await showDebtSheet(
+        context,
+        kind: DebtKind.payable,
+        dueDate: day,
+        back: t('Volver al calendario'),
+      );
+      if (mounted) setState(() => _notice = notice);
     }
     if (mounted) _reload();
   }

@@ -21,10 +21,11 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 
-/// Abre «Registrar abono». Devuelve el aviso para la pantalla (en duda sin confirmar, ya saldada, ya
-/// no existe) o null.
+/// Abre «Registrar abono». Al registrarlo da paso a «Abono registrado» (nivel 1). Devuelve el aviso
+/// para la pantalla (en duda sin confirmar, ya saldada, ya no existe) o null.
 Future<String?> showDebtPaymentSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
   context: context,
   isScrollControlled: true,
@@ -90,10 +91,26 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
       _error = null;
     });
     try {
-      await ref
+      final amount = moneyValue(_amount)!;
+      final (date, record) = (_date, _record);
+      final (paid, movementId) = await ref
           .read(debtsWriterProvider)
-          .pay(debt.id, amount: moneyValue(_amount)!, date: _date, createTransaction: _record);
-      if (mounted) Navigator.of(context).pop();
+          .pay(debt.id, amount: amount, date: date, createTransaction: record);
+      if (mounted) {
+        showDebtDone(
+          context,
+          DebtDoneView(
+            action: DebtDoneAction.pay,
+            kind: debt.kind,
+            person: paid?.person ?? debt.person,
+            amount: amount,
+            debt: paid,
+            movement: record,
+            movementId: movementId,
+            date: date,
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       // Sin confirmar: se cierra para no repetirlo a ciegas (los abonos quedan en «Editar»). Ya
