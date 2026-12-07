@@ -179,21 +179,13 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
       body = ListView(
         padding: const EdgeInsets.all(RindeSpace.s4),
         children: [
-          Semantics(
-            liveRegion: true,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: 10),
-                child: Text(
-                  done.pending
-                      ? t('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.')
-                      : t('Cambios guardados.'),
-                  style: RindeType.control.copyWith(color: p.ink),
-                ),
-              ),
-            ),
-          ),
+          // Nivel 2 del Punto 9. Lo que solo quedó en el celular no va en violeta (como el reloj de F1).
+          done.pending
+              ? RindeBanner(
+                  tone: RindeBannerTone.neutral,
+                  message: t('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.'),
+                )
+              : RindeBanner(tone: RindeBannerTone.confirm, message: t('Cambios guardados.')),
           if (budget != null && budget.level != BudgetLevel.none) ...[
             const SizedBox(height: RindeSpace.s4),
             BudgetAlertNote(budget: budget, categoryName: t(names[budget.category] ?? budget.category)),

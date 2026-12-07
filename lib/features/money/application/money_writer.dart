@@ -276,39 +276,51 @@ class MoneyWriter {
   ///   cola cubren este cobro (ver [queuedPayment]), no se anota otro.
   /// - Termina cuando llegan el calendario y el plan nuevos: hasta entonces el botón sigue ocupado.
   /// - En la demostración no se anota: el plan no lo daría por pagado y la plata bajaría dos veces.
-  Future<void> markPaid({required String key, required String name, required num amount, int before = 0}) =>
-      _once('paid $key', () async {
-        if (_repo.isDemo) {
-          throw const ApiException(
-            code: ApiCodes.demoNoBackend,
-            // TEXTO NUEVO
-            serverMessage: 'Modo demostración: esta acción no llega a ningún servidor.',
-          );
-        }
-        final account = _ref.read(accountProvider);
-        await _welcomeDone();
-        final date = isoDay(_ref.read(todayProvider));
-        final queue = await _ref.read(pendingMovementsProvider.future);
-        if (queuedPayment(queue, name: name, amount: amount, date: date, before: before)) return;
-        final id = '${account?.user.id} $key';
-        if (_unseen.contains(id)) {
-          afterMoneyChange(_ref.container);
-        } else {
-          final localId = _paidIds[id] ??= MovementSaver.newLocalId();
-          _sameAccount(account);
-          final created = await _ref
-              .read(movementSaverProvider)
-              .create(
-                MovementInput(type: MovementType.expense, amount: amount, description: name, date: date),
-                localId: localId,
-              );
-          _paidIds.remove(id);
-          _unseen.add(id);
-          // En la cola ya dice «Pendiente de sincronizar».
-          if (created.pending) return;
-        }
-        if (await _reloaded(account)) _unseen.remove(id);
-      });
+  /// - true si el servidor ya lo tiene (para decir «Pago registrado.»); false si quedó en la cola o si
+  ///   otro toque ya lo estaba enviando.
+  Future<bool> markPaid({
+    required String key,
+    required String name,
+    required num amount,
+    int before = 0,
+  }) async {
+    var synced = false;
+    await _once('paid $key', () async {
+      if (_repo.isDemo) {
+        throw const ApiException(
+          code: ApiCodes.demoNoBackend,
+          // TEXTO NUEVO
+          serverMessage: 'Modo demostración: esta acción no llega a ningún servidor.',
+        );
+      }
+      final account = _ref.read(accountProvider);
+      await _welcomeDone();
+      final date = isoDay(_ref.read(todayProvider));
+      final queue = await _ref.read(pendingMovementsProvider.future);
+      if (queuedPayment(queue, name: name, amount: amount, date: date, before: before)) return;
+      final id = '${account?.user.id} $key';
+      if (_unseen.contains(id)) {
+        afterMoneyChange(_ref.container);
+      } else {
+        final localId = _paidIds[id] ??= MovementSaver.newLocalId();
+        _sameAccount(account);
+        final created = await _ref
+            .read(movementSaverProvider)
+            .create(
+              MovementInput(type: MovementType.expense, amount: amount, description: name, date: date),
+              localId: localId,
+            );
+        _paidIds.remove(id);
+        _unseen.add(id);
+        // En la cola ya dice «Pendiente de sincronizar».
+        if (created.pending) return;
+        // Solo lo que se acaba de enviar: el toque que solo recarga (_unseen) no anotó nada.
+        synced = true;
+      }
+      if (await _reloaded(account)) _unseen.remove(id);
+    });
+    return synced;
+  }
 
   /// Espera el calendario y el plan que ya se estén viendo, pedidos otra vez. false si alguno falló.
   Future<bool> _reloaded(Session? account) async {

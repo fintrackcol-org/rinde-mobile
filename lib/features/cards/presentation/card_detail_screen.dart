@@ -47,8 +47,9 @@ class CardDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
-  /// Lo que salió bien, en verde. Se queda hasta la siguiente acción, como la web (CardDetail.jsx:235).
-  /// Un pago en duda sin confirmar va en el mismo lugar con [_noticeTone] de error.
+  /// Lo que salió bien: en verde el pago, en violeta lo editado y lo actualizado con el banco (nivel 2
+  /// del Punto 9). Se queda hasta la siguiente acción, como la web (CardDetail.jsx:235). Un pago en duda
+  /// sin confirmar va en el mismo lugar con [_noticeTone] de error.
   String? _notice;
   var _noticeTone = RindeBannerTone.success;
 
@@ -103,13 +104,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
       done.chargeAmount == null
           ? t('Tarjeta actualizada con el banco.')
           : t('Se registró un gasto de {v1} en Cargos del banco.', {'v1': money(done.chargeAmount!)}),
+      tone: RindeBannerTone.confirm,
     );
   }
 
   Future<void> _edit(CreditCard card) async {
     _setNotice(null);
     final saved = await showCardSheet(context, initial: card);
-    if (saved == true && mounted) _setNotice(ref.read(trProvider)('Cambios guardados.'));
+    if (saved == true && mounted) {
+      final t = ref.read(trProvider);
+      _setNotice(t('Cambios guardados.'), tone: RindeBannerTone.confirm);
+    }
   }
 
   Future<void> _deletePayment(String paymentId) async {

@@ -44,7 +44,8 @@ class ToConfirmScreen extends ConsumerStatefulWidget {
 }
 
 class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
-  String? _notice;
+  /// Anotado (nivel 2 del Punto 9, violeta) o descartado (neutro: no se guardó nada).
+  (String, RindeBannerTone)? _notice;
 
   /// Los que ya se confirmaron o descartaron: salen de la lista sin esperar a que llegue la recarga.
   final _resolved = <String>{};
@@ -61,10 +62,13 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     final t = ref.read(trProvider);
     _resolved.add(payment.id);
     setState(
-      () => _notice = t('Anotado: {description}, {amount}.', {
-        'description': description,
-        'amount': moneyOf(ref)(payment.amount),
-      }),
+      () => _notice = (
+        t('Anotado: {description}, {amount}.', {
+          'description': description,
+          'amount': moneyOf(ref)(payment.amount),
+        }),
+        RindeBannerTone.confirm,
+      ),
     );
   }
 
@@ -76,7 +80,10 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     _resolved.add(payment.id);
     if (mounted) {
       setState(
-        () => _notice = t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
+        () => _notice = (
+          t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
+          RindeBannerTone.neutral,
+        ),
       );
     }
   }
@@ -119,9 +126,9 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
       else if (items == null)
         Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted))
       else ...[
-        if (_notice case final notice?) ...[
+        if (_notice case (final notice, final tone)) ...[
           RindeBanner(
-            tone: RindeBannerTone.info,
+            tone: tone,
             message: notice,
             semanticsLabel: money.spoken(notice),
             action: RindeTextLink(label: t('Ver movimientos'), onPressed: () => context.go(Routes.movements)),

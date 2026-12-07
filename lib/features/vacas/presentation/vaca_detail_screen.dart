@@ -234,7 +234,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
     }
     if (result == 'edit') {
       final saved = await showVacaSheet(context, initial: vaca);
-      if (saved != null) _setNotice(t('Cambios guardados.'));
+      if (saved != null) _setNotice(t('Cambios guardados.'), tone: RindeBannerTone.confirm);
     }
   }
 

@@ -30,16 +30,20 @@ import 'paid_button.dart' show moneyErrorText;
 import '../../../../design/widgets/rinde_sheet.dart';
 import 'reminder_block.dart';
 
-/// Abre «Nuevo pago» o, con [commitment], «Editar pago». Devuelve un aviso para la pantalla (el pago
-/// cambió en otro lado y se está recargando) o null. [date] (AAAA-MM-DD) precarga uno nuevo: su día, su
+/// Abre «Nuevo pago» o, con [commitment], «Editar pago». Devuelve el aviso para la pantalla con su tono:
+/// lo guardado (nivel 2 del Punto 9) o el pago que cambió en otro lado y se está recargando; null si se
+/// canceló o ya no existe. [date] (AAAA-MM-DD) precarga uno nuevo: su día, su
 /// mes si se vuelve anual y la fecha si se vuelve de fecha (el «Agregar a este día» del Calendario).
-Future<String?> showCommitmentSheet(BuildContext context, {Commitment? commitment, String? date}) =>
-    showRindeSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => CommitmentSheet(commitment: commitment, date: date),
-    );
+Future<(String, RindeBannerTone)?> showCommitmentSheet(
+  BuildContext context, {
+  Commitment? commitment,
+  String? date,
+}) => showRindeSheet<(String, RindeBannerTone)>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (_) => CommitmentSheet(commitment: commitment, date: date),
+);
 
 /// El formulario de un pago fijo o suscripción (CommitmentDialog de MiPlata.jsx) con «Avisarme»: uno
 /// nuevo nace con «1 día antes» por notificación; al editar se ve y se cambia el aviso que tenga.
@@ -177,12 +181,19 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
       if (_reminder.daysBefore.isNotEmpty && _reminder.channel != 'whatsapp') {
         unawaited(ref.read(pushControllerProvider).askFromSettings());
       }
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        final done = opened != null
+            ? t('Cambios guardados.')
+            : _kind == 'subscription'
+            ? t('Suscripción creada.')
+            : t('Pago fijo creado.');
+        Navigator.of(context).pop((done, RindeBannerTone.confirm));
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       // Lo borraron o lo cambiaron en otro lado: la hoja se cierra y la lista ya se está recargando.
       if (opened != null && (e.status == 404 || e.code == ApiCodes.profileChanged)) {
-        Navigator.of(context).pop(e.status == 404 ? null : moneyErrorText(e, t));
+        Navigator.of(context).pop(e.status == 404 ? null : (moneyErrorText(e, t), RindeBannerTone.error));
         return;
       }
       final fields = {

@@ -29,14 +29,28 @@ import 'widgets/plan_widgets.dart';
 /// `/app/presupuestos/{categoría}?mes=AAAA-MM` (BudgetDetail.jsx): cuánto lleva un presupuesto, sus
 /// gastos del mes, «Anotar» con esa categoría y «Modificar presupuesto» (cambiar el límite o
 /// eliminarlo). Sin pantalla anterior, atrás va a Presupuestos.
-class BudgetDetailScreen extends ConsumerWidget {
+class BudgetDetailScreen extends ConsumerStatefulWidget {
   const BudgetDetailScreen({super.key, required this.category, required this.month});
 
   final String category;
   final String month;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BudgetDetailScreen> createState() => _BudgetDetailScreenState();
+}
+
+class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
+  // Aquí y no en _Detail: guardar recarga el mes con «Cargando…», que desmonta _Detail.
+  String? _notice;
+
+  void _setNotice(String? notice) {
+    if (mounted) setState(() => _notice = notice);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final category = widget.category;
+    final month = widget.month;
     final t = ref.watch(trProvider);
     final p = context.palette;
     final account = ref.watch(accountProvider);
@@ -67,7 +81,7 @@ class BudgetDetailScreen extends ConsumerWidget {
         ),
       );
     } else {
-      body = _Detail(budget: budget, name: name, month: month, money: money);
+      body = _Detail(budget: budget, name: name, month: month, money: money, onNotice: _setNotice);
     }
 
     return PushedFrame(
@@ -75,24 +89,41 @@ class BudgetDetailScreen extends ConsumerWidget {
       fallback: Routes.budgets,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
-        children: [body],
+        children: [
+          if (_notice case final notice?) ...[
+            RindeBanner(message: notice, tone: RindeBannerTone.confirm),
+            const SizedBox(height: RindeSpace.s4),
+          ],
+          body,
+        ],
       ),
     );
   }
 }
 
 class _Detail extends ConsumerWidget {
-  const _Detail({required this.budget, required this.name, required this.month, required this.money});
+  const _Detail({
+    required this.budget,
+    required this.name,
+    required this.month,
+    required this.money,
+    required this.onNotice,
+  });
 
   final BudgetStatus budget;
   final String name;
   final String month;
   final HomeMoney money;
+  final ValueChanged<String?> onNotice;
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    onNotice(null);
+    final t = ref.read(trProvider);
     final result = await showBudgetSheet(context, month: month, initial: budget, canDelete: true);
-    if (result == BudgetSheetResult.deleted && context.mounted) {
-      final t = ref.read(trProvider);
+    // Sin mirar context.mounted: la recarga del mes pudo desmontar este _Detail; el aviso es de la pantalla.
+    if (result == BudgetSheetResult.updated) {
+      onNotice(t('Presupuesto de {category} actualizado.', {'category': name}));
+    } else if (result == BudgetSheetResult.deleted && context.mounted) {
       showRindeNotice(context, t('Presupuesto de {category} eliminado.', {'category': name}));
       context.canPop() ? context.pop() : context.go(Routes.budgets);
     }
@@ -143,7 +174,10 @@ class _Detail extends ConsumerWidget {
                     '${movementCategoryName(m, names, t)} · ${relativeDay(m.date, ref.watch(clockProvider)(), ref.watch(appRegionProvider), t)}',
                 money: money,
                 t: t,
-                onTap: () => context.push(Routes.movement(m.id)),
+                onTap: () {
+                  onNotice(null);
+                  context.push(Routes.movement(m.id));
+                },
               ),
             ],
           ],
@@ -182,7 +216,10 @@ class _Detail extends ConsumerWidget {
               label: t('Anotar'),
               icon: RindeIcons.plus,
               primary: true,
-              onTap: () => context.push('${Routes.record}?categoria=${Uri.encodeQueryComponent(b.category)}'),
+              onTap: () {
+                onNotice(null);
+                context.push('${Routes.record}?categoria=${Uri.encodeQueryComponent(b.category)}');
+              },
             ),
             RindeCircleAction(
               label: t('Modificar presupuesto'),

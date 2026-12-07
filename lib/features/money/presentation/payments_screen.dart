@@ -41,17 +41,22 @@ class MoneyPaymentsScreen extends ConsumerStatefulWidget {
 }
 
 class _MoneyPaymentsScreenState extends ConsumerState<MoneyPaymentsScreen> {
-  /// El error de «Ya lo pagué» o el aviso de un pago que cambió en otro lado.
-  String? _error;
+  /// Lo guardado (nivel 2 del Punto 9), el error de «Ya lo pagué» o el aviso de un pago que cambió en
+  /// otro lado. Se borra al empezar la siguiente acción.
+  (String, RindeBannerTone)? _notice;
 
-  void _setError(String? error) {
-    if (mounted) setState(() => _error = error);
+  void _setNotice((String, RindeBannerTone)? notice) {
+    if (mounted) setState(() => _notice = notice);
   }
 
+  void _setError(String? error) => _setNotice(error == null ? null : (error, RindeBannerTone.error));
+
+  void _setPaid(String done) => _setNotice((done, RindeBannerTone.confirm));
+
   Future<void> _open([Commitment? commitment]) async {
-    _setError(null);
+    _setNotice(null);
     final notice = await showCommitmentSheet(context, commitment: commitment);
-    if (notice != null) _setError(notice);
+    if (notice != null) _setNotice(notice);
   }
 
   Future<void> _refresh() {
@@ -96,11 +101,23 @@ class _MoneyPaymentsScreenState extends ConsumerState<MoneyPaymentsScreen> {
       children.add(const _Loading(lines: 3));
     } else {
       children.addAll([
-        SalarySection(profile: profile),
+        SalarySection(
+          profile: profile,
+          onNotice: (notice) => _setNotice(notice == null ? null : (notice, RindeBannerTone.confirm)),
+        ),
         const SizedBox(height: RindeSpace.s4),
+        // Encima de los totales y las filas: se ve desde donde se tocó «Ya lo pagué», el lápiz o el sueldo.
+        if (_notice case (final message, final tone)) ...[
+          RindeBanner(message: message, tone: tone),
+          const SizedBox(height: RindeSpace.s4),
+        ],
         // Mientras se vuelve a pedir, el perfil es el de antes: editar desde ahí chocaría con lo propio.
-        _MonthPayments(profile: profile, onEdit: profileAsync.isLoading ? null : _open, onError: _setError),
-        if (_error case final error?) ...[const SizedBox(height: RindeSpace.s4), RindeBanner(message: error)],
+        _MonthPayments(
+          profile: profile,
+          onEdit: profileAsync.isLoading ? null : _open,
+          onError: _setError,
+          onPaid: _setPaid,
+        ),
         const SizedBox(height: RindeSpace.s4),
         RindeButton(
           label: t('Agregar pago'),
@@ -169,13 +186,19 @@ class _Loading extends ConsumerWidget {
 /// Lo que sale del calendario del mes: totales, suscripciones, «Por pagar», «Pagados» y «En otros
 /// meses». Si el calendario falla, el resto de la página se ve y aquí sale «Reintentar».
 class _MonthPayments extends ConsumerWidget {
-  const _MonthPayments({required this.profile, required this.onEdit, required this.onError});
+  const _MonthPayments({
+    required this.profile,
+    required this.onEdit,
+    required this.onError,
+    required this.onPaid,
+  });
 
   final MoneyProfile profile;
 
   /// null: el lápiz se ve pero no responde.
   final ValueChanged<Commitment>? onEdit;
   final ValueChanged<String?> onError;
+  final ValueChanged<String> onPaid;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -258,6 +281,7 @@ class _MonthPayments extends ConsumerWidget {
               // Los cobros sin pagar de este pago que vienen antes: un gasto en la cola cubre el primero.
               before: payments.where((o) => o.id == e.id && !o.paid && o.date.compareTo(e.date) < 0).length,
               onError: onError,
+              onPaid: onPaid,
               compact: true,
             )
           : null,

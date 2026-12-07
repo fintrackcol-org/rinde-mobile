@@ -12,7 +12,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
 | 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
-| 9 | Sistema de confirmaciones | En curso | F1 en main (rinde-mobile#38); F2 en la rama `feat/confirmaciones-f2` |
+| 9 | Sistema de confirmaciones | En curso | F1 y F2 en main (rinde-mobile#38, #39); F3 en la rama `feat/confirmaciones-f3` |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -232,3 +232,30 @@ Cada arreglo tiene su prueba, y se comprobó que falla si se quita el arreglo.
 - 4 textos nuevos no se iban a traducir: el exportador de traducciones no ve `ref.read(trProvider)('…')`. Arreglado con `t` local.
 - Faltaban pruebas: sin ScaffoldMessenger no vibra, el color del texto y el tema oscuro, y guardar el país. Agregadas.
 Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla para vaca y presupuesto (el aviso ya tiene su prueba y esas pantallas no cambian de comportamiento).
+**F3 (rama `feat/confirmaciones-f3`): confirmaciones del nivel 2 en violeta.**
+- Tono nuevo `RindeBannerTone.confirm` en `RindeBanner`: fondo violeta suave, chulo violeta y texto en tinta (se lee en claro, oscuro y el tema público; hay prueba de contraste). Se distingue de `info`, que es violeta sin ícono (invitaciones y pistas). El verde de éxito se queda donde estaba (por ejemplo «Pago registrado.» al pagar la tarjeta).
+- Dónde sale (dentro de la pantalla que queda a la vista; se borra con la siguiente acción):
+
+| Acción | Antes | Ahora |
+|---|---|---|
+| Crear presupuesto | Texto verde suelto | «Presupuesto de {categoría} creado.» |
+| Cambiar el límite | Nada | «Presupuesto de {categoría} actualizado.» (sobrevive a la recarga del detalle) |
+| Crear pago fijo o suscripción (Pagos y Calendario) | Nada | «Pago fijo creado.» / «Suscripción creada.» |
+| Editar pago fijo | Nada | «Cambios guardados.» |
+| «Ya lo pagué» (Pagos y Mi plata) | Nada | «Pago de {nombre} registrado.», solo si el servidor ya lo tiene |
+| «Tu sueldo» | Nada | «Cambios guardados.» |
+| Editar deuda | Nada | «Cambios guardados.» |
+| Editar vaca o meta, editar tarjeta, actualizar con el banco | Verde | Violeta, mismos textos |
+| Crear tarjeta | Nada | «Tarjeta agregada.» |
+| Editar movimiento | Caja hecha a mano | Violeta; sin conexión en tono neutro (no se celebra lo que solo quedó en el celular) |
+| Confirmar Apple Pay | Violeta de pista | Violeta con chulo; descartar va en neutro |
+
+- `markPaid` devuelve si el servidor ya tiene el pago: sin conexión no sale el violeta (la fila ya dice «Pendiente de sincronizar»).
+- En Pagos del mes el aviso pasó de debajo de las listas a encima de los totales, para que se vea desde donde se tocó.
+- Fuera de F3 (no estaban en la lista aprobada): fuentes de ingreso, corregir saldo, «Recordármelo cada mes» de la PILA y «Crear mi colchón». Crear, abonar y saldar deudas y pagar la tarjeta son las fases 4 y 5.
+
+**Revisión independiente de F3 (3 lentes, cada hallazgo verificado):** 4 confirmados, ninguno refutado; todos arreglados con su prueba.
+- «Ya lo pagué» podía decir «registrado» en un toque que solo recargaba sin anotar nada (pago ya anotado cuyo gasto se borró después). Arreglado: solo confirma lo que se acaba de enviar. La prueba falla si se quita el arreglo.
+- «Cambios guardados.» de «Tu sueldo» se quedaba pegado junto a la siguiente confirmación. Ahora es el aviso de la pantalla y se reemplaza.
+- En Pagos del mes la confirmación salía debajo de todas las listas, fuera de la vista. Ahora va encima de los totales.
+- Crear una suscripción decía «Pago fijo creado.». Ahora dice «Suscripción creada.».

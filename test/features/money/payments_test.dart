@@ -556,8 +556,9 @@ void main() {
     test('dos veces sin conexión: un solo gasto en la cola', () async {
       final (c, adapter) = await openApi(networkFailure);
       final writer = c.read(moneyWriterProvider);
-      await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
-      await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
+      // Quedó en la cola (y el segundo ya estaba cubierto por ella): false, no «Pago registrado.».
+      expect(await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000), isFalse);
+      expect(await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000), isFalse);
       final pending = await c.read(pendingMovementsProvider.future);
       expect(pending.items, hasLength(1));
       expect(pending.items.single.input.description, 'Internet');
@@ -568,6 +569,18 @@ void main() {
       expect(queuedPayment(pending, name: 'Internet', amount: 65000, date: '2026-11-29'), isTrue);
       expect(queuedPayment(pending, name: 'Internet', amount: 65000, date: '2026-12-02'), isFalse);
       expect(queuedPayment(pending, name: 'internet', amount: 65000, date: '2026-11-22'), isFalse);
+    });
+
+    test('el toque que solo recarga (ya anotado, sin calendario nuevo) no dice «registrado»', () async {
+      final (c, adapter) = await openApi(networkFailure);
+      final writer = c.read(moneyWriterProvider);
+      expect(await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000), isFalse);
+      // El gasto sale de la cola (se sincronizó y luego se borró, o lo rechazó el servidor): el pago
+      // vuelve a «Por pagar» y el siguiente toque solo recarga, sin anotar nada.
+      final queued = (await c.read(pendingMovementsProvider.future)).items.single;
+      await c.read(pendingMovementsProvider.notifier).remove(queued.localId);
+      expect(await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000), isFalse);
+      expect(adapter.to('/transactions'), hasLength(1));
     });
 
     test('sin conexión ayer y aún en la cola: hoy no se anota otro', () async {
@@ -583,7 +596,10 @@ void main() {
               date: '2026-11-21',
             ),
           );
-      await c.read(moneyWriterProvider).markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
+      expect(
+        await c.read(moneyWriterProvider).markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000),
+        isFalse,
+      );
       expect((await c.read(pendingMovementsProvider.future)).items.map((p) => p.localId), ['m-ayer']);
       expect(adapter.requests, isEmpty);
     });
@@ -623,6 +639,16 @@ void main() {
       await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
       await writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
       expect(movements.localIds, hasLength(2));
+    });
+
+    test('true si el servidor ya lo tiene; false para el otro toque que llegó mientras se enviaba', () async {
+      final movements = FakeMovementsRepository();
+      final c = await open(FakeMoneyRepository(), movements: movements);
+      final writer = c.read(moneyWriterProvider);
+      final first = writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
+      final second = writer.markPaid(key: 'c2-2026-11-10', name: 'Internet', amount: 65000);
+      expect(await Future.wait([first, second]), [true, false]);
+      expect(movements.localIds, hasLength(1));
     });
 
     test('un reintento tras un error usa el mismo localId; el siguiente toque, uno nuevo', () async {

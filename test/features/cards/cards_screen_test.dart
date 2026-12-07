@@ -17,6 +17,7 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -165,6 +166,20 @@ Finder _field(String label) => find.descendant(
 );
 
 String _location(GoRouter router) => router.routerDelegate.currentConfiguration.uri.toString();
+
+RindeBannerTone? _tone(WidgetTester tester, String text) =>
+    tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, text)).tone;
+
+/// Abre «Agregar tarjeta», llena lo obligatorio y la crea.
+Future<void> _addCard(WidgetTester tester) async {
+  await _tap(tester, find.bySemanticsLabel('Agregar tarjeta'));
+  await tester.enterText(_field('Últimos 4 dígitos'), '4242');
+  final money = find.descendant(of: find.byType(RindeMoneyField), matching: find.byType(TextField));
+  await tester.enterText(money.at(0), '2000000');
+  await tester.enterText(money.at(1), '1500000');
+  await tester.enterText(_field('Día de pago'), '15');
+  await _tap(tester, find.text('Agregar tarjeta').last);
+}
 
 void main() {
   setUp(() {
@@ -581,6 +596,8 @@ void main() {
       await _tap(tester, find.text('Registrar pago'));
       expect(repo.bodies.last, {'amount': 650000, 'date': '2026-11-23'});
       expect(find.text('Pago registrado.'), findsOneWidget);
+      // El pago sigue en verde: el violeta es para lo editado y lo actualizado con el banco.
+      expect(_tone(tester, 'Pago registrado.'), RindeBannerTone.success);
     });
 
     testWidgets('al volver a entrar se pide otra vez, con la carga: «Abonar» no sugiere lo ya pagado', (
@@ -644,7 +661,24 @@ void main() {
       expect(find.text('Se corregirá el cupo sin registrar gasto.'), findsOneWidget);
       await _tap(tester, find.text('Actualizar'));
       expect(repo.bodies.last, {'available': 2400000});
-      expect(find.text('Se registró un gasto de ${_m(34000)} en Cargos del banco.'), findsOneWidget);
+      final notice = 'Se registró un gasto de ${_m(34000)} en Cargos del banco.';
+      expect(find.text(notice), findsOneWidget);
+      expect(_tone(tester, notice), RindeBannerTone.confirm);
+    });
+
+    testWidgets('«Actualizar saldo» sin cargo: «Tarjeta actualizada con el banco.» en violeta', (
+      tester,
+    ) async {
+      repo.onSync = (_, _) async => null;
+      await _pump(tester, route: Routes.card('t2'));
+      await _tap(tester, find.bySemanticsLabel('Actualizar saldo'));
+      await tester.enterText(
+        find.descendant(of: find.byType(RindeMoneyField).first, matching: find.byType(TextField)),
+        '2400000',
+      );
+      await _tap(tester, find.text('Actualizar'));
+      expect(find.text('Tarjeta actualizada con el banco.'), findsOneWidget);
+      expect(_tone(tester, 'Tarjeta actualizada con el banco.'), RindeBannerTone.confirm);
     });
 
     testWidgets('«Actualizar saldo»: la X de la fecha límite dice que la quita, no «Cancelar»', (
@@ -693,6 +727,7 @@ void main() {
       await _tap(tester, find.text('Guardar cambios'));
       expect(repo.bodies.last, {'paymentDay': 20});
       expect(find.text('Cambios guardados.'), findsOneWidget);
+      expect(_tone(tester, 'Cambios guardados.'), RindeBannerTone.confirm);
     });
 
     testWidgets('«Editar» con el cupo menor que lo usado: el 422 va a «Cupo total» y la hoja sigue', (
@@ -768,6 +803,33 @@ void main() {
         find.ancestor(of: find.text('Últimos 4 dígitos'), matching: find.byType(RindeTextField)).first,
       );
       expect(last4.serverError, 'Ya tienes una tarjeta con esos últimos 4 dígitos');
+    });
+
+    testWidgets('creada: «Tarjeta agregada.» en violeta; cancelar la hoja o entrar a una tarjeta la borra', (
+      tester,
+    ) async {
+      repo.onCreate = (_) async => _visa;
+      final router = await _pump(tester);
+      await _addCard(tester);
+      expect(repo.calls, contains('create'));
+      expect(find.text('Tarjeta agregada.'), findsOneWidget);
+      expect(_tone(tester, 'Tarjeta agregada.'), RindeBannerTone.confirm);
+
+      // Abrir otra vez la hoja y cancelarla: sin aviso.
+      await _tap(tester, find.bySemanticsLabel('Agregar tarjeta'));
+      await _tap(tester, find.text('Cancelar'));
+      expect(find.byType(CardSheet), findsNothing);
+      expect(find.text('Tarjeta agregada.'), findsNothing);
+
+      // Entrar a una tarjeta y volver: el aviso ya no está.
+      await _addCard(tester);
+      expect(find.text('Tarjeta agregada.'), findsOneWidget);
+      await _tap(tester, find.text('Visa ••4242'));
+      expect(find.text('Visa ••4242 · Lo que debes'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Debes en total'), findsOneWidget);
+      expect(find.text('Tarjeta agregada.'), findsNothing);
     });
 
     testWidgets('los últimos 4 y el vencimiento van sin autollenado ni sugerencias', (tester) async {

@@ -50,6 +50,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   late String _month = isoMonth(ref.read(todayProvider));
   var _filter = CalendarFilter.all;
 
+  /// Lo que dejó el formulario de un pago (nivel 2 del Punto 9 o el conflicto). Se borra al abrir otro
+  /// día o cambiar de mes: un pago de otro mes o anual no se ve en el calendario, el aviso sí.
+  (String, RindeBannerTone)? _notice;
+
   void _reload() {
     final account = ref.read(accountProvider);
     ref.invalidate(calendarMonthProvider((account, _month)));
@@ -57,6 +61,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _openDay(PaymentCalendar data, String day, Shortfall? shortfall) async {
+    setState(() => _notice = null);
     final choice = await showRindeSheet<_AddChoice>(
       context: context,
       isScrollControlled: true,
@@ -66,7 +71,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     if (!mounted || choice == null) return;
     // Lo que se agrega sale del mismo formulario de Mi plata o de Cuentas; después se vuelve a pedir el mes.
     if (choice == _AddChoice.payment) {
-      await showCommitmentSheet(context, date: day);
+      final notice = await showCommitmentSheet(context, date: day);
+      if (mounted) setState(() => _notice = notice);
     } else {
       await showDebtSheet(context, kind: DebtKind.payable, dueDate: day);
     }
@@ -99,7 +105,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
-            onPressed: () => setState(() => _month = shiftMonth(_month, -1)),
+            onPressed: () => setState(() {
+              _month = shiftMonth(_month, -1);
+              _notice = null;
+            }),
             tooltip: t('Mes anterior'),
             style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
             icon: RindeIcon(RindeIcons.chevronLeft, color: p.ink),
@@ -115,7 +124,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
           IconButton(
-            onPressed: () => setState(() => _month = shiftMonth(_month, 1)),
+            onPressed: () => setState(() {
+              _month = shiftMonth(_month, 1);
+              _notice = null;
+            }),
             tooltip: t('Mes siguiente'),
             style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
             icon: RindeIcon(RindeIcons.chevronRight, color: p.ink),
@@ -123,6 +135,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ],
       ),
       const SizedBox(height: RindeSpace.s3),
+      if (_notice case (final message, final tone)) ...[
+        RindeBanner(message: message, tone: tone),
+        const SizedBox(height: RindeSpace.s3),
+      ],
     ];
 
     if (data == null && async.hasError && !async.isLoading) {

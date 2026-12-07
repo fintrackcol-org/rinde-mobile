@@ -32,9 +32,9 @@ import 'widgets/side_switch.dart';
 /// con hojas, sin detalle, como la web. Se abre empujada, sin barra de pestañas (como Mi plata y
 /// Tarjetas); sin pantalla anterior, atrás va a Planear (backPath de la web).
 ///
-/// Como la web, no hay avisos de éxito: la hoja se cierra y la lista se recarga. Solo se avisa lo que
-/// hay que revisar (un abono o una cuenta sin confirmar, una cuenta ya saldada o que ya no existe), y
-/// ese aviso se borra con la siguiente acción.
+/// Se avisa lo que hay que revisar (un abono o una cuenta sin confirmar, una cuenta ya saldada o que ya
+/// no existe) y, en violeta, una cuenta editada (nivel 2 del Punto 9). El aviso se borra con la
+/// siguiente acción.
 ///
 /// Abre en [side] (`?lado=` de los enlaces de una cuota) o, sin él, en el lado que tiene pendientes:
 /// abrir siempre en «Me deben» mostraba «Nadie te debe nada» a quien venía a ver su cuota.
@@ -50,7 +50,7 @@ class DebtsScreen extends ConsumerStatefulWidget {
 class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   /// El lado elegido (por la ruta, la persona o la última acción); null: el que tenga pendientes.
   late DebtKind? _chosen = widget.side;
-  String? _notice;
+  (String, RindeBannerTone)? _notice;
 
   DebtKind _side(DebtsList? data) {
     if (_chosen case final chosen?) return chosen;
@@ -82,7 +82,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       ref.refresh(debtsProvider(ref.read(accountProvider)).future).then<void>((_) {}, onError: (_) {});
 
   /// Abre una hoja y, al cerrarse, deja su aviso (o ninguno).
-  Future<void> _open(Future<String?> Function() sheet) async {
+  Future<void> _open(Future<(String, RindeBannerTone)?> Function() sheet) async {
     // El lado queda fijo: saldar la última de «Debo» no debe saltar solo a «Me deben».
     setState(() {
       _notice = null;
@@ -91,6 +91,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     final notice = await sheet();
     if (mounted) setState(() => _notice = notice);
   }
+
+  /// Los avisos de abonar y saldar son siempre para revisar (su confirmación es la fase 4).
+  static Future<(String, RindeBannerTone)?> _review(Future<String?> notice) =>
+      notice.then((n) => n == null ? null : (n, RindeBannerTone.error));
 
   void _add() => _open(
     () => showDebtSheet(
@@ -136,13 +140,13 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       const SizedBox(height: RindeSpace.s3),
       Align(alignment: AlignmentDirectional.centerStart, child: add()),
       const SizedBox(height: RindeSpace.s5),
-      if (_notice case final notice?) ...[
+      if (_notice case (final notice, final tone)) ...[
         Semantics(
           container: true,
           liveRegion: true,
           label: money.spoken(notice),
           excludeSemantics: true,
-          child: RindeBanner(message: notice),
+          child: RindeBanner(message: notice, tone: tone),
         ),
         const SizedBox(height: RindeSpace.s4),
       ],
@@ -188,8 +192,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             // Con la lista vieja (falló la recarga) sus montos no son verdad: «Registrar abono»
             // propondría lo ya abonado. Se desactivan hasta recargar, como la web sin conexión.
             stale: async.hasError,
-            onPay: (debt) => _open(() => showDebtPaymentSheet(context, debt: debt)),
-            onSettle: (debt) => _open(() => showSettleSheet(context, debt: debt)),
+            onPay: (debt) => _open(() => _review(showDebtPaymentSheet(context, debt: debt))),
+            onSettle: (debt) => _open(() => _review(showSettleSheet(context, debt: debt))),
             onEdit: (debt) => _open(() => showDebtSheet(context, initial: debt)),
             onOpenMovement: (id) {
               // El aviso de la acción anterior no debe seguir ahí al volver.

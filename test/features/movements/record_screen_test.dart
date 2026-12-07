@@ -13,6 +13,7 @@ import 'package:rinde_mobile/features/movements/application/movements_controller
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
@@ -1709,8 +1710,11 @@ void main() {
       expect(body['card'], 'card-1');
       expect(body['installments'], 2);
       expect(body['emotion'], 'normal');
-      // Como TransactionEdit.jsx: «Cambios guardados.» y «Listo» para volver.
-      expect(find.text('Cambios guardados.'), findsOneWidget);
+      // Como TransactionEdit.jsx: «Cambios guardados.» y «Listo» para volver; llegó al servidor: violeta.
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Cambios guardados.')).tone,
+        RindeBannerTone.confirm,
+      );
       expect(find.textContaining('Cerca del límite', findRichText: true), findsNothing);
       await _tap(tester, find.text('Listo'));
       expect(find.text('INICIO'), findsOneWidget);
@@ -1793,9 +1797,11 @@ void main() {
         await _pump(tester, initial: '/app/transacciones/id-1/editar', home: home);
         await tester.enterText(_description, 'Mercado grande');
         await _tap(tester, find.text('Guardar cambios'));
+        // Solo quedó en el celular: neutro, no se confirma en violeta.
+        const offline = 'Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.';
         expect(
-          find.text('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.'),
-          findsOneWidget,
+          tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, offline)).tone,
+          RindeBannerTone.neutral,
         );
         expect(find.textContaining('Presupuesto superado', findRichText: true), findsNothing);
         final queued = (jsonDecode(store.data['a']!) as List).single as Map;

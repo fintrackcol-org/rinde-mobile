@@ -8,14 +8,16 @@ import '../tokens/rinde_layout.dart';
 import '../tokens/rinde_typography.dart';
 import 'rinde_icon.dart';
 
-enum RindeBannerTone { error, success, info, neutral }
+/// [confirm] es el nivel 2 de las confirmaciones (Punto 9): un cambio guardado que deja la pantalla a la
+/// vista. Violeta con chulo, para no confundirse con [info] (violeta sin ícono: invitaciones y pistas).
+enum RindeBannerTone { error, success, info, neutral, confirm }
 
 /// Altura del aviso breve sobre el borde de abajo: lo deja encima de la barra de pestañas.
 const noticeBottom = 96.0;
 
 /// Nivel 3 de las confirmaciones (Punto 9): un aviso breve abajo que se va solo, para lo que cierra la
 /// pantalla sin dejar nada a la vista (borrar, cambiar una preferencia). Si la pantalla sigue a la
-/// vista, el propio cambio es la respuesta y no hace falta. Reemplaza al que estaba, para no apilarlos.
+/// vista, va dentro de ella ([RindeBannerTone.confirm]). Reemplaza al que estaba, para no apilarlos.
 void showRindeNotice(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
@@ -64,12 +66,20 @@ class RindeBanner extends StatelessWidget {
       RindeBannerTone.success => isPublic ? RindeBrand.mint : p.positive,
       RindeBannerTone.info => isPublic ? RindeBrand.violetLight : p.brand,
       RindeBannerTone.neutral => p.ink.withValues(alpha: 0.8),
+      // Tinta sobre violeta suave: el texto se lee en los tres temas; el violeta lo pone el chulo.
+      RindeBannerTone.confirm => p.ink,
     };
     final background = switch (tone) {
       RindeBannerTone.info => RindeBrand.violet.withValues(alpha: 0.15),
       RindeBannerTone.neutral => p.ink.withValues(alpha: 0.1),
+      RindeBannerTone.confirm => p.brandSoft,
       _ => color.withValues(alpha: 0.1),
     };
+    final text = Text(
+      message,
+      semanticsLabel: semanticsLabel,
+      style: RindeType.small.copyWith(color: color),
+    );
     return Semantics(
       liveRegion: true,
       container: true,
@@ -80,11 +90,23 @@ class RindeBanner extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                message,
-                semanticsLabel: semanticsLabel,
-                style: RindeType.small.copyWith(color: color),
-              ),
+              if (tone == RindeBannerTone.confirm)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: RindeIcon(
+                        RindeIcons.circleCheck,
+                        size: 20,
+                        color: isPublic ? RindeBrand.violetLight : p.brand,
+                      ),
+                    ),
+                    const SizedBox(width: RindeSpace.s2),
+                    Expanded(child: text),
+                  ],
+                )
+              else
+                text,
               if (action != null) ...[const SizedBox(height: RindeSpace.s2), action!],
             ],
           ),
