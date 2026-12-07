@@ -23,6 +23,10 @@ import 'debts_providers.dart';
 ///   abono: un 404 se comprueba leyendo (el servidor también lo da si la cuenta ya está saldada);
 /// - `_sameAccount` antes de cada envío y bienvenida pendiente bloquea toda escritura.
 ///
+/// Crear, abonar y saldar devuelven la cuenta que confirmó el servidor (la de la respuesta, o la que
+/// se leyó al confirmar una duda) para la pantalla de «hecho» (Punto 9, F4). Una respuesta 2xx que no
+/// se puede leer devuelve null: ya quedó hecho, y un error invitaría a repetirlo.
+///
 /// Después de escribir, la lista SIEMPRE se recarga mostrando la carga (no la cifra vieja: «Registrar
 /// abono» volvería a sugerir lo ya abonado). Crear, editar o borrar una cuenta no toca Mi plata; el
 /// abono o el saldo con la casilla crean un movimiento, y borrar un abono borra el suyo: entonces
@@ -97,33 +101,39 @@ class DebtsWriter {
   /// POST /debts. En duda, una cuenta NUEVA (id que no estaba en la foto previa) con el mismo lado,
   /// la misma persona (sin espacios a los lados) y el mismo monto cuenta como guardada. Una por pagar
   /// cambia lo que resta Mi plata (sus cuotas) y, con `replacesCommitmentId`, el servidor quita ese pago
-  /// fijo en la misma operación: Mi plata se vuelve a pedir.
-  Future<void> create(Map<String, dynamic> body) => _once('debt-create', () async {
+  /// fijo en la misma operación: Mi plata se vuelve a pedir. Devuelve la cuenta y el pago fijo quitado
+  /// (al confirmar leyendo, GET /debts no dice cuál: null).
+  Future<(Debt?, String?)> create(Map<String, dynamic> body) => _once('debt-create', () async {
     final account = _ref.read(accountProvider);
     await _welcomeDone();
     final before = await _read();
     _sameAccount(account);
+    (Debt?, String?) done = (null, null);
     try {
-      await _repo.create(body);
+      done = await _repo.create(body);
+    } on ContractException {
+      // Hecho sin cifras.
     } on ApiException catch (e, stack) {
       if (!inDoubt(e)) rethrow;
       final ids = before == null ? null : {for (final d in before.items) d.id};
       final after = ids == null ? null : await _read();
-      final confirmed =
-          after != null &&
-          after.items.any(
+      final found = after?.items
+          .where(
             (d) =>
                 !ids!.contains(d.id) &&
                 d.kind.wire == body['kind'] &&
                 d.person.trim() == '${body['person']}'.trim() &&
                 _cents(d.amount) == _cents(body['amount'] as num),
-          );
-      if (!confirmed) {
+          )
+          .firstOrNull;
+      if (found == null) {
         _refresh();
         Error.throwWithStackTrace(_unconfirmed(e), stack);
       }
+      done = (found, null);
     }
     _refresh();
+    return done;
   });
 
   /// PUT /debts/:id con todos los campos menos `kind` y `reminder`. Gana el último; en duda se
@@ -176,50 +186,56 @@ class DebtsWriter {
   /// abonos de ESA cuenta para un servidor sin la llave; en duda, «guardado» = un abono NUEVO con el
   /// mismo monto y fecha (sigue en la lista aunque la cuenta haya quedado saldada). Si no,
   /// UNCONFIRMED y nada se reintenta solo: los abonos quedan a la vista (hoja de editar) para borrar
-  /// uno doble.
-  Future<void> pay(String id, {required num amount, required String date, required bool createTransaction}) =>
-      _once('debt-pay $id', () async {
-        final account = _ref.read(accountProvider);
-        // Sin la casilla: si cambia entre intentos, la misma llave da 409 en vez de un segundo abono.
-        final draft = '${account?.user.id} $id ${_cents(amount)} $date';
-        // El localId de Anotar sirve de llave: 128 bits al azar con el formato que acepta el servidor.
-        final key = _payKeys[draft] ?? MovementSaver.newLocalId();
-        await _welcomeDone();
-        final before = (await _read())?.items.where((d) => d.id == id).firstOrNull;
-        _sameAccount(account);
-        try {
-          await _repo.pay(
-            id,
-            amount: amount,
-            date: date,
-            createTransaction: createTransaction,
-            idempotencyKey: key,
-          );
-        } on ApiException catch (e, stack) {
-          if (!inDoubt(e)) {
-            _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro abono.
-            if (e.status == 404 || e.status == 409) _refresh();
-            rethrow;
-          }
-          final ids = before == null ? null : {for (final p in before.payments) p.id};
-          final after = ids == null ? null : await _read();
-          final confirmed =
-              after?.items
-                  .where((d) => d.id == id)
-                  .firstOrNull
-                  ?.payments
-                  .any((p) => !ids!.contains(p.id) && _cents(p.amount) == _cents(amount) && p.date == date) ??
-              false;
-          if (!confirmed) {
-            // Sigue en duda: el próximo intento del mismo abono va con esta misma llave.
-            _payKeys[draft] = key;
-            _refresh(movement: createTransaction);
-            Error.throwWithStackTrace(_unconfirmed(e), stack);
-          }
-        }
-        _payKeys.remove(draft);
+  /// uno doble. Devuelve la cuenta como queda y el movimiento del abono.
+  Future<(Debt?, String?)> pay(
+    String id, {
+    required num amount,
+    required String date,
+    required bool createTransaction,
+  }) => _once('debt-pay $id', () async {
+    final account = _ref.read(accountProvider);
+    // Sin la casilla: si cambia entre intentos, la misma llave da 409 en vez de un segundo abono.
+    final draft = '${account?.user.id} $id ${_cents(amount)} $date';
+    // El localId de Anotar sirve de llave: 128 bits al azar con el formato que acepta el servidor.
+    final key = _payKeys[draft] ?? MovementSaver.newLocalId();
+    await _welcomeDone();
+    final before = (await _read())?.items.where((d) => d.id == id).firstOrNull;
+    _sameAccount(account);
+    (Debt?, String?) done = (null, null);
+    try {
+      done = await _repo.pay(
+        id,
+        amount: amount,
+        date: date,
+        createTransaction: createTransaction,
+        idempotencyKey: key,
+      );
+    } on ContractException {
+      // Hecho sin cifras.
+    } on ApiException catch (e, stack) {
+      if (!inDoubt(e)) {
+        _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro abono.
+        if (e.status == 404 || e.status == 409) _refresh();
+        rethrow;
+      }
+      final ids = before == null ? null : {for (final p in before.payments) p.id};
+      final after = ids == null ? null : await _read();
+      final debt = after?.items.where((d) => d.id == id).firstOrNull;
+      final match = debt?.payments
+          .where((p) => !ids!.contains(p.id) && _cents(p.amount) == _cents(amount) && p.date == date)
+          .firstOrNull;
+      if (match == null) {
+        // Sigue en duda: el próximo intento del mismo abono va con esta misma llave.
+        _payKeys[draft] = key;
         _refresh(movement: createTransaction);
-      });
+        Error.throwWithStackTrace(_unconfirmed(e), stack);
+      }
+      done = (debt, match.transactionId);
+    }
+    _payKeys.remove(draft);
+    _refresh(movement: createTransaction);
+    return done;
+  });
 
   /// Los saldos que quedaron en duda sin confirmar, con la casilla de cada envío: solo para ellos un
   /// 409 después puede contar como hecho.
@@ -229,15 +245,18 @@ class DebtsWriter {
   /// saldada) en el reintento de una duda cuenta como hecho, sin otro movimiento, si quedó saldada
   /// como se pide ahora (la casilla puede cambiar entre intentos); sin duda antes o con otra casilla
   /// llega a la hoja. En duda se relee; si no se confirma, el error queda en la hoja y se puede
-  /// repetir sin riesgo.
-  Future<void> settle(String id, {required bool createTransaction}) => _once('debt-settle $id', () async {
+  /// repetir sin riesgo. Devuelve la cuenta saldada (null si quedó hecho sin poder leerla).
+  Future<Debt?> settle(String id, {required bool createTransaction}) => _once('debt-settle $id', () async {
     final account = _ref.read(accountProvider);
     await _welcomeDone();
     _sameAccount(account);
     bool asAsked(Debt? debt) =>
         debt != null && debt.settled && (debt.transactionId != null) == createTransaction;
+    Debt? done;
     try {
-      await _repo.settle(id, createTransaction: createTransaction);
+      done = await _repo.settle(id, createTransaction: createTransaction);
+    } on ContractException {
+      // Hecho sin cifras.
     } on ApiException catch (e, stack) {
       if (e.status == 409) {
         final sent = _settleDoubt.remove(id);
@@ -253,6 +272,7 @@ class DebtsWriter {
           _refresh(movement: true);
           rethrow;
         }
+        done = debt;
       } else {
         if (!inDoubt(e)) {
           if (e.status == 404) _refresh();
@@ -264,10 +284,12 @@ class DebtsWriter {
           _refresh(movement: createTransaction);
           Error.throwWithStackTrace(e, stack);
         }
+        done = debt;
       }
     }
     _settleDoubt.remove(id);
     _refresh(movement: createTransaction);
+    return done;
   });
 
   /// DELETE de un abono: también borra su movimiento. Devuelve la cuenta como queda. Un 404 NO se da

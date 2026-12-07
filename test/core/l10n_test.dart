@@ -71,6 +71,11 @@ void main() {
       'Suscripción creada.': ('Subscription created.', 'Assinatura criada.'),
       'Pago de {name} registrado.': ('{name} payment recorded.', 'Pagamento de {name} registrado.'),
       'Tarjeta agregada.': ('Card added.', 'Cartão adicionado.'),
+      // Confirmaciones del nivel 1 de Deudas (Punto 9, fase 4).
+      'Deuda guardada': ('Debt saved', 'Dívida salva'),
+      'Abono registrado': ('Payment recorded', 'Pagamento registrado'),
+      'Deuda saldada': ('Debt settled', 'Dívida quitada'),
+      'Volver a Deudas': ('Back to Debts', 'Voltar para Dívidas'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',

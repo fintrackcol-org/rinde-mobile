@@ -333,7 +333,7 @@ class DemoDebtsRepository implements DebtsRepository {
   static const _fields = ['person', 'amount', 'loanDate', 'dueDate', 'installments', 'frequency', 'note'];
 
   @override
-  Future<void> create(Map<String, dynamic> body) => _write((all) async {
+  Future<(Debt, String?)> create(Map<String, dynamic> body) => _write((all) async {
     final raw = <String, dynamic>{
       'id': _rand('demo-c'),
       'kind': body['kind'],
@@ -362,8 +362,10 @@ class DemoDebtsRepository implements DebtsRepository {
       final list = state.commitmentsWithIds;
       if (list.any((c) => c['id'] == replaces)) {
         await stateStore.write(userId, state.withCommitments([...list.where((c) => c['id'] != replaces)]));
+        return (Debt.fromJson(_served(raw)), replaces);
       }
     }
+    return (Debt.fromJson(_served(raw)), null);
   });
 
   @override
@@ -392,7 +394,7 @@ class DemoDebtsRepository implements DebtsRepository {
   });
 
   @override
-  Future<void> pay(
+  Future<(Debt, String?)> pay(
     String id, {
     required num amount,
     required String date,
@@ -433,10 +435,11 @@ class DemoDebtsRepository implements DebtsRepository {
     // El abono que completa la salda sin un segundo movimiento (markSettled, transactionId null).
     if (_cents(_progress(next).pending) == 0) next['settledAt'] = _now;
     await _save([for (final d in all) d['id'] == id ? next : d]);
+    return (Debt.fromJson(_served(next)), transactionId);
   });
 
   @override
-  Future<void> settle(String id, {required bool createTransaction}) => _write((all) async {
+  Future<Debt> settle(String id, {required bool createTransaction}) => _write((all) async {
     final raw = _find(all, id);
     if (raw['settledAt'] != null) throw _alreadySettled;
     // Por lo que faltaba, no por el total (debts.service.js:190-191).
@@ -452,6 +455,7 @@ class DemoDebtsRepository implements DebtsRepository {
         : null;
     final next = {...raw, 'settledAt': _now, 'transactionId': transactionId, 'updatedAt': _now};
     await _save([for (final d in all) d['id'] == id ? next : d]);
+    return Debt.fromJson(_served(next));
   });
 
   @override

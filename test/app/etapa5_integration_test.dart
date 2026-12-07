@@ -205,6 +205,10 @@ void main() {
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
     await tap(tester, find.text('Guardar deuda'));
+    // Nivel 1 del Punto 9: la cuenta que guardó la demo, y «Volver a Deudas».
+    expect(find.text('Deuda guardada'), findsOneWidget);
+    expect(find.text('Le debes a Tío Jorge'), findsOneWidget);
+    await tap(tester, find.text('Volver a Deudas'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tap(tester, find.text('Registrar abono'));
@@ -215,6 +219,9 @@ void main() {
       find.descendant(of: find.byType(DebtPaymentSheet), matching: find.text('Registrar abono')).last,
     );
     expect(find.byType(DebtPaymentSheet), findsNothing);
+    expect(find.text('Abono registrado'), findsOneWidget);
+    expect(find.text('Te falta pagar'), findsOneWidget);
+    await tap(tester, find.text('Volver a Deudas'));
 
     router.go(Routes.movements);
     await settle(tester);
@@ -224,6 +231,13 @@ void main() {
     await tap(tester, find.text('Debo · 1'));
     await tap(tester, find.text('Ya pagué todo'));
     await tap(tester, find.text('Ya pagué todo').last);
+    expect(find.text('Deuda saldada'), findsOneWidget);
+    expect(find.text('Le pagaste todo a Tío Jorge'), findsOneWidget);
+    await tap(tester, find.text('Ver el movimiento'));
+    expect(find.byType(MovementDetailScreen), findsOneWidget);
+    // Atrás desde el movimiento llega a Deudas, no a la pantalla violeta.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
     expect(find.text('Saldada'), findsOneWidget);
     await tap(tester, find.text('ver el movimiento'));
     expect(find.byType(MovementDetailScreen), findsOneWidget);
@@ -246,6 +260,7 @@ void main() {
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
     await tap(tester, find.text('Guardar deuda'));
+    await tap(tester, find.text('Volver a Deudas'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

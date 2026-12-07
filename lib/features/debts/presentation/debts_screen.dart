@@ -92,7 +92,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
     if (mounted) setState(() => _notice = notice);
   }
 
-  /// Los avisos de abonar y saldar son siempre para revisar (su confirmación es la fase 4).
+  /// Los avisos de abonar y saldar son siempre para revisar: lo hecho se confirma en su pantalla de
+  /// nivel 1 (DebtDoneView).
   static Future<(String, RindeBannerTone)?> _review(Future<String?> notice) =>
       notice.then((n) => n == null ? null : (n, RindeBannerTone.error));
 

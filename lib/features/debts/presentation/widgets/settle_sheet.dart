@@ -14,11 +14,13 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import '../../../home/presentation/widgets/home_money.dart' show MoneyText;
+import 'debt_done_view.dart';
 import 'debt_payment_sheet.dart' show DebtMovementBox;
 import '../../../../design/widgets/rinde_sheet.dart';
 
-/// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Devuelve el aviso para la pantalla (la cuenta ya no
-/// existe) o null.
+/// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Al saldar da paso a
+/// «Deuda saldada» (nivel 1). Devuelve el aviso para la pantalla (ya no existe o ya estaba saldada) o
+/// null.
 Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
   context: context,
   isScrollControlled: true,
@@ -51,8 +53,22 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       _error = null;
     });
     try {
-      await ref.read(debtsWriterProvider).settle(widget.debt.id, createTransaction: _record);
-      if (mounted) Navigator.of(context).pop();
+      final debt = widget.debt;
+      final record = _record;
+      final settled = await ref.read(debtsWriterProvider).settle(debt.id, createTransaction: record);
+      if (mounted) {
+        showDebtDone(
+          context,
+          DebtDoneView(
+            action: DebtDoneAction.settle,
+            kind: debt.kind,
+            person: settled?.person ?? debt.person,
+            debt: settled,
+            movement: record,
+            movementId: settled?.transactionId,
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       // Ya no existe o ya la saldaron en otro lado: se cierra y la lista, ya recargada, lo dice.

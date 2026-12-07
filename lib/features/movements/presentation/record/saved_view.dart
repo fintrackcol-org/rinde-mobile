@@ -63,9 +63,7 @@ class SavedView extends ConsumerStatefulWidget {
 }
 
 class _SavedViewState extends ConsumerState<SavedView> {
-  // Manda la primera respuesta después de guardar: antes no se muestra ninguna cifra vieja. Las recargas
-  // siguientes (tocar una cara vuelve a pedir todo) dejan a la vista lo ya confirmado, sin saltos.
-  bool _planSeen = false;
+  final _balance = BalanceNow();
   bool _budgetsSeen = false;
 
   @override
@@ -81,15 +79,6 @@ class _SavedViewState extends ConsumerState<SavedView> {
     final category = saved.category;
     final categoryName = category == null ? null : t(names[category] ?? category);
 
-    // Saldo: el plan recién pedido (afterMovementChange lo invalida), nunca el de antes de guardar.
-    final plan = saved.pending ? null : ref.watch(homePlanProvider(account));
-    if (plan != null && !plan.isLoading && !plan.hasError) _planSeen = true;
-    // El saldo que dijo ya incluía lo de antes de ese día: el servidor no lo vuelve a contar.
-    // shortcut: el día va en la zona del teléfono, no en la de la cuenta; si llegan a diferir, usar la
-    // de la cuenta.
-    final balanceAt = saved.pending ? null : ref.watch(moneyProfileProvider(account)).value?.balanceAt;
-    final balanceDay = balanceAt == null ? null : DateTime.tryParse(balanceAt)?.toLocal();
-    final beforeBalance = balanceDay != null && saved.date.compareTo(isoDay(balanceDay)) < 0;
     final month = saved.date.substring(0, 7);
     final budgets = _monthBudgets(ref, saved);
     if (budgets != null && !budgets.isLoading && !budgets.hasError) _budgetsSeen = true;
@@ -111,23 +100,7 @@ class _SavedViewState extends ConsumerState<SavedView> {
           ),
         )
       else ...[
-        // Mientras llega, el bloque de carga; si falló o aún no hay saldo, sin fila.
-        if (plan != null && !_planSeen && plan.isLoading)
-          RindeDoneRow(label: t('Tu saldo ahora'))
-        else if (plan?.value case MoneyPlan(ready: true, money: final m) when _planSeen)
-          RindeDoneRow(label: t('Tu saldo ahora'), value: amount(money(m))),
-        // Solo una posible razón: el servidor descuenta lo anterior al saldo según el perfil, y la app no lo sabe.
-        if (beforeBalance)
-          Padding(
-            padding: const EdgeInsets.only(bottom: RindeSpace.s4),
-            child: Text(
-              t(
-                'Si tu saldo no cambió, es porque este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
-                {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
-              ),
-              style: RindeType.control.copyWith(color: _onViolet),
-            ),
-          ),
+        ..._balance.rows(ref, saved.date),
         if (left != null)
           RindeDoneRow(label: '${t('Te quedan en')} $categoryName', value: amount(money(left)))
         else if (categoryName != null)
@@ -199,6 +172,49 @@ class _SavedViewState extends ConsumerState<SavedView> {
       primary: (label: t('Volver al inicio'), onPressed: () => context.go(Routes.app)),
       secondary: (label: t('Anotar otro'), onPressed: widget.onAgain),
     );
+  }
+}
+
+/// «Tu saldo ahora» de una pantalla de nivel 1: el plan recién pedido (quien guardó ya lo invalidó),
+/// nunca el de antes de guardar. Manda la primera respuesta: antes no se muestra ninguna cifra vieja;
+/// las recargas siguientes (tocar una cara vuelve a pedir todo) dejan a la vista lo ya confirmado.
+class BalanceNow {
+  bool _seen = false;
+
+  /// La fila (el bloque de carga mientras llega; sin fila si falló o aún no hay saldo) y, si [date] es
+  /// de antes del día en que dijo su saldo, por qué puede no haber cambiado.
+  List<Widget> rows(WidgetRef ref, String date) {
+    final t = ref.watch(trProvider);
+    final account = ref.watch(accountProvider);
+    final money = moneyOf(ref);
+    final plan = ref.watch(homePlanProvider(account));
+    if (!plan.isLoading && !plan.hasError) _seen = true;
+    // El saldo que dijo ya incluía lo de antes de ese día: el servidor no lo vuelve a contar.
+    // shortcut: el día va en la zona del teléfono, no en la de la cuenta; si llegan a diferir, usar la
+    // de la cuenta.
+    final balanceAt = ref.watch(moneyProfileProvider(account)).value?.balanceAt;
+    final balanceDay = balanceAt == null ? null : DateTime.tryParse(balanceAt)?.toLocal();
+    return [
+      if (!_seen && plan.isLoading)
+        RindeDoneRow(label: t('Tu saldo ahora'))
+      else if (plan.value case MoneyPlan(ready: true, money: final m) when _seen)
+        RindeDoneRow(
+          label: t('Tu saldo ahora'),
+          value: MoneyText(money(m), money: money, style: RindeDoneRow.valueStyle),
+        ),
+      // Solo una posible razón: el servidor descuenta lo anterior al saldo según el perfil, y la app no lo sabe.
+      if (balanceDay != null && date.compareTo(isoDay(balanceDay)) < 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: RindeSpace.s4),
+          child: Text(
+            t(
+              'Si tu saldo no cambió, es porque este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
+              {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
+            ),
+            style: RindeType.control.copyWith(color: _onViolet),
+          ),
+        ),
+    ];
   }
 }
 
