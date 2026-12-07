@@ -185,7 +185,8 @@ void main() {
     expect(find.byType(CardDetailScreen), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Abonar'));
     await tap(tester, find.text('Registrar pago'));
-    expect(find.text('Pago registrado.'), findsOneWidget);
+    expect(find.text('Pago registrado'), findsOneWidget);
+    await tap(tester, find.text('Volver a la tarjeta'));
 
     router.go(Routes.app);
     await settle(tester);

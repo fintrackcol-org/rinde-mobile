@@ -12,7 +12,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
 | 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
-| 9 | Sistema de confirmaciones | En curso | F1, F2 y F3 en main (rinde-mobile#38, #39, #40); F4 en la rama `feat/confirmaciones-f4` |
+| 9 | Sistema de confirmaciones | En curso | F1 a F4 en main (rinde-mobile#38, #39, #40, #41); F5 en la rama `feat/confirmaciones-f5` |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -260,7 +260,7 @@ Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla 
 - En Pagos del mes la confirmación salía debajo de todas las listas, fuera de la vista. Ahora va encima de los totales.
 - Crear una suscripción decía «Pago fijo creado.». Ahora dice «Suscripción creada.».
 
-**F4 (rama `feat/confirmaciones-f4`): crear, abonar y saldar deudas en el nivel 1.**
+**F4 (en main, rinde-mobile#41): crear, abonar y saldar deudas en el nivel 1.**
 - Las tres acciones terminan en la pantalla violeta común (`RindeDoneView`, a través de `DebtDoneView`), con lo que confirmó el servidor. Antes la hoja se cerraba sin decir nada y la lista se recargaba.
 
 | Acción | Título | Lo que muestra |
@@ -280,3 +280,14 @@ Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla 
 - Con una respuesta ilegible, un crédito en cuotas decía «Esto no cambia lo que tienes en Mi plata», que es falso para cuotas. Ahora la nota sale de lo que se envió.
 - Faltaba probar que «Quitamos «…» de tus pagos fijos» no sale si el servidor no confirma que quitó ese pago fijo.
 - Descartado: que «Tu saldo ahora» pudiera mostrar el saldo de antes (el escritor invalida el plan antes de abrir la pantalla y ya tiene su prueba).
+
+**F5 (rama `feat/confirmaciones-f5`): pagar la tarjeta en el nivel 1.**
+- «Ya pagué» termina en la pantalla violeta común (`CardPaidView` sobre `RindeDoneView`). Antes la hoja se cerraba y el detalle mostraba el aviso verde «Pago registrado.».
+- Muestra «Pago registrado»; «Pago a {tarjeta} · monto»; «Tu saldo ahora» (el pago resta de Mi plata); «Lo que debes» y «Disponible» de la tarjeta que devolvió el servidor; la nota «No aparece en Movimientos: lo ves en el historial de la tarjeta.» y el botón «Volver a la tarjeta». Vibra una vez; nunca lleva el reloj (Tarjetas no tiene cola sin conexión).
+- Datos: el repositorio, la demo y `CardsWriter.pay` devuelven la tarjeta de la respuesta (`{payment, card}`; en una repetición con la misma llave también llega la tarjeta). Una respuesta 2xx que no se puede leer, o una duda que se confirma leyendo el historial, cuenta como hecha y sale sin las cifras de la tarjeta, nunca como error para reintentar. En duda sin confirmar sigue como antes: la hoja se cierra y el detalle avisa «No pudimos confirmar si se guardó».
+- La función que cambia la hoja por la pantalla violeta pasó de Deudas a la pieza común (`showRindeDone` en `rinde_done_view.dart`): Deudas y Tarjetas usan la misma.
+- Traducciones: 6 textos nuevos en inglés y portugués.
+
+**Revisión independiente de F5 (3 lentes, cada hallazgo verificado):** 1 confirmado y arreglado con su prueba (falla si se quita el arreglo); 4 descartados.
+- Un pago con fecha anterior al día del saldo decía «este movimiento es de antes del…» justo encima de «No aparece en Movimientos». Ahora dice «este pago» (`BalanceNow.rows(..., payment: true)`; un texto nuevo más en inglés y portugués).
+- Descartados: que en la demo el saldo no baje tras pagar (ya pasaba, la demo no llega a la tienda); que falte probar la repetición con la misma llave (se lee igual que un 201 y un error nunca reintenta); y dos repeticiones del hallazgo confirmado.

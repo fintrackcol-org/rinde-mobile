@@ -27,6 +27,7 @@ import '../../../money/data/money_models.dart' show Commitment;
 import '../../../../design/widgets/rinde_checkbox.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
 import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
@@ -225,7 +226,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         });
         widget.onCreated?.call(kind);
         if (mounted) {
-          showDebtDone(
+          showRindeDone(
             context,
             DebtDoneView(
               action: DebtDoneAction.create,

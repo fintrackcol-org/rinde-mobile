@@ -21,6 +21,7 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
 import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 
@@ -97,7 +98,7 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
           .read(debtsWriterProvider)
           .pay(debt.id, amount: amount, date: date, createTransaction: record);
       if (mounted) {
-        showDebtDone(
+        showRindeDone(
           context,
           DebtDoneView(
             action: DebtDoneAction.pay,

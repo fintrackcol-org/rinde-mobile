@@ -18,14 +18,6 @@ import '../../domain/debt_rules.dart';
 
 enum DebtDoneAction { create, pay, settle }
 
-/// Abre la pantalla de «hecho» en lugar de la hoja que guardó: quien abrió la hoja recibe null (sin
-/// aviso) y, al salir, vuelve a donde estaba.
-void showDebtDone(BuildContext context, DebtDoneView view) {
-  if (ModalRoute.of(context)?.isActive ?? false) {
-    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => view));
-  }
-}
-
 /// Nivel 1 de las confirmaciones (Punto 9, F4) para crear una deuda o un crédito, abonar (o pagar una
 /// cuota) y saldar. Las cifras son las que confirmó el servidor ([debt]; null si respondió algo que no
 /// se pudo leer: queda hecho, sin filas). Deudas no tiene cola sin conexión: nunca va con el reloj.

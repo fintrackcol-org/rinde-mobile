@@ -14,6 +14,7 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import '../../../home/presentation/widgets/home_money.dart' show MoneyText;
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
 import 'debt_done_view.dart';
 import 'debt_payment_sheet.dart' show DebtMovementBox;
 import '../../../../design/widgets/rinde_sheet.dart';
@@ -57,7 +58,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       final record = _record;
       final settled = await ref.read(debtsWriterProvider).settle(debt.id, createTransaction: record);
       if (mounted) {
-        showDebtDone(
+        showRindeDone(
           context,
           DebtDoneView(
             action: DebtDoneAction.settle,

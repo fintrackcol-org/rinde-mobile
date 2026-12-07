@@ -117,7 +117,8 @@ void main() {
       await movements(user).create(_purchase(created.id), localId: 'm-1');
       expect((await cards(user).get(created.id)).used, 250000);
 
-      await cards(user).pay(created.id, amount: 250000, date: '2026-11-22');
+      final served = await cards(user).pay(created.id, amount: 250000, date: '2026-11-22');
+      expect((served.used, served.paidThisCycle), (0, true), reason: 'devuelve la tarjeta ya con el pago');
       final paid = await cards(user).get(created.id);
       expect((paid.used, paid.paidThisCycle), (0, true));
       expect((await home(user).cards()).single.paidThisCycle, isTrue);

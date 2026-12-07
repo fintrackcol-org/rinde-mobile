@@ -36,7 +36,8 @@ abstract interface class CardsRepository {
   /// POST /cards/:id/payments. Resta de Mi plata y NO crea un movimiento. Con [idempotencyKey]
   /// (cabecera `Idempotency-Key`) el servidor lo aplica una sola vez: la repetición responde 201 con
   /// `Idempotent-Replayed: true`, que también es «hecho». Un servidor sin ese cambio la ignora.
-  Future<void> pay(String id, {required num amount, required String date, String? idempotencyKey});
+  /// Devuelve la tarjeta ya con el pago.
+  Future<CreditCard> pay(String id, {required num amount, required String date, String? idempotencyKey});
 
   /// DELETE /cards/:id/payments/:paymentId.
   Future<void> deletePayment(String id, String paymentId);
@@ -80,13 +81,21 @@ class ApiCardsRepository implements CardsRepository {
   Future<void> delete(String id) => _delete(_path(id));
 
   @override
-  Future<void> pay(String id, {required num amount, required String date, String? idempotencyKey}) =>
-      _api.post(
+  Future<CreditCard> pay(
+    String id, {
+    required num amount,
+    required String date,
+    String? idempotencyKey,
+  }) async => CreditCard.fromJson(
+    readMap(
+      await _api.post(
         '${_path(id)}/payments',
         body: {'amount': amount, 'date': date},
         auth: true,
         headers: {'Idempotency-Key': ?idempotencyKey},
-      );
+      ),
+    )['card'],
+  );
 
   @override
   Future<void> deletePayment(String id, String paymentId) =>

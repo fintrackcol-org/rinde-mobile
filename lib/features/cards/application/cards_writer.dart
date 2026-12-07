@@ -160,57 +160,64 @@ class CardsWriter {
   /// previa de los pagos para un servidor sin la llave; en duda, «guardado» = un pago NUEVO con el
   /// mismo monto y fecha. Si no se puede confirmar, UNCONFIRMED y nada se reintenta solo: el
   /// historial queda a la vista para borrar un pago doble.
-  Future<void> pay(String id, {required num amount, required String date}) => _once('card-pay $id', () async {
-    final account = _ref.read(accountProvider);
-    final draft = '${account?.user.id} $id ${_cents(amount)} $date';
-    // El localId de Anotar sirve de llave: 128 bits al azar con el formato que acepta el servidor.
-    final key = _payKeys[draft] ?? MovementSaver.newLocalId();
-    await _welcomeDone();
-    Set<String>? before;
-    try {
-      before = {
-        for (final m in await _repo.movements(id))
-          if (m.kind == CardMovementKind.payment) m.id,
-      };
-    } on Object {
-      // Sin foto previa, una duda no se podrá confirmar: mejor eso que reintentar solo.
-    }
-    _sameAccount(account);
-    try {
-      await _repo.pay(id, amount: amount, date: date, idempotencyKey: key);
-    } on ApiException catch (e, stack) {
-      if (!inDoubt(e)) {
-        _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro pago.
-        rethrow;
-      }
-      var confirmed = false;
-      try {
-        final snapshot = before;
-        confirmed =
-            snapshot != null &&
-            (await _repo.movements(id)).any(
-              (m) =>
-                  m.kind == CardMovementKind.payment &&
-                  !snapshot.contains(m.id) &&
-                  _cents(m.amount) == _cents(amount) &&
-                  m.date == date,
+  /// Devuelve la tarjeta que confirmó el servidor; null si el pago quedó hecho sin cifras (un 2xx que no
+  /// se pudo leer, o una duda confirmada leyendo el historial).
+  Future<CreditCard?> pay(String id, {required num amount, required String date}) =>
+      _once('card-pay $id', () async {
+        final account = _ref.read(accountProvider);
+        final draft = '${account?.user.id} $id ${_cents(amount)} $date';
+        // El localId de Anotar sirve de llave: 128 bits al azar con el formato que acepta el servidor.
+        final key = _payKeys[draft] ?? MovementSaver.newLocalId();
+        await _welcomeDone();
+        Set<String>? before;
+        try {
+          before = {
+            for (final m in await _repo.movements(id))
+              if (m.kind == CardMovementKind.payment) m.id,
+          };
+        } on Object {
+          // Sin foto previa, una duda no se podrá confirmar: mejor eso que reintentar solo.
+        }
+        _sameAccount(account);
+        CreditCard? done;
+        try {
+          done = await _repo.pay(id, amount: amount, date: date, idempotencyKey: key);
+        } on ContractException {
+          // Hecho sin cifras: un error llevaría a pagar otra vez.
+        } on ApiException catch (e, stack) {
+          if (!inDoubt(e)) {
+            _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro pago.
+            rethrow;
+          }
+          var confirmed = false;
+          try {
+            final snapshot = before;
+            confirmed =
+                snapshot != null &&
+                (await _repo.movements(id)).any(
+                  (m) =>
+                      m.kind == CardMovementKind.payment &&
+                      !snapshot.contains(m.id) &&
+                      _cents(m.amount) == _cents(amount) &&
+                      m.date == date,
+                );
+          } on Object {
+            // Tampoco se pudo leer.
+          }
+          if (!confirmed) {
+            // Sigue en duda: el próximo intento del mismo pago va con esta misma llave.
+            _payKeys[draft] = key;
+            _refresh(money: true);
+            Error.throwWithStackTrace(
+              ApiException(code: ApiCodes.unconfirmed, status: e.status, serverMessage: unconfirmedText),
+              stack,
             );
-      } on Object {
-        // Tampoco se pudo leer.
-      }
-      if (!confirmed) {
-        // Sigue en duda: el próximo intento del mismo pago va con esta misma llave.
-        _payKeys[draft] = key;
+          }
+        }
+        _payKeys.remove(draft);
         _refresh(money: true);
-        Error.throwWithStackTrace(
-          ApiException(code: ApiCodes.unconfirmed, status: e.status, serverMessage: unconfirmedText),
-          stack,
-        );
-      }
-    }
-    _payKeys.remove(draft);
-    _refresh(money: true);
-  });
+        return done;
+      });
 
   /// DELETE del pago: Mi plata vuelve a subir. Un 404 cuenta como borrado solo si la tarjeta sigue
   /// en pie: el servidor también responde 404 cuando la TARJETA ya no existe (`owned`), y entonces el
