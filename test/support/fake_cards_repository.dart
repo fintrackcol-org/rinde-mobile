@@ -1,3 +1,4 @@
+import 'package:rinde_mobile/features/auth/data/auth_models.dart' show ContractException;
 import 'package:rinde_mobile/features/cards/data/card_models.dart';
 import 'package:rinde_mobile/features/cards/data/cards_repository.dart';
 
@@ -17,6 +18,9 @@ class FakeCardsRepository implements CardsRepository {
   Future<CreditCard> Function(String id, Map<String, dynamic> body) onUpdate = (id, body) async =>
       throw UnimplementedError(id);
   Future<void> Function(String id) onDelete = (id) async {};
+
+  /// La tarjeta que devuelve el pago; null: un 2xx que no se puede leer.
+  CreditCard? paid;
   Future<void> Function(String id, num amount, String date) onPay = (id, amount, date) async {};
   Future<void> Function(String id, String paymentId) onDeletePayment = (id, paymentId) async {};
   Future<num?> Function(String id, Map<String, dynamic> body) onSync = (id, body) async => null;
@@ -63,11 +67,17 @@ class FakeCardsRepository implements CardsRepository {
   }
 
   @override
-  Future<void> pay(String id, {required num amount, required String date, String? idempotencyKey}) {
+  Future<CreditCard> pay(
+    String id, {
+    required num amount,
+    required String date,
+    String? idempotencyKey,
+  }) async {
     calls.add('pay $id');
     payKeys.add(idempotencyKey);
     bodies.add({'amount': amount, 'date': date});
-    return onPay(id, amount, date);
+    await onPay(id, amount, date);
+    return paid ?? (throw const ContractException('sin cuerpo'));
   }
 
   @override

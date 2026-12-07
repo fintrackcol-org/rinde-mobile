@@ -28,11 +28,13 @@ import 'package:rinde_mobile/features/cards/application/cards_providers.dart';
 import 'package:rinde_mobile/features/cards/presentation/card_detail_screen.dart';
 import 'package:rinde_mobile/features/cards/presentation/cards_screen.dart';
 import 'package:rinde_mobile/features/cards/presentation/widgets/bank_sync_sheet.dart';
+import 'package:rinde_mobile/features/cards/presentation/widgets/card_paid_view.dart';
 import 'package:rinde_mobile/features/cards/presentation/widgets/card_row.dart' show CardUsageBar;
 import 'package:rinde_mobile/features/cards/presentation/widgets/card_sheet.dart';
 import 'package:rinde_mobile/features/cards/presentation/widgets/pay_card_sheet.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
+import 'package:rinde_mobile/features/money/data/money_models.dart' show MoneyProfile;
 import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 
@@ -88,6 +90,7 @@ Future<GoRouter> _pump(
   ThemeData? theme,
   bool hidden = false,
   Region region = kDefaultRegion,
+  FakeMoneyRepository? money,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -128,7 +131,7 @@ Future<GoRouter> _pump(
       overrides: [
         sessionControllerProvider.overrideWith(_Sessions.new),
         cardsRepositoryProvider.overrideWithValue(repo),
-        moneyRepositoryProvider.overrideWithValue(FakeMoneyRepository()),
+        moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
         homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 23, 10)),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
@@ -572,7 +575,7 @@ void main() {
         find.text('No pudimos confirmar si se guardó. Revisa antes de intentarlo otra vez.'),
         findsOneWidget,
       );
-      expect(find.text('Pago registrado.'), findsNothing);
+      expect(find.byType(CardPaidView), findsNothing);
       expect(repo.calls.where((c) => c.startsWith('pay')), hasLength(1));
     });
 
@@ -586,7 +589,11 @@ void main() {
       expect(repo.calls.where((c) => c == 'list').length, lists + 1);
     });
 
-    testWidgets('«Abonar»: sugiere el extracto, la moneda del usuario, y «Pago registrado.»', (tester) async {
+    testWidgets('«Abonar»: sugiere el extracto, la moneda del usuario, y la pantalla violeta', (
+      tester,
+    ) async {
+      // La tarjeta como la devuelve el servidor, ya con el pago.
+      repo.paid = creditCard(id: 't2', network: 'amex', last4: '1005', limit: 3000000, used: 16000);
       await _pump(tester, route: Routes.card('t2'));
       await _tap(tester, find.bySemanticsLabel('Abonar'));
       expect(find.text('Ya pagué'), findsOneWidget);
@@ -595,9 +602,62 @@ void main() {
       expect(find.text('650.000'), findsOneWidget, reason: 'statementTotal ?? used');
       await _tap(tester, find.text('Registrar pago'));
       expect(repo.bodies.last, {'amount': 650000, 'date': '2026-11-23'});
-      expect(find.text('Pago registrado.'), findsOneWidget);
-      // El pago sigue en verde: el violeta es para lo editado y lo actualizado con el banco.
-      expect(_tone(tester, 'Pago registrado.'), RindeBannerTone.success);
+      expect(find.byType(PayCardSheet), findsNothing);
+      expect(find.text('Pago registrado'), findsOneWidget);
+      expect(find.text('Pago a Amex ••1005 · ${_m(650000)}'), findsOneWidget);
+      // El pago resta de Mi plata: el saldo es el del plan.
+      expect(find.text('Tu saldo ahora'), findsOneWidget);
+      expect(find.text(_m(412300)), findsOneWidget);
+      expect(find.text('Lo que debes'), findsOneWidget);
+      expect(find.text(_m(16000)), findsOneWidget);
+      expect(find.text('Disponible'), findsOneWidget);
+      expect(find.text(_m(2984000)), findsOneWidget);
+      expect(find.text('No aparece en Movimientos: lo ves en el historial de la tarjeta.'), findsOneWidget);
+      await _tap(tester, find.text('Volver a la tarjeta'));
+      expect(find.byType(CardPaidView), findsNothing);
+      expect(find.byType(CardDetailScreen), findsOneWidget);
+      expect(find.byType(RindeBanner), findsNothing, reason: 'la confirmación fue la pantalla violeta');
+    });
+
+    testWidgets('la pantalla violeta del pago cabe en 320 de ancho con la letra al doble', (tester) async {
+      repo.paid = creditCard(id: 't2', network: 'amex', last4: '1005', limit: 999999999, used: 987654321);
+      await _pump(tester, route: Routes.card('t2'), size: const Size(320, 700), textScale: 2);
+      await _tap(tester, find.bySemanticsLabel('Abonar'));
+      await _tap(tester, find.text('Registrar pago'));
+      expect(find.text('Pago registrado'), findsOneWidget);
+      expect(find.text(_m(987654321)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _tap(tester, find.text('Volver a la tarjeta'));
+      expect(find.byType(CardDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('un pago de antes del día del saldo dice «este pago», no «este movimiento»', (tester) async {
+      final money = FakeMoneyRepository()
+        ..onProfile = () async =>
+            const MoneyProfile(welcomeDone: true, balance: 500000, balanceAt: '2026-11-24T12:00:00Z');
+      await _pump(tester, route: Routes.card('t2'), money: money);
+      await _tap(tester, find.bySemanticsLabel('Abonar'));
+      await _tap(tester, find.text('Registrar pago'));
+      expect(
+        find.text(
+          'Si tu saldo no cambió, es porque este pago es de antes del 24 de noviembre, cuando nos dijiste cuánto tenías.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('este movimiento'), findsNothing);
+    });
+
+    testWidgets('«Abonar» con una respuesta que no se puede leer: hecho, sin las cifras de la tarjeta', (
+      tester,
+    ) async {
+      await _pump(tester, route: Routes.card('t2'));
+      await _tap(tester, find.bySemanticsLabel('Abonar'));
+      await _tap(tester, find.text('Registrar pago'));
+      expect(find.text('Pago registrado'), findsOneWidget);
+      expect(find.text('Tu saldo ahora'), findsOneWidget);
+      expect(find.text('Lo que debes'), findsNothing);
+      expect(find.text('Disponible'), findsNothing);
+      expect(repo.calls.where((c) => c.startsWith('pay')), hasLength(1), reason: 'nunca se repite solo');
     });
 
     testWidgets('al volver a entrar se pide otra vez, con la carga: «Abonar» no sugiere lo ya pagado', (

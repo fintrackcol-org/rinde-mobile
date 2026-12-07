@@ -15,12 +15,16 @@ import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
 import '../../application/cards_writer.dart';
 import '../../data/card_models.dart';
+import '../../domain/card_rules.dart' show cardListLabel;
+import 'card_paid_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../../design/widgets/rinde_date_box.dart';
 
-/// Abre «Ya pagué». true: el pago quedó registrado. false: quedó en duda y no se pudo confirmar; la
+/// Abre «Ya pagué». Registrado: la hoja se cambia por la pantalla violeta ([CardPaidView]) y quien la
+/// abrió recibe null. false: quedó en duda y no se pudo confirmar; la
 /// hoja se cierra para dejar a la vista el historial, donde se borra un pago doble (plan §3.A), en
 /// vez de dejar «Registrar pago» a mano para repetirlo sin revisar.
 Future<bool?> showPayCardSheet(BuildContext context, {required CreditCard card}) => showRindeSheet<bool>(
@@ -104,8 +108,19 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
       _error = null;
     });
     try {
-      await ref.read(cardsWriterProvider).pay(widget.card.id, amount: amount!, date: _date);
-      if (mounted) Navigator.of(context).pop(true);
+      final card = widget.card;
+      final paid = await ref.read(cardsWriterProvider).pay(card.id, amount: amount!, date: _date);
+      if (mounted) {
+        showRindeDone(
+          context,
+          CardPaidView(
+            label: cardListLabel(t, network: card.network, name: card.name, last4: card.last4),
+            amount: amount,
+            date: _date,
+            card: paid,
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == ApiCodes.unconfirmed) {

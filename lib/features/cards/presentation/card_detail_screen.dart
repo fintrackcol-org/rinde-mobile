@@ -86,12 +86,11 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
 
   Future<void> _pay(CreditCard card) async {
     _setNotice(null);
+    // Registrado, la confirmación es la pantalla violeta; aquí solo queda la duda.
     final paid = await showPayCardSheet(context, card: card);
-    if (paid == null || !mounted) return;
-    final t = ref.read(trProvider);
-    paid
-        ? _setNotice(t('Pago registrado.'))
-        : _setNotice(t(CardsWriter.unconfirmedText), tone: RindeBannerTone.error);
+    if (paid == false && mounted) {
+      _setNotice(ref.read(trProvider)(CardsWriter.unconfirmedText), tone: RindeBannerTone.error);
+    }
   }
 
   Future<void> _sync(CreditCard card) async {

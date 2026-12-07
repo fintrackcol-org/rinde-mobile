@@ -13,6 +13,14 @@ import 'rinde_icon.dart';
 import 'rinde_motion.dart';
 import 'rinde_skeleton.dart';
 
+/// Abre la pantalla de «hecho» en lugar de la hoja que guardó: quien abrió la hoja recibe null (sin
+/// aviso) y, al salir, vuelve a donde estaba.
+void showRindeDone(BuildContext context, Widget view) {
+  if (ModalRoute.of(context)?.isActive ?? false) {
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => view));
+  }
+}
+
 /// Nivel 1 de las confirmaciones (Punto 9): la pantalla violeta de «Gasto guardado», como resumen de lo
 /// que el servidor ya confirmó. Sin confeti, sin temporizador y siempre con una salida a mano. Todas las
 /// operaciones de nivel 1 la usan: no se hace otra pantalla violeta por módulo.

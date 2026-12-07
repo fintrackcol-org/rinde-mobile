@@ -182,8 +182,9 @@ class BalanceNow {
   bool _seen = false;
 
   /// La fila (el bloque de carga mientras llega; sin fila si falló o aún no hay saldo) y, si [date] es
-  /// de antes del día en que dijo su saldo, por qué puede no haber cambiado.
-  List<Widget> rows(WidgetRef ref, String date) {
+  /// de antes del día en que dijo su saldo, por qué puede no haber cambiado. [payment]: lo guardado es un
+  /// pago de tarjeta, que no es un movimiento.
+  List<Widget> rows(WidgetRef ref, String date, {bool payment = false}) {
     final t = ref.watch(trProvider);
     final account = ref.watch(accountProvider);
     final money = moneyOf(ref);
@@ -207,10 +208,15 @@ class BalanceNow {
         Padding(
           padding: const EdgeInsets.only(bottom: RindeSpace.s4),
           child: Text(
-            t(
-              'Si tu saldo no cambió, es porque este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
-              {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
-            ),
+            payment
+                ? t(
+                    'Si tu saldo no cambió, es porque este pago es de antes del {day}, cuando nos dijiste cuánto tenías.',
+                    {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
+                  )
+                : t(
+                    'Si tu saldo no cambió, es porque este movimiento es de antes del {day}, cuando nos dijiste cuánto tenías.',
+                    {'day': dayAndMonth(isoDay(balanceDay), ref.watch(appRegionProvider))},
+                  ),
             style: RindeType.control.copyWith(color: _onViolet),
           ),
         ),
