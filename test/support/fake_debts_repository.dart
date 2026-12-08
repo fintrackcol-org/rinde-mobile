@@ -7,6 +7,9 @@ class FakeDebtsRepository implements DebtsRepository {
   final calls = <String>[];
   final bodies = <Map<String, dynamic>>[];
 
+  /// `Idempotency-Key` de cada `create`.
+  final createKeys = <String?>[];
+
   /// La cabecera `Idempotency-Key` de cada abono.
   final payKeys = <String?>[];
 
@@ -43,9 +46,10 @@ class FakeDebtsRepository implements DebtsRepository {
   }
 
   @override
-  Future<(Debt, String?)> create(Map<String, dynamic> body) async {
+  Future<(Debt, String?)> create(Map<String, dynamic> body, {String? idempotencyKey}) async {
     calls.add('create');
     bodies.add(body);
+    createKeys.add(idempotencyKey);
     await onCreate(body);
     return created ?? (throw const ContractException('sin cuerpo'));
   }

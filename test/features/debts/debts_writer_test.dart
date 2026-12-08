@@ -798,4 +798,58 @@ void main() {
       expect(keys[2], isNot(keys[0]));
     });
   });
+
+  test(
+    'abono: 409 IDEMPOTENCY_KEY_REUSED (otra casilla con la misma llave) es UNCONFIRMED y la llave se queda',
+    () async {
+      var step = 0;
+      final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return _list([_created]);
+        step++;
+        return switch (step) {
+          1 => _timeout(o),
+          2 => errorBody(409, 'IDEMPOTENCY_KEY_REUSED', 'Esa llave ya se usó con otros datos.'),
+          _ => jsonBody(201, {'debt': _afterPayment, 'payment': null, 'transaction': null}),
+        };
+      });
+      final writer = c.read(debtsWriterProvider);
+      Future<void> pay({required bool record}) =>
+          writer.pay(_id, amount: 100000, date: '2026-11-23', createTransaction: record);
+      final unconfirmed = throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed));
+      await expectLater(pay(record: false), unconfirmed);
+      await expectLater(pay(record: true), unconfirmed);
+      await pay(record: false);
+      final keys = [for (final r in posts(adapter, '$_debt/payments')) r.headers['Idempotency-Key']];
+      expect(keys.toSet(), hasLength(1), reason: 'nunca una llave nueva para el mismo abono en duda');
+    },
+  );
+
+  group('Idempotency-Key de la cuenta nueva', () {
+    test('la misma cuenta tras una duda reusa la llave; otra cuenta saca otra', () async {
+      var timeout = true;
+      final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return _list([]);
+        return timeout ? _timeout(o) : jsonBody(201, _created);
+      });
+      final writer = c.read(debtsWriterProvider);
+      Future<void> create(String person) =>
+          writer.create({'kind': 'payable', 'person': person, 'amount': 100000});
+
+      // En duda y la relectura no la muestra: UNCONFIRMED.
+      await expectLater(
+        create('Ana'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
+      );
+      timeout = false;
+      await create('Ana'); // reintento a mano: misma llave, el servidor no crea otra
+      await create('Ana'); // ya se confirmó: una cuenta nueva igual es otra llave
+      await create('Luis');
+      final keys = [for (final r in posts(adapter, '/debts')) r.headers['Idempotency-Key']];
+      expect(keys, hasLength(4));
+      expect(keys[0], isA<String>());
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
+      expect(keys[3], isNot(keys[2]));
+    });
+  });
 }

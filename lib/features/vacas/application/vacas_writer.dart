@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -21,6 +23,11 @@ class VacasWriter {
   VacasWriter(this._ref);
   final Ref _ref;
   final _running = <String, Future<Object?>>{};
+
+  /// El localId de cada aporte que quedó en duda, por borrador (cuenta, vaca y lo enviado): al
+  /// reabrir la hoja y repetir el mismo aporte, el servidor devuelve el que ya llegó en vez de otro.
+  final _contributeKeys = <String, String>{};
+
 
   static const unconfirmedText = 'No pudimos confirmar si se guardó. Revisa antes de intentarlo otra vez.';
 
@@ -189,10 +196,29 @@ class VacasWriter {
   /// del borrador de la hoja (como MovementSaver): un reintento tras una duda devuelve el aporte que ya
   /// llegó en vez de crear otro; otra hoja u otro borrador es un aporte nuevo, aunque sea idéntico (el
   /// servidor devuelve el que tenga ese localId, también si se borró). Devuelve el monto registrado.
-  Future<num> contribute(String id, Map<String, dynamic> body, {required String localId}) => _once(
-    'vaca-contribute $id',
-    () => _send(() => _repo.contribute(id, body, localId: localId), movement: true),
-  );
+  ///
+  /// En duda (se venció la espera o el servidor falló) responde UNCONFIRMED, no «sin conexión»: el
+  /// aporte pudo quedar, y el detalle de la vaca ya se volvió a pedir para revisarlo.
+  Future<num> contribute(String id, Map<String, dynamic> body, {required String localId}) =>
+      _once('vaca-contribute $id', () async {
+        final draft = '${_ref.read(accountProvider)?.user.id} $id ${jsonEncode(body)}';
+        final key = _contributeKeys[draft] ?? localId;
+        try {
+          final saved = await _send(() => _repo.contribute(id, body, localId: key), movement: true);
+          _contributeKeys.remove(draft);
+          return saved;
+        } on ApiException catch (e, stack) {
+          if (!inDoubt(e)) {
+            _contributeKeys.remove(draft);
+            rethrow;
+          }
+          _contributeKeys[draft] = key;
+          Error.throwWithStackTrace(
+            ApiException(code: ApiCodes.unconfirmed, status: e.status, serverMessage: unconfirmedText),
+            stack,
+          );
+        }
+      });
 
   /// DELETE de un aporte propio (y su gasto). Un 404 cuenta como borrado solo si la vaca sigue a la
   /// vista: el servidor también responde 404 cuando ya no se es miembro, y entonces el gasto sigue.

@@ -333,7 +333,7 @@ class DemoDebtsRepository implements DebtsRepository {
   static const _fields = ['person', 'amount', 'loanDate', 'dueDate', 'installments', 'frequency', 'note'];
 
   @override
-  Future<(Debt, String?)> create(Map<String, dynamic> body) => _write((all) async {
+  Future<(Debt, String?)> create(Map<String, dynamic> body, {String? idempotencyKey}) => _write((all) async {
     final raw = <String, dynamic>{
       'id': _rand('demo-c'),
       'kind': body['kind'],
