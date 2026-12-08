@@ -6,7 +6,7 @@ import '../../../core/network/api_exception.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
 import '../../money/application/money_providers.dart' show afterMoneyChange;
-import '../../money/application/money_writer.dart' show inDoubt;
+import '../../money/application/money_writer.dart' show inDoubt, rejected;
 import '../../movements/application/movement_saver.dart' show MovementSaver, afterMovementChange;
 import '../../onboarding/data/onboarding_repository.dart' show pendingSourcesProvider;
 import '../data/debt_models.dart';
@@ -122,7 +122,7 @@ class DebtsWriter {
       // Hecho sin cifras.
     } on ApiException catch (e, stack) {
       if (!inDoubt(e)) {
-        _createKeys.remove(draft); // Rechazada: no se creó; el próximo intento es otra cuenta.
+        if (rejected(e)) _createKeys.remove(draft); // No se creó: el próximo intento es otra cuenta.
         rethrow;
       }
       final ids = before == null ? null : {for (final d in before.items) d.id};
@@ -226,15 +226,15 @@ class DebtsWriter {
     } on ContractException {
       // Hecho sin cifras.
     } on ApiException catch (e, stack) {
-      // La misma llave con otra casilla: el primer envío sí pudo quedar. Se conserva la llave y se
-      // avisa que hay que revisar; con una llave nueva el siguiente intento abonaría dos veces.
+      // La misma llave con otra casilla: el primer envío SÍ quedó (con la otra casilla). La duda se
+      // cierra: se suelta la llave (si no, un abono nuevo igual quedaría bloqueado) y se pide revisar.
       if (e.code == 'IDEMPOTENCY_KEY_REUSED') {
-        _payKeys[draft] = key;
+        _payKeys.remove(draft);
         _refresh(movement: true);
         Error.throwWithStackTrace(_unconfirmed(e), stack);
       }
       if (!inDoubt(e)) {
-        _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro abono.
+        if (rejected(e)) _payKeys.remove(draft); // No se aplicó: el próximo intento es otro abono.
         if (e.status == 404 || e.status == 409) _refresh();
         rethrow;
       }

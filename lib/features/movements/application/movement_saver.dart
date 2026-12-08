@@ -946,6 +946,7 @@ class MovementSaver {
       emotion: input.emotion,
       kakeibo: input.kakeibo,
       original: input.original,
+      link: from.link, // Sigue vinculado: sin borrar ni cambiar su plata aunque esté en espera.
     );
   }
 

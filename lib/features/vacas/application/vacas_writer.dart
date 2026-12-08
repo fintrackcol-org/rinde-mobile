@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
-import '../../money/application/money_writer.dart' show inDoubt;
+import '../../money/application/money_writer.dart' show inDoubt, rejected;
 import '../../onboarding/data/onboarding_repository.dart' show pendingSourcesProvider;
 import '../data/vaca_models.dart';
 import '../data/vacas_repository.dart';
@@ -197,20 +197,39 @@ class VacasWriter {
   /// llegó en vez de crear otro; otra hoja u otro borrador es un aporte nuevo, aunque sea idéntico (el
   /// servidor devuelve el que tenga ese localId, también si se borró). Devuelve el monto registrado.
   ///
-  /// En duda (se venció la espera o el servidor falló) responde UNCONFIRMED, no «sin conexión»: el
-  /// aporte pudo quedar, y el detalle de la vaca ya se volvió a pedir para revisarlo.
+  /// En duda (se venció la espera o el servidor falló) se relee la vaca: un aporte NUEVO mío con ese
+  /// monto y esa fecha es este (hecho, y la llave se suelta para que otro igual sea otro aporte). Si
+  /// no aparece, UNCONFIRMED, no «sin conexión»: pudo quedar, y el mismo aporte va con la misma llave.
   Future<num> contribute(String id, Map<String, dynamic> body, {required String localId}) =>
       _once('vaca-contribute $id', () async {
-        final draft = '${_ref.read(accountProvider)?.user.id} $id ${jsonEncode(body)}';
+        final account = _ref.read(accountProvider);
+        final draft = '${account?.user.id} $id ${jsonEncode(body)}';
         final key = _contributeKeys[draft] ?? localId;
+        // Con la bienvenida a medias o si cambió la cuenta, no se lee ni se manda nada.
+        await _welcomeDone();
+        _sameAccount(account);
+        final before = await _mine(id);
         try {
           final saved = await _send(() => _repo.contribute(id, body, localId: key), movement: true);
           _contributeKeys.remove(draft);
           return saved;
         } on ApiException catch (e, stack) {
           if (!inDoubt(e)) {
-            _contributeKeys.remove(draft);
+            if (rejected(e)) _contributeKeys.remove(draft);
             rethrow;
+          }
+          final after = before == null ? null : await _mine(id);
+          final amount = body['amount'];
+          final arrived = after?.values.where(
+            (c) =>
+                !before!.containsKey(c.id) &&
+                amount is num &&
+                _cents(c.amount) == _cents(amount) &&
+                c.date == body['date'],
+          );
+          if (arrived?.firstOrNull case final c?) {
+            _contributeKeys.remove(draft);
+            return c.amount;
           }
           _contributeKeys[draft] = key;
           Error.throwWithStackTrace(
@@ -219,6 +238,16 @@ class VacasWriter {
           );
         }
       });
+
+  /// Mis aportes a la vaca por id, o null si no se pudo leer.
+  Future<Map<String, VacaContribution>?> _mine(String id) async {
+    try {
+      final vaca = await _repo.get(id);
+      return {for (final c in vaca.contributions.where((c) => c.isMe)) c.id: c};
+    } on Object {
+      return null;
+    }
+  }
 
   /// DELETE de un aporte propio (y su gasto). Un 404 cuenta como borrado solo si la vaca sigue a la
   /// vista: el servidor también responde 404 cuando ya no se es miembro, y entonces el gasto sigue.

@@ -388,6 +388,23 @@ void main() {
       },
     );
 
+    test('la vista previa de un vinculado editado sin conexión sigue vinculada (sin borrar ni cambiar su plata)', () async {
+      final linked = Movement(
+        id: 's1',
+        type: MovementType.expense,
+        amount: 1000,
+        description: 'Café',
+        source: 'manual',
+        date: '2026-11-20',
+        category: 'alimentacion',
+        updatedAt: _base,
+        link: const MovementLink(kind: 'vaca_contribution', parentId: 'v1'),
+      );
+      final preview = await saver().update('s1', _edit(linked, description: 'Paseo'), from: linked);
+      expect((preview.pending, preview.link?.kind, preview.link?.parentId), (true, 'vaca_contribution', 'v1'));
+      expect((await pending()).view(linked)?.link?.kind, 'vaca_contribution');
+    });
+
     test('dos ediciones del mismo se juntan en una: nada se duplica', () async {
       final first = await saver().update('s1', _edit(s1, description: 'Almuerzo'), from: s1);
       now = now.add(const Duration(minutes: 5));
