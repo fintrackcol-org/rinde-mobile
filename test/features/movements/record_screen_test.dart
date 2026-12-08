@@ -29,6 +29,7 @@ import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
+import 'package:rinde_mobile/features/movements/application/recent_categories.dart';
 import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
 import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
 import 'package:rinde_mobile/features/movements/data/attachments_repository.dart';
@@ -86,6 +87,7 @@ const _categories = CategoryLists(
 late FakeMovementsRepository repo;
 late FakeCardsRepository cards;
 late MemoryJsonListStore store;
+late MemoryJsonListStore recentStore;
 final inputs = <MovementInput>[];
 
 /// Solo crear categoría: devuelve la clave que el servidor le puso.
@@ -178,6 +180,7 @@ Future<ProviderContainer> _pump(
         movementsRepositoryProvider.overrideWithValue(repo),
         cardsRepositoryProvider.overrideWithValue(cards),
         pendingStoreProvider.overrideWithValue(store),
+        recentCategoriesStoreProvider.overrideWithValue(recentStore),
         clockProvider.overrideWithValue(clock ?? () => DateTime(2026, 11, 22, 10)),
         homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
         if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
@@ -313,6 +316,7 @@ void main() {
     repo = FakeMovementsRepository()..onCategories = () async => _categories;
     cards = FakeCardsRepository();
     store = MemoryJsonListStore();
+    recentStore = MemoryJsonListStore();
     inputs.clear();
     repo.onCreate = (input, localId) async {
       inputs.add(input);
@@ -610,6 +614,8 @@ void main() {
     await _tap(tester, _save());
     expect(find.text('1 soporte adjunto.'), findsOneWidget);
     expect(files.names, ['recibo.png']);
+    // Deshacer borraría también el soporte subido: no se ofrece.
+    expect(find.text('Deshacer'), findsNothing);
   });
 
   group('dictar (FT-0013, VoiceEntryPanel.jsx)', () {
@@ -663,6 +669,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('“almuerzo 15 mil”'), findsOneWidget);
       expect(find.text(_m(15000)), findsOneWidget);
+      // Sin fecha dicha, el día con que se guardaría: el del formulario.
+      expect(find.text('Almuerzo · hoy', findRichText: true), findsOneWidget);
       expect(find.text('La IA elige la categoría al guardar.'), findsOneWidget);
       await _tap(tester, find.text('Editar antes de guardar'));
       expect(find.text('15.000'), findsOneWidget);
@@ -1041,6 +1049,42 @@ void main() {
       expect(inputs.single.amount, 500);
       expect(inputs.single.original, isNull);
     });
+
+    testWidgets('«Deshacer» de lo pagado en COP vuelve en COP: no se convierte como si fuera en MXN', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, date) async => (rate: 220, date: date, stale: false)),
+      );
+      await _tap(tester, find.text('COP'));
+      await _fill(tester, amount: '50000', description: 'Almuerzo');
+      await _tap(tester, _save());
+      await _tap(tester, find.text('Deshacer'));
+      await _tap(tester, _save('Guardar gasto · ${_m(50000)}'));
+      expect(inputs.last.amount, 50000);
+      expect(inputs.last.original, isNull);
+    });
+
+    testWidgets('«Deshacer» de lo pagado en MXN vuelve con la tasa escrita, no con la del día', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, date) async => (rate: 220, date: date, stale: false)),
+      );
+      await _fill(tester, amount: '500', description: 'Tacos');
+      await _tap(tester, find.text('Corregir tasa'));
+      await tester.enterText(find.byType(TextField).at(1), '210');
+      await tester.pump();
+      await _tap(tester, _save());
+      await _tap(tester, find.text('Deshacer'));
+      await _tap(tester, _save('Guardar gasto · ${_m(105000)}'));
+      expect(inputs.last.amount, 105000);
+      expect(inputs.last.original, const OriginalAmount(currency: 'MXN', amount: 500, rate: 210));
+    });
   });
 
   testWidgets(
@@ -1367,6 +1411,8 @@ void main() {
     expect(find.text('¿Cómo te sentiste?'), findsNothing);
     expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
     expect(store.data['a'], contains('Almuerzo'));
+    // Sin id del servidor no hay qué borrar.
+    expect(find.text('Deshacer'), findsNothing);
   });
 
   testWidgets('sin conexión y con la cola llena: error de red y lo escrito se queda', (tester) async {
@@ -1435,6 +1481,171 @@ void main() {
     await _tap(tester, find.byTooltip('Cerrar sin anotar'));
     expect(find.text('INICIO'), findsOneWidget);
     expect(inputs, isEmpty);
+  });
+
+  testWidgets('con algo escrito, la X y atrás preguntan antes de perderlo', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.byTooltip('Cerrar sin anotar'));
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Seguir editando'));
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Salir'));
+    expect(find.text('INICIO'), findsOneWidget);
+    expect(inputs, isEmpty);
+  });
+
+  testWidgets('la fecha va segunda: debajo de Gasto e Ingreso y antes del monto', (tester) async {
+    await _pump(tester);
+    final type = tester.getTopLeft(find.text('Ingreso')).dy;
+    final date = tester.getTopLeft(find.text('Fecha')).dy;
+    final amount = tester.getTopLeft(find.text('Monto *')).dy;
+    expect(type < date && date < amount, isTrue, reason: 'tipo $type, fecha $date, monto $amount');
+  });
+
+  testWidgets('el cierre de lo de ayer lo dice; sin categoría de la IA dice «Sin clasificar»', (
+    tester,
+  ) async {
+    repo.onCreate = (input, _) async {
+      inputs.add(input);
+      return Movement(
+        id: 'srv-1',
+        type: input.type,
+        amount: input.amount,
+        description: input.description,
+        source: 'sin_clasificar',
+        date: input.date,
+      );
+    };
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, _save());
+    expect(find.text('Almuerzo · ${_m(12500)} · ayer'), findsOneWidget);
+    expect(find.text('Sin clasificar'), findsOneWidget);
+  });
+
+  testWidgets('«Deshacer» borra el gasto y vuelve al formulario lleno; guardarlo de nuevo es otro borrador', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, find.text('Transporte'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Deshacer'));
+    expect(repo.calls, contains('delete srv-1'));
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+    expect(find.text('12.500'), findsOneWidget);
+    for (final chip in ['Ayer', 'Transporte']) {
+      expect(
+        find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == chip && w.selected),
+        findsOneWidget,
+      );
+    }
+    // Lo vuelto a llenar cuenta como escrito: salir pregunta.
+    await _tap(tester, find.byTooltip('Cerrar sin anotar'));
+    await _tap(tester, find.text('Seguir editando'));
+    await _tap(tester, _save());
+    expect(inputs, hasLength(2));
+    expect(
+      (inputs.last.amount, inputs.last.description, inputs.last.date, inputs.last.category),
+      (12500, 'Almuerzo', '2026-11-21', 'transporte'),
+    );
+    expect(repo.localIds.toSet(), hasLength(2));
+  });
+
+  testWidgets('«Deshacer»: si el borrado falla, lo dice y el gasto sigue guardado', (tester) async {
+    repo.onDelete = (_) async => throw const ApiException(code: 'INTERNAL_ERROR', status: 500);
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Deshacer'));
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Deshacer'), findsOneWidget);
+    expect(find.text('Algo salió mal. Inténtalo de nuevo.'), findsOneWidget);
+  });
+
+  testWidgets('mientras se deshace no se puede salir del cierre ni responder la reflexión', (tester) async {
+    final done = Completer<void>();
+    repo.onDelete = (_) => done.future;
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    expect(find.text('Deshaciendo…'), findsOneWidget);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Anotar otro')).onPressed, isNull);
+    await tester.tap(find.text('Volver al inicio'));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('INICIO'), findsNothing);
+    done.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+  });
+
+  testWidgets('con la cara ya elegida, «Deshacer» avisa que también la borra', (tester) async {
+    repo.onUpdate = (id, input) async => Movement(
+      id: id,
+      type: input.type,
+      amount: input.amount,
+      description: input.description,
+      source: 'ia',
+      date: input.date,
+      category: 'alimentacion',
+      emotion: input.emotion,
+    );
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Deshacer también borra cómo te sentiste.'), findsNothing);
+    await _tap(tester, find.text('Valió la pena'));
+    expect(find.text('Deshacer también borra cómo te sentiste.'), findsOneWidget);
+  });
+
+  testWidgets('«Anotar otro» después de uno de ayer sigue en ayer', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Anotar otro'));
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Ayer' && w.selected),
+      findsOneWidget,
+    );
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(inputs.last.date, '2026-11-21');
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, find.text('Hoy'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Anotar otro'));
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Hoy' && w.selected),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('las categorías usadas hace poco salen primero, sin abrir «Ver todas»', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    expect(find.text('Educación'), findsNothing);
+    await _tap(tester, find.text('Ver todas'));
+    await _tap(tester, find.text('Educación'));
+    await _tap(tester, _save());
+    expect(recentStore.data['a'], contains('gasto:educacion'));
+    await _tap(tester, find.text('Anotar otro'));
+    final education = tester.getTopLeft(find.text('Educación'));
+    final food = tester.getTopLeft(find.text('Alimentación'));
+    expect(education.dy < food.dy || (education.dy == food.dy && education.dx < food.dx), isTrue);
   });
 
   testWidgets('demo: muestra la franja de demostración', (tester) async {

@@ -31,15 +31,17 @@ typedef VoiceDraft = ({MovementType type, double? amount, String description, St
 /// descripción ofrece guardar de una vez y, aparte, «Editar antes de guardar»; si falta algo, con
 /// «Completar» lo pasa al formulario. [type]: el tipo elegido a mano o en `?tipo=` (null: ninguno).
 /// [canSave] false (de viaje): siempre al formulario. [categoryChosen]: el formulario ya tiene
-/// categoría y se guarda con ella. null si se cierra o se prefiere escribir.
+/// categoría y se guarda con ella. [date]: la del formulario, que se usa si no se dice otra (se muestra
+/// siempre, para que nadie guarde en «hoy» lo de ayer sin verlo). null si se cierra o se prefiere escribir.
 Future<VoiceDraft?> showVoiceSheet(
   BuildContext context, {
   MovementType? type,
   bool canSave = true,
   bool categoryChosen = false,
+  String? date,
 }) => showRindeSheet<VoiceDraft>(
   context: context,
-  builder: (_) => VoiceSheet(type: type, canSave: canSave, categoryChosen: categoryChosen),
+  builder: (_) => VoiceSheet(type: type, canSave: canSave, categoryChosen: categoryChosen, date: date),
 );
 
 enum _Stage { listening, transcribing, result, problem }
@@ -127,11 +129,12 @@ class SilenceDetector {
 }
 
 class VoiceSheet extends ConsumerStatefulWidget {
-  const VoiceSheet({super.key, this.type, this.canSave = true, this.categoryChosen = false});
+  const VoiceSheet({super.key, this.type, this.canSave = true, this.categoryChosen = false, this.date});
 
   final MovementType? type;
   final bool canSave;
   final bool categoryChosen;
+  final String? date;
 
   @override
   ConsumerState<VoiceSheet> createState() => _VoiceSheetState();
@@ -257,6 +260,7 @@ class _VoiceSheetState extends ConsumerState<VoiceSheet> {
           type: widget.type,
           canSave: widget.canSave,
           categoryChosen: widget.categoryChosen,
+          date: widget.date,
           onRetry: _start,
         ),
         _Stage.problem => _ProblemView(problem: _problem!, onRetry: _start),
@@ -292,7 +296,7 @@ class _Listening extends ConsumerWidget {
           label: t('Escuchando'),
           child: Text(
             t('Habla ahora…'),
-            style: RindeType.headline.copyWith(color: p.ink.withValues(alpha: 0.35)),
+            style: RindeType.headline.copyWith(color: p.inkMuted),
             textAlign: TextAlign.center,
           ),
         ),
@@ -371,12 +375,14 @@ class _Result extends ConsumerStatefulWidget {
     required this.type,
     required this.canSave,
     required this.categoryChosen,
+    required this.date,
     required this.onRetry,
   });
   final String transcript;
   final MovementType? type;
   final bool canSave;
   final bool categoryChosen;
+  final String? date;
   final VoidCallback onRetry;
 
   @override
@@ -426,11 +432,9 @@ class _ResultState extends ConsumerState<_Result> {
     final confirming = _amount != null && _askBig == _amount;
     final tone = income ? p.positive : p.negative;
     final muted = p.ink.withValues(alpha: 0.35);
-    String? day;
-    if (_read.dateSaid) {
-      final label = relativeDay(_read.date, ref.read(clockProvider)(), region, t);
-      day = label == t('Hoy') || label == t('Ayer') ? label.toLowerCase() : label;
-    }
+    // La dicha o, si no se dijo, la del formulario: con la que se va a guardar.
+    final date = _read.dateSaid ? _read.date : widget.date;
+    final day = date == null ? null : relativeDayInline(date, ref.read(clockProvider)(), region, t);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

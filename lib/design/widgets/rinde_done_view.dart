@@ -38,8 +38,10 @@ class RindeDoneView extends StatefulWidget {
   });
 
   final String title;
-  final ({String label, VoidCallback onPressed}) primary;
-  final ({String label, VoidCallback onPressed})? secondary;
+
+  /// onPressed null: apagado (mientras pasa algo que no se debe cruzar, como «Deshacer»).
+  final ({String label, VoidCallback? onPressed}) primary;
+  final ({String label, VoidCallback? onPressed})? secondary;
 
   /// Guardado en el celular, sin respuesta del servidor: reloj en vez del chulo y sin vibrar.
   final bool pending;

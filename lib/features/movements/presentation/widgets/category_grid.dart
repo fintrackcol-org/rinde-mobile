@@ -23,6 +23,7 @@ class CategoryGrid extends ConsumerWidget {
     this.createType,
     this.enabled = true,
     this.hasError = false,
+    this.autoLabel,
   });
 
   final List<CategoryOption> options;
@@ -32,6 +33,9 @@ class CategoryGrid extends ConsumerWidget {
   final String? createType;
   final bool enabled;
   final bool hasError;
+
+  /// El nombre de la opción de la IA donde ya tiene otro (Anotar: «Que la elija la IA»).
+  final String? autoLabel;
 
   static const _columns = 3;
 
@@ -101,7 +105,7 @@ class CategoryGrid extends ConsumerWidget {
     final tiles = <Widget>[
       if (allowAuto)
         tile(
-          label: t('Sugerir con IA'),
+          label: autoLabel ?? t('Sugerir con IA'),
           selected: value == null,
           onTap: () => onChanged(null),
           icon: Container(

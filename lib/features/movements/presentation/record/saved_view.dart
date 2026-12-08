@@ -22,6 +22,7 @@ import '../../../plan/application/plan_providers.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
 import '../../domain/movement.dart';
+import '../list/movement_dates.dart' show relativeDayInline;
 import '../list/movement_row.dart' show movementErrorText;
 import '../widgets/reflection_pickers.dart';
 import '../widgets/attachments_panel.dart' show attachedText;
@@ -50,10 +51,14 @@ BudgetStatus? movementBudget(WidgetRef ref, Movement m) {
 /// la IA), la alerta de presupuesto, «¿Cómo te sentiste?» y «Volver al inicio» / «Anotar otro». Las
 /// cifras son del servidor y llegan después: mientras tanto se ve el bloque de carga.
 class SavedView extends ConsumerStatefulWidget {
-  const SavedView({super.key, required this.saved, required this.onAgain, this.attached});
+  const SavedView({super.key, required this.saved, required this.onAgain, this.attached, this.onUndo});
 
   final Movement saved;
   final VoidCallback onAgain;
+
+  /// «Deshacer»: borra lo guardado y vuelve al formulario lleno. null: no se ofrece (sin conexión o con
+  /// soportes). Si falla, lanza el error y la pantalla lo muestra.
+  final Future<void> Function()? onUndo;
 
   /// Cómo quedó la subida de los soportes elegidos al anotar; null si no se eligió ninguno.
   final ({int uploaded, List<String> failed})? attached;
@@ -65,6 +70,27 @@ class SavedView extends ConsumerStatefulWidget {
 class _SavedViewState extends ConsumerState<SavedView> {
   final _balance = BalanceNow();
   bool _budgetsSeen = false;
+  bool _undoing = false;
+  String? _undoError;
+
+  /// Ya respondió «¿Cómo te sentiste?»: deshacer también lo borra, y se avisa antes.
+  bool _reflected = false;
+
+  Future<void> _undo(Future<void> Function() undo) async {
+    if (_undoing) return;
+    final t = ref.read(trProvider);
+    setState(() {
+      _undoing = true;
+      _undoError = null;
+    });
+    try {
+      await undo();
+    } on Object catch (e) {
+      if (mounted) setState(() => _undoError = movementErrorText(e, t));
+    } finally {
+      if (mounted) setState(() => _undoing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,12 +105,13 @@ class _SavedViewState extends ConsumerState<SavedView> {
     final category = saved.category;
     final categoryName = category == null ? null : t(names[category] ?? category);
 
+    final today = ref.watch(todayProvider);
     final month = saved.date.substring(0, 7);
     final budgets = _monthBudgets(ref, saved);
     if (budgets != null && !budgets.isLoading && !budgets.hasError) _budgetsSeen = true;
     final budget = _budgetsSeen ? budgets?.value?.where((b) => b.category == category).firstOrNull : null;
     // «Te quedan» solo si el gasto es de este mes, como la web.
-    final left = budget != null && month == isoMonth(ref.watch(todayProvider))
+    final left = budget != null && month == isoMonth(today)
         ? (budget.amount - budget.consumed).clamp(0, double.infinity)
         : null;
 
@@ -103,74 +130,115 @@ class _SavedViewState extends ConsumerState<SavedView> {
         ..._balance.rows(ref, saved.date),
         if (left != null)
           RindeDoneRow(label: '${t('Te quedan en')} $categoryName', value: amount(money(left)))
-        else if (categoryName != null)
+        else
+          // Si la IA no pudo clasificarlo, se dice: así se sabe que hay que elegirla con «Cambiar».
           RindeDoneRow(
             label: saved.source == 'ia' ? t('Categoría (sugerida por IA)') : t('Categoría'),
-            value: Text(categoryName, style: RindeDoneRow.valueStyle),
+            value: Text(categoryName ?? t('Sin clasificar'), style: RindeDoneRow.valueStyle),
           ),
       ],
     ];
 
-    return RindeDoneView(
-      title: switch ((expense, saved.pending)) {
-        (true, false) => t('Gasto guardado'),
-        (true, true) => t('Gasto guardado en tu celular'),
-        (false, false) => t('Ingreso guardado'),
-        (false, true) => t('Ingreso guardado en tu celular'),
-      },
-      pending: saved.pending,
-      // Vibra al confirmar, pero no si el gasto prendió una alerta del presupuesto: no se celebra pasarse.
-      // Primero isLoading: al recargar tras un error, el estado tiene error y carga a la vez.
-      haptic: budgets == null
-          ? true
-          : _budgetsSeen
-          ? (budget?.level ?? BudgetLevel.none) == BudgetLevel.none
-          : budgets.isLoading
-          ? null
-          : true,
-      summary: [
-        MoneyText(
-          '${saved.description} · ${money(saved.amount)}',
-          money: money,
-          style: RindeType.lead.copyWith(color: _onViolet),
-        ),
-        // Sin conexión aún no tiene id en el servidor: no hay qué abrir.
-        if (!saved.pending)
-          RindeTextLink(
-            label: t('Cambiar'),
-            color: _onViolet,
-            onPressed: () => context.pushReplacement(Routes.editMovement(saved.id)),
+    // Mientras se deshace, atrás tampoco saca: el resultado del borrado tiene que verse aquí.
+    return PopScope(
+      canPop: !_undoing,
+      child: RindeDoneView(
+        title: switch ((expense, saved.pending)) {
+          (true, false) => t('Gasto guardado'),
+          (true, true) => t('Gasto guardado en tu celular'),
+          (false, false) => t('Ingreso guardado'),
+          (false, true) => t('Ingreso guardado en tu celular'),
+        },
+        pending: saved.pending,
+        // Vibra al confirmar, pero no si el gasto prendió una alerta del presupuesto: no se celebra pasarse.
+        // Primero isLoading: al recargar tras un error, el estado tiene error y carga a la vez.
+        haptic: budgets == null
+            ? true
+            : _budgetsSeen
+            ? (budget?.level ?? BudgetLevel.none) == BudgetLevel.none
+            : budgets.isLoading
+            ? null
+            : true,
+        summary: [
+          MoneyText(
+            // El día solo si no es hoy: lo de ayer se confirma con su fecha.
+            [
+              saved.description,
+              money(saved.amount),
+              if (saved.date != isoDay(today))
+                relativeDayInline(saved.date, today, ref.watch(appRegionProvider), t),
+            ].join(' · '),
+            money: money,
+            style: RindeType.lead.copyWith(color: _onViolet),
           ),
-      ],
-      rows: rows,
-      notes: [
-        if (widget.attached case final a?)
-          Semantics(
-            liveRegion: a.failed.isNotEmpty,
-            child: RindeDoneBox(
-              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: RindeIcon(RindeIcons.paperclip, size: 16, color: RindeBrand.white),
+          // Sin conexión aún no tiene id en el servidor: no hay qué abrir ni qué borrar.
+          if (!saved.pending)
+            Wrap(
+              spacing: RindeSpace.s5,
+              children: [
+                RindeTextLink(
+                  label: t('Cambiar'),
+                  color: _onViolet,
+                  onPressed: _undoing ? null : () => context.pushReplacement(Routes.editMovement(saved.id)),
+                ),
+                if (widget.onUndo case final undo?)
+                  RindeTextLink(
+                    label: _undoing ? t('Deshaciendo…') : t('Deshacer'),
+                    color: _onViolet,
+                    onPressed: _undoing ? null : () => _undo(undo),
                   ),
-                  const SizedBox(width: RindeSpace.s2),
-                  Expanded(
-                    child: Text(attachedText(a, t), style: RindeType.lead.copyWith(color: RindeBrand.white)),
-                  ),
-                ],
+              ],
+            ),
+          if (widget.onUndo != null && _reflected && _undoError == null)
+            Text(
+              t('Deshacer también borra cómo te sentiste.'),
+              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
+            ),
+          if (_undoError case final error?)
+            Semantics(
+              liveRegion: true,
+              child: Text(error, style: RindeType.control.copyWith(color: _onViolet)),
+            ),
+        ],
+        rows: rows,
+        notes: [
+          if (widget.attached case final a?)
+            Semantics(
+              liveRegion: a.failed.isNotEmpty,
+              child: RindeDoneBox(
+                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: RindeIcon(RindeIcons.paperclip, size: 16, color: RindeBrand.white),
+                    ),
+                    const SizedBox(width: RindeSpace.s2),
+                    Expanded(
+                      child: Text(
+                        attachedText(a, t),
+                        style: RindeType.lead.copyWith(color: RindeBrand.white),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        if (budget != null && budget.level != BudgetLevel.none)
-          BudgetAlertNote(budget: budget, categoryName: categoryName),
-        // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no dijo «Ahora no».
-        if (expense && !saved.pending && !snoozed) _FeelingPrompt(movement: saved),
-      ],
-      primary: (label: t('Volver al inicio'), onPressed: () => context.go(Routes.app)),
-      secondary: (label: t('Anotar otro'), onPressed: widget.onAgain),
+          if (budget != null && budget.level != BudgetLevel.none)
+            BudgetAlertNote(budget: budget, categoryName: categoryName),
+          // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no dijo «Ahora no».
+          if (expense && !saved.pending && !snoozed)
+            _FeelingPrompt(
+              movement: saved,
+              locked: _undoing,
+              onSaved: (m) => setState(() => _reflected = m.emotion != null || m.kakeibo != null),
+            ),
+        ],
+        // Mientras se deshace no se sale: el formulario lleno o el error tienen que verse aquí.
+        primary: (label: t('Volver al inicio'), onPressed: _undoing ? null : () => context.go(Routes.app)),
+        secondary: (label: t('Anotar otro'), onPressed: _undoing ? null : widget.onAgain),
+      ),
     );
   }
 }
@@ -328,9 +396,15 @@ final _feelingSnoozeProvider = NotifierProvider<_FeelingSnooze, DateTime?>(_Feel
 /// una cara la guarda de una vez; tocarla otra vez la quita. Si falla, vuelve a como estaba. El tipo de
 /// gasto (Kakeibo) es el segundo paso: aparece cuando ya se guardó una cara.
 class _FeelingPrompt extends ConsumerStatefulWidget {
-  const _FeelingPrompt({required this.movement});
+  const _FeelingPrompt({required this.movement, required this.onSaved, this.locked = false});
 
   final Movement movement;
+
+  /// Lo guardado tras elegir o quitar una cara o el tipo de gasto.
+  final ValueChanged<Movement> onSaved;
+
+  /// Se está deshaciendo: no se responde sobre un gasto que se borra.
+  final bool locked;
 
   @override
   ConsumerState<_FeelingPrompt> createState() => _FeelingPromptState();
@@ -370,6 +444,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
           _current = saved;
           if (emotion != null) _second = true;
         });
+        widget.onSaved(saved);
       }
     } on Object catch (e) {
       if (mounted) {
@@ -406,7 +481,9 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
               ),
               TextButton.icon(
                 // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
-                onPressed: _emotion == null
+                onPressed: widget.locked
+                    ? null
+                    : _emotion == null
                     ? ref.read(_feelingSnoozeProvider.notifier).snooze
                     : () => setState(() => _closed = true),
                 style: TextButton.styleFrom(
@@ -422,7 +499,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
           EmotionPicker(
             value: _emotion,
             onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
-            enabled: !_saving,
+            enabled: !_saving && !widget.locked,
             light: true,
           ),
           const SizedBox(height: RindeSpace.s3),
@@ -463,7 +540,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
             KakeiboChips(
               value: _kakeibo,
               onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
-              enabled: !_saving,
+              enabled: !_saving && !widget.locked,
               light: true,
             ),
             const SizedBox(height: RindeSpace.s2),

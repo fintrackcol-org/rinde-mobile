@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,10 +16,13 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
+import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/data/home_models.dart' show BudgetLevel;
+import '../../../home/domain/home_dates.dart' show isoDay;
 import '../../../shell/presentation/pushed_frame.dart';
 import '../../application/movement_saver.dart';
 import '../../application/movements_controller.dart';
+import '../../application/recent_categories.dart';
 import '../../domain/movement.dart';
 import '../detail/movement_detail_screen.dart' show listedMovement;
 import 'movement_form.dart';
@@ -65,27 +70,73 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   /// Guardando: no se puede salir (el envío sigue aunque la pantalla se cierre).
   bool _saving = false;
 
-  /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco.
-  void _again() => setState(() {
-    _saved = null;
-    _files = const [];
-    _attached = null;
-    _localId = MovementSaver.newLocalId();
-    _type = widget.initialType;
-  });
+  /// Lo que se mandó a guardar: «Deshacer» vuelve al formulario con esto.
+  MovementInput? _input;
+
+  /// El formulario arranca lleno con esto (lo deshecho); null: en blanco.
+  MovementInput? _draft;
+
+  /// La fecha con que arranca el formulario; null: hoy.
+  String? _date;
+
+  /// Hay monto o descripción escritos: salir pregunta antes de perderlos.
+  bool _dirty = false;
+
+  /// «Anotar otro»: un borrador nuevo (otro localId) y el formulario en blanco. Si lo anterior fue de
+  /// ayer, sigue en ayer: quien pone al día lo de ayer suele anotar varios seguidos.
+  void _again() {
+    final now = ref.read(clockProvider)();
+    final yesterday = isoDay(DateTime(now.year, now.month, now.day - 1));
+    setState(() {
+      _date = _saved?.date == yesterday ? yesterday : null;
+      _saved = null;
+      _files = const [];
+      _attached = null;
+      _draft = null;
+      _dirty = false;
+      _localId = MovementSaver.newLocalId();
+      _type = widget.initialType;
+    });
+  }
+
+  /// «Deshacer»: borra lo recién guardado (con su reflexión) y vuelve al formulario como estaba, con
+  /// otro localId para que el servidor no lo tome por el borrado. Si el borrado falla, lanza.
+  Future<void> _undo() async {
+    final saved = _saved!;
+    final input = _input!;
+    await ref.read(movementSaverProvider).delete(saved.id, from: saved);
+    // Ya salió del cierre (no debería: se apaga mientras tanto): no se pisa lo que haya en pantalla.
+    if (!mounted || _saved != saved) return;
+    setState(() {
+      _saved = null;
+      _attached = null;
+      _files = const [];
+      _draft = input;
+      _date = null;
+      _dirty = true;
+      _localId = MovementSaver.newLocalId();
+      _type = input.type;
+    });
+  }
 
   Future<String?> _save(MovementInput input, Movement? _) async {
     // Antes de esperar: con la pantalla cerrada, ref ya no se puede leer y los soportes no subirían.
     final attachments = ref.read(attachmentsRepositoryProvider);
+    final recent = ref.read(recentCategoriesProvider.notifier);
+    _input = input;
     setState(() => _saving = true);
     try {
-      return await _create(input, attachments);
+      return await _create(input, attachments, recent);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<String?> _create(MovementInput input, AttachmentsRepository attachments) async {
+  Future<String?> _create(
+    MovementInput input,
+    AttachmentsRepository attachments,
+    RecentCategories recent,
+  ) async {
     // La etiqueta de la tarjeta va con el pendiente, para que en la cola se vea con su tarjeta.
     final card = input.card == null
         ? null
@@ -97,6 +148,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final saved = await ref
         .read(movementSaverProvider)
         .create(input, localId: _localId, cardName: card?.name, cardLast4: card?.last4);
+    // La elegida o la que puso la IA: la próxima vez sale primero.
+    if (saved.category ?? input.category case final category?) {
+      unawaited(recent.remember(saved.type, category));
+    }
     // Los soportes van después del movimiento: necesitan su id. Sin conexión no se pueden subir.
     final files = _files;
     final attached = files.isEmpty
@@ -116,12 +171,21 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    if (_saved case final saved?) return SavedView(saved: saved, onAgain: _again, attached: _attached);
+    if (_saved case final saved?) {
+      return SavedView(
+        saved: saved,
+        onAgain: _again,
+        attached: _attached,
+        // Sin conexión no tiene id en el servidor; con soportes, deshacer también los borraría.
+        onUndo: saved.pending || _attached != null ? null : _undo,
+      );
+    }
     return PushedFrame(
       title: t(_type == MovementType.income ? 'Anotar un ingreso' : 'Anotar un gasto'),
       closeLabel: t('Cerrar sin anotar'),
       back: false,
       busy: _saving,
+      dirty: _dirty,
       child: MovementForm(
         key: ValueKey(_localId),
         closeOnSave: false,
@@ -132,6 +196,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         onSave: _save,
         onFilesChanged: (files) => _files = files,
         onTypeChanged: (type) => setState(() => _type = type),
+        draft: _draft,
+        initialDate: _date,
+        onDirty: (dirty) {
+          if (dirty != _dirty) setState(() => _dirty = dirty);
+        },
       ),
     );
   }
