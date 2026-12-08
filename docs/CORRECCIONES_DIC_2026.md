@@ -305,3 +305,13 @@ Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 tra
 - Exportar sale de Planear: ya está en Movimientos y en Yo.
 
 **Pendiente del servidor (fuera de esta fase):** el reparto en partes iguales redondea y una vaca puede no llegar a «completada»; el consejo de la IA usa la cifra semanal sin redondear.
+
+**Fase 2 — Deudas (rama `feat/deudas-uiux`):**
+- Arriba de la lista, un «Resumen»: deudas atrasadas (abre la más atrasada), «Próxima cuota» (abre esa deuda) e «Historial de abonos».
+- Tarjeta compacta: nombre, próxima cuota (sin cuotas, solo la fecha), lo que falta, la línea de avance y un solo botón «Registrar abono». Tocarla abre el detalle.
+- Detalle nuevo (`/app/cuentas/:id`): lo que falta, «% pagado», la próxima cuota, «Abonar», «Editar» y saldar; sus datos; sus abonos con «Borrar abono»; «Borrar deuda». Una saldada se ve en solo lectura.
+- Historial de abonos (`/app/cuentas/abonos`): todos los abonos, también de las saldadas, con «Todos | Recibidos | Pagados» y lo que suman.
+- Si el abono salda la deuda, la hoja lo avisa y el botón dice «Registrar y saldar».
+- Las saldadas se pueden tocar; el Calendario, «Lo próximo» del Inicio y el aviso de pago abren la deuda exacta.
+
+**Pendiente (fuera de esta fase):** método y nota en cada abono, editar un abono, aviso de abono repetido y enlace del movimiento a su abono (necesitan el servidor); filtros por persona y fechas en el historial.

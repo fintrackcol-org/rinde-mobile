@@ -185,7 +185,7 @@ class DebtsWriter {
   /// (`Idempotent-Replayed`) es una respuesta 2xx más: hecho. Igual se conserva la foto previa de los
   /// abonos de ESA cuenta para un servidor sin la llave; en duda, «guardado» = un abono NUEVO con el
   /// mismo monto y fecha (sigue en la lista aunque la cuenta haya quedado saldada). Si no,
-  /// UNCONFIRMED y nada se reintenta solo: los abonos quedan a la vista (hoja de editar) para borrar
+  /// UNCONFIRMED y nada se reintenta solo: los abonos quedan a la vista (detalle de la cuenta) para borrar
   /// uno doble. Devuelve la cuenta como queda y el movimiento del abono.
   Future<(Debt?, String?)> pay(
     String id, {

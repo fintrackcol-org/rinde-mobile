@@ -564,6 +564,7 @@ class _EventRow extends ConsumerWidget {
     'vaca' => Routes.vacas,
     'card' || 'corte' || 'limite' when event.id != null => Routes.card(event.id!),
     'card' || 'corte' || 'limite' => Routes.cards,
+    'cuenta' || 'cobro' when event.id != null => Routes.debt(event.id!),
     'cuenta' => Routes.debtsPayable,
     'cobro' => Routes.debtsReceivable,
     'ingreso' => Routes.myMoney,

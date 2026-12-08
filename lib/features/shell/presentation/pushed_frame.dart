@@ -65,7 +65,13 @@ class PushedFrame extends ConsumerWidget {
         : Expanded(
             child: Semantics(
               header: true,
-              child: Text(title!, style: RindeType.headline.copyWith(color: p.ink)),
+              // Un nombre largo con la letra grande no empuja la pantalla: dos líneas (el lector lo lee entero).
+              child: Text(
+                title!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: RindeType.headline.copyWith(color: p.ink),
+              ),
             ),
           );
     return PopScope(

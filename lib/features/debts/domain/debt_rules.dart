@@ -53,6 +53,22 @@ String debtProgressText(Tr t, Debt debt, String Function(num) money) {
         });
 }
 
+/// Lo pagado sobre el total, de 0 a 1, para la línea de avance. Saldada: llena, aunque se haya saldado
+/// con «Ya pagué toda la deuda» sin abonos (el servidor no crea uno al saldar).
+double debtPaidShare(Debt debt) => debt.settled
+    ? 1
+    : debt.amount > 0
+    ? (debt.paid / debt.amount).clamp(0, 1).toDouble()
+    : 0;
+
+/// «{n} % pagado», hacia abajo: con 99,6 % no se dice «100 %» mientras falte algo.
+/// Multiplica antes de dividir: 29.000 de 100.000 con la fracción daría 28,999… → «28 %».
+int debtPaidPercent(Debt debt) => debt.settled
+    ? 100
+    : debt.amount > 0
+    ? (debt.paid * 100 / debt.amount).clamp(0, 100).floor()
+    : 0;
+
 /// Las iniciales del avatar: «Laura Gómez» → «LG», «mamá» → «M», vacío → «?».
 String debtInitials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -246,6 +262,11 @@ Map<String, String> debtPaymentProblems(
   }
   return const {};
 }
+
+/// ¿Este abono salda la cuenta? El servidor la salda cuando lo que queda es menor que 0,005
+/// (debts.service.js); más de lo que falta no es saldar sino un error (debtPaymentProblems).
+bool debtPaymentSettles(num? amount, num pending) =>
+    amount != null && pending > 0 && amount > pending - 0.005 && amount <= pending + 0.004;
 
 /// Sin mayúsculas ni tildes, para comparar nombres.
 String _plain(String text) {
