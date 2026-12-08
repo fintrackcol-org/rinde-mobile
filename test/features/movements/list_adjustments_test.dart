@@ -184,7 +184,7 @@ void main() {
       movements.onList = (q) => page.future;
       await _pump(tester, movements, money, settle: false);
       expect(money.calls, contains('adjustments 2026-11-01 2026-11-30'));
-      expect(find.text('Cargando…'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cargando…'), findsOneWidget);
       expect(find.text('Ajuste de saldo'), findsNothing);
       page.complete(_page(const MovementQuery(), _movements));
       await tester.pumpAndSettle();

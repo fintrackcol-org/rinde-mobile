@@ -18,6 +18,7 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_line.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -997,6 +998,20 @@ void main() {
       expect(find.text('+ 1 presupuesto más'), findsOneWidget);
       await _tap(tester, find.text('Ver y editar'));
       expect(find.text('RUTA ${Routes.budgets}'), findsOneWidget);
+    });
+
+    testWidgets('el medidor es RindeLine de 4 sin moneda: verde si va bien, como en Planear', (tester) async {
+      home.onBudgets = () async => four.sublist(1);
+      home.onCategoryNames = () async => names;
+      await _pump(tester);
+      final lines = tester.widgetList<RindeLine>(
+        find.descendant(of: find.byType(TopBudgets), matching: find.byType(RindeLine)),
+      );
+      const p = RindePalette.light;
+      // Alimentación (124 %), Salud (95 %) y Transporte (30 %).
+      expect([for (final l in lines) l.color], [p.negative, p.caution, p.positive]);
+      expect([for (final l in lines) (l.height, l.showCoin)], everyElement((4.0, false)));
+      expect(lines.first.value, closeTo(1.24, 0.001), reason: 'RindeLine la deja llena');
     });
 
     testWidgets('TalkBack: lee en el orden de la pantalla, cada título antes de lo suyo', (tester) async {

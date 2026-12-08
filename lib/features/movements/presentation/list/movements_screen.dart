@@ -17,6 +17,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
@@ -302,43 +303,32 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           onRetry: _refresh,
         ),
       if (!loaded && s.error == null)
-        () => Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s8),
-          child: Semantics(
-            liveRegion: true,
-            child: Row(
-              children: [
-                RindeSpinner(color: p.inkMuted),
-                const SizedBox(width: RindeSpace.s2),
-                Flexible(
-                  child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
-                ),
-              ],
-            ),
-          ),
+        () => const Padding(
+          padding: EdgeInsets.symmetric(vertical: RindeSpace.s4),
+          child: RindeSkeletonList(rows: 6),
         )
       else if (loaded && rows.isEmpty && !s.loading && s.error == null)
         () => Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: RindeSpace.s3,
-            children: [
-              Text(
-                // Se dice el periodo: la búsqueda no mira fuera de él.
-                _filtered
-                    ? t('Ningún movimiento coincide en {period}.', {'period': label.toLowerCase()})
-                    : t('No hay movimientos en {toLowerCase}.', {'toLowerCase': label.toLowerCase()}),
-                textAlign: TextAlign.center,
-                style: RindeType.body.copyWith(color: p.inkMuted),
-              ),
-              if (_filtered && _period != MovementPeriod.year)
-                RindeButton(
-                  label: t('Buscar en todo el año'),
-                  variant: RindeButtonVariant.soft,
-                  onPressed: () => _setPeriod(MovementPeriod.year, _date),
-                ),
-            ],
+          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s4),
+          child: RindeEmptyState(
+            icon: RindeIcons.inbox,
+            // Se dice el periodo: la búsqueda no mira fuera de él.
+            title: _filtered
+                ? t('Ningún movimiento coincide en {period}.', {'period': label.toLowerCase()})
+                : t('No hay movimientos en {toLowerCase}.', {'toLowerCase': label.toLowerCase()}),
+            action: _filtered
+                ? (_period != MovementPeriod.year
+                      ? RindeButton(
+                          label: t('Buscar en todo el año'),
+                          variant: RindeButtonVariant.soft,
+                          onPressed: () => _setPeriod(MovementPeriod.year, _date),
+                        )
+                      : null)
+                : RindeButton(
+                    label: t('Anotar un movimiento'),
+                    variant: RindeButtonVariant.soft,
+                    onPressed: () => context.push(Routes.record),
+                  ),
           ),
         ),
       // «7 movimientos · gastos $ 144.600 · ingresos $ 700.000» (summaryLine de la web).

@@ -8,12 +8,11 @@ import '../../../../app/routes.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
-import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
 import '../../../home/application/home_providers.dart' show clockProvider;
@@ -223,6 +222,12 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
   /// Lo que respondió el servidor al guardar: se ve el «listo» en vez del formulario.
   Movement? _done;
 
+  /// Hay un cambio sin guardar: salir pregunta, como en Anotar.
+  bool _dirty = false;
+
+  /// Guardando: no se puede salir (el cambio llega igual y el aviso diría lo contrario).
+  bool _saving = false;
+
   void _leave() => context.canPop() ? context.pop() : context.go(Routes.movements);
 
   @override
@@ -230,7 +235,6 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
     final t = ref.watch(trProvider);
     final key = (ref.watch(accountProvider), widget.movementId);
     final movement = ref.watch(movementDetailProvider(key));
-    final p = context.palette;
     // Con un 404 no se edita ninguna copia: ya no existe.
     final gone = movement.error is ApiException && (movement.error! as ApiException).status == 404;
     final base = gone
@@ -267,9 +271,17 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
       body = MovementForm(
         initial: m,
         closeOnSave: false,
+        onDirty: (dirty) {
+          if (dirty != _dirty) setState(() => _dirty = dirty);
+        },
         onSave: (input, opened) async {
-          final saved = await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
-          if (mounted) setState(() => _done = saved);
+          setState(() => _saving = true);
+          try {
+            final saved = await ref.read(movementSaverProvider).update(m.id, input, from: opened ?? m);
+            if (mounted) setState(() => _done = saved);
+          } finally {
+            if (mounted) setState(() => _saving = false);
+          }
           return null;
         },
       );
@@ -283,10 +295,30 @@ class _EditMovementScreenState extends ConsumerState<EditMovementScreen> {
         ],
       );
     } else {
-      body = Center(
-        child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
+      // Monto y campos del formulario: al llegar el movimiento no salta.
+      body = Semantics(
+        container: true,
+        label: t('Cargando…'),
+        child: const Padding(
+          padding: EdgeInsets.all(RindeSpace.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RindeSpace.s4,
+            children: [
+              RindeSkeleton(width: double.infinity, height: 72, radius: 16),
+              RindeSkeleton(width: double.infinity, height: 48, radius: 12),
+              RindeSkeleton(width: double.infinity, height: 48, radius: 12),
+              RindeSkeleton(width: double.infinity, height: 48, radius: 12),
+            ],
+          ),
+        ),
       );
     }
-    return PushedFrame(title: t('Editar movimiento'), child: body);
+    return PushedFrame(
+      title: t('Editar movimiento'),
+      busy: _saving,
+      dirty: _dirty && _done == null,
+      child: body,
+    );
   }
 }

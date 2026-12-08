@@ -479,19 +479,18 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                   ),
                 ),
               ),
-              TextButton.icon(
+              RindeTextLink(
+                button: true,
+                label: t('Ahora no'),
+                leading: RindeIcons.x,
+                color: RindeBrand.onVioletMuted,
+                style: RindeType.control,
                 // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
                 onPressed: widget.locked
                     ? null
                     : _emotion == null
                     ? ref.read(_feelingSnoozeProvider.notifier).snooze
                     : () => setState(() => _closed = true),
-                style: TextButton.styleFrom(
-                  foregroundColor: RindeBrand.onVioletMuted,
-                  minimumSize: const Size(44, 44),
-                ),
-                icon: RindeIcon(RindeIcons.x, size: 16, color: RindeBrand.onVioletMuted),
-                label: Text(t('Ahora no'), style: RindeType.control),
               ),
             ],
           ),

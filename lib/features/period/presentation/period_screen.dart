@@ -10,6 +10,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/domain/home_dates.dart';
@@ -179,7 +180,7 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
         ),
       );
     } else if (!list.hasValue || list.isReloading) {
-      movements = Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      movements = const RindeSkeletonList(rows: 4);
     } else if (list.value!.items.isEmpty) {
       movements = Text(empty, style: RindeType.small.copyWith(color: p.inkMuted));
     } else {
@@ -344,7 +345,7 @@ class _ByCategory extends StatelessWidget {
     return HomeSurface(
       padding: const EdgeInsets.all(14),
       child: totals == null
-          ? Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+          ? const RindeSkeletonList()
           : rows.isEmpty
           ? Text(empty, style: RindeType.small.copyWith(color: p.inkMuted))
           : Column(

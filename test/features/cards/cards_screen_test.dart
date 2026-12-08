@@ -18,6 +18,7 @@ import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_line.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -219,8 +220,10 @@ void main() {
     ) async {
       await _pump(tester);
       final bar = find.byType(CardUsageBar).first;
-      final fill = find.descendant(of: bar, matching: find.byType(DecoratedBox));
-      // Visa: usado 500.000,5 de 2.000.000 → 25 %.
+      final fill = find.descendant(of: bar, matching: find.byType(DecoratedBox)).at(1);
+      // Visa: usado 500.000,5 de 2.000.000 → 25 %. Es RindeLine sin moneda: alto 6.
+      expect(tester.getSize(bar).height, 6);
+      expect(find.descendant(of: bar, matching: find.byType(RindeLine)), findsOneWidget);
       expect(tester.getSize(fill).height, tester.getSize(bar).height);
       expect(tester.getSize(fill).width, closeTo(tester.getSize(bar).width * 0.25, 0.5));
     });

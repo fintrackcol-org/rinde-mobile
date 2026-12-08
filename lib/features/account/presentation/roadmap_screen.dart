@@ -12,7 +12,7 @@ import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_segmented.dart';
-import '../../../design/widgets/rinde_spinner.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../shell/presentation/pushed_frame.dart';
@@ -107,13 +107,7 @@ class _RoadmapScreenState extends ConsumerState<RoadmapScreen> {
                     ),
                   )
                 else if (data == null)
-                  Row(
-                    children: [
-                      RindeSpinner(size: 16, color: p.inkMuted),
-                      const SizedBox(width: RindeSpace.s2),
-                      Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted)),
-                    ],
-                  )
+                  const RindeSkeletonList()
                 else if (ideas.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),

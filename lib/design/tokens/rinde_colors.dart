@@ -112,7 +112,8 @@ class RindePalette extends ThemeExtension<RindePalette> {
 
   // En Rinde Web los textos y bordes secundarios son ink con opacidad, no tokens propios.
   Color get inkMuted => ink.withValues(alpha: 0.6); // text-ink/60, texto de apoyo
-  Color get inkSubtle => ink.withValues(alpha: 0.5);
+  Color get inkSoft => ink.withValues(alpha: 0.7); // text-ink/70
+  Color get inkSubtle => ink.withValues(alpha: 0.5); // solo íconos: como texto no llega a 4,5:1
   Color get inkLabel => ink.withValues(alpha: 0.8); // labels
   Color get inkPlaceholder => ink.withValues(alpha: 0.35);
   Color get line => ink.withValues(alpha: 0.10); // border-ink/10

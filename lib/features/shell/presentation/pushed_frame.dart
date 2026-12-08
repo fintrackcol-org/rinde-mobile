@@ -8,7 +8,6 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
-import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_sheet.dart';
 import '../../auth/application/session_controller.dart';
@@ -62,7 +61,7 @@ class PushedFrame extends ConsumerWidget {
         ? null
         : subScreenTab(GoRouterState.of(context).uri.path);
     Future<void> leave() async {
-      if (dirty && !await _confirmLeave(context, t)) return;
+      if (dirty && !await confirmLeave(context, t)) return;
       if (!context.mounted) return;
       context.canPop() ? context.pop() : context.go(fallback);
     }
@@ -137,36 +136,3 @@ class PushedFrame extends ConsumerWidget {
     );
   }
 }
-
-/// «¿Salir sin guardar?» (H-M11): true si eligió salir. Cerrar la hoja es seguir editando.
-Future<bool> _confirmLeave(BuildContext context, Tr t) async =>
-    await showRindeSheet<bool>(
-      context: context,
-      builder: (sheet) {
-        final p = sheet.palette;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s6, RindeSpace.s4, RindeSpace.s6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(t('¿Salir sin guardar?'), style: RindeType.title.copyWith(color: p.ink)),
-              ),
-              const SizedBox(height: RindeSpace.s2),
-              Text(t('Lo que escribiste no se guardará.'), style: RindeType.body.copyWith(color: p.inkMuted)),
-              const SizedBox(height: RindeSpace.s5),
-              RindeButton(label: t('Seguir editando'), onPressed: () => Navigator.of(sheet).pop(false)),
-              const SizedBox(height: RindeSpace.s2),
-              RindeButton(
-                label: t('Salir'),
-                variant: RindeButtonVariant.outline,
-                onPressed: () => Navigator.of(sheet).pop(true),
-              ),
-            ],
-          ),
-        );
-      },
-    ) ??
-    false;

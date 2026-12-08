@@ -1167,14 +1167,32 @@ void main() {
       await _pump(tester, theme: RindeTheme.dark);
       await _tap(tester, find.byTooltip('Editar Internet'));
       await _tap(tester, find.text('Eliminar pago'));
-      final style = tester
-          .widget<FilledButton>(
-            find.ancestor(of: find.text('Eliminar pago').last, matching: find.byType(FilledButton)),
-          )
-          .style!;
-      final under = style.backgroundColor!.resolve({})!;
-      final text = style.foregroundColor!.resolve({})!;
+      final button = find.ancestor(of: find.text('Eliminar pago').last, matching: find.byType(RindeButton));
+      expect(tester.widget<RindeButton>(button).variant, RindeButtonVariant.danger);
+      final under = tester
+          .widget<Material>(find.descendant(of: button, matching: find.byType(Material)))
+          .color!;
+      final text = tester.widget<Text>(find.text('Eliminar pago').last).style!.color!;
       expect((text.computeLuminance() + 0.05) / (under.computeLuminance() + 0.05), greaterThanOrEqualTo(4.5));
+    });
+
+    testWidgets('editar: atrás sin cambios cierra; con el monto cambiado pregunta «¿Salir sin guardar?»', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _tap(tester, find.byTooltip('Editar Internet'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Editar pago'), findsNothing);
+
+      await _tap(tester, find.byTooltip('Editar Internet'));
+      await _type(tester, 'Monto', '70000');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+      await _tap(tester, find.text('Salir'));
+      expect(find.text('Editar pago'), findsNothing);
+      expect(repo.sentUpdates, isEmpty);
     });
 
     testWidgets('editar uno que ya no existe (404): la hoja se cierra y se recarga', (tester) async {

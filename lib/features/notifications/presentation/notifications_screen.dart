@@ -11,6 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show clockProvider;
 import '../../home/presentation/widgets/home_money.dart' show HomeMoney;
@@ -88,28 +89,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
       ];
     } else if (items == null) {
-      children = [Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted))];
+      children = [const RindeSkeletonList(rows: 4)];
     } else if (items.isEmpty) {
       children = [
-        HomeSurface(
-          padding: const EdgeInsets.all(RindeSpace.s6),
-          child: Column(
-            children: [
-              RindeIcon(RindeIcons.bell, size: 24, color: p.inkMuted),
-              const SizedBox(height: 6),
-              Text(
-                t('No tienes notificaciones'),
-                textAlign: TextAlign.center,
-                style: RindeType.bodyMedium.copyWith(color: p.ink),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                t('Aquí verás tus pagos, tarjetas y presupuestos.'),
-                textAlign: TextAlign.center,
-                style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
-              ),
-            ],
-          ),
+        RindeEmptyState(
+          icon: RindeIcons.bell,
+          title: t('No tienes notificaciones'),
+          message: t('Aquí verás tus pagos, tarjetas y presupuestos.'),
         ),
       ];
     } else {

@@ -16,8 +16,15 @@ import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/account/presentation/account_screen.dart';
 import 'package:rinde_mobile/features/account/presentation/widgets/whatsapp_sheet.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
+import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
+import 'package:rinde_mobile/core/network/api_exception.dart';
+import 'package:rinde_mobile/features/account/presentation/widgets/account_sheet.dart';
+
+import 'dart:async';
+
 import 'package:rinde_mobile/features/auth/presentation/widgets/google_section.dart'
     show googleCredentialProvider;
 import 'package:rinde_mobile/features/cards/data/demo_cards_store.dart';
@@ -129,6 +136,49 @@ class _Denied implements PushMessaging {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
+/// Guarda a qué correo se pidió el enlace; con [error], falla así.
+class _ForgotAuth implements AuthRepository {
+  final sent = <String>[];
+  Object? error;
+  Completer<void>? wait;
+
+  @override
+  Future<void> forgotPassword(String email) async {
+    sent.add(email);
+    await wait?.future;
+    if (error case final e?) throw e;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+}
+
+/// La hoja «Cambiar contraseña» de una cuenta de verdad (no demo), con [auth] en vez del servidor.
+Future<void> _pumpPassword(WidgetTester tester, _ForgotAuth auth) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [authRepositoryProvider.overrideWithValue(auth)],
+      child: MaterialApp(
+        theme: RindeTheme.light,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAccountSheet<void>(
+                context,
+                title: 'Cambiar contraseña',
+                child: const PasswordSheet(email: 'ana@correo.co'),
+              ),
+              child: const Text('ABRIR'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('ABRIR'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('muestra quién eres y los ajustes; nada de PWA, Apple Pay ni push', (tester) async {
     // Alta: así se construye hasta la versión.
@@ -142,6 +192,7 @@ void main() {
       'Mis categorías',
       'País',
       'Idioma',
+      'Cambiar contraseña',
       'Ver el tutorial otra vez',
       'Invitar amigos',
       'Planes',
@@ -154,7 +205,7 @@ void main() {
     }
     expect(find.text('Conectar'), findsOneWidget);
     expect(find.text('En desarrollo'), findsNothing);
-    // Por para qué sirve (YO-1): cómo anotas, preferencias y ayuda, en ese orden.
+    // Por para qué sirve (YO-1): cómo anotas, preferencias, tu cuenta y ayuda, en ese orden.
     double top(String text) => tester.getTopLeft(find.text(text).first).dy;
     expect(find.text('Tu app'), findsNothing);
     // Ocultar montos vive solo en el ojo del Inicio: Yo no lo repite.
@@ -163,7 +214,9 @@ void main() {
       ('Cómo anotas y te avisamos', 'Anotar por WhatsApp'),
       ('Mis categorías', 'Preferencias'),
       ('Preferencias', 'Apariencia'),
-      ('Idioma', 'Ayuda'),
+      ('Idioma', 'Seguridad'),
+      ('Seguridad', 'Cambiar contraseña'),
+      ('Cambiar contraseña', 'Ayuda'),
     ]) {
       expect(top(above), lessThan(top(below)), reason: '$above antes de $below');
     }
@@ -447,23 +500,29 @@ void main() {
     final container = await _pump(tester);
     await _open(tester, 'Eliminar cuenta');
     expect(find.text('¿Eliminar tu cuenta?'), findsOneWidget);
-    final button = find.widgetWithText(FilledButton, 'Eliminar mi cuenta para siempre');
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    final button = find.widgetWithText(RindeButton, 'Eliminar mi cuenta para siempre');
+    expect(tester.widget<RindeButton>(button).onPressed, isNull);
 
     await tester.enterText(find.byType(EditableText).last, 'clave');
     await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(tester.widget<RindeButton>(button).onPressed, isNull);
 
     final check = find.text('Entiendo que mi cuenta y mis datos se borran y no se pueden recuperar.');
     await tester.ensureVisible(check);
     await tester.tap(check);
     await tester.pump();
-    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    expect(tester.widget<RindeButton>(button).onPressed, isNotNull);
 
     await tester.ensureVisible(button);
     await tester.tap(button);
-    await tester.pumpAndSettle();
+    // Sin pumpAndSettle: en este router mínimo la hoja sigue abierta con la rueda girando.
+    await tester.pump(const Duration(seconds: 1));
     expect(container.read(sessionControllerProvider).value?.signedIn, isFalse);
+    // Que termine lo que la pantalla de este router mínimo pide sin sesión.
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
   });
 
   testWidgets('eliminar cuenta con Google: sin marcar no se puede; si se cancela lo dice; luego sale', (
@@ -549,6 +608,7 @@ void main() {
         'Mis categorías',
         'País',
         'Idioma',
+        'Cambiar contraseña',
         'Eliminar cuenta',
       ]) {
         await _open(tester, row);
@@ -568,4 +628,66 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('Cambiar contraseña (YO-2)', () {
+    testWidgets('envía el enlace al correo de la sesión, cierra y avisa', (tester) async {
+      final auth = _ForgotAuth()..wait = Completer();
+      await _pumpPassword(tester, auth);
+      expect(
+        find.text('Te enviaremos un enlace a ana@correo.co para crear una contraseña nueva.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Enviar enlace'));
+      await tester.pump();
+      expect(auth.sent, ['ana@correo.co']);
+      // Mientras envía: dice «Enviando…» y no se cierra.
+      expect(find.text('Enviando…'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Enviando…'), findsOneWidget);
+      auth.wait!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(PasswordSheet), findsNothing);
+      expect(find.text('Te enviamos un enlace a ana@correo.co'), findsOneWidget);
+    });
+
+    for (final (code, message) in [
+      (ApiCodes.rateLimited, 'Demasiados intentos. Espera un momento y vuelve a intentarlo.'),
+      (ApiCodes.network, null),
+    ]) {
+      testWidgets('si falla ($code): dice por qué, sigue abierta y se puede reintentar', (tester) async {
+        final auth = _ForgotAuth()..error = ApiException(code: code);
+        await _pumpPassword(tester, auth);
+        await tester.tap(find.text('Enviar enlace'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PasswordSheet), findsOneWidget);
+        expect(find.byType(RindeBanner), findsOneWidget);
+        if (message != null) expect(find.text(message), findsOneWidget);
+        expect(find.textContaining('Te enviamos'), findsNothing);
+        auth.error = null;
+        await tester.tap(find.text('Enviar enlace'));
+        await tester.pumpAndSettle();
+        expect(auth.sent, ['ana@correo.co', 'ana@correo.co']);
+        expect(find.byType(PasswordSheet), findsNothing);
+      });
+    }
+
+    testWidgets('en Yo: la demostración no llama al servidor y avisa con su correo', (tester) async {
+      final auth = _ForgotAuth();
+      await _pump(tester, overrides: [authRepositoryProvider.overrideWithValue(auth)]);
+      await _open(tester, 'Cambiar contraseña');
+      expect(find.byType(PasswordSheet), findsOneWidget);
+      await tester.tap(find.text('Enviar enlace'));
+      await tester.pumpAndSettle();
+      expect(auth.sent, isEmpty);
+      expect(find.text('Te enviamos un enlace a demo@rinde.test'), findsOneWidget);
+    });
+
+    testWidgets('320 de ancho y letra al doble: la hoja no se desborda', (tester) async {
+      await _pump(tester, size: const Size(320, 568), textScale: 2);
+      await _open(tester, 'Cambiar contraseña');
+      expect(find.byType(PasswordSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

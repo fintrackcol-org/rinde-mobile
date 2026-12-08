@@ -13,6 +13,7 @@ import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/data/home_models.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
@@ -62,7 +63,8 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
   static const _max = 9999999999.99;
 
   String? _category;
-  late String _amount = widget.initial == null ? '' : '${widget.initial!.amount}';
+  late final String _openedAmount = widget.initial == null ? '' : '${widget.initial!.amount}';
+  late String _amount = _openedAmount;
   Map<String, String> _errors = const {};
   String? _error;
   bool _saving = false;
@@ -71,6 +73,9 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
   bool _deleting = false;
 
   bool get _editing => widget.initial != null;
+
+  /// Eligió categoría o cambió el monto: cerrar pregunta antes de perderlo.
+  bool get _dirty => _category != null || _amount != _openedAmount;
 
   Future<void> _save() async {
     if (_saving || _deleting) return;
@@ -162,7 +167,15 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
             ),
             const SizedBox(height: RindeSpace.s2),
             if (categories.isLoading)
-              Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+              // Del alto de los cuadros: al llegar, el formulario no salta.
+              Semantics(
+                container: true,
+                label: t('Cargando…'),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: p.ink),
+                  child: const RindeSkeleton(width: double.infinity, height: 84, radius: RindeRadius.xl),
+                ),
+              )
             else if (categories.hasError && !categories.hasValue)
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -257,8 +270,9 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
       );
     }
 
-    return PopScope(
-      canPop: !_saving && !_deleting,
+    return RindeSheetGuard(
+      busy: _saving || _deleting,
+      dirty: () => _dirty,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(

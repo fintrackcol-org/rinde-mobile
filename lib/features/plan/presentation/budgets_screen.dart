@@ -11,6 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show homeCategoryNamesProvider, todayProvider;
 import '../../home/data/home_models.dart';
@@ -129,19 +130,12 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           ),
         ),
       if (budgets == null && !async.hasError)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
-          child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
-        )
+        const RindeSkeletonList(rows: 4)
       else if (budgets != null && budgets.isEmpty && !async.hasError)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
-          child: Text(
-            '${t('No tienes presupuestos en')} $monthLabel'
-            '${t('. Crea uno para ver cuánto llevas gastado en esa categoría.')}',
-            textAlign: TextAlign.center,
-            style: RindeType.body.copyWith(color: p.inkMuted),
-          ),
+        RindeEmptyState(
+          icon: RindeIcons.chartPie,
+          title: '${t('No tienes presupuestos en')} $monthLabel',
+          message: t('Crea uno para ver cuánto llevas gastado en esa categoría.'),
         )
       else if (budgets != null)
         HomeSurface(

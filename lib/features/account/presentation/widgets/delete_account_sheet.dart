@@ -157,10 +157,13 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
             onSubmitted: (_) => _confirm(),
           ),
           const SizedBox(height: RindeSpace.s3),
-          _DangerButton(
+          // Con la papelera, como DeleteAccount.jsx.
+          RindeButton(
             label: t('Eliminar mi cuenta para siempre'),
-            busyLabel: t('Eliminando…'),
-            busy: _busy && !_byGoogle,
+            loadingLabel: t('Eliminando…'),
+            variant: RindeButtonVariant.danger,
+            loading: _busy && !_byGoogle,
+            leading: const RindeIcon(RindeIcons.trash2, size: 18, color: RindeBrand.white),
             onPressed: _ready ? _confirm : null,
           ),
           if (google) ...[
@@ -189,40 +192,6 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Botón rojo (bg-destructive): blanco sobre el rojo oscuro en los dos temas, por contraste.
-class _DangerButton extends StatelessWidget {
-  const _DangerButton({
-    required this.label,
-    required this.busyLabel,
-    required this.busy,
-    required this.onPressed,
-  });
-  final String label;
-  final String busyLabel;
-  final bool busy;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    // Con la papelera, como DeleteAccount.jsx.
-    return FilledButton.icon(
-      onPressed: busy ? null : onPressed,
-      icon: const RindeIcon(RindeIcons.trash2, size: 18, color: RindeBrand.white),
-      style: FilledButton.styleFrom(
-        backgroundColor: p.negativeSolid,
-        foregroundColor: RindeBrand.white,
-        disabledBackgroundColor: p.negativeSolid.withValues(alpha: 0.4),
-        disabledForegroundColor: RindeBrand.white.withValues(alpha: 0.8),
-        minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-        shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-        textStyle: RindeType.bodyMedium,
-      ),
-      label: Text(busy ? busyLabel : label),
     );
   }
 }

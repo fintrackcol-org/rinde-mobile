@@ -115,6 +115,26 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
 
   bool get _editing => widget.initial != null;
 
+  /// Lo que hay escrito; distinto de como abrió, cerrar pregunta antes de perderlo.
+  Object get _snapshot => (
+    _person.text.trim(),
+    _amount,
+    _loanDate,
+    _note.text.trim(),
+    _inInstallments,
+    _installments.text.trim(),
+    _frequency,
+    _dueDate,
+    _replaces,
+  );
+  late final Object _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = _snapshot;
+  }
+
   static String _raw(num amount) {
     final fixed = amount.toStringAsFixed(2);
     return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
@@ -510,8 +530,9 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       ],
     ];
 
-    final sheet = PopScope(
-      canPop: !_saving,
+    final sheet = RindeSheetGuard(
+      busy: _saving,
+      dirty: () => _snapshot != _opened,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(

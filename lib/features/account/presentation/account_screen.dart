@@ -5,16 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app.dart' show themeModeProvider;
 import '../../../app/routes.dart';
 import '../../../core/i18n/tr.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/region/region.dart';
 import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
+import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_row_group.dart';
 import '../../../design/widgets/rinde_segmented.dart';
 import '../../auth/application/session_controller.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../home/application/home_providers.dart' show tourRequestedProvider;
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/account_providers.dart';
@@ -185,6 +188,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
           const SizedBox(height: RindeSpace.s6),
           RindeRowGroup(
+            label: t('Seguridad'),
+            children: [
+              RindeLinkRow(
+                icon: RindeIcons.keyRound,
+                label: t('Cambiar contraseña'),
+                onTap: () => _sheet(t('Cambiar contraseña'), PasswordSheet(email: email, demo: demo)),
+              ),
+            ],
+          ),
+          const SizedBox(height: RindeSpace.s6),
+          RindeRowGroup(
             label: t('Ayuda'),
             children: [
               RindeLinkRow(
@@ -222,14 +236,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
           const SizedBox(height: RindeSpace.s1),
           Center(
-            child: TextButton(
+            child: RindeTextLink(
+              button: true,
+              label: t('Eliminar cuenta'),
+              color: p.negative,
+              style: RindeType.label,
               onPressed: () => _sheet(t('¿Eliminar tu cuenta?'), const DeleteAccountSheet()),
-              style: TextButton.styleFrom(
-                foregroundColor: p.negative,
-                minimumSize: const Size(RindeSize.tapTarget, RindeSize.tapTarget),
-                textStyle: RindeType.label,
-              ),
-              child: Text(t('Eliminar cuenta')),
             ),
           ),
           Text(
@@ -487,6 +499,73 @@ class _SignOutSheetState extends ConsumerState<SignOutSheet> {
           const SizedBox(height: RindeSpace.s5),
           // Mitad y mitad como la web; si «Cerrar sesión» no cabe en una línea, uno debajo del otro.
           RindeButtonRow(primary: leave, secondary: cancel, leading: true, even: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Cambiar contraseña» (YO-2): el enlace de «¿Olvidaste tu contraseña?» al correo de la sesión, sin
+/// cerrarla. Sirve también a quien entró con Google, cuya contraseña es aleatoria. Usa el mismo límite de
+/// envíos; no pide la actual porque el servidor solo tiene recuperar.
+class PasswordSheet extends ConsumerStatefulWidget {
+  const PasswordSheet({super.key, required this.email, this.demo = false});
+
+  final String email;
+
+  /// La demostración no tiene cuenta en el servidor: solo avisa.
+  final bool demo;
+
+  @override
+  ConsumerState<PasswordSheet> createState() => _PasswordSheetState();
+}
+
+class _PasswordSheetState extends ConsumerState<PasswordSheet> {
+  bool _sending = false;
+
+  /// Clave en español o mensaje del servidor; se traduce al mostrarlo.
+  String? _error;
+
+  Future<void> _send() async {
+    const failed = 'No pudimos enviar el enlace. Inténtalo de nuevo.';
+    setState(() => (_sending = true, _error = null));
+    try {
+      if (!widget.demo) await ref.read(authRepositoryProvider).forgotPassword(widget.email);
+      if (!mounted) return;
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Te enviamos un enlace a {email}', {'email': widget.email}));
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => (_sending = false, _error = e.messageFor(fallback: failed)));
+    } on Object {
+      if (mounted) setState(() => (_sending = false, _error = failed));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    return PopScope(
+      canPop: !_sending,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            t('Te enviaremos un enlace a {email} para crear una contraseña nueva.', {'email': widget.email}),
+            style: RindeType.body.copyWith(color: p.inkMuted),
+          ),
+          if (_error case final error?) ...[
+            const SizedBox(height: RindeSpace.s4),
+            RindeBanner(message: t(error)),
+          ],
+          const SizedBox(height: RindeSpace.s5),
+          RindeButton(
+            label: t('Enviar enlace'),
+            loadingLabel: t('Enviando…'),
+            loading: _sending,
+            onPressed: _send,
+          ),
         ],
       ),
     );
