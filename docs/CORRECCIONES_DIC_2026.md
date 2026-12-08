@@ -12,7 +12,7 @@ Plan de 9 puntos que pasó David el 3-dic-2026. Se trabaja un punto a la vez y c
 | 6 | Términos y privacidad | Pendiente de aprobación | Propuesta (tabla y borradores) en fintrack `docs/legal-propuesta-dic-2026/`; no se modificó ningún documento. Los arreglos de la app que sugiere quedaron fuera por decisión de David |
 | 7 | Formulario: fecha visible y sin Kakeibo | Completado | rinde-mobile#36 en main; prueba en el celular al final |
 | 8 | Kakeibo y reflexión después de guardar | Completado | rinde-mobile#37 en main; prueba en el celular al final |
-| 9 | Sistema de confirmaciones | En curso | F1 a F4 en main (rinde-mobile#38, #39, #40, #41); F5 en la rama `feat/confirmaciones-f5` |
+| 9 | Sistema de confirmaciones | Hecho | F1 a F5 en main (rinde-mobile#38, #39, #40, #41, #42) |
 
 Estados posibles: Pendiente · En análisis · En implementación · En validación · Pendiente de aprobación · Completado · Bloqueado.
 
@@ -281,7 +281,7 @@ Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla 
 - Faltaba probar que «Quitamos «…» de tus pagos fijos» no sale si el servidor no confirma que quitó ese pago fijo.
 - Descartado: que «Tu saldo ahora» pudiera mostrar el saldo de antes (el escritor invalida el plan antes de abrir la pantalla y ya tiene su prueba).
 
-**F5 (rama `feat/confirmaciones-f5`): pagar la tarjeta en el nivel 1.**
+**F5 (rinde-mobile#42, en main): pagar la tarjeta en el nivel 1.**
 - «Ya pagué» termina en la pantalla violeta común (`CardPaidView` sobre `RindeDoneView`). Antes la hoja se cerraba y el detalle mostraba el aviso verde «Pago registrado.».
 - Muestra «Pago registrado»; «Pago a {tarjeta} · monto»; «Tu saldo ahora» (el pago resta de Mi plata); «Lo que debes» y «Disponible» de la tarjeta que devolvió el servidor; la nota «No aparece en Movimientos: lo ves en el historial de la tarjeta.» y el botón «Volver a la tarjeta». Vibra una vez; nunca lleva el reloj (Tarjetas no tiene cola sin conexión).
 - Datos: el repositorio, la demo y `CardsWriter.pay` devuelven la tarjeta de la respuesta (`{payment, card}`; en una repetición con la misma llave también llega la tarjeta). Una respuesta 2xx que no se puede leer, o una duda que se confirma leyendo el historial, cuenta como hecha y sale sin las cifras de la tarjeta, nunca como error para reintentar. En duda sin confirmar sigue como antes: la hoja se cierra y el detalle avisa «No pudimos confirmar si se guardó».
@@ -291,3 +291,17 @@ Descartados al verificar: una carrera al salir de la vaca y pruebas de pantalla 
 **Revisión independiente de F5 (3 lentes, cada hallazgo verificado):** 1 confirmado y arreglado con su prueba (falla si se quita el arreglo); 4 descartados.
 - Un pago con fecha anterior al día del saldo decía «este movimiento es de antes del…» justo encima de «No aparece en Movimientos». Ahora dice «este pago» (`BalanceNow.rows(..., payment: true)`; un texto nuevo más en inglés y portugués).
 - Descartados: que en la demo el saldo no baje tras pagar (ya pasaba, la demo no llega a la tienda); que falte probar la repetición con la misma llave (se lee igual que un 201 y un error nunca reintenta); y dos repeticiones del hallazgo confirmado.
+
+## Optimización UI/UX (dic-2026)
+
+Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 transversal, 5 pulido.
+
+**Fase 1 — Metas (rama `feat/metas-grupales`):**
+- Selector Personales | Grupales arriba (también con deslizar); `/app/vacas` abre en Grupales.
+- «Nueva meta» / «Nueva vaca» arriba; lo cumplido va al final, aparte.
+- «Te faltan …» en cada meta; un solo aporte semanal redondeado hacia arriba (tarjeta, detalle y hoja de aporte).
+- Nota: Rinde no guarda la plata de la vaca, solo lleva la cuenta.
+- «Nueva vaca» ya no pregunta «¿Solo para ti?»: una vaca es en grupo; lo propio se crea con «Nueva meta».
+- Exportar sale de Planear: ya está en Movimientos y en Yo.
+
+**Pendiente del servidor (fuera de esta fase):** el reparto en partes iguales redondea y una vaca puede no llegar a «completada»; el consejo de la IA usa la cifra semanal sin redondear.

@@ -15,6 +15,7 @@ import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_line.dart';
+import '../../../design/widgets/rinde_segmented.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../../design/widgets/rinde_text_field.dart';
 import '../../auth/application/session_controller.dart';
@@ -24,7 +25,6 @@ import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart';
 import '../../money/application/money_providers.dart' show moneyProfileProvider;
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
-import '../../money/presentation/widgets/money_shortcuts.dart' show ShortcutGrid;
 import '../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../shell/presentation/pushed_frame.dart';
 import '../application/vacas_providers.dart';
@@ -63,8 +63,10 @@ mixin _VacasList<W extends ConsumerStatefulWidget> on ConsumerState<W> {
 
   Widget frame({
     required String title,
-    required String lead,
+    String? lead,
     required List<Widget> Function(List<Vaca>) body,
+    List<Widget> Function(List<Vaca>?)? header,
+    ValueChanged<bool>? onSwipe,
   }) {
     final t = ref.watch(trProvider);
     final p = context.palette;
@@ -81,9 +83,12 @@ mixin _VacasList<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         header: true,
         child: Text(title, style: RindeType.headline.copyWith(color: p.ink)),
       ),
-      const SizedBox(height: RindeSpace.s1),
-      Text(lead, style: RindeType.lead.copyWith(color: p.ink.withValues(alpha: 0.7))),
+      if (lead != null) ...[
+        const SizedBox(height: RindeSpace.s1),
+        Text(lead, style: RindeType.lead.copyWith(color: p.ink.withValues(alpha: 0.7))),
+      ],
       const SizedBox(height: RindeSpace.s5),
+      ...?header?.call(data),
       if (notice case final notice?) ...[
         Semantics(
           container: true,
@@ -115,45 +120,96 @@ mixin _VacasList<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         ...body(data),
       ],
     ];
-    return PushedFrame(
-      fallback: Routes.plan,
-      child: RefreshIndicator(
-        color: p.brandSolid,
-        backgroundColor: p.surface,
-        onRefresh: () => ref.refresh(vacasProvider(account).future).then<void>((_) {}, onError: (_) {}),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 672),
-                // Cada texto, su propio nodo: si no, la lista los junta en uno y TalkBack los lee antes que
-                // los títulos y botones de arriba.
-                child: Semantics(
-                  explicitChildNodes: true,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-                ),
+    final list = RefreshIndicator(
+      color: p.brandSolid,
+      backgroundColor: p.surface,
+      onRefresh: () => ref.refresh(vacasProvider(account).future).then<void>((_) {}, onError: (_) {}),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 672),
+              // Cada texto, su propio nodo: si no, la lista los junta en uno y TalkBack los lee antes que
+              // los títulos y botones de arriba.
+              child: Semantics(
+                explicitChildNodes: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    return PushedFrame(
+      fallback: Routes.plan,
+      child: onSwipe == null
+          ? list
+          // Deslizar de lado es un atajo del selector, que sigue siendo el control (también para TalkBack).
+          : GestureDetector(
+              excludeFromSemantics: true,
+              onHorizontalDragEnd: (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() > 300) onSwipe(v < 0);
+              },
+              child: list,
+            ),
     );
   }
 }
 
-/// `/app/metas` (Metas.jsx, variante de celular): el colchón, las metas personales con su plan y
-/// «Apartar plata», «Nueva meta» y los accesos «En grupo». Aportar deja el gasto de ahorro en
-/// Movimientos y saca la plata de Mi plata. Sin pantalla anterior, atrás va a Planear.
+/// `/app/metas`: Metas con el selector «Personales | Grupales» arriba, para que las vacas no queden
+/// escondidas al final (plan de UI/UX, fase 1). Personales: «Nueva meta», el colchón y las metas con su
+/// plan y «Apartar plata». Grupales: «Nueva vaca», «Tengo un código» y las vacas (FT-0014). Las
+/// cumplidas van aparte, al final. Aportar deja el gasto de ahorro en Movimientos y saca la plata de Mi
+/// plata. Sin pantalla anterior, atrás va a Planear.
 class MetasScreen extends ConsumerStatefulWidget {
-  const MetasScreen({super.key});
+  const MetasScreen({super.key, this.initialGroup = false});
+
+  /// Abre en Grupales (`/app/vacas`: enlaces del Calendario, de una invitación y «Volver» de una vaca).
+  final bool initialGroup;
 
   @override
   ConsumerState<MetasScreen> createState() => _MetasScreenState();
 }
 
+/// `/app/vacas`: la misma pantalla de Metas, abierta en Grupales.
+class VacasScreen extends MetasScreen {
+  const VacasScreen({super.key}) : super(initialGroup: true);
+}
+
 class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
+  late bool _group = widget.initialGroup;
+
+  void _show(bool group) {
+    if (group == _group) return;
+    // El aviso era del otro lado (por ejemplo «Apartaste …» de una meta): no se queda encima de este.
+    setState(() {
+      _group = group;
+      notice = null;
+    });
+  }
+
+  /// «Nueva vaca» ya es en grupo: lo que es solo para ti se crea con «Nueva meta» en Personales.
+  Future<void> _createVaca() async {
+    setNotice(null);
+    final vaca = await showVacaSheet(context);
+    if (vaca == null || !mounted) return;
+    unawaited(context.push(Routes.vaca(vaca.id), extra: VacaArrival.created));
+  }
+
+  Future<void> _code() async {
+    setNotice(null);
+    final code = await showRindeSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _JoinByCode(),
+    );
+    if (code != null && mounted) unawaited(context.push(Routes.vacaJoin(code)));
+  }
+
   ({num? balance, num? income, num? expense, num fixed}) _money() {
     final account = ref.watch(accountProvider);
     final profile = ref.watch(moneyProfileProvider(account)).value;
@@ -203,66 +259,184 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    final plata = _money();
+    final p = context.palette;
+    String tab(String label, List<Vaca>? all, bool group) {
+      final n = all?.where((v) => v.personal != group && v.status != VacaStatus.completed).length;
+      return n == null ? label : '$label ($n)';
+    }
+
     return frame(
       title: t('¿Para qué estás ahorrando?'),
-      lead: t('Cada peso que apartas sale de tu plata disponible.'),
-      body: (all) {
-        final metas = all.where((v) => v.personal).toList();
-        // Sin pagos fijos la tarjeta del colchón no muestra la meta: esa meta va con las demás, si no
-        // quedaría sin forma de abrirla para aportar o ver lo ahorrado.
-        final cushionMeta = plata.fixed > 0 ? metas.where(isCushionGoal).firstOrNull : null;
-        final others = metas.where((m) => m != cushionMeta).toList();
-        return [
-          _CushionCard(
-            fixed: plata.fixed,
-            meta: cushionMeta,
-            onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
-          ),
-          const SizedBox(height: RindeSpace.s4),
-          if (others.isEmpty)
-            HomeSurface(
-              radius: RindeRadius.brX3,
-              padding: const EdgeInsets.all(RindeSpace.s5),
-              child: Text(
-                t(
-                  'Ponle nombre y fecha a lo que quieres (la moto, el semestre, un viaje) y Rinde te dice cuánto apartar cada semana.',
-                ),
-                style: RindeType.body.copyWith(color: context.palette.ink.withValues(alpha: 0.7)),
+      onSwipe: _show,
+      header: (all) => [
+        RindeSegmented<bool>(
+          options: {false: tab(t('Personales'), all, false), true: tab(t('Grupales'), all, true)},
+          value: _group,
+          semanticLabel: t('Metas personales o en grupo'),
+          onChanged: _show,
+        ),
+        // La explicación de cada lado va bajo el selector: arriba cambiaría de largo y lo movería.
+        const SizedBox(height: RindeSpace.s3),
+        Text(
+          _group
+              ? t(
+                  'Junten plata en grupo para una meta. Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.',
+                )
+              : t('Cada peso que apartas sale de tu plata disponible.'),
+          style: RindeType.body.copyWith(color: p.ink.withValues(alpha: 0.7)),
+        ),
+        const SizedBox(height: RindeSpace.s4),
+        // La acción principal de cada lado, en el mismo lugar, antes de la lista.
+        Wrap(
+          spacing: RindeSpace.s2,
+          runSpacing: RindeSpace.s2,
+          children: [
+            if (!_group)
+              RindeButton(
+                label: t('Nueva meta'),
+                leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
+                size: RindeButtonSize.md,
+                expand: false,
+                onPressed: _create,
+              )
+            else ...[
+              RindeButton(
+                label: t('Nueva vaca'),
+                leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
+                size: RindeButtonSize.md,
+                expand: false,
+                onPressed: _createVaca,
               ),
-            )
-          else
-            Semantics(
-              container: true,
-              label: t('Mis metas'),
-              explicitChildNodes: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, meta) in others.indexed) ...[
-                    if (i > 0) const SizedBox(height: RindeSpace.s4),
-                    _MetaCard(meta: meta, onSave: () => _save(meta)),
-                  ],
-                ],
+              RindeButton(
+                label: t('Tengo un código'),
+                variant: RindeButtonVariant.ghost,
+                leading: RindeIcon(RindeIcons.keyRound, size: 16, color: p.ink),
+                size: RindeButtonSize.md,
+                expand: false,
+                onPressed: _code,
               ),
-            ),
-          const SizedBox(height: RindeSpace.s4),
-          RindeButton(
-            label: t('Nueva meta'),
-            pill: true,
-            leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
-            onPressed: _create,
-          ),
-          const SizedBox(height: RindeSpace.s8),
-          // Negocios no está en la app (decisión de David, 29-nov): Vacas ocupa todo el ancho.
-          ShortcutGrid(
-            stretchLone: true,
-            title: t('En grupo'),
-            items: [(Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.piggyBank)],
-          ),
-        ];
-      },
+            ],
+          ],
+        ),
+        const SizedBox(height: RindeSpace.s5),
+      ],
+      body: _group ? _vacas : _metas,
     );
+  }
+
+  /// Las cumplidas, al final y aparte (como «Saldadas» en Deudas), con la misma tarjeta.
+  List<Widget> _done(List<Widget> cards) => [
+    if (cards.isNotEmpty) ...[
+      const SizedBox(height: RindeSpace.s6),
+      Semantics(
+        header: true,
+        child: Text(
+          ref.watch(trProvider)('Cumplidas'),
+          style: RindeType.small.w(FontWeight.w500).copyWith(color: context.palette.inkMuted),
+        ),
+      ),
+      const SizedBox(height: RindeSpace.s2),
+      for (final (i, card) in cards.indexed) ...[if (i > 0) const SizedBox(height: RindeSpace.s4), card],
+    ],
+  ];
+
+  List<Widget> _metas(List<Vaca> all) {
+    final t = ref.watch(trProvider);
+    final plata = _money();
+    final metas = all.where((v) => v.personal).toList();
+    // Sin pagos fijos la tarjeta del colchón no muestra la meta: esa meta va con las demás, si no
+    // quedaría sin forma de abrirla para aportar o ver lo ahorrado.
+    final cushionMeta = plata.fixed > 0 ? metas.where(isCushionGoal).firstOrNull : null;
+    final rest = metas.where((m) => m != cushionMeta);
+    final others = rest.where((m) => m.status != VacaStatus.completed).toList();
+    final completed = rest.where((m) => m.status == VacaStatus.completed);
+    return [
+      _CushionCard(
+        fixed: plata.fixed,
+        meta: cushionMeta,
+        onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
+      ),
+      const SizedBox(height: RindeSpace.s4),
+      if (others.isEmpty)
+        HomeSurface(
+          radius: RindeRadius.brX3,
+          padding: const EdgeInsets.all(RindeSpace.s5),
+          child: Text(
+            t(
+              'Ponle nombre y fecha a lo que quieres (la moto, el semestre, un viaje) y Rinde te dice cuánto apartar cada semana.',
+            ),
+            style: RindeType.body.copyWith(color: context.palette.ink.withValues(alpha: 0.7)),
+          ),
+        )
+      else
+        Semantics(
+          container: true,
+          label: t('Mis metas'),
+          explicitChildNodes: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, meta) in others.indexed) ...[
+                if (i > 0) const SizedBox(height: RindeSpace.s4),
+                _MetaCard(meta: meta, onSave: () => _save(meta)),
+              ],
+            ],
+          ),
+        ),
+      ..._done([for (final meta in completed) _MetaCard(meta: meta, onSave: () => _save(meta))]),
+    ];
+  }
+
+  List<Widget> _vacas(List<Vaca> all) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final vacas = all.where((v) => !v.personal && v.status != VacaStatus.completed).toList();
+    final completed = all.where((v) => !v.personal && v.status == VacaStatus.completed);
+    return [
+      // «Aún no tienes vacas» solo si no hay ninguna: con solo cumplidas, la lista empieza en «Cumplidas».
+      if (vacas.isEmpty && completed.isEmpty)
+        HomeSurface(
+          radius: RindeRadius.brX3,
+          padding: const EdgeInsets.all(RindeSpace.s5),
+          child: Column(
+            children: [
+              RindeIcon(RindeIcons.piggyBank, size: 40, color: p.brand),
+              const SizedBox(height: RindeSpace.s3),
+              Text(
+                t('Aún no tienes vacas'),
+                textAlign: TextAlign.center,
+                style: RindeType.title.copyWith(color: p.ink),
+              ),
+              const SizedBox(height: RindeSpace.s1),
+              Text(
+                t(
+                  'Crea una para el paseo, el regalo o el mercado del mes e invita a los demás. Rinde reparte la meta y les dice si van a tiempo.',
+                ),
+                textAlign: TextAlign.center,
+                style: RindeType.small.copyWith(color: p.inkMuted),
+              ),
+              const SizedBox(height: RindeSpace.s4),
+              RindeButton(label: t('Crear mi primera vaca'), expand: false, onPressed: _createVaca),
+            ],
+          ),
+        )
+      else if (vacas.isNotEmpty)
+        Semantics(
+          container: true,
+          label: t('Mis vacas'),
+          explicitChildNodes: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, vaca) in vacas.indexed) ...[
+                if (i > 0) const SizedBox(height: RindeSpace.s4),
+                _VacaCard(vaca: vaca),
+              ],
+            ],
+          ),
+        ),
+      ..._done([for (final vaca in completed) _VacaCard(vaca: vaca)]),
+    ];
   }
 }
 
@@ -300,9 +474,7 @@ class _CushionCard extends ConsumerWidget {
         Text(t('Fondo de emergencia'), style: RindeType.title.copyWith(color: white)),
         const SizedBox(height: RindeSpace.s2),
         Text(
-          t(
-            'Anota tus pagos fijos en Mi plata y te decimos cuánto necesitas para aguantar 3 meses sin ingresos.',
-          ),
+          t('Anota tus pagos fijos y te decimos cuánto necesitas para aguantar 3 meses sin ingresos.'),
           style: RindeType.small.copyWith(color: muted),
         ),
         Align(
@@ -442,6 +614,14 @@ class _MetaCard extends ConsumerWidget {
                     value: formatPercent(meta.percentage, formatFor(region)),
                     child: RindeLine(value: meta.goal > 0 ? meta.total / meta.goal : 0),
                   ),
+                  if (meta.status != VacaStatus.completed && meta.projection.remaining > 0) ...[
+                    const SizedBox(height: RindeSpace.s2),
+                    MoneyText(
+                      t('Te faltan {value}', {'value': pesos(money, meta.projection.remaining)}),
+                      money: money,
+                      style: RindeType.small.tabular.w(FontWeight.w500).copyWith(color: p.ink),
+                    ),
+                  ],
                   const SizedBox(height: RindeSpace.s3),
                   MoneyText(
                     metaAdvice(t, meta, money, today, region),
@@ -469,115 +649,6 @@ class _MetaCard extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// `/app/vacas` (Vacas.jsx, FT-0014): las vacas en grupo del usuario. «Nueva vaca» pregunta primero
-/// si es solo para él (FT-0066: entonces se crea en Metas) y «Tengo un código» lleva a la invitación.
-class VacasScreen extends ConsumerStatefulWidget {
-  const VacasScreen({super.key});
-
-  @override
-  ConsumerState<VacasScreen> createState() => _VacasScreenState();
-}
-
-class _VacasScreenState extends ConsumerState<VacasScreen> with _VacasList {
-  Future<void> _create() async {
-    setNotice(null);
-    final vaca = await showVacaSheet(context, askWho: true);
-    if (vaca == null || !mounted) return;
-    unawaited(
-      context.push(vaca.personal ? Routes.goal(vaca.id) : Routes.vaca(vaca.id), extra: VacaArrival.created),
-    );
-  }
-
-  Future<void> _code() async {
-    setNotice(null);
-    final code = await showRindeSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _JoinByCode(),
-    );
-    if (code != null && mounted) unawaited(context.push(Routes.vacaJoin(code)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    return frame(
-      title: t('Vacas'),
-      lead: t('Junten plata en grupo para una meta.'),
-      body: (all) {
-        final vacas = all.where((v) => !v.personal).toList();
-        return [
-          Wrap(
-            spacing: RindeSpace.s2,
-            runSpacing: RindeSpace.s2,
-            children: [
-              RindeButton(
-                label: t('Nueva vaca'),
-                leading: const RindeIcon(RindeIcons.plus, size: 16, color: RindeBrand.white),
-                size: RindeButtonSize.md,
-                expand: false,
-                onPressed: _create,
-              ),
-              RindeButton(
-                label: t('Tengo un código'),
-                variant: RindeButtonVariant.ghost,
-                leading: RindeIcon(RindeIcons.keyRound, size: 16, color: p.ink),
-                size: RindeButtonSize.md,
-                expand: false,
-                onPressed: _code,
-              ),
-            ],
-          ),
-          const SizedBox(height: RindeSpace.s5),
-          if (vacas.isEmpty)
-            HomeSurface(
-              radius: RindeRadius.brX3,
-              padding: const EdgeInsets.all(RindeSpace.s5),
-              child: Column(
-                children: [
-                  RindeIcon(RindeIcons.piggyBank, size: 40, color: p.brand),
-                  const SizedBox(height: RindeSpace.s3),
-                  Text(
-                    t('Aún no tienes vacas'),
-                    textAlign: TextAlign.center,
-                    style: RindeType.title.copyWith(color: p.ink),
-                  ),
-                  const SizedBox(height: RindeSpace.s1),
-                  Text(
-                    t(
-                      'Crea una para el paseo, el regalo o el mercado del mes e invita a los demás. Rinde reparte la meta y les dice si van a tiempo.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: RindeType.small.copyWith(color: p.inkMuted),
-                  ),
-                  const SizedBox(height: RindeSpace.s4),
-                  RindeButton(label: t('Crear mi primera vaca'), expand: false, onPressed: _create),
-                ],
-              ),
-            )
-          else
-            Semantics(
-              container: true,
-              label: t('Mis vacas'),
-              explicitChildNodes: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, vaca) in vacas.indexed) ...[
-                    if (i > 0) const SizedBox(height: RindeSpace.s4),
-                    _VacaCard(vaca: vaca),
-                  ],
-                ],
-              ),
-            ),
-        ];
-      },
     );
   }
 }
