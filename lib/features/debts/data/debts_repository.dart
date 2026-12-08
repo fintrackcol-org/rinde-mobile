@@ -10,8 +10,8 @@ import 'demo_debts_repository.dart';
 /// - [ApiDebtsRepository]: la real.
 /// - `DemoDebtsRepository`: MODO DEMOSTRACIÓN, guarda en el teléfono y nunca sale a la red.
 ///
-/// POST /debts no es idempotente; POST /debts/:id/payments sí lo es con `Idempotency-Key`, en el
-/// servidor que ya lo tiene. Las salvaguardas (un envío a la vez, la llave por borrador, foto previa,
+/// POST /debts y POST /debts/:id/payments son idempotentes con `Idempotency-Key`, en el servidor que
+/// ya lo tiene (uno sin ella ignora la cabecera). Las salvaguardas (un envío a la vez, la llave por borrador, foto previa,
 /// confirmar leyendo) viven en `DebtsWriter`, no aquí.
 abstract interface class DebtsRepository {
   bool get isDemo;
@@ -21,7 +21,8 @@ abstract interface class DebtsRepository {
 
   /// POST /debts. No toca Mi plata. Devuelve la cuenta creada y el id del pago fijo que quitó
   /// (`replacedCommitmentId`, null si no quitó ninguno).
-  Future<(Debt, String?)> create(Map<String, dynamic> body);
+  /// Con [idempotencyKey], repetirla devuelve la misma cuenta en vez de crear otra.
+  Future<(Debt, String?)> create(Map<String, dynamic> body, {String? idempotencyKey});
 
   /// PUT /debts/:id. 409 `ALREADY_SETTLED` si ya está saldada.
   Future<void> update(String id, Map<String, dynamic> body);
@@ -62,8 +63,10 @@ class ApiDebtsRepository implements DebtsRepository {
   Future<DebtsList> list() async => DebtsList.fromJson(await _api.get('/debts'));
 
   @override
-  Future<(Debt, String?)> create(Map<String, dynamic> body) async {
-    final json = readMap(await _api.post('/debts', body: body, auth: true));
+  Future<(Debt, String?)> create(Map<String, dynamic> body, {String? idempotencyKey}) async {
+    final json = readMap(
+      await _api.post('/debts', body: body, auth: true, headers: {'Idempotency-Key': ?idempotencyKey}),
+    );
     final replaced = json['replacedCommitmentId'];
     return (Debt.fromJson(json), replaced is String ? replaced : null);
   }

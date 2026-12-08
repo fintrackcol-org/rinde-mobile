@@ -24,6 +24,14 @@ bool canWriteBalance(Session? session, MoneyProfile profile) =>
 /// diferencia de `ApiCodes.network`, que no salió del teléfono.
 bool inDoubt(ApiException e) => e.code == ApiCodes.timeout || (e.status ?? 0) >= 500;
 
+/// El servidor dijo que no: ese envío no se aplicó y su llave de idempotencia ya no sirve. Sin
+/// conexión, la sesión vencida (401), la espera (408) o el límite (429) no prueban nada: una duda
+/// anterior sigue abierta y su llave se conserva.
+bool rejected(ApiException e) {
+  final status = e.status;
+  return status != null && status >= 400 && status < 500 && status != 401 && status != 408 && status != 429;
+}
+
 /// Escrituras de Mi plata. Sin reintentos solos:
 /// - un solo envío a la vez por operación: un segundo toque espera el resultado del primero;
 /// - si queda en duda, se vuelve a leer y, si lo guardado ya es lo enviado, cuenta como hecho;

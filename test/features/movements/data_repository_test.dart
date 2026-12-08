@@ -71,6 +71,19 @@ void main() {
       expect(m.original, const OriginalAmount(currency: 'USD', amount: 11.25, rate: 4000.009));
       expect(m.pending, isFalse);
       expect(m.deleted, isFalse);
+      expect(m.link, isNull);
+    });
+
+    test('link: de dónde salió un movimiento vinculado (RIN-009); uno raro se ignora', () {
+      final m = Movement.fromJson(
+        _row(
+          extra: {
+            'link': {'kind': 'vaca_contribution', 'id': 'a1', 'parentId': 'v1'},
+          },
+        ),
+      );
+      expect((m.link!.kind, m.link!.parentId), ('vaca_contribution', 'v1'));
+      expect(Movement.fromJson(_row(extra: {'link': 'raro'})).link, isNull);
     });
 
     test('ingreso, entero y opcionales nulos', () {
@@ -240,6 +253,10 @@ void main() {
         'localId': 'm-abc',
       });
       expect(created.id, _row()['id']);
+      // Sin cola no viaja pendingMs.
+      expect((request.data as Map).containsKey('pendingMs'), isFalse);
+      await repo(http).create(input, localId: 'm-abc', pendingMs: 5400000);
+      expect((http.requests.last.data as Map)['pendingMs'], 5400000);
     });
 
     test('update manda el estado completo con nulos para quitar', () async {

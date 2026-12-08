@@ -14,6 +14,7 @@ import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
@@ -1642,6 +1643,39 @@ void main() {
       await tester.enterText(_description, 'Mercado grande');
       await _tap(tester, find.text('Guardar cambios'));
       expect(updates.single.changesFrom(saved), {'description': 'Mercado grande'});
+    });
+
+    testWidgets('editar uno vinculado (RIN-009): monto bloqueado, sin fecha ni tarjeta; la descripción sí', (
+      tester,
+    ) async {
+      final updates = <MovementInput>[];
+      const saved = Movement(
+        id: 'id-7',
+        type: MovementType.expense,
+        amount: 50000,
+        description: 'Abono a Ana',
+        source: 'manual',
+        date: '2026-11-20',
+        category: 'otros',
+        card: MovementCard(id: 't1', name: 'Mi Visa', last4: '4242', deleted: false),
+        link: MovementLink(kind: 'debt_payment', parentId: 'd1'),
+      );
+      repo.onGet = (_) async => saved;
+      repo.onUpdate = (id, input) async {
+        updates.add(input);
+        return saved;
+      };
+      await _pump(tester, initial: '/app/transacciones/id-7/editar');
+      expect(
+        find.text('Este movimiento es un abono a una cuenta: corrígelo desde la cuenta'),
+        findsOneWidget,
+      );
+      expect(tester.widget<RindeMoneyField>(find.byType(RindeMoneyField)).enabled, isFalse);
+      expect(find.text('Pagado con'), findsNothing);
+      expect(find.text('Fecha'), findsNothing);
+      await tester.enterText(_description, 'Abono a Ana (marzo)');
+      await _tap(tester, find.text('Guardar cambios'));
+      expect(updates.single.changesFrom(saved), {'description': 'Abono a Ana (marzo)'});
     });
 
     testWidgets('editar: cambiar SOLO la tarjeta sí se guarda', (tester) async {

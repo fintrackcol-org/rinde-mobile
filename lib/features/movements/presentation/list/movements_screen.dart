@@ -465,7 +465,8 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
               label: m.description,
               t: t,
               onEdit: () => context.push(Routes.editMovement(m.id)),
-              onDelete: () => _delete(m, money),
+              // Uno vinculado se borra desde su sección: el detalle dice cuál (RIN-009).
+              onDelete: () => m.link == null ? _delete(m, money) : _open(m),
               child: MovementRow(
                 movement: m,
                 category: movementCategoryName(m, names, t),
