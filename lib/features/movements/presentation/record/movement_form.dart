@@ -31,6 +31,7 @@ import '../../../account/presentation/widgets/categories_sheet.dart' show showNe
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
 import '../widgets/attachments_panel.dart';
+import '../widgets/linked_origin.dart';
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
@@ -386,15 +387,18 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final installments = card == null ? null : int.parse(_installments.text.trim());
     final MovementInput input;
     if (_editing) {
+      final saved = _saved!;
+      // Uno vinculado (RIN-009) conserva tal cual lo de plata: solo viajan descripción y categoría.
+      final linked = saved.link != null;
       final edited = editedInput(
-        _saved!,
-        type: _type,
-        amount: amount!,
+        saved,
+        type: linked ? saved.type : _type,
+        amount: linked ? saved.amount : amount!,
         description: _description.text,
-        date: _date,
+        date: linked ? saved.date : _date,
         category: _category,
-        card: card,
-        installments: installments,
+        card: linked ? MovementInput.of(saved).card : card,
+        installments: linked ? saved.installments : installments,
       );
       if (edited == null) return _close();
       input = edited;
@@ -658,6 +662,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       conversion = t('No pudimos traer la tasa. Escríbela abajo.');
     }
     final rateMissing = foreign != null && _tried && !(foreign.rate > 0);
+    // Lo creó otra sección (RIN-009): aquí solo se cambian descripción, categoría y reflexión.
+    final link = _saved?.link;
 
     final String saveLabel;
     if (confirming) {
@@ -674,7 +680,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     // «Pagado con» y «Cuotas» (Anotar.jsx:684-714, TransactionForm.jsx:216-231). Cuotas solo con una
     // tarjeta elegida de la lista.
     final paidWith = <Widget>[
-      if (cards != null && cards.isNotEmpty) ...[
+      if (cards != null && cards.isNotEmpty && link == null) ...[
         const SizedBox(height: RindeSpace.s5),
         PaidWithPicker(
           cards: cards,
@@ -711,6 +717,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     );
 
     final form = <Widget>[
+      if (link != null) ...[
+        RindeBanner(tone: RindeBannerTone.info, message: t(linkedMovementMessage(link))),
+        const SizedBox(height: RindeSpace.s5),
+      ],
       // Arriba de todo, como TransactionEdit.jsx: se lee antes de tocar el monto.
       if (_saved?.original case final original?) ...[
         RindeBanner(
@@ -725,11 +735,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         semanticLabel: t('Tipo de movimiento'),
         options: {MovementType.expense: t('Gasto'), MovementType.income: t('Ingreso')},
         value: _type,
-        onChanged: _saving ? null : _pickType,
+        onChanged: _saving || link != null ? null : _pickType,
       ),
       const SizedBox(height: RindeSpace.s5),
       // De viaje: se paga en la moneda de allá (por defecto) o en la propia (Anotar.jsx).
-      if (local != null) ...[
+      if (local != null && link == null) ...[
         RindeSegmented<String>(
           semanticLabel: t('Moneda del gasto'),
           options: {local: local, region.currency: region.currency},
@@ -751,7 +761,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         semanticLabel: t('Monto'),
         focusNode: _amountFocus,
         autofocus: !_editing,
-        enabled: !_saving,
+        enabled: !_saving && link == null,
         textInputAction: TextInputAction.next,
         onSubmitted: (_) => _descriptionFocus.requestFocus(),
         errorText: problem('amount'),
@@ -864,8 +874,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         onChanged: (c) => _edit('category', () => _category = c),
       ),
       // La fecha va a la vista, no en «Más detalles»: anotar lo de ayer no debe esconderse.
-      const SizedBox(height: RindeSpace.s5),
-      date,
+      if (link == null) ...[const SizedBox(height: RindeSpace.s5), date],
       if (_editing) ...paidWith,
       if (!_editing) ...[
         const SizedBox(height: RindeSpace.s5),

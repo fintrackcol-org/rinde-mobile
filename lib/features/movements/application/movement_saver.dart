@@ -265,6 +265,7 @@ class PendingState {
     this.items = const [],
     this.rejected = const [],
     this.changes = const [],
+    this.damaged = const [],
     this.readable = true,
   });
 
@@ -276,6 +277,10 @@ class PendingState {
 
   /// Ediciones y borrados sin conexión, del más viejo al más nuevo, en todos sus estados.
   final List<PendingChange> changes;
+
+  /// Lo guardado que ya no se pudo leer. No se borra: se vuelve a escribir tal cual con la cola,
+  /// para no perder en silencio un gasto anotado sin conexión.
+  final List<Object?> damaged;
 
   /// false: no se pudo leer la cola guardada. No se escribe encima: se perdería.
   final bool readable;
@@ -304,6 +309,7 @@ class PendingState {
     items: items ?? this.items,
     rejected: rejected ?? this.rejected,
     changes: changes ?? this.changes,
+    damaged: damaged,
     readable: readable,
   );
 }
@@ -372,6 +378,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
     final items = <PendingMovement>[];
     final rejected = <RejectedMovement>[];
     final changes = <PendingChange>[];
+    final damaged = <Object?>[];
     for (final item in raw) {
       try {
         // Sin `op` es un movimiento nuevo (también lo guardado antes de la paridad nº 25).
@@ -392,10 +399,11 @@ class PendingMovements extends AsyncNotifier<PendingState> {
           items.add(p);
         }
       } on Object {
-        // Uno dañado no tumba la cola entera.
+        // Uno dañado no tumba la cola entera, y tampoco se pierde: se guarda aparte.
+        damaged.add(item);
       }
     }
-    final loaded = PendingState(items: items, rejected: rejected, changes: changes);
+    final loaded = PendingState(items: items, rejected: rejected, changes: changes, damaged: damaged);
     if (loaded.waitingCount > 0) scheduleMicrotask(_schedule);
     return loaded;
   }
@@ -418,6 +426,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
           for (final r in next.rejected)
             {...r.movement.toJson(), 'rejected': r.message, if (r.cardDropped) 'cardDropped': true},
           for (final c in next.changes) c.toJson(),
+          ...next.damaged,
         ]);
       }
       if (owner.mounted) {
@@ -586,7 +595,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
     for (final pending in (await future).items) {
       if (!owner.mounted) break;
       try {
-        await repo.create(pending.input, localId: pending.localId);
+        await repo.create(pending.input, localId: pending.localId, pendingMs: _pendingMs(pending.queuedAt));
         await remove(pending.localId);
         done++;
       } on ApiException catch (e) {
@@ -600,7 +609,11 @@ class PendingMovements extends AsyncNotifier<PendingState> {
         // UNA sola vez, con el MISMO localId, sin tarjeta ni cuotas; el gasto queda y la fila avisa.
         if (e.fields.containsKey('card') && pending.input.card != null) {
           try {
-            await repo.create(_withoutCard(pending.input), localId: pending.localId);
+            await repo.create(
+              _withoutCard(pending.input),
+              localId: pending.localId,
+              pendingMs: _pendingMs(pending.queuedAt),
+            );
             await reject(pending, kCardDroppedMessage, cardDropped: true);
             done++;
             continue;
@@ -758,6 +771,14 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   }
 
   /// El mismo movimiento sin tarjeta ni cuotas, para la regla cardDropped.
+  /// Cuánto lleva [queuedAt] en la cola, medido con el mismo reloj del teléfono (su desfase no
+  /// importa). Acotado a lo que acepta el servidor: 0 a 180 días.
+  int _pendingMs(DateTime queuedAt) => ref
+      .read(clockProvider)()
+      .difference(queuedAt)
+      .inMilliseconds
+      .clamp(0, const Duration(days: 180).inMilliseconds);
+
   static MovementInput _withoutCard(MovementInput input) => MovementInput(
     type: input.type,
     amount: input.amount,

@@ -40,6 +40,9 @@ class FakeMovementsRepository implements MovementsRepository {
   final queries = <MovementQuery>[];
   final localIds = <String>[];
 
+  /// `pendingMs` con que llegó cada `create`, por localId.
+  final pendingMsOf = <String, int?>{};
+
   /// Contra qué movimiento se calculó cada PUT (`from`).
   final froms = <Movement?>[];
 
@@ -76,9 +79,10 @@ class FakeMovementsRepository implements MovementsRepository {
   }
 
   @override
-  Future<Movement> create(MovementInput input, {required String localId}) {
+  Future<Movement> create(MovementInput input, {required String localId, int? pendingMs}) {
     calls.add('create $localId');
     localIds.add(localId);
+    pendingMsOf[localId] = pendingMs;
     return onCreate(input, localId);
   }
 

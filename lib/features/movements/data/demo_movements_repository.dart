@@ -86,7 +86,7 @@ class DemoMovementsRepository implements MovementsRepository {
   }
 
   @override
-  Future<Movement> create(MovementInput input, {required String localId}) async {
+  Future<Movement> create(MovementInput input, {required String localId, int? pendingMs}) async {
     await controls.simulate();
     final categories = await _categoryNames();
     final cards = await home.demoCards();

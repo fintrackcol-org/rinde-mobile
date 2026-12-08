@@ -221,6 +221,28 @@ void main() {
     },
   );
 
+  test(
+    'retryPending manda pendingMs: cuánto esperó en la cola, con el reloj del teléfono (RIN-011)',
+    () async {
+      repo.onCreate = (_, _) async => throw _offline;
+      await saver().create(inputOf, localId: 'm-1');
+      now = now.add(const Duration(minutes: 90));
+      repo.onCreate = (input, id) async => movementOf('srv-$id');
+      expect(await queue().retryPending(), 1);
+      expect(repo.pendingMsOf['m-1'], const Duration(minutes: 90).inMilliseconds);
+    },
+  );
+
+  test('un pendiente dañado no se borra en silencio: sigue guardado al escribir la cola', () async {
+    store.data['a'] = jsonEncode([
+      {'localId': 'm-roto', 'queuedAt': 'no-es-fecha'},
+    ]);
+    repo.onCreate = (_, _) async => throw _offline;
+    await saver().create(inputOf, localId: 'm-1');
+    expect((await pending()).damaged, hasLength(1));
+    expect([for (final p in saved('a')) (p as Map)['localId']], containsAll(['m-1', 'm-roto']));
+  });
+
   test('retryPending: confirma con el mismo localId y vacía la cola', () async {
     repo.onCreate = (_, _) async => throw _offline;
     await saver().create(inputOf, localId: 'm-1');
