@@ -130,6 +130,19 @@ class _Denied implements PushMessaging {
 }
 
 void main() {
+  testWidgets('«Ocultar montos» también se cambia desde Yo, con la misma preferencia del ojo del Inicio', (
+    tester,
+  ) async {
+    final container = await _pump(tester, size: const Size(390, 1400));
+    final row = find.ancestor(of: find.text('Ocultar montos'), matching: find.byType(MergeSemantics));
+    final toggle = find.descendant(of: row, matching: find.byType(Switch));
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(container.read(hiddenAmountsProvider), isTrue);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+  });
+
   testWidgets('muestra quién eres y los ajustes; nada de PWA, Apple Pay ni push', (tester) async {
     // Alta: así se construye hasta la versión.
     await _pump(tester, size: const Size(390, 1400));
@@ -148,13 +161,32 @@ void main() {
       'Lo que viene',
       'Cerrar sesión',
       'Eliminar cuenta',
-      'Rinde v2.0 · USCO · INNOVASOFT IX',
+      'Ocultar montos',
+      'Rinde · USCO · INNOVASOFT IX',
     ]) {
       expect(find.text(row), findsWidgets, reason: row);
     }
     expect(find.text('Conectar'), findsOneWidget);
     expect(find.text('En desarrollo'), findsNothing);
-    for (final hidden in ['Pagos con Apple Pay', 'Instalar Rinde', 'Notificaciones en este dispositivo']) {
+    // Por para qué sirve (YO-1): cómo anotas, preferencias y ayuda, en ese orden.
+    double top(String text) => tester.getTopLeft(find.text(text).first).dy;
+    expect(find.text('Tu app'), findsNothing);
+    for (final (above, below) in [
+      ('Cómo anotas y te avisamos', 'Anotar por WhatsApp'),
+      ('Mis categorías', 'Preferencias'),
+      ('Preferencias', 'Apariencia'),
+      ('Idioma', 'Ayuda'),
+    ]) {
+      expect(top(above), lessThan(top(below)), reason: '$above antes de $below');
+    }
+    // Exportar vive en Movimientos (un solo camino); la versión inventada «v2.0» ya no sale.
+    for (final hidden in [
+      'Pagos con Apple Pay',
+      'Instalar Rinde',
+      'Notificaciones en este dispositivo',
+      'Exportar reportes',
+      'Rinde v2.0 · USCO · INNOVASOFT IX',
+    ]) {
       expect(find.text(hidden), findsNothing, reason: hidden);
     }
   });
@@ -263,6 +295,9 @@ void main() {
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 
+      // «Mis categorías» quedó arriba (primer grupo): se vuelve al principio de la lista.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
       await _open(tester, 'Mis categorías');
       await tester.tap(find.text('Nueva categoría'));
       await tester.pumpAndSettle();
@@ -373,7 +408,7 @@ void main() {
       find.text('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
       findsOneWidget,
     );
-    expect(find.byType(Switch), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(Switch)), findsOneWidget);
     // Sin horas guardadas propone las 8:45 de la noche.
     expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:45 PM'), findsOneWidget);
     expect(find.text('Zona horaria: America/Bogota'), findsOneWidget);

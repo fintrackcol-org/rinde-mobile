@@ -34,6 +34,7 @@ import 'widgets/contribution_sheet.dart';
 import 'widgets/vaca_sheet.dart';
 import 'widgets/vaca_widgets.dart';
 import '../../../design/widgets/rinde_sheet.dart';
+import '../../../design/widgets/rinde_row_group.dart';
 
 /// Aviso que el detalle muestra al abrirse (el `state` de la navegación de la web).
 enum VacaArrival { created, joined, movedToMetas }
@@ -350,13 +351,17 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
     final rest = metas.where((m) => m != cushionMeta);
     final others = rest.where((m) => m.status != VacaStatus.completed).toList();
     final completed = rest.where((m) => m.status == VacaStatus.completed);
+    // Sin Mi plata leída no se sabe si hay pagos fijos: mejor no pedirlos a quien ya los tiene.
+    final profileRead = ref.watch(moneyProfileProvider(ref.watch(accountProvider))).hasValue;
     return [
-      _CushionCard(
-        fixed: plata.fixed,
-        meta: cushionMeta,
-        onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
-      ),
-      const SizedBox(height: RindeSpace.s4),
+      if (profileRead) ...[
+        _CushionCard(
+          fixed: plata.fixed,
+          meta: cushionMeta,
+          onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
+        ),
+        const SizedBox(height: RindeSpace.s4),
+      ],
       if (others.isEmpty)
         HomeSurface(
           radius: RindeRadius.brX3,
@@ -441,6 +446,8 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
 }
 
 /// El colchón (lienzo «Metas»): 3 meses de gastos fijos y cuántos días se aguanta hoy sin ingresos.
+/// Compacto (decisión del 8-dic): cifra de 20 y una sola línea; sin pagos fijos, solo una fila que lleva
+/// a Pagos fijos.
 class _CushionCard extends ConsumerWidget {
   const _CushionCard({required this.fixed, required this.meta, required this.onCreate});
 
@@ -468,24 +475,17 @@ class _CushionCard extends ConsumerWidget {
       ),
     );
     if (c == null) {
-      return card([
-        eyebrow,
-        const SizedBox(height: RindeSpace.s1),
-        Text(t('Fondo de emergencia'), style: RindeType.title.copyWith(color: white)),
-        const SizedBox(height: RindeSpace.s2),
-        Text(
-          t('Anota tus pagos fijos y te decimos cuánto necesitas para aguantar 3 meses sin ingresos.'),
-          style: RindeType.small.copyWith(color: muted),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: RindeTextLink(
-            label: t('Anotar pagos fijos'),
-            color: RindeBrand.success,
-            onPressed: () => context.push(Routes.payments),
+      return RindeRowGroup(
+        label: t('Tu colchón'),
+        children: [
+          RindeLinkRow(
+            icon: RindeIcons.piggyBank,
+            label: t('Fondo de emergencia'),
+            detail: t('Anota tus pagos fijos para calcularlo'),
+            onTap: () => context.push(Routes.payments),
           ),
-        ),
-      ]);
+        ],
+      );
     }
     final goal = meta?.goal ?? c.goal;
     final days = c.days == 1 ? t('1 día') : t('{days} días', {'days': c.days});
@@ -503,18 +503,17 @@ class _CushionCard extends ConsumerWidget {
               ],
             ),
           ),
-          VacaChip(t('Meta: 3 meses'), color: white),
         ],
       ),
-      const SizedBox(height: RindeSpace.s3),
-      VacaAmount(saved: saved, goal: goal, money: money, size: 28, onBrand: true),
+      const SizedBox(height: RindeSpace.s2),
+      VacaAmount(saved: saved, goal: goal, money: money, size: 20, onBrand: true),
       const SizedBox(height: RindeSpace.s2),
       RindeLine(value: goal > 0 ? saved / goal : 0, tone: RindeLineTone.brand),
-      const SizedBox(height: RindeSpace.s3),
-      MoneyText(
-        '${saved > 0 ? '${t('Hoy aguantas')} $days ${t('sin ingresos.')} ' : t('Aún no tienes colchón. ')}'
-        '${t('La meta es 3 meses de tus gastos fijos (')}${pesos(money, fixed)} ${t('al mes).')}',
-        money: money,
+      const SizedBox(height: RindeSpace.s2),
+      Text(
+        saved > 0
+            ? t('Hoy aguantas {days} · meta: 3 meses de fijos', {'days': days})
+            : t('Aún no tienes colchón · meta: 3 meses de fijos'),
         style: RindeType.small.copyWith(color: muted),
       ),
     ];

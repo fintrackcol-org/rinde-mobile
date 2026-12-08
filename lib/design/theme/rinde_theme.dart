@@ -35,9 +35,10 @@ abstract final class RindeTheme {
       fontFamily: RindeType.family,
       scaffoldBackgroundColor: p.canvas,
       canvasColor: p.canvas,
-      // Rinde no usa ondas: la respuesta táctil es un leve encogimiento (active:scale-[0.98]).
+      // Rinde no usa ondas. Al tocar, un tono leve (DS-02): chips, filas y opciones también responden, y
+      // vale con movimiento reducido. Los botones suman su encogimiento (active:scale-[0.98]).
       splashFactory: NoSplash.splashFactory,
-      highlightColor: Colors.transparent,
+      highlightColor: p.ink.withValues(alpha: 0.06),
       splashColor: Colors.transparent,
       focusColor: RindeBrand.violet.withValues(alpha: 0.4),
       textSelectionTheme: TextSelectionThemeData(

@@ -15,7 +15,7 @@ import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_row_group.dart';
 import '../../../design/widgets/rinde_segmented.dart';
 import '../../auth/application/session_controller.dart';
-import '../../home/application/home_providers.dart' show tourRequestedProvider;
+import '../../home/application/home_providers.dart' show hiddenAmountsProvider, tourRequestedProvider;
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/account_providers.dart';
 import '../application/account_writer.dart';
@@ -118,8 +118,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             onTap: () => _sheet(t('Tu perfil'), const ProfileSheet()),
           ),
           const SizedBox(height: RindeSpace.s6),
+          // Por para qué sirve (YO-1): cómo anotas, cómo se ve la app y ayuda. Exportar vive en Movimientos.
           RindeRowGroup(
-            label: t('Tu app'),
+            label: t('Cómo anotas y te avisamos'),
             children: [
               // Siempre, como MobileAccount de la web: `available` solo cambia lo que trae la hoja.
               RindeLinkRow(
@@ -130,6 +131,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     : null,
                 onTap: () => _whatsapp(t),
               ),
+              RindeLinkRow(
+                icon: RindeIcons.bell,
+                label: t('Avisos y recordatorios'),
+                onTap: () => _sheet(t('Avisos y recordatorios'), const RemindersSheet()),
+              ),
+              RindeLinkRow(
+                icon: RindeIcons.tags,
+                label: t('Mis categorías'),
+                onTap: () => _sheet(t('Mis categorías'), const CategoriesSheet()),
+              ),
+            ],
+          ),
+          const SizedBox(height: RindeSpace.s6),
+          RindeRowGroup(
+            label: t('Preferencias'),
+            children: [
               _AppearanceRow(
                 label: t('Apariencia'),
                 options: {
@@ -143,21 +160,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     ? ref.read(themeModeProvider.notifier).set(mode)
                     : ref.read(themeModeProvider.notifier).choose(mode),
               ),
-              RindeLinkRow(
-                icon: RindeIcons.bell,
-                label: t('Avisos y recordatorios'),
-                onTap: () => _sheet(t('Avisos y recordatorios'), const RemindersSheet()),
-              ),
-              RindeLinkRow(
-                icon: RindeIcons.tags,
-                label: t('Mis categorías'),
-                onTap: () => _sheet(t('Mis categorías'), const CategoriesSheet()),
-              ),
-              RindeLinkRow(
-                icon: RindeIcons.download,
-                label: t('Exportar reportes'),
-                onTap: () => context.push(Routes.export),
-              ),
+              // El mismo ojo del Inicio (YO-3): aquí también se puede volver a mostrar.
+              _HideAmountsRow(label: t('Ocultar montos')),
               RindeLinkRow(
                 icon: RindeIcons.globe,
                 label: t('País'),
@@ -231,11 +235,43 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ),
           Text(
-            t('Rinde v2.0 · USCO · INNOVASOFT IX'),
+            t('Rinde · USCO · INNOVASOFT IX'),
             textAlign: TextAlign.center,
             style: RindeType.caption.copyWith(color: p.inkMuted),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Interruptor de los montos ocultos: la misma preferencia que el ojo del Inicio.
+class _HideAmountsRow extends ConsumerWidget {
+  const _HideAmountsRow({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final hidden = ref.watch(hiddenAmountsProvider);
+    void toggle() => ref.read(hiddenAmountsProvider.notifier).toggle();
+    // Toda la fila cambia el valor, como las demás filas del grupo; el lector oye un solo interruptor.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: toggle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(
+            children: [
+              RindeIcon(RindeIcons.eyeOff, color: p.ink.withValues(alpha: 0.7)),
+              const SizedBox(width: RindeSpace.s3),
+              Expanded(
+                child: Text(label, style: RindeType.control.copyWith(color: p.ink)),
+              ),
+              Switch(value: hidden, activeTrackColor: p.brandSolid, onChanged: (_) => toggle()),
+            ],
+          ),
+        ),
       ),
     );
   }
