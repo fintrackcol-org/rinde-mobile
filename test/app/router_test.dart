@@ -279,11 +279,12 @@ void main() {
         expect(_location(router), Routes.plan, reason: route);
       }
 
-      // Sin pantalla anterior (backPath de la web): Ingresos y Gastos → Inicio; Por confirmar → Movimientos.
+      // Sin pantalla anterior: Ingresos y Gastos → Inicio; Por confirmar en Android → Inicio, de donde se
+      // abre (en el iPhone vive en Planear).
       for (final (route, back) in [
         (Routes.income, Routes.app),
         (Routes.expenses, Routes.app),
-        (Routes.toConfirm, Routes.movements),
+        (Routes.toConfirm, Routes.app),
       ]) {
         router.go(route);
         await _settle(tester);
@@ -324,7 +325,8 @@ void main() {
       for (final (route, back) in [
         (Routes.notifications, Routes.app),
         (Routes.insights, Routes.plan),
-        (Routes.export, Routes.account),
+        // Exportar solo se abre desde Movimientos (ya no desde Yo).
+        (Routes.export, Routes.movements),
         (Routes.renta, Routes.insights),
         (Routes.invite, Routes.account),
         (Routes.plans, Routes.account),
@@ -468,21 +470,53 @@ void main() {
     }
   });
 
+  testWidgets('Pagos fijos, Próximos días, Consejos, Exportar y Por confirmar llevan la barra (PL-2)', (
+    tester,
+  ) async {
+    final router = await _pumpApp(tester, session: _session);
+    for (final (route, tab) in [
+      (Routes.payments, RindeTab.plan),
+      (Routes.liquidity, RindeTab.plan),
+      (Routes.insights, RindeTab.plan),
+      (Routes.toConfirm, RindeTab.home), // en Android se abre desde el Inicio
+      (Routes.export, RindeTab.movements),
+    ]) {
+      router.go(route);
+      await _settle(tester);
+      expect(tester.widget<RindeTabBar>(find.byType(RindeTabBar)).current, tab, reason: route);
+    }
+  });
+
   testWidgets('Planear: cada acceso abre su pantalla encima y «Volver» regresa', (tester) async {
     final router = await _pumpApp(tester, session: _session);
     router.go(Routes.plan);
     await _settle(tester);
     expect(find.byType(PlanScreen), findsOneWidget);
-    expect(find.text('Lo que pagas'), findsOneWidget);
+    // Por intención, deudas primero (decisión del 8-dic).
+    final groups = ['Organizar mis deudas', 'Mis pagos del mes', 'Ahorrar', 'Cuidar mis gastos'];
+    for (final (i, title) in groups.indexed.skip(1)) {
+      await tester.ensureVisible(find.text(title));
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text(title)).dy,
+        greaterThan(tester.getTopLeft(find.text(groups[i - 1])).dy),
+        reason: title,
+      );
+    }
+    // Por confirmar solo sirve con el atajo de Apple Pay: en Android no se ofrece. Con la lista ya
+    // construida hasta abajo, para que no pase solo porque la fila aún no existe.
+    await tester.scrollUntilVisible(find.text('Si te toca declarar'), 300);
+    expect(find.text('Consejos'), findsOneWidget);
+    expect(find.text('Por confirmar'), findsNothing);
     for (final (hint, screen) in [
-      ('Lo que pagas cada mes, quincena o semana', MoneyPaymentsScreen),
-      ('Qué toca pagar y cuándo', CalendarScreen),
-      ('Topes por categoría', BudgetsScreen),
-      ('Solo o con amigos', MetasScreen),
-      ('Lo que te deben y debes', DebtsScreen),
+      ('Créditos, préstamos y lo que te deben', DebtsScreen),
       ('Cupo y fechas de pago', CardsScreen),
+      ('Arriendo, servicios y suscripciones', MoneyPaymentsScreen),
+      ('Qué toca pagar y cuándo', CalendarScreen),
+      ('Lo que quieres lograr', MetasScreen),
+      ('Ahorrar con amigos', VacasScreen),
+      ('Topes por categoría', BudgetsScreen),
       ('Lo que entra y sale', LiquidityScreen),
-      ('Gastos que llegaron solos', ToConfirmScreen),
       ('Tu semana y la IA', InsightsScreen),
       ('Si te toca declarar', RentaScreen),
     ]) {

@@ -118,8 +118,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             onTap: () => _sheet(t('Tu perfil'), const ProfileSheet()),
           ),
           const SizedBox(height: RindeSpace.s6),
+          // Por para qué sirve (YO-1): cómo anotas, cómo se ve la app y ayuda. Exportar vive en Movimientos.
           RindeRowGroup(
-            label: t('Tu app'),
+            label: t('Cómo anotas y te avisamos'),
             children: [
               // Siempre, como MobileAccount de la web: `available` solo cambia lo que trae la hoja.
               RindeLinkRow(
@@ -130,6 +131,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     : null,
                 onTap: () => _whatsapp(t),
               ),
+              RindeLinkRow(
+                icon: RindeIcons.bell,
+                label: t('Avisos y recordatorios'),
+                onTap: () => _sheet(t('Avisos y recordatorios'), const RemindersSheet()),
+              ),
+              RindeLinkRow(
+                icon: RindeIcons.tags,
+                label: t('Mis categorías'),
+                onTap: () => _sheet(t('Mis categorías'), const CategoriesSheet()),
+              ),
+            ],
+          ),
+          const SizedBox(height: RindeSpace.s6),
+          RindeRowGroup(
+            label: t('Preferencias'),
+            children: [
               _AppearanceRow(
                 label: t('Apariencia'),
                 options: {
@@ -142,21 +159,6 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 onChanged: (mode) => demo
                     ? ref.read(themeModeProvider.notifier).set(mode)
                     : ref.read(themeModeProvider.notifier).choose(mode),
-              ),
-              RindeLinkRow(
-                icon: RindeIcons.bell,
-                label: t('Avisos y recordatorios'),
-                onTap: () => _sheet(t('Avisos y recordatorios'), const RemindersSheet()),
-              ),
-              RindeLinkRow(
-                icon: RindeIcons.tags,
-                label: t('Mis categorías'),
-                onTap: () => _sheet(t('Mis categorías'), const CategoriesSheet()),
-              ),
-              RindeLinkRow(
-                icon: RindeIcons.download,
-                label: t('Exportar reportes'),
-                onTap: () => context.push(Routes.export),
               ),
               RindeLinkRow(
                 icon: RindeIcons.globe,
@@ -231,7 +233,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ),
           Text(
-            t('Rinde v2.0 · USCO · INNOVASOFT IX'),
+            t('Rinde · USCO · INNOVASOFT IX'),
             textAlign: TextAlign.center,
             style: RindeType.caption.copyWith(color: p.inkMuted),
           ),

@@ -276,7 +276,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           textAlign: TextAlign.center,
                           style: RindeType.small.copyWith(color: p.inkMuted),
                         ),
-                        HomeLink(label: '${t('Mi plata')}.', onTap: () => context.push(Routes.myMoney)),
+                        HomeLink(label: '${t('Pagos fijos')}.', onTap: () => context.push(Routes.payments)),
                       ],
                     ),
                   )

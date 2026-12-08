@@ -27,6 +27,7 @@ import '../../movements/presentation/list/movement_dates.dart';
 import '../../movements/application/movements_controller.dart' show movementCategoriesProvider;
 import '../../movements/presentation/record/movement_form.dart' show PaidWithPicker;
 import '../../shell/presentation/pushed_frame.dart';
+import '../../shell/presentation/rinde_tab_scaffold.dart' show RindeTab, toConfirmTab;
 import '../application/to_confirm_writer.dart';
 import '../data/to_confirm_repository.dart';
 import '../../movements/presentation/widgets/category_grid.dart';
@@ -35,7 +36,7 @@ import '../../../core/network/online.dart';
 
 /// `/app/por-confirmar` (PendingPayments.jsx): pagos con Apple Pay que esperan aprobación (FT-0047).
 /// Confirmar anota el gasto (hoja «Confirmar pago»); descartar no anota nada. Sin pantalla anterior,
-/// atrás va a Movimientos (backPath de la web).
+/// atrás va a Planear en el iPhone y al Inicio en Android (de donde se abre).
 class ToConfirmScreen extends ConsumerStatefulWidget {
   const ToConfirmScreen({super.key});
 
@@ -196,7 +197,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
 
     return PushedFrame(
       title: t('Por confirmar'),
-      fallback: Routes.movements,
+      fallback: toConfirmTab() == RindeTab.plan ? Routes.plan : Routes.app,
       child: RefreshIndicator(
         color: p.brandSolid,
         backgroundColor: p.surface,

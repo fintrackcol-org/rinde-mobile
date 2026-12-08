@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,37 +41,55 @@ class PlanScreen extends ConsumerWidget {
             style: RindeType.lead.copyWith(color: p.ink.withValues(alpha: 0.7)),
           ),
           const SizedBox(height: RindeSpace.s5),
-          // Todas las herramientas viven aquí (Punto 4, dic-2026): lo que se usa seguido en tarjetas y lo
-          // ocasional en una lista, para que Planear no sea una cuadrícula interminable.
-          ShortcutGrid(
-            title: t('Lo que pagas'),
-            items: [
-              (
-                Routes.payments,
-                t('Pagos fijos'),
-                t('Lo que pagas cada mes, quincena o semana'),
-                RindeIcons.repeat,
-              ),
-              (Routes.debts, t('Deudas'), t('Lo que te deben y debes'), RindeIcons.handCoins),
-              (Routes.cards, t('Tarjetas'), t('Cupo y fechas de pago'), RindeIcons.creditCard),
-              (Routes.calendar, t('Calendario'), t('Qué toca pagar y cuándo'), RindeIcons.calendarDays),
-            ],
-          ),
-          const SizedBox(height: RindeSpace.s6),
-          ShortcutGrid(
-            title: t('Lo que quieres lograr'),
-            items: [
-              (Routes.budgets, t('Presupuestos'), t('Topes por categoría'), RindeIcons.target),
-              (Routes.goals, t('Metas'), t('Solo o con amigos'), RindeIcons.flag),
-              (Routes.liquidity, t('Próximos días'), t('Lo que entra y sale'), RindeIcons.trendingUp),
-            ],
-          ),
+          // Por lo que la persona quiere hacer, deudas primero (decisión del 8-dic, cambia el Punto 4): 4
+          // grupos de 2 tarjetas, sin filas a medias. Lo ocasional va en la lista de abajo.
+          for (final (i, (title, items)) in [
+            (
+              t('Organizar mis deudas'),
+              [
+                (Routes.debts, t('Deudas'), t('Créditos, préstamos y lo que te deben'), RindeIcons.handCoins),
+                (Routes.cards, t('Tarjetas'), t('Cupo y fechas de pago'), RindeIcons.creditCard),
+              ],
+            ),
+            (
+              t('Mis pagos del mes'),
+              [
+                (
+                  Routes.payments,
+                  t('Pagos fijos'),
+                  t('Arriendo, servicios y suscripciones'),
+                  RindeIcons.repeat,
+                ),
+                (Routes.calendar, t('Calendario'), t('Qué toca pagar y cuándo'), RindeIcons.calendarDays),
+              ],
+            ),
+            (
+              t('Ahorrar'),
+              [
+                (Routes.goals, t('Metas'), t('Lo que quieres lograr'), RindeIcons.flag),
+                (Routes.vacas, t('Vacas'), t('Ahorrar con amigos'), RindeIcons.users),
+              ],
+            ),
+            (
+              t('Cuidar mis gastos'),
+              [
+                (Routes.budgets, t('Presupuestos'), t('Topes por categoría'), RindeIcons.target),
+                (Routes.liquidity, t('Próximos días'), t('Lo que entra y sale'), RindeIcons.trendingUp),
+              ],
+            ),
+          ].indexed) ...[
+            if (i > 0) const SizedBox(height: RindeSpace.s6),
+            ShortcutGrid(title: title, items: items),
+          ],
           const SizedBox(height: RindeSpace.s6),
           RindeRowGroup(
             label: t('Más herramientas'),
             children: [
               for (final (route, label, detail, icon) in [
-                (Routes.toConfirm, t('Por confirmar'), t('Gastos que llegaron solos'), RindeIcons.inbox),
+                // Solo llega por el atajo de Apple Pay del iPhone; en Android, el Inicio la enlaza si hay
+                // alguno pendiente (llegado desde otro teléfono).
+                if (defaultTargetPlatform == TargetPlatform.iOS)
+                  (Routes.toConfirm, t('Por confirmar'), t('Gastos que llegaron solos'), RindeIcons.inbox),
                 (Routes.insights, t('Consejos'), t('Tu semana y la IA'), RindeIcons.sparkles),
                 (Routes.renta, t('Renta y DIAN'), t('Si te toca declarar'), RindeIcons.landmark),
               ])

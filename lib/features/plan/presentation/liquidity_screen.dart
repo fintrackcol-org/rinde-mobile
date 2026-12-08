@@ -88,7 +88,11 @@ class LiquidityScreen extends ConsumerWidget {
                 style: RindeType.small.copyWith(color: p.inkMuted),
               ),
               const SizedBox(height: RindeSpace.s3),
-              HomeLink(label: t('Ir a Mi plata'), onTap: () => context.push(Routes.myMoney)),
+              // Sin Mi plata (saldo o ingreso) no hay proyección: eso se arregla en Mi plata. Con Mi plata lista
+              // pero sin nada que proyectar, faltan los pagos fijos.
+              data.ready
+                  ? HomeLink(label: t('Ir a Pagos fijos'), onTap: () => context.push(Routes.payments))
+                  : HomeLink(label: t('Ir a Mi plata'), onTap: () => context.push(Routes.myMoney)),
             ],
           ),
         ),
@@ -320,7 +324,7 @@ class _Detail extends ConsumerWidget {
               label: t('Ver el calendario de pagos'),
               onPressed: () => context.push(Routes.calendar),
             ),
-            RindeTextLink(label: t('Editar mis pagos'), onPressed: () => context.push(Routes.myMoney)),
+            RindeTextLink(label: t('Editar mis pagos fijos'), onPressed: () => context.push(Routes.payments)),
           ],
         ),
         if (data.assumptions.isNotEmpty) ...[

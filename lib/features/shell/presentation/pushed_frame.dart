@@ -58,7 +58,9 @@ class PushedFrame extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final demo = ref.watch(sessionControllerProvider.select((s) => s.value?.session?.demo ?? false));
     // Fuera del router (pruebas de un widget suelto) no hay ruta: sin barra.
-    final tab = GoRouter.maybeOf(context) == null ? null : subScreenTab(GoRouterState.of(context).uri.path);
+    final tab = GoRouter.maybeOf(context) == null || RindeTabScaffold.keyboardOpen(context)
+        ? null
+        : subScreenTab(GoRouterState.of(context).uri.path);
     Future<void> leave() async {
       if (dirty && !await _confirmLeave(context, t)) return;
       if (!context.mounted) return;

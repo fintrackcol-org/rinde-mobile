@@ -148,13 +148,33 @@ void main() {
       'Lo que viene',
       'Cerrar sesión',
       'Eliminar cuenta',
-      'Rinde v2.0 · USCO · INNOVASOFT IX',
+      'Rinde · USCO · INNOVASOFT IX',
     ]) {
       expect(find.text(row), findsWidgets, reason: row);
     }
     expect(find.text('Conectar'), findsOneWidget);
     expect(find.text('En desarrollo'), findsNothing);
-    for (final hidden in ['Pagos con Apple Pay', 'Instalar Rinde', 'Notificaciones en este dispositivo']) {
+    // Por para qué sirve (YO-1): cómo anotas, preferencias y ayuda, en ese orden.
+    double top(String text) => tester.getTopLeft(find.text(text).first).dy;
+    expect(find.text('Tu app'), findsNothing);
+    // Ocultar montos vive solo en el ojo del Inicio: Yo no lo repite.
+    expect(find.text('Ocultar montos'), findsNothing);
+    for (final (above, below) in [
+      ('Cómo anotas y te avisamos', 'Anotar por WhatsApp'),
+      ('Mis categorías', 'Preferencias'),
+      ('Preferencias', 'Apariencia'),
+      ('Idioma', 'Ayuda'),
+    ]) {
+      expect(top(above), lessThan(top(below)), reason: '$above antes de $below');
+    }
+    // Exportar vive en Movimientos (un solo camino); la versión inventada «v2.0» ya no sale.
+    for (final hidden in [
+      'Pagos con Apple Pay',
+      'Instalar Rinde',
+      'Notificaciones en este dispositivo',
+      'Exportar reportes',
+      'Rinde v2.0 · USCO · INNOVASOFT IX',
+    ]) {
       expect(find.text(hidden), findsNothing, reason: hidden);
     }
   });
@@ -263,6 +283,9 @@ void main() {
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 
+      // «Mis categorías» quedó arriba (primer grupo): se vuelve al principio de la lista.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
       await _open(tester, 'Mis categorías');
       await tester.tap(find.text('Nueva categoría'));
       await tester.pumpAndSettle();
@@ -373,7 +396,7 @@ void main() {
       find.text('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
       findsOneWidget,
     );
-    expect(find.byType(Switch), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(Switch)), findsOneWidget);
     // Sin horas guardadas propone las 8:45 de la noche.
     expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:45 PM'), findsOneWidget);
     expect(find.text('Zona horaria: America/Bogota'), findsOneWidget);

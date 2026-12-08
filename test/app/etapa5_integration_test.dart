@@ -198,7 +198,7 @@ void main() {
     tester,
   ) async {
     final router = await openApp(tester, 'movimientos');
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     expect(find.byType(DebtsScreen), findsOneWidget);
 
     await tap(tester, find.text('Agregar').first);
@@ -229,7 +229,7 @@ void main() {
     await settle(tester);
     expect(find.text('Abono a Tío Jorge'), findsOneWidget);
 
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     await tap(tester, find.text('Debo · 1'));
     // Saldar está en el detalle de la deuda (fase 2 de UI/UX); con el router real.
     await tap(tester, find.text('Tío Jorge'));
@@ -259,7 +259,7 @@ void main() {
     await tester.enterText(money.at(1), '800000');
     await tester.enterText(_field('Día de pago'), '25');
     await tap(tester, find.text('Agregar tarjeta').last);
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     await tap(tester, find.text('Agregar').first);
     await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
     await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
@@ -274,7 +274,7 @@ void main() {
     await openShortcut(tester, router, 'Cupo y fechas de pago');
     expect(find.text('Aún no tienes tarjetas'), findsOneWidget);
     expect(find.text('Visa ••4242'), findsNothing);
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     expect(find.text('Nadie te debe nada. Anota aquí cuando le prestes plata a alguien.'), findsOneWidget);
     await tap(tester, find.text('Debo'));
     expect(find.text('No le debes a nadie. Anota aquí lo que te prestan para no olvidarlo.'), findsOneWidget);

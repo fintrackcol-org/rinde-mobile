@@ -31,13 +31,17 @@ class RindeRowGroup extends StatelessWidget {
             borderRadius: RindeRadius.brX2,
             border: Border.all(color: p.line),
           ),
-          child: Column(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
-                children[i],
+          // Material propio y transparente: el tono al tocar se pinta encima de la tarjeta, no debajo.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: p.line),
+                  children[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

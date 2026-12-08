@@ -327,3 +327,16 @@ Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 tra
 - Voz: entiende «la semana pasada», «hace N semanas», «el lunes de la semana pasada» y «el lunes pasado» dicho un lunes; la hoja muestra siempre el día con que se guardará. «Habla ahora…» con más contraste y la ayuda de ingresos dice «me pagaron 300 mil».
 
 **Pendiente (fuera de esta fase):** sugerir la categoría en el teléfono mientras se escribe (puede no coincidir con la del servidor); sacar «Pagado con» de «Más detalles» (choca con el Punto 7); campo de notas (necesita el servidor); las semanas en el lector de WhatsApp (servidor).
+
+**Fase 4 — Planear y transversal (rama `feat/planear-uiux`):**
+- Planear en 4 grupos por lo que la persona quiere hacer, deudas primero (decisión 2 del 8-dic; cambia el Punto 4): «Organizar mis deudas» (Deudas, Tarjetas), «Mis pagos del mes» (Pagos fijos, Calendario), «Ahorrar» (Metas, Vacas) y «Cuidar mis gastos» (Presupuestos, Próximos días). Vacas queda a 2 toques.
+- «Por confirmar» solo aparece en Planear en el iPhone (atajo de Apple Pay). En Android se abre desde el Inicio cuando hay pendientes, y allí vuelve.
+- El colchón de Metas es compacto (decisión 4): cifra de 20 y una línea («Hoy aguantas N días · meta: 3 meses de fijos»). Sin pagos fijos es solo una fila que lleva a Pagos fijos; mientras Mi plata carga no se muestra.
+- La barra de abajo se esconde con el teclado abierto (ya no tapa los resultados al buscar). Pagos fijos, Próximos días, Consejos y Exportar llevan la barra.
+- Próximos días y Calendario llevan a Pagos fijos cuando faltan pagos; si falta configurar Mi plata, Próximos días lleva a Mi plata.
+- Un solo camino a Exportar: queda en Movimientos y sale de Yo.
+- Yo por grupos: «Cómo anotas y te avisamos», «Preferencias» y «Ayuda». «Ocultar montos» sigue solo en el ojo del Inicio (decisión de David: repetirlo en Yo sobraba). La versión ya no dice el «v2.0» inventado.
+- En los selectores (Gasto/Ingreso, periodo, Personales/Grupales…) la opción elegida lleva borde violeta y letra gruesa; antes casi no se distinguía.
+- Filas, chips y opciones muestran un tono leve al tocarlas (antes no reaccionaban).
+
+**Pendiente (fuera de esta fase):** cambiar la contraseña con la sesión abierta (YO-2), avisar antes de cerrar una hoja con algo escrito (DS-08), las barras de avance y los botones unificados (DS-05, DS-06), la carga con esqueletos (DS-07) y los estados vacíos (DS-09).
