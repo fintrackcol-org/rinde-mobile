@@ -21,21 +21,23 @@ import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Al saldar da paso a
 /// «Deuda saldada» (nivel 1). Devuelve el aviso para la pantalla (ya no existe o ya estaba saldada) o
-/// null.
-Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => SettleSheet(debt: debt),
-);
+/// null. [back]: el botón principal de «Deuda saldada» (por defecto «Volver a Deudas»).
+Future<String?> showSettleSheet(BuildContext context, {required Debt debt, String? back}) =>
+    showRindeSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SettleSheet(debt: debt, back: back),
+    );
 
 /// SettleForm de Debts.jsx: salda lo que falta y, con la casilla (marcada), registra el movimiento por
 /// lo que faltaba. No manda fecha, como la web: el servidor usa el hoy del usuario. Avisa que no se puede
 /// deshacer (una saldada no se reabre) y, con cuotas, cuántas quedan; tiene «Cancelar».
 class SettleSheet extends ConsumerStatefulWidget {
-  const SettleSheet({super.key, required this.debt});
+  const SettleSheet({super.key, required this.debt, this.back});
 
   final Debt debt;
+  final String? back;
 
   @override
   ConsumerState<SettleSheet> createState() => _SettleSheetState();
@@ -67,6 +69,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
             debt: settled,
             movement: record,
             movementId: settled?.transactionId,
+            back: widget.back,
           ),
         );
       }

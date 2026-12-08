@@ -20,6 +20,7 @@ import 'package:rinde_mobile/features/cards/data/demo_cards_store.dart';
 import 'package:rinde_mobile/features/cards/presentation/card_detail_screen.dart';
 import 'package:rinde_mobile/features/cards/presentation/cards_screen.dart';
 import 'package:rinde_mobile/features/debts/data/demo_debts_store.dart';
+import 'package:rinde_mobile/features/debts/presentation/debt_detail_screen.dart';
 import 'package:rinde_mobile/features/debts/presentation/debts_screen.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_payment_sheet.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_sheet.dart';
@@ -230,17 +231,21 @@ void main() {
 
     await openShortcut(tester, router, 'Lo que te deben y debes');
     await tap(tester, find.text('Debo · 1'));
+    // Saldar está en el detalle de la deuda (fase 2 de UI/UX); con el router real.
+    await tap(tester, find.text('Tío Jorge'));
+    expect(find.byType(DebtDetailScreen), findsOneWidget);
     await tap(tester, find.text('Ya pagué todo'));
     await tap(tester, find.text('Ya pagué todo').last);
     expect(find.text('Deuda saldada'), findsOneWidget);
     expect(find.text('Le pagaste todo a Tío Jorge'), findsOneWidget);
     await tap(tester, find.text('Ver el movimiento'));
     expect(find.byType(MovementDetailScreen), findsOneWidget);
-    // Atrás desde el movimiento llega a Deudas, no a la pantalla violeta.
+    // Atrás desde el movimiento llega a la deuda, ya saldada; no a la pantalla violeta.
     await tester.binding.handlePopRoute();
     await settle(tester);
-    expect(find.text('Saldada'), findsOneWidget);
-    await tap(tester, find.text('ver el movimiento'));
+    expect(find.byType(DebtDetailScreen), findsOneWidget);
+    expect(find.text('SALDADA'), findsOneWidget);
+    await tap(tester, find.text('Ver el movimiento').first);
     expect(find.byType(MovementDetailScreen), findsOneWidget);
   });
 

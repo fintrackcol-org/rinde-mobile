@@ -204,7 +204,14 @@ Future<GoRouter> _pump(
       GoRoute(path: Routes.calendar, builder: (_, _) => const CalendarScreen()),
       GoRoute(path: Routes.liquidity, builder: (_, _) => const LiquidityScreen()),
       // Los destinos a los que llevan: un marcador con su ruta.
-      for (final path in [Routes.app, Routes.myMoney, Routes.payments, Routes.debts, Routes.record])
+      for (final path in [
+        Routes.app,
+        Routes.myMoney,
+        Routes.payments,
+        Routes.debts,
+        '${Routes.debts}/:id',
+        Routes.record,
+      ])
         GoRoute(
           path: path,
           builder: (_, s) => Scaffold(body: Text('DESTINO ${s.uri}')),
@@ -307,6 +314,15 @@ void main() {
     await tester.tap(find.text('Cada semana'));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(DebtDateField), matching: find.text('27 nov')), findsOneWidget);
+  });
+
+  testWidgets('Calendario: un cobro con id abre SU deuda, no la lista', (tester) async {
+    await _pump(tester, Routes.calendar);
+    await tester.ensureVisible(find.text('Laura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laura'));
+    await tester.pumpAndSettle();
+    expect(find.text('DESTINO ${Routes.debt('d1')}'), findsOneWidget);
   });
 
   testWidgets('Calendario: «Pago fijo creado.» queda arriba del calendario y cambiar de mes lo borra', (

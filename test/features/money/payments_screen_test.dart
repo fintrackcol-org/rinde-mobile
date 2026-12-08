@@ -175,7 +175,14 @@ Future<ProviderContainer> _pump(
       ),
       GoRoute(path: Routes.myMoney, builder: (_, _) => const MyMoneyScreen()),
       GoRoute(path: Routes.payments, builder: (_, _) => const MoneyPaymentsScreen()),
-      for (final path in [Routes.calendar, Routes.plan, Routes.budgets, Routes.fixBalance, Routes.debts])
+      for (final path in [
+        Routes.calendar,
+        Routes.plan,
+        Routes.budgets,
+        Routes.fixBalance,
+        Routes.debts,
+        Routes.debt('d1'),
+      ])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('RUTA $path')),
@@ -1239,8 +1246,9 @@ void main() {
       await _pump(tester, route: Routes.myMoney);
       expect(inNotice(find.text('Cuota a Banco vence el 25 de noviembre')), findsOneWidget);
       expect(inNotice(_paid), findsNothing);
-      await _tap(tester, inNotice(find.text('Ir a Deudas')));
-      expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
+      // La cuota lleva a SU deuda, no a la lista.
+      await _tap(tester, inNotice(find.text('Ver la deuda')));
+      expect(find.text('RUTA ${Routes.debt('d1')}'), findsOneWidget);
     });
 
     testWidgets('el aviso: «1 de N», venció/vence y la X lo cierra solo en este teléfono, por cuenta', (

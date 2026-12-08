@@ -40,7 +40,9 @@ class RindeCircleActions extends StatelessWidget {
       label: label,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        // Arriba: una etiqueta de dos líneas no sube su círculo sobre los demás.
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final action in actions)
               Semantics(

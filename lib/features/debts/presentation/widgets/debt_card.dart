@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
+import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
@@ -10,7 +11,7 @@ import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
 import '../../../home/presentation/widgets/home_money.dart';
-import '../../../home/presentation/widgets/home_tap.dart' show HomeLink, HomeSurface;
+import '../../../home/presentation/widgets/home_tap.dart' show HomeSurface, HomeTap;
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 
@@ -48,17 +49,17 @@ class DebtAvatar extends StatelessWidget {
   }
 }
 
-/// Una cuenta pendiente (DebtCard de Debts.jsx): cuánto falta, la línea de avance, cómo va, la
-/// próxima cuota (vencida, en rojo y con el texto «Venció…»), el último abono y los botones.
+/// Una cuenta pendiente en la lista, compacta (fase 2 de UI/UX): quién, cuánto falta, la próxima cuota
+/// (vencida en rojo y con texto), la línea de avance y una sola acción, «Registrar abono». Tocar el resto
+/// abre su detalle, donde están editar, saldar y los abonos.
 class DebtCard extends ConsumerWidget {
   const DebtCard({
     super.key,
     required this.debt,
     required this.money,
     required this.today,
+    required this.onOpen,
     required this.onPay,
-    required this.onSettle,
-    required this.onEdit,
   });
 
   final Debt debt;
@@ -66,11 +67,10 @@ class DebtCard extends ConsumerWidget {
 
   /// AAAA-MM-DD del teléfono, como `todayIso()` de la web.
   final String today;
+  final VoidCallback onOpen;
 
   /// null: desactivado (la lista está vieja: sus montos ya no son verdad).
   final VoidCallback? onPay;
-  final VoidCallback? onSettle;
-  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -78,106 +78,139 @@ class DebtCard extends ConsumerWidget {
     final p = context.palette;
     final region = ref.watch(appRegionProvider);
     final words = debtWords(t, debt.kind);
-    final next = debt.nextInstallment;
-    final due = next == null ? null : debtDueText(t, next.date, today, region);
-    final last = debt.payments.firstOrNull;
-    final late = due?.late ?? false;
-
+    final next = debtNextText(t, debt, money, today, region);
+    final progress = debtProgressText(t, debt, money.call);
+    // El lector oye todo junto en el botón que abre el detalle.
+    final label = money.spoken(
+      [
+        debt.person,
+        '${words.left} ${money(debt.pending)}',
+        if (next == null)
+          t('Sin fecha límite')
+        else if (debt.installments == null)
+          debtDueOnly(next.suffix)
+        else
+          next.text,
+        progress,
+      ].join('. '),
+    );
     return HomeSurface(
       radius: RindeRadius.brX3,
       padding: const EdgeInsets.all(RindeSpace.s4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DebtAvatar(name: debt.person, kind: debt.kind),
-              const SizedBox(width: RindeSpace.s3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          HomeTap(
+            onTap: onOpen,
+            label: label,
+            radius: RindeRadius.brX2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(debt.person, style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink)),
-                    if (debt.note case final note? when note.isNotEmpty)
-                      Text(note, style: RindeType.small.copyWith(color: p.inkMuted)),
+                    DebtAvatar(name: debt.person, kind: debt.kind),
+                    const SizedBox(width: RindeSpace.s3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            debt.person,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
+                          ),
+                          if (next != null)
+                            DebtNextLine(next: next, money: money, dateOnly: debt.installments == null)
+                          else
+                            Text(t('Sin fecha límite'), style: RindeType.small.copyWith(color: p.inkMuted)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: RindeSpace.s3),
+                    Flexible(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: MoneyText(
+                          money(debt.pending),
+                          money: money,
+                          fit: true,
+                          style: RindeType.bodyMedium.w(FontWeight.w600).tabular.copyWith(color: p.ink),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              IconButton(
-                onPressed: onEdit,
-                tooltip: t('Editar la cuenta de {person}', {'person': debt.person}),
-                style: IconButton.styleFrom(minimumSize: const Size(RindeSize.button, RindeSize.button)),
-                icon: RindeIcon(RindeIcons.pencil, size: 18, color: p.ink),
-              ),
-            ],
-          ),
-          const SizedBox(height: RindeSpace.s4),
-          Text(
-            words.left.toUpperCase(),
-            semanticsLabel: words.left,
-            style: RindeType.eyebrow.copyWith(color: p.inkMuted),
-          ),
-          const SizedBox(height: RindeSpace.s1),
-          MoneyText(
-            money(debt.pending),
-            money: money,
-            fit: true,
-            style: RindeType.display.copyWith(fontSize: 30, height: 36 / 30, color: p.ink),
+                const SizedBox(height: RindeSpace.s3),
+                RindeLine(value: debtPaidShare(debt)),
+                const SizedBox(height: RindeSpace.s2),
+                MoneyText(
+                  progress,
+                  money: money,
+                  style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: RindeSpace.s3),
-          RindeLine(value: debt.amount > 0 ? (debt.paid / debt.amount).toDouble() : 0),
-          const SizedBox(height: RindeSpace.s2),
-          MoneyText(
-            debtProgressText(t, debt, money.call),
-            money: money,
-            style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
-          ),
-          if (next != null && due != null) ...[
-            const SizedBox(height: RindeSpace.s3),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: late ? p.negative.withValues(alpha: 0.1) : p.wash,
-                borderRadius: RindeRadius.brXl,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(RindeSpace.s3),
-                child: _NextInstallment(
-                  prefix: debt.installments == null ? '' : t('Cuota {number}: ', {'number': next.number}),
-                  amount: money(next.amount),
-                  // Como la web: «· vence el 15 dic», «· venció hace 3 días» con minúscula inicial; solo la
-                  // primera letra, para no dejar «dec» en inglés.
-                  suffix: ' · ${due.text[0].toLowerCase()}${due.text.substring(1)}',
-                  money: money,
-                  style: late
-                      ? RindeType.small.w(FontWeight.w500).copyWith(color: p.negative)
-                      : RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.8)),
-                ),
-              ),
-            ),
-          ],
-          if (last != null) ...[
-            const SizedBox(height: RindeSpace.s2),
-            MoneyText(
-              '${t('Último abono:')} ${money(last.amount)} ${t('el')} ${debtShortDate(last.date, today, region)}',
-              money: money,
-              style: RindeType.caption.copyWith(color: p.inkMuted),
-            ),
-          ],
-          const SizedBox(height: RindeSpace.s4),
-          RindeButton(label: t('Registrar abono'), onPressed: onPay),
-          const SizedBox(height: RindeSpace.s1),
-          TextButton(
-            onPressed: onSettle,
-            style: TextButton.styleFrom(
-              foregroundColor: p.brand,
-              minimumSize: const Size(double.infinity, RindeSize.button),
-              textStyle: RindeType.bodyMedium,
-            ),
-            child: Text(debtSettleLabel(t, debt), textAlign: TextAlign.center),
+          RindeButton(
+            label: t('Registrar abono'),
+            variant: RindeButtonVariant.outline,
+            size: RindeButtonSize.md,
+            onPressed: onPay,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// La próxima cuota escrita: «Cuota 2: $20.000 · vence el 15 dic» (o «· venció hace 3 días»). null si
+/// la cuenta no tiene fecha.
+({String prefix, String amount, String suffix, bool late, String text})? debtNextText(
+  Tr t,
+  Debt debt,
+  HomeMoney money,
+  String today,
+  Region region,
+) {
+  final next = debt.nextInstallment;
+  final due = next == null ? null : debtDueText(t, next.date, today, region);
+  if (next == null || due == null) return null;
+  final prefix = debt.installments == null ? '' : t('Cuota {number}: ', {'number': next.number});
+  final amount = money(next.amount);
+  // Como la web: «· vence el 15 dic», «· venció hace 3 días» con minúscula inicial; solo la primera
+  // letra, para no dejar «dec» en inglés.
+  final suffix = ' · ${due.text[0].toLowerCase()}${due.text.substring(1)}';
+  return (prefix: prefix, amount: amount, suffix: suffix, late: due.late, text: '$prefix$amount$suffix');
+}
+
+/// Solo la fecha de [debtNextText] («Vence el 30 dic»): sin cuotas, la próxima es todo lo que falta y
+/// el monto ya está a la vista.
+String debtDueOnly(String suffix) => '${suffix[3].toUpperCase()}${suffix.substring(4)}';
+
+/// La línea de la próxima cuota, en rojo y en negrita si ya venció. Con [dateOnly], solo la fecha.
+class DebtNextLine extends StatelessWidget {
+  const DebtNextLine({super.key, required this.next, required this.money, this.dateOnly = false});
+
+  final ({String prefix, String amount, String suffix, bool late, String text}) next;
+  final HomeMoney money;
+  final bool dateOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final style = next.late
+        ? RindeType.small.w(FontWeight.w500).copyWith(color: p.negative)
+        : RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.8));
+    if (dateOnly) return Text(debtDueOnly(next.suffix), style: style);
+    return _NextInstallment(
+      prefix: next.prefix,
+      amount: next.amount,
+      suffix: next.suffix,
+      money: money,
+      style: style,
     );
   }
 }
@@ -215,74 +248,69 @@ class _NextInstallment extends StatelessWidget {
   );
 }
 
-/// Una cuenta saldada (SettledRow de Debts.jsx): compacta, con «ver el movimiento» SOLO si se saldó
-/// con «Ya me pagó todo» / «Ya pagué todo» y la casilla (si la saldó un abono no hay enlace) y el
-/// monto tachado.
+/// Una cuenta saldada (SettledRow de Debts.jsx): compacta, con el monto tachado. Tocarla abre su detalle,
+/// con sus abonos y, si se saldó con «Ya me pagó todo» / «Ya pagué todo», el movimiento.
 class SettledDebtRow extends ConsumerWidget {
-  const SettledDebtRow({super.key, required this.debt, required this.money, required this.onOpenMovement});
+  const SettledDebtRow({super.key, required this.debt, required this.money, required this.onOpen});
 
   final Debt debt;
   final HomeMoney money;
-  final ValueChanged<String> onOpenMovement;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final muted = p.ink.withValues(alpha: 0.6);
-    return Opacity(
-      opacity: 0.8,
-      child: HomeSurface(
-        padding: const EdgeInsets.all(RindeSpace.s3),
-        child: Row(
-          children: [
-            DebtAvatar(name: debt.person, kind: debt.kind),
-            const SizedBox(width: RindeSpace.s3),
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    debt.person,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: RindeType.bodyMedium.copyWith(color: p.ink),
-                  ),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(t('Saldada'), style: RindeType.small.copyWith(color: muted)),
-                      if (debt.transactionId case final id?) ...[
-                        Text(' · ', style: RindeType.small.copyWith(color: muted)),
-                        HomeLink(
-                          label: t('ver el movimiento'),
-                          underline: true,
-                          style: RindeType.small.copyWith(color: muted),
-                          onTap: () => onOpenMovement(id),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: RindeSpace.s3),
-            Flexible(
-              flex: 2,
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: MoneyText(
-                  money(debt.amount),
-                  money: money,
-                  fit: true,
-                  style: RindeType.bodyMedium
-                      .w(FontWeight.w600)
-                      .copyWith(color: muted, decoration: TextDecoration.lineThrough, decorationColor: muted),
+    return HomeTap(
+      onTap: onOpen,
+      label: money.spoken('${debt.person}. ${t('Saldada')}. ${money(debt.amount)}'),
+      child: Opacity(
+        opacity: 0.8,
+        child: HomeSurface(
+          padding: const EdgeInsets.all(RindeSpace.s3),
+          child: Row(
+            children: [
+              DebtAvatar(name: debt.person, kind: debt.kind),
+              const SizedBox(width: RindeSpace.s3),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      debt.person,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: RindeType.bodyMedium.copyWith(color: p.ink),
+                    ),
+                    Text(t('Saldada'), style: RindeType.small.copyWith(color: muted)),
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: RindeSpace.s3),
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: MoneyText(
+                    money(debt.amount),
+                    money: money,
+                    fit: true,
+                    style: RindeType.bodyMedium
+                        .w(FontWeight.w600)
+                        .copyWith(
+                          color: muted,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: muted,
+                        ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: RindeSpace.s2),
+              RindeIcon(RindeIcons.chevronRight, size: 16, color: muted),
+            ],
+          ),
         ),
       ),
     );

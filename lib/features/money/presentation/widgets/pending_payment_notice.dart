@@ -149,10 +149,10 @@ class _PendingPaymentNoticeState extends ConsumerState<PendingPaymentNotice> {
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: RindeSpace.s2),
                         child: RindeButton(
-                          label: t('Ir a Deudas'),
+                          label: t('Ver la deuda'),
                           variant: RindeButtonVariant.surface,
                           expand: false,
-                          onPressed: () => context.push(Routes.debtsPayable),
+                          onPressed: () => context.push(Routes.debt(payment.debtId!)),
                         ),
                       )
                     // El del mes siguiente (fecha fija) no se marca: solo se avisa.

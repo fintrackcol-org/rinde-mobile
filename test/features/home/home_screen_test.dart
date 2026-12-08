@@ -670,6 +670,18 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('una cuota de deuda dice «Cuota a …» y abre SU deuda', (tester) async {
+      final server = _Server();
+      server.repo.onPlan = () async => planOf(
+        pendingDebts: const [
+          PendingPayment(id: 'deuda-d1', name: 'Banco', amount: 100000, date: '2026-11-12', debtId: 'd1'),
+        ],
+      );
+      await _pump(tester, server);
+      expect(_inside(find.byType(NextPayments), find.text('Cuota a Banco')), findsOneWidget);
+      await _tapAndExpectRoute(tester, find.text('Cuota a Banco'), Routes.debt('d1'));
+    });
+
     testWidgets('un pago con la fecha pasada dice que venció, en rojo; el de hoy no', (tester) async {
       final server = _Server()..now = DateTime(2026, 11, 15, 8);
       await _pump(tester, server);
