@@ -335,7 +335,7 @@ Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 tra
 - La barra de abajo se esconde con el teclado abierto (ya no tapa los resultados al buscar). Pagos fijos, Próximos días, Consejos y Exportar llevan la barra.
 - Próximos días y Calendario llevan a Pagos fijos cuando faltan pagos; si falta configurar Mi plata, Próximos días lleva a Mi plata.
 - Un solo camino a Exportar: queda en Movimientos y sale de Yo.
-- Yo por grupos: «Cómo anotas y te avisamos», «Preferencias» (con un interruptor de «Ocultar montos») y «Ayuda». La versión ya no dice el «v2.0» inventado.
+- Yo por grupos: «Cómo anotas y te avisamos», «Preferencias» y «Ayuda». «Ocultar montos» sigue solo en el ojo del Inicio (decisión de David: repetirlo en Yo sobraba). La versión ya no dice el «v2.0» inventado.
 - En los selectores (Gasto/Ingreso, periodo, Personales/Grupales…) la opción elegida lleva borde violeta y letra gruesa; antes casi no se distinguía.
 - Filas, chips y opciones muestran un tono leve al tocarlas (antes no reaccionaban).
 

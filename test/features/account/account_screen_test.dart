@@ -130,19 +130,6 @@ class _Denied implements PushMessaging {
 }
 
 void main() {
-  testWidgets('«Ocultar montos» también se cambia desde Yo, con la misma preferencia del ojo del Inicio', (
-    tester,
-  ) async {
-    final container = await _pump(tester, size: const Size(390, 1400));
-    final row = find.ancestor(of: find.text('Ocultar montos'), matching: find.byType(MergeSemantics));
-    final toggle = find.descendant(of: row, matching: find.byType(Switch));
-    expect(tester.widget<Switch>(toggle).value, isFalse);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(container.read(hiddenAmountsProvider), isTrue);
-    expect(tester.widget<Switch>(toggle).value, isTrue);
-  });
-
   testWidgets('muestra quién eres y los ajustes; nada de PWA, Apple Pay ni push', (tester) async {
     // Alta: así se construye hasta la versión.
     await _pump(tester, size: const Size(390, 1400));
@@ -161,7 +148,6 @@ void main() {
       'Lo que viene',
       'Cerrar sesión',
       'Eliminar cuenta',
-      'Ocultar montos',
       'Rinde · USCO · INNOVASOFT IX',
     ]) {
       expect(find.text(row), findsWidgets, reason: row);
@@ -171,6 +157,8 @@ void main() {
     // Por para qué sirve (YO-1): cómo anotas, preferencias y ayuda, en ese orden.
     double top(String text) => tester.getTopLeft(find.text(text).first).dy;
     expect(find.text('Tu app'), findsNothing);
+    // Ocultar montos vive solo en el ojo del Inicio: Yo no lo repite.
+    expect(find.text('Ocultar montos'), findsNothing);
     for (final (above, below) in [
       ('Cómo anotas y te avisamos', 'Anotar por WhatsApp'),
       ('Mis categorías', 'Preferencias'),
