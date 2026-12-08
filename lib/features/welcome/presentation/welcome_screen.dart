@@ -161,16 +161,14 @@ class _DemoEntry extends ConsumerWidget {
     if (!ref.watch(appConfigProvider).demoMode) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: RindeSpace.s2),
-      child: TextButton(
-        onPressed: () => _open(context, ref),
-        style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          foregroundColor: RindeBrand.onVioletMuted,
-          textStyle: RindeType.small.w(FontWeight.w500),
-          shape: const StadiumBorder(),
+      child: Center(
+        child: RindeTextLink(
+          button: true,
+          // TEXTO NUEVO (solo desarrollo)
+          label: 'Probar sin servidor (demo)',
+          color: RindeBrand.onVioletMuted,
+          onPressed: () => _open(context, ref),
         ),
-        // TEXTO NUEVO (solo desarrollo)
-        child: const Text('Probar sin servidor (demo)'),
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_circle_actions.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../../core/region/region_provider.dart';
 import '../../home/application/home_providers.dart' show clockProvider, homeCategoryNamesProvider;
@@ -40,7 +41,7 @@ class BudgetDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
-  // Aquí y no en _Detail: guardar recarga el mes con «Cargando…», que desmonta _Detail.
+  // Aquí y no en _Detail: guardar recarga el mes con el esqueleto, que desmonta _Detail.
   String? _notice;
 
   void _setNotice(String? notice) {
@@ -70,7 +71,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
         ),
       );
     } else if (!async.hasValue || async.isReloading) {
-      body = Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      body = const RindeSkeletonList(rows: 4);
     } else if (budget == null) {
       body = Padding(
         padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
@@ -152,7 +153,7 @@ class _Detail extends ConsumerWidget {
         ),
       );
     } else if (!movements.hasValue) {
-      list = Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      list = const RindeSkeletonList();
     } else if (movements.value!.items.isEmpty) {
       list = Text(
         t('Aún no hay movimientos en este presupuesto.'),

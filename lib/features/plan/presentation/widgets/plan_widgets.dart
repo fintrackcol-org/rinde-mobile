@@ -4,6 +4,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_line.dart';
 import '../../../home/data/home_models.dart' show BudgetLevel;
 
 /// Color de un presupuesto según su alerta (LEVEL_STYLES de BudgetList.jsx).
@@ -26,22 +27,8 @@ class PlanBar extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      height: height,
-      alignment: AlignmentDirectional.centerStart,
-      decoration: BoxDecoration(
-        color: context.palette.ink.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(RindeRadius.pill),
-      ),
-      child: FractionallySizedBox(
-        widthFactor: share.clamp(0, 1),
-        child: Container(
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(RindeRadius.pill)),
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      RindeLine(value: share, color: color, height: height, showCoin: false);
 }
 
 /// Aviso en una caja del color de su tono, con ícono: rojo si [negative], amarillo si no (BudgetAlert

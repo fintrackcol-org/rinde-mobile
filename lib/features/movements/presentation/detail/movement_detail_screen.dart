@@ -15,7 +15,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_spinner.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
 import '../../../home/application/home_providers.dart';
@@ -133,16 +133,27 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
         ),
       );
     } else {
-      body = Padding(
-        padding: const EdgeInsets.all(RindeSpace.s4),
-        child: Row(
-          children: [
-            RindeSpinner(color: p.inkMuted),
-            const SizedBox(width: RindeSpace.s2),
-            Flexible(
-              child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
+      // Bloques con la forma del detalle: al llegar, la pantalla no salta.
+      body = Semantics(
+        container: true,
+        label: t('Cargando…'),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: p.ink),
+          child: const Padding(
+            padding: EdgeInsets.all(RindeSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: RindeSpace.s3,
+              children: [
+                RindeSkeleton(width: 180, height: 16),
+                RindeSkeleton(width: 220, height: 36),
+                SizedBox(height: RindeSpace.s1),
+                RindeSkeleton(width: double.infinity, height: 48),
+                RindeSkeleton(width: double.infinity, height: 48),
+                RindeSkeleton(width: double.infinity, height: 48),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
@@ -436,7 +447,12 @@ class _Body extends ConsumerWidget {
             },
           )
         else
-          _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
+          RindeButton(
+            label: income ? t('Eliminar ingreso') : t('Eliminar gasto'),
+            variant: RindeButtonVariant.dangerOutline,
+            leading: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
+            onPressed: onDelete,
+          ),
         if (!income) ...[
           const SizedBox(height: RindeSpace.s6),
           _Reflection(key: ValueKey(m.id), movement: m),
@@ -569,31 +585,6 @@ class _ReflectionState extends ConsumerState<_Reflection> {
   }
 }
 
-/// Borde y texto en rojo (outline de la web con border-negative/30).
-class _DangerButton extends StatelessWidget {
-  const _DangerButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-        foregroundColor: p.negative,
-        side: BorderSide(color: p.negative.withValues(alpha: 0.3)),
-        shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-        textStyle: RindeType.buttonLg,
-      ),
-      label: Text(label, textAlign: TextAlign.center),
-    );
-  }
-}
-
 /// Hoja «¿Eliminar este movimiento?». Devuelve true si el servidor lo borró o, sin conexión, si quedó
 /// en la cola (removeTransaction.js). Si falla, se queda abierta con el motivo y el movimiento sigue
 /// intacto. No hay deshacer, como en la web.
@@ -676,25 +667,11 @@ class _DeleteMovementSheetState extends ConsumerState<DeleteMovementSheet> {
                 ),
                 const SizedBox(height: RindeSpace.s3),
               ],
-              FilledButton(
-                onPressed: _removing ? null : _remove,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-                  backgroundColor: p.negativeSolid,
-                  foregroundColor: RindeBrand.white,
-                  disabledBackgroundColor: p.negativeSolid.withValues(alpha: 0.6),
-                  disabledForegroundColor: RindeBrand.white,
-                  shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-                  textStyle: RindeType.buttonLg,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: RindeSpace.s2,
-                  children: [
-                    if (_removing) const RindeSpinner(color: RindeBrand.white),
-                    Flexible(child: Text(t('Sí, eliminar'), textAlign: TextAlign.center)),
-                  ],
-                ),
+              RindeButton(
+                label: t('Sí, eliminar'),
+                variant: RindeButtonVariant.danger,
+                loading: _removing,
+                onPressed: _remove,
               ),
               const SizedBox(height: RindeSpace.s2),
               RindeButton(

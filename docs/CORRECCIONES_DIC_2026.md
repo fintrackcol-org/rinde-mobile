@@ -340,3 +340,18 @@ Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 tra
 - Filas, chips y opciones muestran un tono leve al tocarlas (antes no reaccionaban).
 
 **Pendiente (fuera de esta fase):** cambiar la contraseña con la sesión abierta (YO-2), avisar antes de cerrar una hoja con algo escrito (DS-08), las barras de avance y los botones unificados (DS-05, DS-06), la carga con esqueletos (DS-07) y los estados vacíos (DS-09).
+
+**Fase 5 — Pulido (rama `feat/pulido-uiux`):**
+- **Cambiar la contraseña con la sesión abierta (YO-2):** en Yo, grupo «Seguridad» › «Cambiar contraseña». Envía el enlace de recuperar al correo de la sesión; sirve también a quien entró con Google.
+- **Preguntar antes de perder lo escrito (DS-08):** en las hojas de deudas, pagos fijos y presupuestos, y en «Editar movimiento», tocar el fondo, la X, la rayita o atrás con algo escrito pregunta «¿Salir sin guardar?». Mientras guarda no se cierra. «Cancelar» sigue cerrando sin preguntar.
+- **Carga con bloques (DS-07):** Movimientos, Presupuestos, Por confirmar, Notificaciones, Periodo y otras pantallas muestran bloques con la forma del contenido en vez del texto «Cargando…» (el lector de pantalla lo sigue diciendo).
+- **Estados vacíos (DS-09):** una tarjeta común con ícono, texto y acción. Movimientos sin datos ofrece «Anotar un movimiento»; también Notificaciones, Presupuestos, Calendario y el historial de la tarjeta.
+- **Botones de borrar y enlaces (DS-06):** variantes de peligro en el botón común para borrar cuenta, pago fijo y movimiento. Los enlaces sueltos usan el enlace común; el lector dice «botón» y «desactivado» cuando corresponde.
+- **Barras de avance (DS-05):** las 5 barras propias pasan a la barra común (animan y respetan «reducir movimiento»). Un presupuesto sano se ve verde también en Mi plata, como en Planear y la web.
+- **Contraste (DS-04):** textos secundarios que no llegaban a 4,5:1 pasan al gris de texto (`inkMuted`); nuevo token `inkSoft`.
+- **Movimiento (DS-10):** las entradas duran 320 ms (antes 420 y 600); nuevo `state` de 200 ms; el giro de «Tu mes en números» y la onda de la voz se quedan quietos con «reducir movimiento».
+- **Documento de Rin (RIN-1):** `RIN_EN_MOBILE.md` ya no contradice la decisión vigente y nombra la entrada sin sesión.
+
+**Revisión independiente de la fase 5 (4 lentes, cada hallazgo verificado):** 3 problemas confirmados y arreglados con su prueba (cada una falla sin el arreglo): el lector no decía «desactivado» en los enlaces que reemplazaron botones; el tono al tocar no se veía en esos enlaces sobre hojas y cajas de color; y en «Editar movimiento», salir mientras guardaba decía que no se guardaría (ahora no deja salir hasta terminar). 2 descartados.
+
+**Pendiente (fuera de esta fase):** el borde de los campos a 3:1 (DS-03, decisión de identidad visual), mover chips y superficies a `lib/design` (DS-11, PR aparte mecánica) y los espaciados fuera de la escala de 4 (DS-12, al tocar cada pantalla).

@@ -168,17 +168,15 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
               // Sin borde y a la izquierda, como «Salirme» y «Eliminar» (VacaDetail.jsx).
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
+                child: RindeTextLink(
+                  button: true,
+                  label: vaca.personal
+                      ? t('Editar nombre, meta y plazo')
+                      : t('Editar nombre, meta y reparto'),
+                  leading: RindeIcons.pencil,
+                  color: sheet.palette.ink,
+                  style: RindeType.bodyMedium,
                   onPressed: () => Navigator.of(sheet).pop('edit'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: sheet.palette.ink,
-                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.button),
-                    textStyle: RindeType.bodyMedium,
-                  ),
-                  icon: RindeIcon(RindeIcons.pencil, size: 18, color: sheet.palette.ink),
-                  label: Text(
-                    vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
-                  ),
                 ),
               ),
               const SizedBox(height: RindeSpace.s3),

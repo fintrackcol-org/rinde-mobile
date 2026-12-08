@@ -385,6 +385,66 @@ void main() {
     expect(repo.calls, contains('get srv-1'));
   });
 
+  testWidgets('editar: sin cambios atrás no pregunta; con un cambio pregunta «¿Salir sin guardar?»', (
+    tester,
+  ) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'srv-1',
+      type: MovementType.expense,
+      amount: 12500,
+      description: 'Almuerzo',
+      source: 'ia',
+      date: '2026-11-22',
+      category: 'alimentacion',
+    );
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Cambiar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo'), 'Almuerzo y jugo');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Seguir editando'));
+    expect(find.text('Guardar cambios'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo y jugo'), 'Almuerzo');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsNothing);
+    expect(find.text('Guardar cambios'), findsNothing);
+  });
+
+  testWidgets('editar: mientras guarda, atrás no sale ni dice que se perderá', (tester) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'srv-1',
+      type: MovementType.expense,
+      amount: 12500,
+      description: 'Almuerzo',
+      source: 'ia',
+      date: '2026-11-22',
+      category: 'alimentacion',
+    );
+    final done = Completer<Movement>();
+    repo.onUpdate = (id, input) => done.future;
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Cambiar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo'), 'Almuerzo y jugo');
+    await tester.pump();
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('¿Salir sin guardar?'), findsNothing);
+    expect(find.text('Editar movimiento'), findsWidgets);
+    done.complete(movementOf('srv-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios guardados.'), findsOneWidget);
+  });
+
   testWidgets('un gasto de antes del día del saldo: el saldo de ahora y por qué puede no cambiar', (
     tester,
   ) async {
@@ -641,6 +701,30 @@ void main() {
 
     /// Un botón de la hoja (el formulario de atrás tiene otro «Guardar gasto»).
     Finder inSheet(String text) => find.descendant(of: find.byType(VoiceSheet), matching: find.text(text));
+
+    testWidgets('con movimiento reducido la onda queda quieta aunque la voz suba', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final mic = await dictate(tester);
+      List<double> heights() => [
+        for (final e
+            in find
+                .descendant(of: find.byType(VoiceSheet), matching: find.byType(AnimatedContainer))
+                .evaluate())
+          if (tester.getSize(find.byWidget(e.widget)).width == 4)
+            tester.getSize(find.byWidget(e.widget)).height,
+      ];
+      final still = heights();
+      expect(still, hasLength(7));
+      for (var i = 0; i < 5; i++) {
+        mic.levels.add(0.8);
+        await tester.pump(const Duration(milliseconds: 80));
+      }
+      expect(find.text('Habla ahora…'), findsOneWidget);
+      expect(heights(), still);
+    });
 
     testWidgets('se detiene sola tras 1,5 s de silencio y «Editar antes de guardar» llena el formulario', (
       tester,

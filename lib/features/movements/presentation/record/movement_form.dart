@@ -16,6 +16,7 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
@@ -363,7 +364,24 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       change();
       if (_serverFields.containsKey(field)) _serverFields = {..._serverFields}..remove(field);
     });
-    widget.onDirty?.call(_amount.isNotEmpty || _description.text.trim().isNotEmpty);
+    widget.onDirty?.call(_dirty);
+  }
+
+  /// Al anotar: hay monto o descripción. Al editar: algo difiere de lo guardado.
+  bool get _dirty {
+    final saved = _saved;
+    if (saved == null) return _amount.isNotEmpty || _description.text.trim().isNotEmpty;
+    return editedInput(
+          saved,
+          type: _type,
+          amount: moneyValue(_amount) ?? 0,
+          description: _description.text,
+          date: _date,
+          category: _category,
+          card: _sentCard(null),
+          installments: int.tryParse(_installments.text.trim()),
+        ) !=
+        null;
   }
 
   void _close([String? message]) {
@@ -625,6 +643,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       if (!_editing) _card = type == MovementType.expense ? widget.initialCard : null;
     });
     widget.onTypeChanged?.call(type);
+    widget.onDirty?.call(_dirty);
   }
 
   /// Lo que lleva «Más detalles» cerrado: cómo se pagó (gastos) y cuántos soportes. Un ingreso sin
@@ -1181,16 +1200,18 @@ class MovementCategoryPicker extends ConsumerWidget {
             for (final c in visible)
               ChoiceChipButton(label: name(c), selected: c.key == value, onTap: () => onChanged(c.key)),
             if (list.length > _visibleCategories)
-              TextButton(
+              RindeTextLink(
+                button: true,
+                label: t('Ver todas'),
+                style: RindeType.meta.w(FontWeight.w600),
                 onPressed: () => _showAll(context, t, catalog),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(
-                  t('Ver todas'),
-                  style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand),
-                ),
               ),
             // Crear una propia sin salir; queda elegida (NewCategoryDialog de Anotar.jsx).
-            TextButton.icon(
+            RindeTextLink(
+              button: true,
+              label: t('Nueva'),
+              leading: RindeIcons.plus,
+              style: RindeType.meta.w(FontWeight.w600),
               onPressed: () async {
                 final key = await showNewCategorySheet(
                   context,
@@ -1198,16 +1219,21 @@ class MovementCategoryPicker extends ConsumerWidget {
                 );
                 if (key != null) onChanged(key);
               },
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: RindeIcon(RindeIcons.plus, size: 14, color: p.brand),
-              label: Text(t('Nueva'), style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand)),
             ),
           ],
         ),
         if (categories.isLoading)
+          // Del alto de una fila de categorías: al llegar, el formulario no salta.
           Padding(
-            padding: const EdgeInsets.only(top: RindeSpace.s2),
-            child: Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted)),
+            padding: const EdgeInsets.only(top: 6),
+            child: Semantics(
+              container: true,
+              label: t('Cargando…'),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: p.ink),
+                child: const RindeSkeleton(width: double.infinity, height: 36, radius: RindeRadius.pill),
+              ),
+            ),
           )
         else if (categories.hasError && !categories.hasValue)
           Align(
@@ -1328,7 +1354,6 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    final p = context.palette;
     // El chip sale solo de la fecha: si cambia al escribir o dictar («ayer taxi»), el chip la sigue.
     final mode = widget.value == widget.today
         ? 'today'
@@ -1367,11 +1392,12 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               label: t('Fecha del movimiento'),
-              child: TextButton.icon(
+              child: RindeTextLink(
+                button: true,
+                label: label,
+                leading: RindeIcons.calendarRange,
+                style: RindeType.bodyMedium,
                 onPressed: _pick,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                icon: RindeIcon(RindeIcons.calendarRange, size: 18, color: p.brand),
-                label: Text(label, style: RindeType.bodyMedium.copyWith(color: p.brand)),
               ),
             ),
           ),

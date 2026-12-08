@@ -183,19 +183,13 @@ class _AssistantSheetState extends ConsumerState<AssistantSheet> {
                           runSpacing: RindeSpace.s2,
                           children: [
                             for (final s in _suggestions)
-                              OutlinedButton(
+                              RindeButton(
+                                label: t(s),
+                                variant: RindeButtonVariant.outline,
+                                size: RindeButtonSize.sm,
+                                pill: true,
+                                expand: false,
                                 onPressed: () => _ask(t(s)),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 40),
-                                  foregroundColor: p.ink.withValues(alpha: 0.8),
-                                  side: BorderSide(color: p.lineStrong),
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: RindeSpace.s2,
-                                  ),
-                                ),
-                                child: Text(t(s), style: RindeType.small),
                               ),
                           ],
                         ),
@@ -265,7 +259,7 @@ class _AssistantSheetState extends ConsumerState<AssistantSheet> {
                             filled: false,
                             counterText: '',
                             hintText: t('¿Cuánto llevo en domicilios?'),
-                            hintStyle: RindeType.body.copyWith(color: p.ink.withValues(alpha: 0.45)),
+                            hintStyle: RindeType.body.copyWith(color: p.inkMuted),
                             semanticCounterText: '',
                           ),
                         ),

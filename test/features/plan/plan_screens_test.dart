@@ -598,7 +598,7 @@ void main() {
         Routes.calendar,
         calendar: PaymentCalendar.fromJson({..._calendarJson, 'events': [], 'cardDates': []}),
       );
-      await follow(tester, 'Pagos fijos.', Routes.payments);
+      await follow(tester, 'Pagos fijos', Routes.payments);
     });
   });
 

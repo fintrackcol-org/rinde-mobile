@@ -7,6 +7,7 @@ import '../../../../core/i18n/tr.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/application/home_providers.dart';
@@ -14,6 +15,7 @@ import '../../../home/data/home_models.dart';
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 import '../../../home/presentation/widgets/load_error_notice.dart';
+import '../../../plan/presentation/widgets/plan_widgets.dart' show budgetColor;
 import 'income_overview_card.dart' show moneyOf;
 
 /// Cuántos presupuestos se ven en Mi plata; los demás, con «+ n presupuestos más».
@@ -147,11 +149,6 @@ class _BudgetRow extends ConsumerWidget {
     final percent = b.percentage.round();
     final consumed = money(b.consumed);
     final rest = ' ${t('de')} ${money(b.amount)} · $percent %';
-    final fill = switch (level) {
-      BudgetLevel.none => p.brand,
-      BudgetLevel.warning => p.caution,
-      BudgetLevel.exceeded => p.negative,
-    };
     return HomeTap(
       onTap: onTap,
       radius: RindeRadius.brXl,
@@ -192,22 +189,11 @@ class _BudgetRow extends ConsumerWidget {
             ),
             const SizedBox(height: RindeSpace.s2),
             // El medidor: hasta el 100 %, aunque se haya pasado (el número dice cuánto).
-            Container(
+            RindeLine(
+              value: b.percentage / 100,
+              color: budgetColor(context, level),
               height: 4,
-              alignment: AlignmentDirectional.centerStart,
-              decoration: BoxDecoration(
-                color: p.ink.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(RindeRadius.pill),
-              ),
-              child: FractionallySizedBox(
-                widthFactor: (b.percentage.clamp(0, 100)) / 100,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: BorderRadius.circular(RindeRadius.pill),
-                  ),
-                ),
-              ),
+              showCoin: false,
             ),
           ],
         ),

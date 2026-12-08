@@ -649,6 +649,25 @@ void main() {
   });
 
   group('nueva cuenta', () {
+    testWidgets('tocar el fondo: vacía se cierra; con el nombre escrito pregunta «¿Salir sin guardar?»', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar'));
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(DebtSheet), findsNothing);
+
+      await _tap(tester, find.text('Agregar'));
+      await tester.enterText(_field('¿Quién te debe?'), 'Ana');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+      await _tap(tester, find.text('Seguir editando'));
+      expect(find.byType(DebtSheet), findsOneWidget);
+      expect(find.text('Ana'), findsOneWidget);
+    });
+
     testWidgets(
       'dos pasos; abre del lado de la pestaña; préstamo vacío; POST sin reminder; salta de pestaña',
       (tester) async {
@@ -819,6 +838,8 @@ void main() {
       expect(tester.widget<TextField>(_field('¿Quién te debe?')).controller!.text, 'Laura');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      // Con lo escrito, primero pregunta.
+      await _tap(tester, find.text('Salir'));
       expect(find.byType(DebtSheet), findsNothing);
       expect(find.byType(DebtsScreen), findsOneWidget);
     });
@@ -831,6 +852,9 @@ void main() {
       await _tap(tester, find.text('Siguiente'));
       expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
       await _tap(tester, find.byTooltip('Cerrar'));
+      // Pregunta «¿Salir sin guardar?» y no vuelve al paso 1.
+      expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
+      await _tap(tester, find.text('Salir'));
       expect(find.byType(DebtSheet), findsNothing);
     });
 

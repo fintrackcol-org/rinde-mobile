@@ -13,6 +13,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../onboarding/domain/income_sources.dart';
@@ -236,7 +237,7 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
 
     final Widget body;
     if (income == null) {
-      body = Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      body = const RindeSkeletonList(rows: 4);
     } else if (forms != null) {
       body = _editor(t, p, forms);
     } else {

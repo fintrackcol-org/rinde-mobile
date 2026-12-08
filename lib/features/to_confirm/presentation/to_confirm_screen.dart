@@ -13,6 +13,7 @@ import '../../../design/widgets/confirm_inline.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../../design/widgets/rinde_text_field.dart';
 import '../../auth/application/session_controller.dart';
 import '../../cards/application/cards_providers.dart' show cardsProvider;
@@ -125,7 +126,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
           ),
         )
       else if (items == null)
-        Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted))
+        const RindeSkeletonList()
       else ...[
         if (_notice case (final notice, final tone)) ...[
           RindeBanner(
@@ -470,7 +471,12 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                           onPressed: () => ref.invalidate(movementCategoriesProvider),
                         ),
                       )
-                    : Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+                    // Dos filas de cuadros de categoría: el formulario no salta al llegar.
+                    : Semantics(
+                        container: true,
+                        label: t('Cargando…'),
+                        child: const RindeSkeleton(width: double.infinity, height: 176, radius: 16),
+                      )
               else
                 CategoryGrid(
                   options: ref.watch(movementCategoriesProvider(ref.watch(accountProvider))).value!.expense,

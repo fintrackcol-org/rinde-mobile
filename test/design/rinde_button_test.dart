@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/tokens/rinde_colors.dart';
 import 'package:rinde_mobile/design/tokens/rinde_typography.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
 
 Future<void> _pump(WidgetTester tester, RindeButton button) => tester.pumpWidget(
   MaterialApp(
@@ -17,6 +19,134 @@ Future<void> _pump(WidgetTester tester, RindeButton button) => tester.pumpWidget
 );
 
 void main() {
+  double contrast(Color a, Color b) {
+    final (x, y) = (a.computeLuminance(), b.computeLuminance());
+    return ((x > y ? x : y) + 0.05) / ((x > y ? y : x) + 0.05);
+  }
+
+  for (final (name, theme, palette) in [
+    ('claro', RindeTheme.light, RindePalette.light),
+    ('oscuro', RindeTheme.dark, RindePalette.dark),
+  ]) {
+    testWidgets('tema $name: «danger» blanco sobre rojo y «dangerOutline» rojo con borde, a 4,5:1 o más', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                RindeButton(
+                  label: 'Sí, eliminar',
+                  variant: RindeButtonVariant.danger,
+                  onPressed: () => taps++,
+                ),
+                RindeButton(label: 'Eliminar', variant: RindeButtonVariant.dangerOutline, onPressed: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      Material material(String label) => tester.widget<Material>(
+        find.descendant(of: find.widgetWithText(RindeButton, label), matching: find.byType(Material)),
+      );
+      Color text(String label) => tester.widget<Text>(find.text(label)).style!.color!;
+
+      expect(material('Sí, eliminar').color, palette.negativeSolid);
+      expect(text('Sí, eliminar'), RindeBrand.white);
+      expect(contrast(text('Sí, eliminar'), palette.negativeSolid), greaterThanOrEqualTo(4.5));
+
+      final outline = material('Eliminar');
+      expect(outline.color, Colors.transparent);
+      expect((outline.shape! as RoundedRectangleBorder).side.color, palette.negative.withValues(alpha: 0.3));
+      expect(text('Eliminar'), palette.negative);
+      expect(contrast(palette.negative, palette.canvas), greaterThanOrEqualTo(4.5));
+
+      // Hereda el resto: se toca y el lector lo oye como botón.
+      await tester.tap(find.text('Sí, eliminar'));
+      expect(taps, 1);
+      expect(tester.getSemantics(find.text('Sí, eliminar')), isSemantics(isButton: true, isEnabled: true));
+    });
+  }
+
+  testWidgets('danger cargando: spinner y sin responder', (tester) async {
+    var taps = 0;
+    await _pump(
+      tester,
+      RindeButton(
+        label: 'Sí, eliminar',
+        variant: RindeButtonVariant.danger,
+        loading: true,
+        onPressed: () => taps++,
+      ),
+    );
+    await tester.tap(find.byType(RindeButton));
+    expect(taps, 0);
+    expect(find.bySemanticsLabel('Sí, eliminar'), findsOneWidget);
+  });
+
+  testWidgets('RindeTextLink: con ícono delante; apagado se ve a la mitad', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RindeTheme.light,
+        home: const Scaffold(
+          body: Column(
+            children: [RindeTextLink(label: 'Nueva', leading: RindeIcons.plus, onPressed: null)],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(RindeIcon), findsOneWidget);
+    final color = tester.widget<Text>(find.text('Nueva')).style!.color!;
+    expect(color.a, closeTo(RindePalette.light.brand.a * 0.5, 0.01));
+    expect(tester.getSize(find.byType(RindeTextLink)).height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('RindeTextLink: el lector oye «desactivado» y, si hace algo aquí, «botón»', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RindeTheme.light,
+        home: Scaffold(
+          body: Column(
+            children: [
+              const RindeTextLink(label: 'Apagado', button: true, onPressed: null),
+              RindeTextLink(label: 'Ir', onPressed: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Apagado')),
+      isSemantics(isButton: true, isLink: false, hasEnabledState: true, isEnabled: false),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Ir')),
+      isSemantics(isLink: true, hasEnabledState: true, isEnabled: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('RindeTextLink: el tono al tocar se ve sobre una caja de color', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RindeTheme.light,
+        home: Scaffold(
+          body: ColoredBox(
+            color: const Color(0xFF5B21B6),
+            child: RindeTextLink(label: 'Ahora no', onPressed: () {}),
+          ),
+        ),
+      ),
+    );
+    // El InkWell pinta en un Material propio, encima de la caja, no en el del Scaffold de abajo.
+    final ink = find.ancestor(of: find.byType(InkWell), matching: find.byType(Material)).first;
+    expect(find.descendant(of: find.byType(ColoredBox), matching: ink), findsOneWidget);
+  });
   for (final size in [RindeButtonSize.sm, RindeButtonSize.md]) {
     testWidgets('${size.name}: se ve de ${size.height.toInt()}, pero el toque responde en 48 dp', (
       tester,

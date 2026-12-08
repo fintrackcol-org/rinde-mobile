@@ -8,6 +8,8 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_feedback.dart';
+import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
@@ -50,7 +52,7 @@ class _CardHistoryState extends ConsumerState<CardHistory> {
     final movements = widget.movements;
 
     if (movements.isEmpty) {
-      return Text(t('Aún no hay movimientos.'), style: RindeType.body.copyWith(color: p.inkMuted));
+      return RindeEmptyState(icon: RindeIcons.creditCard, title: t('Aún no hay movimientos.'));
     }
     return Semantics(
       container: true,

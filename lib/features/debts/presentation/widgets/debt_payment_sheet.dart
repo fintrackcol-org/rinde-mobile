@@ -209,20 +209,17 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
               if ((_suggested * 100).round() != (debt.pending * 100).round())
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
+                  child: RindeTextLink(
+                    button: true,
+                    label: all,
+                    // Con montos ocultos el lector oye «Monto oculto», no la máscara.
+                    semanticsLabel: money.spoken(all),
                     onPressed: _saving
                         ? null
                         : () => setState(() {
                             _amount = _raw(debt.pending);
                             _errors = {..._errors}..remove('amount');
                           }),
-                    style: TextButton.styleFrom(
-                      foregroundColor: p.brand,
-                      minimumSize: const Size(48, RindeSize.button),
-                      textStyle: RindeType.small.w(FontWeight.w500),
-                    ),
-                    // El botón conserva su acción y su estado para el lector; solo cambia lo que oye.
-                    child: Text(all, semanticsLabel: money.spoken(all)),
                   ),
                 ),
               if (settles) ...[

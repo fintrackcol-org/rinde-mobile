@@ -16,7 +16,6 @@ import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
 import '../../../debts/presentation/widgets/debt_date_field.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
-import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../home/application/home_providers.dart' show todayProvider;
 import '../../../home/data/home_models.dart' show readMoney;
@@ -112,6 +111,17 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
   String? get _sentStart => _startDate == _shownStart && _frequency == widget.commitment?.frequency
       ? widget.commitment?.startDate ?? _startDate
       : _startDate;
+
+  /// Lo que hay escrito; distinto de como abrió, cerrar pregunta antes de perderlo.
+  Object get _snapshot =>
+      (_name.text.trim(), _amount, _day.text, _second.text, _kind, _frequency, _month, _startDate, _reminder);
+  late final Object _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = _snapshot;
+  }
 
   /// Problema por campo (`name`, `amount`, `dayOfMonth`, `month`): local o del servidor.
   Map<String, String> _errors = const {};
@@ -353,9 +363,10 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
       ],
     ];
 
-    return PopScope(
+    return RindeSheetGuard(
       // Mientras guarda no se cierra: el resultado tiene que verse.
-      canPop: !_saving,
+      busy: _saving,
+      dirty: () => _snapshot != _opened,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(
@@ -447,14 +458,11 @@ class _CommitmentSheetState extends ConsumerState<CommitmentSheet> {
               ),
               if (editing) ...[
                 const SizedBox(height: RindeSpace.s2),
-                TextButton(
+                RindeButton(
+                  label: t('Eliminar pago'),
+                  variant: RindeButtonVariant.dangerOutline,
+                  size: RindeButtonSize.md,
                   onPressed: _saving ? null : _delete,
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.negative,
-                    minimumSize: const Size.fromHeight(RindeSize.button),
-                    textStyle: RindeType.bodyMedium,
-                  ),
-                  child: Text(t('Eliminar pago')),
                 ),
               ],
             ],
@@ -541,25 +549,11 @@ class _DeleteCommitmentSheetState extends ConsumerState<DeleteCommitmentSheet> {
                 ),
                 const SizedBox(height: RindeSpace.s3),
               ],
-              FilledButton(
-                onPressed: _removing ? null : _remove,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-                  backgroundColor: p.negativeSolid,
-                  foregroundColor: RindeBrand.white,
-                  disabledBackgroundColor: p.negativeSolid.withValues(alpha: 0.6),
-                  disabledForegroundColor: RindeBrand.white,
-                  shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-                  textStyle: RindeType.buttonLg,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: RindeSpace.s2,
-                  children: [
-                    if (_removing) const RindeSpinner(color: RindeBrand.white),
-                    Flexible(child: Text(t('Eliminar pago'), textAlign: TextAlign.center)),
-                  ],
-                ),
+              RindeButton(
+                label: t('Eliminar pago'),
+                variant: RindeButtonVariant.danger,
+                loading: _removing,
+                onPressed: _remove,
               ),
               const SizedBox(height: RindeSpace.s2),
               RindeButton(

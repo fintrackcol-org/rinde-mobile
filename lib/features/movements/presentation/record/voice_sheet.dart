@@ -346,6 +346,8 @@ class _Wave extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = context.palette.brand;
+    // Con movimiento reducido la onda queda quieta: no sigue el volumen.
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return ExcludeSemantics(
       child: SizedBox(
         height: 24,
@@ -355,9 +357,9 @@ class _Wave extends StatelessWidget {
           children: [
             for (final weight in _waveShape)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 75),
+                duration: reduce ? Duration.zero : const Duration(milliseconds: 75),
                 width: 4,
-                height: 24 * (level * 2.2 * weight).clamp(0.15, 1.0),
+                height: 24 * ((reduce ? 0.2 : level) * 2.2 * weight).clamp(0.15, 1.0),
                 decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
               ),
           ],
@@ -431,7 +433,6 @@ class _ResultState extends ConsumerState<_Result> {
     final income = _type == MovementType.income;
     final confirming = _amount != null && _askBig == _amount;
     final tone = income ? p.positive : p.negative;
-    final muted = p.ink.withValues(alpha: 0.35);
     // La dicha o, si no se dijo, la del formulario: con la que se va a guardar.
     final date = _read.dateSaid ? _read.date : widget.date;
     final day = date == null ? null : relativeDayInline(date, ref.read(clockProvider)(), region, t);
@@ -480,7 +481,9 @@ class _ResultState extends ConsumerState<_Result> {
                             ? format.money(_amount!)
                             : t(_mustChoose ? 'Elige abajo' : '¿Cuánto?'),
                         textAlign: TextAlign.end,
-                        style: RindeType.display.tabular.copyWith(color: _amount != null ? p.ink : muted),
+                        style: RindeType.display.tabular.copyWith(
+                          color: _amount != null ? p.ink : p.inkMuted,
+                        ),
                       ),
                     ),
                   ],
@@ -492,7 +495,7 @@ class _ResultState extends ConsumerState<_Result> {
                       _read.description.isEmpty
                           ? TextSpan(
                               text: t('Sin descripción'),
-                              style: TextStyle(color: p.ink.withValues(alpha: 0.45)),
+                              style: TextStyle(color: p.inkMuted),
                             )
                           : TextSpan(text: _read.description),
                       if (day != null) TextSpan(text: ' · $day'),

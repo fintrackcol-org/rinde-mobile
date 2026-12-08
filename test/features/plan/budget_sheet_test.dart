@@ -12,6 +12,7 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/movements/application/movements_controller.dart';
@@ -55,7 +56,7 @@ class _Writer extends BudgetsWriter {
   @override
   Future<void> update(BudgetStatus budget, String month, num amount) async {
     sent.add('PUT ${budget.id}');
-    // Como el de verdad: el mes vuelve a «Cargando…» mientras se relee.
+    // Como el de verdad: el mes vuelve al esqueleto mientras se relee.
     ref.container.invalidate(budgetsMonthProvider, asReload: true);
   }
 
@@ -66,7 +67,12 @@ class _Writer extends BudgetsWriter {
   }
 }
 
-Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget home,
+  List<Override> overrides, {
+  Future<CategoryLists>? categories,
+}) async {
   tester.view.physicalSize = const Size(390, 2000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -89,13 +95,15 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides) a
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
         clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
         movementCategoriesProvider.overrideWith(
-          (ref, _) async => const CategoryLists(
-            expense: [
-              CategoryOption(key: 'alimentacion', name: 'Alimentación'),
-              CategoryOption(key: 'ocio', name: 'Ocio'),
-            ],
-            income: [],
-          ),
+          (ref, _) async =>
+              await categories ??
+              const CategoryLists(
+                expense: [
+                  CategoryOption(key: 'alimentacion', name: 'Alimentación'),
+                  CategoryOption(key: 'ocio', name: 'Ocio'),
+                ],
+                income: [],
+              ),
         ),
         homeCategoryNamesProvider.overrideWith((ref, _) async => const {'ocio': 'Ocio'}),
         ...overrides,
@@ -207,7 +215,7 @@ void main() {
       var reads = 0;
       await _pump(tester, const BudgetDetailScreen(category: 'ocio', month: '2026-11'), [
         budgetsWriterProvider.overrideWith((ref) => writer = _Writer(ref)),
-        // La relectura tarda: el detalle pasa por «Cargando…» y _Detail se desmonta.
+        // La relectura tarda: el detalle pasa por el esqueleto y _Detail se desmonta.
         budgetsMonthProvider.overrideWith((ref, _) async {
           if (reads++ > 0) await Future<void>.delayed(const Duration(milliseconds: 50));
           return const [_ocio];
@@ -221,7 +229,7 @@ void main() {
       await tester.enterText(find.byType(EditableText), '80000');
       await tester.tap(find.text('Guardar límite'));
       await tester.pump();
-      expect(find.text('Cargando…'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cargando…'), findsOneWidget);
       await tester.pumpAndSettle();
 
       expect(writer.sent, ['PUT p2']);
@@ -236,4 +244,78 @@ void main() {
       expect(find.text('Presupuesto de Ocio actualizado.'), findsNothing);
     },
   );
+
+  Widget opener({BudgetStatus? initial, void Function(BudgetSheetResult?)? onClosed}) => Builder(
+    builder: (context) => Scaffold(
+      body: TextButton(
+        onPressed: () async {
+          final result = await showBudgetSheet(context, month: '2026-11', initial: initial);
+          onClosed?.call(result);
+        },
+        child: const Text('abrir'),
+      ),
+    ),
+  );
+
+  testWidgets('cerrar tocando el fondo: sin cambios cierra; con el límite cambiado pregunta antes', (
+    tester,
+  ) async {
+    var closes = 0;
+    await _pump(tester, opener(initial: _food, onClosed: (_) => closes++), const []);
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(closes, 1);
+
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, '250000');
+    await tester.pump();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await tester.tap(find.text('Seguir editando'));
+    await tester.pumpAndSettle();
+    expect(closes, 1);
+    expect(find.text('Modificar presupuesto'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salir'));
+    await tester.pumpAndSettle();
+    expect(closes, 2);
+    expect(find.text('Modificar presupuesto'), findsNothing);
+  });
+
+  testWidgets('uno nuevo con la categoría elegida también pregunta', (tester) async {
+    await _pump(tester, opener(), const []);
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ocio'));
+    await tester.pump();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+  });
+
+  testWidgets('mientras cargan las categorías: un bloque del alto de los cuadros, no el texto', (
+    tester,
+  ) async {
+    final categories = Completer<CategoryLists>();
+    await _pump(tester, opener(), const [], categories: categories.future);
+    await tester.tap(find.text('abrir'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Cargando…'), findsNothing);
+    expect(find.bySemanticsLabel('Cargando…'), findsOneWidget);
+    expect(tester.getSize(find.byType(RindeSkeleton)).height, 84);
+    categories.complete(
+      const CategoryLists(
+        expense: [CategoryOption(key: 'ocio', name: 'Ocio')],
+        income: [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(RindeSkeleton), findsNothing);
+  });
 }

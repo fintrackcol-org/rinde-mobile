@@ -13,6 +13,7 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
 import '../../../auth/application/session_controller.dart';
@@ -680,26 +681,7 @@ class _Bar extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(RindeRadius.pill),
-      child: SizedBox(
-        height: 6,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: context.palette.line),
-            FractionallySizedBox(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: value.clamp(0, 1).toDouble(),
-              heightFactor: 1,
-              child: ColoredBox(color: color),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => RindeLine(value: value.toDouble(), color: color, showCoin: false);
 }
 
 /// Las cuatro partes del puntaje; cada una se abre para mostrar su fórmula.
@@ -729,7 +711,7 @@ class _PartsState extends ConsumerState<_Parts> {
         const SizedBox(height: RindeSpace.s2),
         Text(
           t('Cada parte vale 25 puntos. Toca una para ver la fórmula.'),
-          style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.55)),
+          style: RindeType.caption.copyWith(color: p.inkMuted),
         ),
       ],
     );
@@ -757,7 +739,7 @@ class _PartsState extends ConsumerState<_Parts> {
                     const SizedBox(width: RindeSpace.s1),
                     AnimatedRotation(
                       turns: open ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 150),
+                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : RindeMotion.fast,
                       child: RindeIcon(RindeIcons.chevronDown, size: 14, color: p.inkSubtle),
                     ),
                     const Spacer(),

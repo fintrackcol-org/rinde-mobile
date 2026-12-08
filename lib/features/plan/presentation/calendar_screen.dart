@@ -13,7 +13,7 @@ import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_segmented.dart';
-import '../../../design/widgets/rinde_spinner.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../cards/domain/card_rules.dart' show shortCardDate;
 import '../../debts/data/debt_models.dart' show DebtKind;
@@ -159,9 +159,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       children.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
+          // Del alto de la cuadrícula del mes: al llegar no salta.
           child: Semantics(
+            container: true,
             label: t('Cargando el calendario'),
-            child: const Center(child: ExcludeSemantics(child: RindeSpinner())),
+            child: const RindeSkeleton(width: double.infinity, height: 320, radius: 16),
           ),
         ),
       );
@@ -259,25 +261,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 const SizedBox(height: RindeSpace.s4),
                 if (events.isEmpty)
-                  HomeSurface(
-                    padding: const EdgeInsets.all(RindeSpace.s5),
-                    child: Column(
-                      children: [
-                        Text(
-                          t('No hay pagos este mes.'),
-                          textAlign: TextAlign.center,
-                          style: RindeType.bodyMedium.copyWith(color: p.ink),
-                        ),
-                        const SizedBox(height: RindeSpace.s1),
-                        Text(
-                          t(
-                            'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes en',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: RindeType.small.copyWith(color: p.inkMuted),
-                        ),
-                        HomeLink(label: '${t('Pagos fijos')}.', onTap: () => context.push(Routes.payments)),
-                      ],
+                  RindeEmptyState(
+                    icon: RindeIcons.calendarDays,
+                    title: t('No hay pagos este mes.'),
+                    message: t(
+                      'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes.',
+                    ),
+                    action: RindeButton(
+                      label: t('Pagos fijos'),
+                      variant: RindeButtonVariant.soft,
+                      onPressed: () => context.push(Routes.payments),
                     ),
                   )
                 else
@@ -503,9 +496,7 @@ class _MonthGrid extends ConsumerWidget {
                       child: Text(
                         d,
                         textAlign: TextAlign.center,
-                        style: RindeType.caption
-                            .w(FontWeight.w600)
-                            .copyWith(color: p.ink.withValues(alpha: 0.5)),
+                        style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.inkMuted),
                       ),
                     ),
                 ],

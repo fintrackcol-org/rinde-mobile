@@ -11,6 +11,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
 import '../../../auth/application/session_controller.dart';
@@ -107,29 +108,7 @@ class VacaProgress extends StatelessWidget {
     return Semantics(
       label: label,
       value: valueText,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size.height),
-        child: SizedBox(
-          height: size.height,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ColoredBox(color: p.ink.withValues(alpha: 0.1)),
-              FractionallySizedBox(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: filled,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: color ?? p.brand,
-                    borderRadius: BorderRadius.circular(size.height),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: RindeLine(value: filled, color: color ?? p.brand, height: size.height, showCoin: false),
     );
   }
 }

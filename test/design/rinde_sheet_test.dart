@@ -40,6 +40,40 @@ Future<void> _open(WidgetTester tester, {bool busy = false}) async {
   expect(find.text('CONTENIDO'), findsOneWidget);
 }
 
+/// Una hoja con formulario: [RindeSheetGuard] con lo escrito en [dirty] y [busy] mientras guarda.
+Future<void> _openGuarded(WidgetTester tester, {required ValueGetter<bool> dirty, bool busy = false}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      child: MaterialApp(
+        theme: RindeTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showRindeSheet<void>(
+                context: context,
+                builder: (context) => RindeSheetGuard(
+                  busy: busy,
+                  dirty: dirty,
+                  child: const SizedBox(height: 300, child: Center(child: Text('CONTENIDO'))),
+                ),
+              ),
+              child: const Text('ABRIR'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('ABRIR'));
+  await tester.pumpAndSettle();
+}
+
+/// Toca el fondo oscuro, arriba de la hoja.
+Future<void> _tapBarrier(WidgetTester tester) async {
+  await tester.tapAt(const Offset(20, 20));
+  await tester.pumpAndSettle();
+}
+
 Finder get _handle =>
     find.descendant(of: find.byType(RindeSheetFrame), matching: find.byType(GestureDetector)).first;
 
@@ -98,5 +132,61 @@ void main() {
     await tester.drag(_handle, const Offset(0, 200));
     await tester.pumpAndSettle();
     expect(find.text('CONTENIDO'), findsOneWidget);
+  });
+
+  group('con algo escrito (RindeSheetGuard)', () {
+    testWidgets('sin nada escrito, tocar el fondo cierra sin preguntar', (tester) async {
+      await _openGuarded(tester, dirty: () => false);
+      await _tapBarrier(tester);
+      expect(find.text('CONTENIDO'), findsNothing);
+      expect(find.text('¿Salir sin guardar?'), findsNothing);
+    });
+
+    testWidgets('el fondo, la X, la rayita y atrás preguntan «¿Salir sin guardar?»', (tester) async {
+      await _openGuarded(tester, dirty: () => true);
+      final top = tester.getTopLeft(find.text('CONTENIDO')).dy;
+      Future<void> asks(Future<void> Function() close) async {
+        await close();
+        await tester.pumpAndSettle();
+        expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+        await tester.tap(find.text('Seguir editando'));
+        await tester.pumpAndSettle();
+        expect(find.text('¿Salir sin guardar?'), findsNothing);
+        expect(find.text('CONTENIDO'), findsOneWidget);
+      }
+
+      await asks(() => _tapBarrier(tester));
+      await asks(() => tester.tap(find.byTooltip('Cerrar')));
+      await asks(() => tester.drag(_handle, const Offset(0, 200)));
+      // Al seguir editando, la hoja arrastrada vuelve a su lugar.
+      expect(tester.getTopLeft(find.text('CONTENIDO')).dy, top);
+      await asks(() => tester.binding.handlePopRoute());
+    });
+
+    testWidgets('«Salir» cierra la hoja y pierde lo escrito', (tester) async {
+      await _openGuarded(tester, dirty: () => true);
+      await _tapBarrier(tester);
+      await tester.tap(find.text('Salir'));
+      await tester.pumpAndSettle();
+      expect(find.text('CONTENIDO'), findsNothing);
+      expect(find.text('ABRIR'), findsOneWidget);
+    });
+
+    testWidgets('lo escrito se mira al cerrar, no al dibujar', (tester) async {
+      var typed = false;
+      await _openGuarded(tester, dirty: () => typed);
+      typed = true;
+      await _tapBarrier(tester);
+      expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    });
+
+    testWidgets('mientras guarda no pregunta ni se cierra', (tester) async {
+      await _openGuarded(tester, dirty: () => true, busy: true);
+      await _tapBarrier(tester);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Salir sin guardar?'), findsNothing);
+      expect(find.text('CONTENIDO'), findsOneWidget);
+    });
   });
 }

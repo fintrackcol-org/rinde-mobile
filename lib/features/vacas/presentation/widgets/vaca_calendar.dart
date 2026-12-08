@@ -151,9 +151,7 @@ class _VacaCalendarState extends ConsumerState<VacaCalendar> {
                         child: Text(
                           d,
                           textAlign: TextAlign.center,
-                          style: RindeType.caption
-                              .w(FontWeight.w600)
-                              .copyWith(color: p.ink.withValues(alpha: 0.5)),
+                          style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.inkMuted),
                         ),
                       ),
                   ],

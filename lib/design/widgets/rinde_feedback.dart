@@ -141,6 +141,50 @@ class RindeCard extends StatelessWidget {
   }
 }
 
+/// Vacío dentro de una pantalla (sin movimientos, sin avisos...): tarjeta con ícono, título, texto y
+/// una acción opcional (un [RindeButton] soft o un enlace) para salir del vacío.
+class RindeEmptyState extends StatelessWidget {
+  const RindeEmptyState({super.key, required this.title, this.icon, this.message, this.action});
+
+  final String title;
+  final RindeIcons? icon;
+  final String? message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return RindeCard(
+      padding: const EdgeInsets.all(RindeSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (icon != null) ...[
+            Center(
+              child: ExcludeSemantics(child: RindeIcon(icon!, size: 24, color: p.inkMuted)),
+            ),
+            const SizedBox(height: RindeSpace.s2),
+          ],
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: RindeType.bodyMedium.copyWith(color: p.ink),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: RindeSpace.s2),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: RindeType.small.copyWith(color: p.inkMuted),
+            ),
+          ],
+          if (action != null) ...[const SizedBox(height: RindeSpace.s4), action!],
+        ],
+      ),
+    );
+  }
+}
+
 /// Cuadro de ícono sobre un título (AuthLayout): 56, radio 16, violeta suave.
 class RindeIconTile extends StatelessWidget {
   const RindeIconTile(this.icon, {super.key, this.tone});

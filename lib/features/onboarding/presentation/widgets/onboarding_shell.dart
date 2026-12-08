@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
 
@@ -85,17 +86,12 @@ class OnboardingShell extends StatelessWidget {
                               ),
                             ),
                           ),
-                          TextButton(
+                          RindeTextLink(
+                            button: true,
+                            label: labels.skip,
+                            color: p.inkMuted,
+                            style: RindeType.control,
                             onPressed: busy ? null : onSkip,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3),
-                              foregroundColor: p.ink.withValues(alpha: 0.6),
-                              disabledForegroundColor: p.ink.withValues(alpha: 0.3),
-                              textStyle: RindeType.control,
-                              shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-                            ),
-                            child: Text(labels.skip),
                           ),
                         ],
                       ),
