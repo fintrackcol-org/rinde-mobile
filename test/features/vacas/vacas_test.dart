@@ -299,9 +299,10 @@ void main() {
       expect(posts(adapter), hasLength(1));
     });
 
-    test('en duda: no se reintenta solo; el reintento lleva el localId que le dio la hoja', () async {
+    test('en duda: UNCONFIRMED (no «sin conexión») y el mismo aporte, aunque se reabra la hoja, lleva el localId de la duda', () async {
       var calls = 0;
       final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return jsonBody(200, _vaca());
         calls++;
         // La primera respuesta se pierde (el aporte sí llegó); la segunda es la del servidor con ese localId.
         return calls == 1 ? _timeout(o) : jsonBody(201, _contributed(100000));
@@ -309,12 +310,74 @@ void main() {
       final writer = c.read(vacasWriterProvider);
       await expectLater(
         writer.contribute(_id, body, localId: 'm-1'),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.timeout)),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
       );
       expect(posts(adapter), hasLength(1), reason: 'nada de reintentos solos');
-      await writer.contribute(_id, body, localId: 'm-1');
-      final [first, second] = posts(adapter);
-      expect((second.data as Map)['localId'], (first.data as Map)['localId']);
+      // La hoja se cerró y se abrió otra (localId nuevo), con el mismo aporte: va con el de la duda.
+      await writer.contribute(_id, body, localId: 'm-2');
+      // Ya confirmado: otro aporte igual es uno nuevo, con el localId de su hoja.
+      await writer.contribute(_id, body, localId: 'm-3');
+      final ids = [for (final p in posts(adapter)) (p.data as Map)['localId']];
+      expect(ids, ['m-1', 'm-1', 'm-3']);
+    });
+
+    test('en duda y la vaca ya muestra un aporte NUEVO mío igual: hecho, y otro igual después es otro aporte', () async {
+      var posted = 0;
+      final (c, adapter) = await open((o) {
+        if (o.method == 'POST') {
+          posted++;
+          return posted == 1 ? _timeout(o) : jsonBody(201, _contributed(100000));
+        }
+        final vaca = _vaca();
+        if (posted > 0) {
+          vaca['contributions'] = [
+            ...vaca['contributions'] as List,
+            {
+              'id': 'c2',
+              'userId': 'a',
+              'name': 'Ana',
+              'isMe': true,
+              'amount': 100000,
+              'note': null,
+              'date': '2026-11-23',
+              'createdAt': '2026-11-23T10:00:00Z',
+            },
+          ];
+        }
+        return jsonBody(200, vaca);
+      });
+      final writer = c.read(vacasWriterProvider);
+      expect(await writer.contribute(_id, body, localId: 'm-1'), 100000);
+      await writer.contribute(_id, body, localId: 'm-2');
+      expect([for (final p in posts(adapter)) (p.data as Map)['localId']], ['m-1', 'm-2']);
+    });
+
+    test('una duda sigue abierta aunque el reintento salga sin conexión: el siguiente va con su llave', () async {
+      var step = 0;
+      final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return jsonBody(200, _vaca());
+        step++;
+        return switch (step) {
+          1 => _timeout(o),
+          2 => throw DioException(
+            type: DioExceptionType.connectionError,
+            error: const SocketException('x'),
+            requestOptions: o,
+          ),
+          _ => jsonBody(201, _contributed(100000)),
+        };
+      });
+      final writer = c.read(vacasWriterProvider);
+      await expectLater(
+        writer.contribute(_id, body, localId: 'm-1'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
+      );
+      await expectLater(
+        writer.contribute(_id, body, localId: 'm-2'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.network)),
+      );
+      await writer.contribute(_id, body, localId: 'm-3');
+      expect([for (final p in posts(adapter)) (p.data as Map)['localId']], ['m-1', 'm-1', 'm-1']);
     });
 
     test(

@@ -1,10 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
 import '../../money/application/money_providers.dart' show afterMoneyChange;
-import '../../money/application/money_writer.dart' show inDoubt;
+import '../../money/application/money_writer.dart' show inDoubt, rejected;
 import '../../movements/application/movement_saver.dart' show MovementSaver, afterMovementChange;
 import '../../onboarding/data/onboarding_repository.dart' show pendingSourcesProvider;
 import '../data/debt_models.dart';
@@ -40,6 +42,9 @@ class DebtsWriter {
   /// un reintento a mano del MISMO abono la reusa y el servidor no lo aplica dos veces; uno
   /// nuevo (o uno ya confirmado o rechazado) saca otra. Vive mientras la app está abierta.
   final _payKeys = <String, String>{};
+
+  /// La llave de cada cuenta nueva en duda, por borrador: reintentar la misma no crea otra.
+  final _createKeys = <String, String>{};
 
   DebtsRepository get _repo => _ref.read(debtsRepositoryProvider);
 
@@ -105,16 +110,21 @@ class DebtsWriter {
   /// (al confirmar leyendo, GET /debts no dice cuál: null).
   Future<(Debt?, String?)> create(Map<String, dynamic> body) => _once('debt-create', () async {
     final account = _ref.read(accountProvider);
+    final draft = '${account?.user.id} ${jsonEncode(body)}';
+    final key = _createKeys[draft] ?? MovementSaver.newLocalId();
     await _welcomeDone();
     final before = await _read();
     _sameAccount(account);
     (Debt?, String?) done = (null, null);
     try {
-      done = await _repo.create(body);
+      done = await _repo.create(body, idempotencyKey: key);
     } on ContractException {
       // Hecho sin cifras.
     } on ApiException catch (e, stack) {
-      if (!inDoubt(e)) rethrow;
+      if (!inDoubt(e)) {
+        if (rejected(e)) _createKeys.remove(draft); // No se creó: el próximo intento es otra cuenta.
+        rethrow;
+      }
       final ids = before == null ? null : {for (final d in before.items) d.id};
       final after = ids == null ? null : await _read();
       final found = after?.items
@@ -127,11 +137,14 @@ class DebtsWriter {
           )
           .firstOrNull;
       if (found == null) {
+        // Sigue en duda: el próximo intento de la misma cuenta va con esta llave.
+        _createKeys[draft] = key;
         _refresh();
         Error.throwWithStackTrace(_unconfirmed(e), stack);
       }
       done = (found, null);
     }
+    _createKeys.remove(draft);
     _refresh();
     return done;
   });
@@ -213,8 +226,15 @@ class DebtsWriter {
     } on ContractException {
       // Hecho sin cifras.
     } on ApiException catch (e, stack) {
+      // La misma llave con otra casilla: el primer envío SÍ quedó (con la otra casilla). La duda se
+      // cierra: se suelta la llave (si no, un abono nuevo igual quedaría bloqueado) y se pide revisar.
+      if (e.code == 'IDEMPOTENCY_KEY_REUSED') {
+        _payKeys.remove(draft);
+        _refresh(movement: true);
+        Error.throwWithStackTrace(_unconfirmed(e), stack);
+      }
       if (!inDoubt(e)) {
-        _payKeys.remove(draft); // Rechazado: no se aplicó; el próximo intento es otro abono.
+        if (rejected(e)) _payKeys.remove(draft); // No se aplicó: el próximo intento es otro abono.
         if (e.status == 404 || e.status == 409) _refresh();
         rethrow;
       }

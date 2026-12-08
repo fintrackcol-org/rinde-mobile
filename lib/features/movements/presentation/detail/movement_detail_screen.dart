@@ -32,6 +32,7 @@ import '../list/movement_row.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../widgets/attachments_panel.dart';
+import '../widgets/linked_origin.dart';
 import '../../data/attachments_repository.dart';
 
 /// La copia que trajo la lista, sin crear la lista si no existe: con ella se ve y se edita sin conexión.
@@ -421,7 +422,21 @@ class _Body extends ConsumerWidget {
           onPressed: onEdit,
         ),
         const SizedBox(height: RindeSpace.s2),
-        _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
+        // Lo creó otra sección (RIN-009): se borra y se corrige su monto desde allá.
+        if (m.link case final link?)
+          RindeBanner(
+            tone: RindeBannerTone.info,
+            message: t(linkedMovementMessage(link)),
+            action: switch (linkedOrigin(link)) {
+              final origin? => RindeTextLink(
+                label: t(origin.label),
+                onPressed: () => context.push(origin.route),
+              ),
+              null => null,
+            },
+          )
+        else
+          _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
         if (!income) ...[
           const SizedBox(height: RindeSpace.s6),
           _Reflection(key: ValueKey(m.id), movement: m),
