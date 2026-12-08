@@ -61,7 +61,7 @@ class PlanScreen extends ConsumerWidget {
             title: t('Lo que quieres lograr'),
             items: [
               (Routes.budgets, t('Presupuestos'), t('Topes por categoría'), RindeIcons.target),
-              (Routes.goals, t('Metas'), t('Para qué estás ahorrando'), RindeIcons.flag),
+              (Routes.goals, t('Metas'), t('Solo o con amigos'), RindeIcons.flag),
               (Routes.liquidity, t('Próximos días'), t('Lo que entra y sale'), RindeIcons.trendingUp),
             ],
           ),
@@ -72,7 +72,6 @@ class PlanScreen extends ConsumerWidget {
               for (final (route, label, detail, icon) in [
                 (Routes.toConfirm, t('Por confirmar'), t('Gastos que llegaron solos'), RindeIcons.inbox),
                 (Routes.insights, t('Consejos'), t('Tu semana y la IA'), RindeIcons.sparkles),
-                (Routes.export, t('Exportar'), t('Excel o PDF'), RindeIcons.download),
                 (Routes.renta, t('Renta y DIAN'), t('Si te toca declarar'), RindeIcons.landmark),
               ])
                 RindeLinkRow(icon: icon, label: label, detail: detail, onTap: () => context.push(route)),

@@ -478,13 +478,12 @@ void main() {
       ('Lo que pagas cada mes, quincena o semana', MoneyPaymentsScreen),
       ('Qué toca pagar y cuándo', CalendarScreen),
       ('Topes por categoría', BudgetsScreen),
-      ('Para qué estás ahorrando', MetasScreen),
+      ('Solo o con amigos', MetasScreen),
       ('Lo que te deben y debes', DebtsScreen),
       ('Cupo y fechas de pago', CardsScreen),
       ('Lo que entra y sale', LiquidityScreen),
       ('Gastos que llegaron solos', ToConfirmScreen),
       ('Tu semana y la IA', InsightsScreen),
-      ('Excel o PDF', ExportScreen),
       ('Si te toca declarar', RentaScreen),
     ]) {
       final shortcut = find.text(hint);

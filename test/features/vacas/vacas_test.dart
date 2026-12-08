@@ -49,10 +49,12 @@ import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
         cushion,
         isTooMuch,
         metaAdvice,
+        projectionText,
         monthlyFixed,
         planRound,
         vacaCells,
         vacaInitialMonth,
+        weeklyNeed,
         weeklyPlan;
 import 'package:rinde_mobile/features/money/data/money_models.dart' show Commitment;
 import 'package:rinde_mobile/features/vacas/presentation/widgets/vaca_calendar.dart';
@@ -588,6 +590,103 @@ void main() {
       expect(find.text('Mis metas'), findsNothing, reason: 'la lista va sin título');
     });
 
+    testWidgets(
+      'Metas abre en Personales y el selector deja ver las vacas sin bajar al final (UI/UX fase 1)',
+      (tester) async {
+        await pump(tester, Routes.goals, textScale: 1);
+        expect(find.text('Personales (1)'), findsOneWidget);
+        expect(find.text('Grupales (1)'), findsOneWidget);
+        expect(find.text('Moto'), findsOneWidget);
+        expect(find.text('Paseo de fin de año'), findsNothing);
+        expect(find.text('En grupo'), findsNothing, reason: 'la tarjeta del final ya no hace falta');
+        // La acción principal va antes de la lista, y cada meta dice cuánto le falta.
+        expect(
+          tester.getTopLeft(find.text('Nueva meta')).dy,
+          lessThan(tester.getTopLeft(find.text('Moto')).dy),
+        );
+        expect(find.textContaining(RegExp(r'^Te faltan .*550\.000$'), findRichText: true), findsOneWidget);
+
+        await tester.tap(find.text('Grupales (1)'));
+        await tester.pump();
+        expect(find.text('Paseo de fin de año'), findsOneWidget);
+        expect(find.text('Moto'), findsNothing);
+        expect(find.text('Nueva vaca'), findsOneWidget);
+        expect(find.text('Tengo un código'), findsOneWidget);
+        expect(find.text('Nueva meta'), findsNothing);
+        expect(find.textContaining('Rinde no guarda la plata'), findsOneWidget);
+
+        // Deslizar de lado es un atajo del selector, en los dos sentidos.
+        await tester.fling(find.text('¿Para qué estás ahorrando?'), const Offset(300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.text('Moto'), findsOneWidget);
+        await tester.fling(find.text('¿Para qué estás ahorrando?'), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.text('Paseo de fin de año'), findsOneWidget);
+      },
+    );
+
+    testWidgets('/app/vacas abre la misma pantalla en Grupales', (tester) async {
+      await pump(tester, Routes.vacas, textScale: 1);
+      expect(find.text('¿Para qué estás ahorrando?'), findsOneWidget);
+      expect(find.text('Paseo de fin de año'), findsOneWidget);
+      expect(find.text('Nueva vaca'), findsOneWidget);
+      expect(find.text('Moto'), findsNothing);
+      // Una vaca es en grupo: el formulario abre directo, sin «Solo para mí».
+      await tester.ensureVisible(find.text('Nueva vaca'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nueva vaca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Solo para mí'), findsNothing);
+      expect(find.text('Cómo se reparte'), findsOneWidget);
+    });
+
+    testWidgets('las metas y vacas cumplidas van al final, aparte, sin «Te faltan» ni contarse', (
+      tester,
+    ) async {
+      Vaca done(Map<String, dynamic> json) => Vaca.fromJson({...json, 'status': 'completada'});
+      await pump(
+        tester,
+        Routes.goals,
+        textScale: 1,
+        list: [
+          done(_vaca(personal: true, name: 'Viaje')),
+          Vaca.fromJson(_vaca(personal: true)),
+          done(_vaca(name: 'Regalo de Laura')),
+          Vaca.fromJson(_vaca()),
+        ],
+      );
+      expect(find.text('Personales (1)'), findsOneWidget);
+      expect(find.text('Grupales (1)'), findsOneWidget);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Moto'), lessThan(top('Cumplidas')));
+      expect(top('Cumplidas'), lessThan(top('Viaje')));
+      expect(find.textContaining('Te faltan', findRichText: true), findsOneWidget, reason: 'solo la activa');
+
+      await tester.tap(find.text('Grupales (1)'));
+      await tester.pump();
+      expect(top('Paseo de fin de año'), lessThan(top('Cumplidas')));
+      expect(top('Cumplidas'), lessThan(top('Regalo de Laura')));
+
+      // Con solo vacas cumplidas no se dice «Aún no tienes vacas» encima de ellas.
+      await pump(tester, Routes.vacas, textScale: 1, list: [done(_vaca(name: 'Regalo de Laura'))]);
+      expect(find.text('Aún no tienes vacas'), findsNothing);
+      expect(find.text('Regalo de Laura'), findsOneWidget);
+      // Y sin ninguna, sí.
+      await pump(tester, Routes.vacas, textScale: 1, list: const []);
+      expect(find.text('Aún no tienes vacas'), findsOneWidget);
+    });
+
+    testWidgets('el detalle pide por semana lo mismo que la tarjeta: redondeado, no la cifra cruda', (
+      tester,
+    ) async {
+      await pump(tester, Routes.vaca(_id), textScale: 1);
+      expect(
+        find.textContaining(RegExp(r'Hacen falta .*97\.000 por semana'), findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining('96.250', findRichText: true), findsNothing);
+    });
+
     testWidgets('la pestaña Calendario: aportes del mes, la fecha límite y cuánto le falta a cada uno', (
       tester,
     ) async {
@@ -648,6 +747,22 @@ void main() {
         }
       });
     }
+  });
+
+  test('lo de cada semana (tarjeta y detalle): redondeado según la moneda y sin pasarse de lo que falta', () {
+    Vaca v(num remaining, num? perWeek) => Vaca.fromJson({
+      ..._vaca(personal: true),
+      'projection': {
+        ...(_vaca(personal: true)['projection'] as Map<String, dynamic>),
+        'remaining': remaining,
+        'neededPerWeek': perWeek,
+      },
+    });
+    expect(weeklyNeed(v(550000, 96250), 'COP'), 97000);
+    // Faltan $30.000 a 3 días: el servidor pide 70.000 «por semana»; se piden los 30.000.
+    expect(weeklyNeed(v(30000, 70000), 'COP'), 30000);
+    expect(weeklyNeed(v(550000, null), 'COP'), isNull);
+    expect(weeklyNeed(v(550000, 0), 'COP'), isNull);
   });
 
   test('el plan por semana se redondea según la moneda: a miles en COP, a la unidad en dólares', () {
@@ -733,6 +848,25 @@ void main() {
         'Si apartas ${money(500)} cada semana, llegas a tiempo.',
       );
     });
+
+    test(
+      '«A este ritmo no llegas» pide la misma cifra que la tarjeta y el Plazo (revisión de la fase 1)',
+      () {
+        const t = Tr('es', {});
+        final money = HomeMoney(
+          format: formatFor(kDefaultRegion),
+          hidden: false,
+          hiddenLabel: 'Monto oculto',
+        );
+        final late = Vaca.fromJson({
+          ..._vaca(personal: true),
+          'projection': {...(_vaca(personal: true)['projection'] as Map<String, dynamic>), 'onTrack': false},
+        });
+        final text = projectionText(t, late, money, today, kDefaultRegion).text;
+        expect(text, contains(money(97000)));
+        expect(text, isNot(contains(money(96250))));
+      },
+    );
   });
 
   group('pestaña Calendario (vacaCalendarData.js)', () {

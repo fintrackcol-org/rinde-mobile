@@ -347,6 +347,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
     final personal = vaca.personal;
     final noun = personal ? t('la meta') : t('la vaca');
     final pr = vaca.projection;
+    final need = weeklyNeed(vaca, region.currency);
     // FT-0066: una vaca de un solo integrante, del que la creó, probablemente es una meta. No se
     // sugiere recién creada ni con invitaciones pendientes.
     final soloVaca =
@@ -507,10 +508,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                     label: t('Plazo'),
                     value: deadlineText(t, vaca, today, region, withDate: false),
                     fit: false,
-                    hint: pr.neededPerWeek != null
-                        ? t('Hacen falta {neededPerWeek} por semana', {
-                            'neededPerWeek': pesos(money, pr.neededPerWeek!),
-                          })
+                    hint: need != null
+                        ? t('Hacen falta {neededPerWeek} por semana', {'neededPerWeek': pesos(money, need)})
                         : vaca.deadline == null
                         ? null
                         : vacaDate(vaca.deadline!, today, region),

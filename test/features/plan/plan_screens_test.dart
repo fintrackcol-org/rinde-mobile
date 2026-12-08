@@ -500,7 +500,6 @@ void main() {
     for (final (label, detail) in [
       ('Por confirmar', 'Gastos que llegaron solos'),
       ('Consejos', 'Tu semana y la IA'),
-      ('Exportar', 'Excel o PDF'),
       ('Renta y DIAN', 'Si te toca declarar'),
     ]) {
       await tester.scrollUntilVisible(find.text(detail), 300);
@@ -510,6 +509,8 @@ void main() {
         reason: label,
       );
     }
+    // Exportar vive en Movimientos y en Yo: Planear no lo repite.
+    expect(find.text('Excel o PDF'), findsNothing);
     handle.dispose();
   });
 }
