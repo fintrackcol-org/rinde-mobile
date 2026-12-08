@@ -8,7 +8,9 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
+import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
@@ -28,6 +30,7 @@ class PushedFrame extends ConsumerWidget {
     this.back = true,
     this.fallback = Routes.app,
     this.busy = false,
+    this.dirty = false,
   });
 
   final Widget child;
@@ -46,6 +49,9 @@ class PushedFrame extends ConsumerWidget {
   /// para que nadie crea que no se guardó y lo anote otra vez.
   final bool busy;
 
+  /// Hay algo escrito sin guardar (Anotar): la X y atrás preguntan antes de perderlo.
+  final bool dirty;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
@@ -53,7 +59,12 @@ class PushedFrame extends ConsumerWidget {
     final demo = ref.watch(sessionControllerProvider.select((s) => s.value?.session?.demo ?? false));
     // Fuera del router (pruebas de un widget suelto) no hay ruta: sin barra.
     final tab = GoRouter.maybeOf(context) == null ? null : subScreenTab(GoRouterState.of(context).uri.path);
-    void leave() => context.canPop() ? context.pop() : context.go(fallback);
+    Future<void> leave() async {
+      if (dirty && !await _confirmLeave(context, t)) return;
+      if (!context.mounted) return;
+      context.canPop() ? context.pop() : context.go(fallback);
+    }
+
     final close = IconButton(
       onPressed: busy ? null : leave,
       tooltip: closeLabel ?? t('Volver'),
@@ -75,9 +86,10 @@ class PushedFrame extends ConsumerWidget {
             ),
           );
     return PopScope(
-      canPop: !busy && context.canPop(),
+      canPop: !busy && !dirty && context.canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) context.go(fallback);
+        if (didPop || busy) return;
+        dirty ? leave() : context.go(fallback);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: (p.brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
@@ -123,3 +135,36 @@ class PushedFrame extends ConsumerWidget {
     );
   }
 }
+
+/// «¿Salir sin guardar?» (H-M11): true si eligió salir. Cerrar la hoja es seguir editando.
+Future<bool> _confirmLeave(BuildContext context, Tr t) async =>
+    await showRindeSheet<bool>(
+      context: context,
+      builder: (sheet) {
+        final p = sheet.palette;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s6, RindeSpace.s4, RindeSpace.s6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(t('¿Salir sin guardar?'), style: RindeType.title.copyWith(color: p.ink)),
+              ),
+              const SizedBox(height: RindeSpace.s2),
+              Text(t('Lo que escribiste no se guardará.'), style: RindeType.body.copyWith(color: p.inkMuted)),
+              const SizedBox(height: RindeSpace.s5),
+              RindeButton(label: t('Seguir editando'), onPressed: () => Navigator.of(sheet).pop(false)),
+              const SizedBox(height: RindeSpace.s2),
+              RindeButton(
+                label: t('Salir'),
+                variant: RindeButtonVariant.outline,
+                onPressed: () => Navigator.of(sheet).pop(true),
+              ),
+            ],
+          ),
+        );
+      },
+    ) ??
+    false;

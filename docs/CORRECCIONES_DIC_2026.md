@@ -315,3 +315,15 @@ Plan en 5 fases, cada una con su aprobación: 1 Metas, 2 Deudas, 3 Anotar, 4 tra
 - Las saldadas se pueden tocar; el Calendario, «Lo próximo» del Inicio y el aviso de pago abren la deuda exacta.
 
 **Pendiente (fuera de esta fase):** método y nota en cada abono, editar un abono, aviso de abono repetido y enlace del movimiento a su abono (necesitan el servidor); filtros por persona y fechas en el historial.
+
+**Fase 3 — Anotar (rama `feat/anotar-uiux`):**
+- La fecha va segunda: debajo de Gasto/Ingreso y antes del monto (decisión 1 del 8-dic; cambia el orden del Punto 7).
+- El monto se ve en grande, con el símbolo de la moneda (un paso menos con letra grande).
+- Las categorías usadas hace poco salen primero (las últimas 5 por tipo, en el teléfono de cada cuenta). «Ver todas» abre una hoja con íconos.
+- El cierre dice el día si no es hoy («Taxi · $ 12.000 · ayer») y «Sin clasificar» si la IA no pudo clasificarlo.
+- «Deshacer» en el cierre (decisión 3): borra lo guardado y vuelve al formulario como estaba, de un toque. No se ofrece sin conexión ni con soportes; si ya respondió «¿Cómo te sentiste?», avisa que también se borra. Mientras se deshace no se puede salir del cierre.
+- «Anotar otro» sigue en ayer si lo anterior fue de ayer.
+- Salir con algo escrito pregunta «¿Salir sin guardar?» (la X y el atrás del teléfono).
+- Voz: entiende «la semana pasada», «hace N semanas», «el lunes de la semana pasada» y «el lunes pasado» dicho un lunes; la hoja muestra siempre el día con que se guardará. «Habla ahora…» con más contraste y la ayuda de ingresos dice «me pagaron 300 mil».
+
+**Pendiente (fuera de esta fase):** sugerir la categoría en el teléfono mientras se escribe (puede no coincidir con la del servidor); sacar «Pagado con» de «Más detalles» (choca con el Punto 7); campo de notas (necesita el servidor); las semanas en el lector de WhatsApp (servidor).
