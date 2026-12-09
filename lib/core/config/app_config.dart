@@ -14,6 +14,7 @@ class AppConfig {
     this.demoMode = false,
     this.googleServerClientId = '',
     this.googleIosClientId = '',
+    this.revenueCatApiKey = '',
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -24,7 +25,11 @@ class AppConfig {
     demoMode: bool.fromEnvironment('DEMO_MODE') && !kReleaseMode,
     googleServerClientId: String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
     googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
+    revenueCatApiKey: String.fromEnvironment('REVENUECAT_API_KEY'),
   );
+
+  /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.
+  final String revenueCatApiKey;
 
   /// Entrar con Google: el cliente OAuth web del servidor (`GOOGLE_CLIENT_ID` del backend). El token
   /// se pide para él, que es la audiencia que el servidor acepta. Vacío: el botón dice «Próximamente».

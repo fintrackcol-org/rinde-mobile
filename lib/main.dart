@@ -10,7 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/error_screens.dart';
+import 'core/config/app_config.dart';
 import 'core/i18n/tr.dart';
+import 'core/purchases/purchases.dart';
 import 'core/region/region.dart';
 import 'core/region/region_provider.dart';
 import 'features/home/application/home_providers.dart';
@@ -24,6 +26,8 @@ Future<void> main() async {
   // para abrir con el idioma y el formato de dinero correctos. También si los montos van ocultos:
   // así ninguna cifra alcanza a verse antes de saberlo. A la par arranca Firebase (avisos push): sin
   // google-services.json quedan apagados y la app sigue igual.
+  // Compras (RevenueCat) en paralelo: no frena el primer dibujo y sin clave queda apagado.
+  unawaited(startPurchases(AppConfig.fromEnvironment()));
   final translations = await Translations.load(rootBundle);
   final (saved, hidden, theme, push) = await (
     RegionStore().read(),
