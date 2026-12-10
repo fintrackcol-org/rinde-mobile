@@ -124,6 +124,31 @@ APK de prueba:
 flutter build apk --debug --dart-define-from-file=config/qa.json
 ```
 
+### Firmar la versión para Google Play
+
+La versión release se firma con la **llave de subida** (alias `upload`), que nunca entra al repositorio
+(es público). La llave (`rinde-subida.jks`) y su clave están en el gestor de contraseñas del equipo, a
+cargo de dos custodios. Para compilar:
+
+1. Guarda la llave **fuera del repositorio**, por ejemplo en `C:/Users/<tú>/rinde-llaves/`.
+2. Crea `android/key.properties` (ya está en `android/.gitignore`). En la ruta van barras `/`:
+
+   ```properties
+   storePassword=...
+   keyPassword=...
+   keyAlias=upload
+   storeFile=C:/Users/<tú>/rinde-llaves/rinde-subida.jks
+   ```
+
+3. `flutter build appbundle --release --dart-define-from-file=config/production.json`
+
+Sin `key.properties`, la versión release se firma con la llave de depuración: sirve para probar, pero
+Google Play la rechaza. Para ver con qué llave quedó firmado un `.aab`:
+
+```bash
+keytool -J-Duser.language=en -printcert -jarfile build/app/outputs/bundle/release/app-release.aab
+```
+
 ## Pruebas
 
 ```bash
