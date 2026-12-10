@@ -97,8 +97,9 @@ El botón «Continuar con Google» se enciende al compilar con `GOOGLE_SERVER_CL
   ese cliente, y el servidor lo acepta.
 - Android necesita además un cliente de tipo **Android** con el paquete `online.rindecol.app` y la huella
   **SHA-1 de la llave que firma la app**. Hoy existe «Rinde Android», con la SHA-1 de la llave de
-  depuración con la que se firman los APK de prueba. Sin ese cliente, Google responde error al elegir
-  la cuenta.
+  depuración con la que se firman los APK de prueba, y «Rinde Android (subida)», con la SHA-1 de la
+  llave de subida (`D2:89:22:BB:65:7F:29:75:49:AA:F3:95:B3:ED:A4:03:B6:F4:E9:84`) para la versión
+  release instalada por cable. Sin ese cliente, Google responde error al elegir la cuenta.
 - **Al publicar en Google Play**, la tienda vuelve a firmar la app con su propia llave. Hay que crear
   otro cliente Android con la SHA-1 de Play (Play Console → Integridad de la app → Firma de apps); si
   no, Google no funciona en la versión de la tienda.
