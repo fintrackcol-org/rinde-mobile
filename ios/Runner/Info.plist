@@ -8,6 +8,8 @@
 	<string>Rinde abre tus fotos solo cuando eliges un soporte de pago.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rinde usa el micrófono solo cuando tocas Dictar en Anotar: tu voz se convierte en texto y no se guarda.</string>
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
