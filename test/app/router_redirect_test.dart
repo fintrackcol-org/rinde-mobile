@@ -24,7 +24,14 @@ String? _go(AsyncValue<SessionState> session, String location) =>
 void main() {
   group('cargando la sesión', () {
     test('cualquier ruta va a /arranque', () {
-      for (final l in [Routes.welcome, Routes.login, Routes.register, Routes.forgot, Routes.app]) {
+      for (final l in [
+        Routes.welcome,
+        Routes.welcomeQuestions,
+        Routes.login,
+        Routes.register,
+        Routes.forgot,
+        Routes.app,
+      ]) {
         expect(_go(_loading, l), Routes.boot, reason: l);
       }
     });
@@ -49,7 +56,13 @@ void main() {
     });
 
     test('las pantallas de acceso se quedan donde están', () {
-      for (final l in [Routes.welcome, Routes.login, Routes.register, Routes.forgot]) {
+      for (final l in [
+        Routes.welcome,
+        Routes.welcomeQuestions,
+        Routes.login,
+        Routes.register,
+        Routes.forgot,
+      ]) {
         expect(_go(_signedOut, l), isNull, reason: l);
       }
     });
@@ -61,7 +74,14 @@ void main() {
 
   group('con sesión', () {
     test('las pantallas de acceso y /arranque van a /app', () {
-      for (final l in [Routes.boot, Routes.welcome, Routes.login, Routes.register, Routes.forgot]) {
+      for (final l in [
+        Routes.boot,
+        Routes.welcome,
+        Routes.welcomeQuestions,
+        Routes.login,
+        Routes.register,
+        Routes.forgot,
+      ]) {
         expect(_go(_signedIn, l), Routes.app, reason: l);
       }
     });

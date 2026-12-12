@@ -117,7 +117,7 @@ class WelcomeScreen extends ConsumerWidget {
                               variant: RindeButtonVariant.onBrand,
                               pill: true,
                               trailing: const RindeIcon(RindeIcons.arrowRight, size: 16),
-                              onPressed: () => context.push(Routes.register),
+                              onPressed: () => context.push(Routes.welcomeQuestions),
                             ),
                           ),
                           const SizedBox(height: RindeSpace.s3),

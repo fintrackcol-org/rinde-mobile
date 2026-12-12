@@ -17,7 +17,7 @@ Widget _app({double textScale = 1, bool still = false, String language = 'es'}) 
     initialLocation: Routes.welcome,
     routes: [
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: Routes.register, builder: (_, _) => const Text('registro falso')),
+      GoRoute(path: Routes.welcomeQuestions, builder: (_, _) => const Text('preguntas falsas')),
       GoRoute(path: Routes.login, builder: (_, _) => const Text('login falso')),
     ],
   );
@@ -79,7 +79,7 @@ void main() {
   });
 
   for (final (label, destination) in [
-    ('Crear cuenta gratis', 'registro falso'),
+    ('Crear cuenta gratis', 'preguntas falsas'),
     ('Ya tengo cuenta', 'login falso'),
   ]) {
     testWidgets('«$label» abre su pantalla', (tester) async {

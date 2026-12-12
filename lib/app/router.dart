@@ -91,6 +91,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.boot, builder: (_, _) => const BootScreen()),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
+        path: Routes.welcomeQuestions,
+        builder: (_, _) => const OnboardingScreen(mode: OnboardingMode.full),
+      ),
+      GoRoute(
         path: Routes.login,
         builder: (_, state) => LoginScreen(initialEmail: _email(state)),
       ),

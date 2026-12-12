@@ -5,6 +5,8 @@ import 'package:rinde_mobile/app/app.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/auth/presentation/login_screen.dart';
 import 'package:rinde_mobile/features/auth/presentation/register_screen.dart';
+import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/steps/hello_step.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
 /// Recorrido real con el router de la app: bienvenida → login → registro (selector) → atrás.
@@ -15,7 +17,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sessionStorageProvider.overrideWithValue(MemorySessionStorage())],
+        overrides: [
+          sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+          draftStoreProvider.overrideWithValue(MemoryDraftStore()),
+        ],
         child: MediaQuery(
           // Del teléfono (la letra que se prueba), sin animaciones.
           data: MediaQueryData.fromView(tester.view).copyWith(disableAnimations: true),
@@ -37,6 +42,18 @@ void main() {
 
   testWidgets('sin sesión abre la bienvenida', (tester) async {
     await pumpApp(tester);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+  });
+
+  testWidgets('el botón principal abre las preguntas sin pedir cuenta y atrás vuelve', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Crear cuenta gratis'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HelloStep), findsOneWidget);
+    expect(find.byType(RegisterScreen), findsNothing);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
   });
 
