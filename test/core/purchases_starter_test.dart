@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/core/config/app_config.dart';
-import 'package:rinde_mobile/core/purchases/purchases.dart';
+import 'package:rinde_mobile/core/purchases/purchases_starter.dart';
 
 AppConfig _config(String env, String key) =>
     AppConfig(apiBaseUrl: 'https://api-qa.ejemplo.test', environment: env, revenueCatApiKey: key);

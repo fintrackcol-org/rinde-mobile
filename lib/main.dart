@@ -12,7 +12,7 @@ import 'app/app.dart';
 import 'app/error_screens.dart';
 import 'core/config/app_config.dart';
 import 'core/i18n/tr.dart';
-import 'core/purchases/purchases.dart';
+import 'core/purchases/purchases_starter.dart';
 import 'core/region/region.dart';
 import 'core/region/region_provider.dart';
 import 'features/home/application/home_providers.dart';
@@ -25,15 +25,15 @@ Future<void> main() async {
   // Antes de dibujar: traducciones y la región guardada (o la que sugieren los idiomas del sistema),
   // para abrir con el idioma y el formato de dinero correctos. También si los montos van ocultos:
   // así ninguna cifra alcanza a verse antes de saberlo. A la par arranca Firebase (avisos push): sin
-  // google-services.json quedan apagados y la app sigue igual.
-  // Compras (RevenueCat) en paralelo: no frena el primer dibujo y sin clave queda apagado.
-  unawaited(startPurchases(AppConfig.fromEnvironment()));
+  // google-services.json quedan apagados y la app sigue igual. También las compras (RevenueCat): sin
+  // REVENUECAT_API_KEY quedan apagadas.
   final translations = await Translations.load(rootBundle);
-  final (saved, hidden, theme, push) = await (
+  final (saved, hidden, theme, push, _) = await (
     RegionStore().read(),
     const HiddenAmountsStore().read(),
     ThemeStore().read(),
     FirebasePushMessaging.start(),
+    startPurchases(AppConfig.fromEnvironment()),
   ).wait;
   // Reportes de fallos (Crashlytics), si Firebase arrancó: solo la versión publicada envía, para que las
   // pruebas no ensucien el tablero. Van el error, la pila y el modelo del teléfono; nada de la cuenta.

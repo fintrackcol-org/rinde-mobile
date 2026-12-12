@@ -22,6 +22,9 @@ String? revenueCatKeyProblem(AppConfig config) {
 }
 
 /// Arranca RevenueCat si hay clave válida. Devuelve si quedó encendido; sin clave la app sigue igual.
+///
+/// Ojo: una versión release con la clave de Test Store se cierra sola a propósito (lo hace el SDK de
+/// RevenueCat, para que no llegue a las tiendas) y en Flutter no se puede desactivar.
 Future<bool> startPurchases(AppConfig config) async {
   final problem = revenueCatKeyProblem(config);
   if (problem != null) {
