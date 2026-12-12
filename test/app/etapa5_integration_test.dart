@@ -20,6 +20,7 @@ import 'package:rinde_mobile/features/cards/data/demo_cards_store.dart';
 import 'package:rinde_mobile/features/cards/presentation/card_detail_screen.dart';
 import 'package:rinde_mobile/features/cards/presentation/cards_screen.dart';
 import 'package:rinde_mobile/features/debts/data/demo_debts_store.dart';
+import 'package:rinde_mobile/features/debts/presentation/debt_detail_screen.dart';
 import 'package:rinde_mobile/features/debts/presentation/debts_screen.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_payment_sheet.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_sheet.dart';
@@ -185,7 +186,8 @@ void main() {
     expect(find.byType(CardDetailScreen), findsOneWidget);
     await tap(tester, find.bySemanticsLabel('Abonar'));
     await tap(tester, find.text('Registrar pago'));
-    expect(find.text('Pago registrado.'), findsOneWidget);
+    expect(find.text('Pago registrado'), findsOneWidget);
+    await tap(tester, find.text('Volver a la tarjeta'));
 
     router.go(Routes.app);
     await settle(tester);
@@ -196,7 +198,7 @@ void main() {
     tester,
   ) async {
     final router = await openApp(tester, 'movimientos');
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     expect(find.byType(DebtsScreen), findsOneWidget);
 
     await tap(tester, find.text('Agregar').first);
@@ -205,6 +207,10 @@ void main() {
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
     await tap(tester, find.text('Guardar deuda'));
+    // Nivel 1 del Punto 9: la cuenta que guardó la demo, y «Volver a Deudas».
+    expect(find.text('Deuda guardada'), findsOneWidget);
+    expect(find.text('Le debes a Tío Jorge'), findsOneWidget);
+    await tap(tester, find.text('Volver a Deudas'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tap(tester, find.text('Registrar abono'));
@@ -215,17 +221,31 @@ void main() {
       find.descendant(of: find.byType(DebtPaymentSheet), matching: find.text('Registrar abono')).last,
     );
     expect(find.byType(DebtPaymentSheet), findsNothing);
+    expect(find.text('Abono registrado'), findsOneWidget);
+    expect(find.text('Te falta pagar'), findsOneWidget);
+    await tap(tester, find.text('Volver a Deudas'));
 
     router.go(Routes.movements);
     await settle(tester);
     expect(find.text('Abono a Tío Jorge'), findsOneWidget);
 
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     await tap(tester, find.text('Debo · 1'));
+    // Saldar está en el detalle de la deuda (fase 2 de UI/UX); con el router real.
+    await tap(tester, find.text('Tío Jorge'));
+    expect(find.byType(DebtDetailScreen), findsOneWidget);
     await tap(tester, find.text('Ya pagué todo'));
     await tap(tester, find.text('Ya pagué todo').last);
-    expect(find.text('Saldada'), findsOneWidget);
-    await tap(tester, find.text('ver el movimiento'));
+    expect(find.text('Deuda saldada'), findsOneWidget);
+    expect(find.text('Le pagaste todo a Tío Jorge'), findsOneWidget);
+    await tap(tester, find.text('Ver el movimiento'));
+    expect(find.byType(MovementDetailScreen), findsOneWidget);
+    // Atrás desde el movimiento llega a la deuda, ya saldada; no a la pantalla violeta.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(DebtDetailScreen), findsOneWidget);
+    expect(find.text('SALDADA'), findsOneWidget);
+    await tap(tester, find.text('Ver el movimiento').first);
     expect(find.byType(MovementDetailScreen), findsOneWidget);
   });
 
@@ -239,13 +259,14 @@ void main() {
     await tester.enterText(money.at(1), '800000');
     await tester.enterText(_field('Día de pago'), '25');
     await tap(tester, find.text('Agregar tarjeta').last);
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     await tap(tester, find.text('Agregar').first);
     await tap(tester, find.descendant(of: find.byType(DebtSheet), matching: find.text('Yo debo')));
     await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
     await tester.enterText(_money('¿Cuánto? (COP)'), '120000');
     await tap(tester, find.text('Siguiente'));
     await tap(tester, find.text('Guardar deuda'));
+    await tap(tester, find.text('Volver a Deudas'));
     expect(find.text('Tío Jorge'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -253,7 +274,7 @@ void main() {
     await openShortcut(tester, router, 'Cupo y fechas de pago');
     expect(find.text('Aún no tienes tarjetas'), findsOneWidget);
     expect(find.text('Visa ••4242'), findsNothing);
-    await openShortcut(tester, router, 'Lo que te deben y debes');
+    await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
     expect(find.text('Nadie te debe nada. Anota aquí cuando le prestes plata a alguien.'), findsOneWidget);
     await tap(tester, find.text('Debo'));
     expect(find.text('No le debes a nadie. Anota aquí lo que te prestan para no olvidarlo.'), findsOneWidget);

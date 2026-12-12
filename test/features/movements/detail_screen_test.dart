@@ -181,7 +181,7 @@ void main() {
       };
       await _pump(tester, repo);
       expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
-      expect(find.text('¿Podías evitarlo?'), findsOneWidget);
+      expect(find.text('¿Qué tipo de gasto fue?'), findsOneWidget);
       await tester.ensureVisible(find.text('Normal'));
       await tester.tap(find.text('Normal'));
       await tester.pumpAndSettle();
@@ -242,6 +242,30 @@ void main() {
       await _pump(tester, repo, home: FakeHomeRepository());
       expect(find.text('Cuenta en el presupuesto'), findsNothing);
     });
+  });
+
+  testWidgets('un aporte a una meta no se elimina aquí: dice de dónde salió y lleva a la meta (RIN-009)', (
+    tester,
+  ) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'm1',
+      type: MovementType.expense,
+      amount: 50000,
+      description: 'Aporte a la meta "Viaje"',
+      source: 'manual',
+      date: '2026-11-20',
+      category: 'ahorro_inversion',
+      link: MovementLink(kind: 'vaca_contribution', parentId: 'v1'),
+    );
+    await _pump(tester, repo);
+    expect(
+      find.text('Este movimiento es un aporte a una meta: cambia el monto o bórralo desde la meta'),
+      findsOneWidget,
+    );
+    expect(find.text('Ir a la meta'), findsOneWidget);
+    expect(find.text('Eliminar gasto'), findsNothing);
+    // La descripción y la categoría sí se cambian aquí.
+    expect(find.text('Editar gasto'), findsOneWidget);
   });
 
   testWidgets('un ingreso no muestra con qué se pagó y va en positivo', (tester) async {

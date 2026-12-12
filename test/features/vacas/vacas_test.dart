@@ -41,6 +41,7 @@ import 'package:rinde_mobile/features/home/presentation/widgets/home_money.dart'
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart' show CategoryLists;
 import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
     show
@@ -48,12 +49,14 @@ import 'package:rinde_mobile/features/vacas/domain/vaca_rules.dart'
         cushion,
         isTooMuch,
         metaAdvice,
+        projectionText,
         monthlyFixed,
         planRound,
         vacaCells,
         vacaInitialMonth,
+        weeklyNeed,
         weeklyPlan;
-import 'package:rinde_mobile/features/money/data/money_models.dart' show Commitment;
+import 'package:rinde_mobile/features/money/data/money_models.dart' show Commitment, MoneyProfile;
 import 'package:rinde_mobile/features/vacas/presentation/widgets/vaca_calendar.dart';
 
 import '../../support/fake_home_repository.dart';
@@ -296,9 +299,10 @@ void main() {
       expect(posts(adapter), hasLength(1));
     });
 
-    test('en duda: no se reintenta solo; el reintento lleva el localId que le dio la hoja', () async {
+    test('en duda: UNCONFIRMED (no «sin conexión») y el mismo aporte, aunque se reabra la hoja, lleva el localId de la duda', () async {
       var calls = 0;
       final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return jsonBody(200, _vaca());
         calls++;
         // La primera respuesta se pierde (el aporte sí llegó); la segunda es la del servidor con ese localId.
         return calls == 1 ? _timeout(o) : jsonBody(201, _contributed(100000));
@@ -306,13 +310,81 @@ void main() {
       final writer = c.read(vacasWriterProvider);
       await expectLater(
         writer.contribute(_id, body, localId: 'm-1'),
-        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.timeout)),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
       );
       expect(posts(adapter), hasLength(1), reason: 'nada de reintentos solos');
-      await writer.contribute(_id, body, localId: 'm-1');
-      final [first, second] = posts(adapter);
-      expect((second.data as Map)['localId'], (first.data as Map)['localId']);
+      // La hoja se cerró y se abrió otra (localId nuevo), con el mismo aporte: va con el de la duda.
+      await writer.contribute(_id, body, localId: 'm-2');
+      // Ya confirmado: otro aporte igual es uno nuevo, con el localId de su hoja.
+      await writer.contribute(_id, body, localId: 'm-3');
+      final ids = [for (final p in posts(adapter)) (p.data as Map)['localId']];
+      expect(ids, ['m-1', 'm-1', 'm-3']);
     });
+
+    test(
+      'en duda y la vaca ya muestra un aporte NUEVO mío igual: hecho, y otro igual después es otro aporte',
+      () async {
+        var posted = 0;
+        final (c, adapter) = await open((o) {
+          if (o.method == 'POST') {
+            posted++;
+            return posted == 1 ? _timeout(o) : jsonBody(201, _contributed(100000));
+          }
+          final vaca = _vaca();
+          if (posted > 0) {
+            vaca['contributions'] = [
+              ...vaca['contributions'] as List,
+              {
+                'id': 'c2',
+                'userId': 'a',
+                'name': 'Ana',
+                'isMe': true,
+                'amount': 100000,
+                'note': null,
+                'date': '2026-11-23',
+                'createdAt': '2026-11-23T10:00:00Z',
+              },
+            ];
+          }
+          return jsonBody(200, vaca);
+        });
+        final writer = c.read(vacasWriterProvider);
+        expect(await writer.contribute(_id, body, localId: 'm-1'), 100000);
+        await writer.contribute(_id, body, localId: 'm-2');
+        expect([for (final p in posts(adapter)) (p.data as Map)['localId']], ['m-1', 'm-2']);
+      },
+    );
+
+    test(
+      'una duda sigue abierta aunque el reintento salga sin conexión: el siguiente va con su llave',
+      () async {
+        var step = 0;
+        final (c, adapter) = await open((o) {
+          if (o.method != 'POST') return jsonBody(200, _vaca());
+          step++;
+          return switch (step) {
+            1 => _timeout(o),
+            2 => throw DioException(
+              type: DioExceptionType.connectionError,
+              error: const SocketException('x'),
+              requestOptions: o,
+            ),
+            _ => jsonBody(201, _contributed(100000)),
+          };
+        });
+        final writer = c.read(vacasWriterProvider);
+        await expectLater(
+          writer.contribute(_id, body, localId: 'm-1'),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
+        );
+        await expectLater(
+          writer.contribute(_id, body, localId: 'm-2'),
+          throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.network)),
+        );
+        await writer.contribute(_id, body, localId: 'm-3');
+        expect([for (final p in posts(adapter)) (p.data as Map)['localId']], ['m-1', 'm-1', 'm-1']);
+      },
+    );
 
     test(
       'crear una vaca en duda: si aparece una NUEVA con ese nombre y meta, es esa; si no, UNCONFIRMED',
@@ -476,6 +548,8 @@ void main() {
       List<Vaca>? list,
       String language = 'es',
       double textScale = 2,
+      VacasWriter Function(Ref ref)? writer,
+      FakeMoneyRepository? money,
     }) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -489,6 +563,7 @@ void main() {
             path: '${Routes.vacas}/:id',
             builder: (_, state) => VacaDetailScreen(vacaId: state.pathParameters['id']!, inMetas: false),
           ),
+          GoRoute(path: Routes.payments, builder: (_, _) => const Text('Pantalla de pagos fijos')),
         ],
       );
       addTearDown(router.dispose);
@@ -506,7 +581,7 @@ void main() {
               return Vaca.fromJson(_vaca());
             }),
             vacaAdviceProvider.overrideWith((ref, _) => Completer<VacaAdvice>().future),
-            moneyRepositoryProvider.overrideWithValue(FakeMoneyRepository()),
+            moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
             homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
             movementsRepositoryProvider.overrideWithValue(FakeMovementsRepository()),
             clockProvider.overrideWithValue(() => DateTime(2026, 11, 23, 10)),
@@ -515,6 +590,7 @@ void main() {
             initialRegionProvider.overrideWithValue(
               Region(country: 'CO', currency: 'COP', language: language),
             ),
+            if (writer != null) vacasWriterProvider.overrideWith(writer),
           ],
           child: MaterialApp.router(
             routerConfig: router,
@@ -550,16 +626,190 @@ void main() {
       expect(detailReads, before + 1);
     });
 
+    testWidgets('editar la vaca desde sus opciones confirma «Cambios guardados.» en violeta (Punto 9)', (
+      tester,
+    ) async {
+      final bodies = <Map<String, dynamic>>[];
+      await pump(tester, Routes.vaca(_id), textScale: 1, writer: (ref) => _Recorder(ref, bodies));
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byTooltip('Opciones de la vaca'));
+      await tap(find.text('Editar nombre, meta y reparto'));
+      await tap(find.text('Guardar cambios'));
+      expect(bodies, hasLength(1));
+      // El detalle sigue a la vista: la confirmación va dentro de la pantalla (nivel 2).
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Cambios guardados.')).tone,
+        RindeBannerTone.confirm,
+      );
+    });
+
     testWidgets('sin pagos fijos, la meta del colchón sigue en Metas para poder abrirla', (tester) async {
       await pump(
         tester,
         Routes.goals,
         list: [Vaca.fromJson(_vaca(personal: true, name: 'Fondo de emergencia'))],
       );
-      // La tarjeta del colchón pide los pagos fijos, y la meta con su plata se ve aparte.
-      expect(find.textContaining('Anota tus pagos fijos'), findsOneWidget);
+      // El colchón es solo una fila que lleva a Pagos fijos (decisión del 8-dic), y la meta con su plata
+      // se ve aparte.
+      expect(find.text('Anota tus pagos fijos para calcularlo'), findsOneWidget);
       expect(find.text('Fondo de emergencia'), findsNWidgets(2));
       expect(find.text('Mis metas'), findsNothing, reason: 'la lista va sin título');
+      await tester.ensureVisible(find.text('Anota tus pagos fijos para calcularlo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Anota tus pagos fijos para calcularlo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pantalla de pagos fijos'), findsOneWidget);
+    });
+
+    testWidgets(
+      'con pagos fijos, el colchón es compacto: cifra de 20 y una sola línea (decisión del 8-dic)',
+      (tester) async {
+        final money = FakeMoneyRepository()
+          ..onProfile = () async => const MoneyProfile(
+            welcomeDone: true,
+            commitments: [Commitment(id: '1', name: 'Arriendo', amount: 900000, dayOfMonth: 5)],
+          );
+        await pump(
+          tester,
+          Routes.goals,
+          textScale: 1,
+          money: money,
+          list: [Vaca.fromJson(_vaca(personal: true, name: 'Fondo de emergencia', total: 300000))],
+        );
+        expect(find.text('Hoy aguantas 10 días · meta: 3 meses de fijos'), findsOneWidget);
+        expect(find.text('Meta: 3 meses'), findsNothing, reason: 'la línea ya lo dice');
+        final amount = tester.widget<VacaAmount>(find.byType(VacaAmount).first);
+        expect(amount.size, 20);
+
+        // Con letra grande baja de línea sin desbordarse.
+        for (final scale in [1.3, 2.0]) {
+          await pump(
+            tester,
+            Routes.goals,
+            textScale: scale,
+            money: money,
+            list: [Vaca.fromJson(_vaca(personal: true, name: 'Fondo de emergencia', total: 300000))],
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '×$scale');
+          expect(
+            find.text('Hoy aguantas 10 días · meta: 3 meses de fijos'),
+            findsOneWidget,
+            reason: '×$scale',
+          );
+        }
+      },
+    );
+
+    testWidgets('mientras Mi plata no ha llegado, el colchón no pide pagos fijos', (tester) async {
+      final money = FakeMoneyRepository()..onProfile = () => Completer<MoneyProfile>().future;
+      await pump(tester, Routes.goals, textScale: 1, money: money);
+      expect(find.text('Anota tus pagos fijos para calcularlo'), findsNothing);
+      expect(find.text('Tu colchón'), findsNothing);
+      expect(find.text('Moto'), findsOneWidget, reason: 'las metas sí se ven');
+    });
+
+    testWidgets(
+      'Metas abre en Personales y el selector deja ver las vacas sin bajar al final (UI/UX fase 1)',
+      (tester) async {
+        await pump(tester, Routes.goals, textScale: 1);
+        expect(find.text('Personales (1)'), findsOneWidget);
+        expect(find.text('Grupales (1)'), findsOneWidget);
+        expect(find.text('Moto'), findsOneWidget);
+        expect(find.text('Paseo de fin de año'), findsNothing);
+        expect(find.text('En grupo'), findsNothing, reason: 'la tarjeta del final ya no hace falta');
+        // La acción principal va antes de la lista, y cada meta dice cuánto le falta.
+        expect(
+          tester.getTopLeft(find.text('Nueva meta')).dy,
+          lessThan(tester.getTopLeft(find.text('Moto')).dy),
+        );
+        expect(find.textContaining(RegExp(r'^Te faltan .*550\.000$'), findRichText: true), findsOneWidget);
+
+        await tester.tap(find.text('Grupales (1)'));
+        await tester.pump();
+        expect(find.text('Paseo de fin de año'), findsOneWidget);
+        expect(find.text('Moto'), findsNothing);
+        expect(find.text('Nueva vaca'), findsOneWidget);
+        expect(find.text('Tengo un código'), findsOneWidget);
+        expect(find.text('Nueva meta'), findsNothing);
+        expect(find.textContaining('Rinde no guarda la plata'), findsOneWidget);
+
+        // Deslizar de lado es un atajo del selector, en los dos sentidos.
+        await tester.fling(find.text('¿Para qué estás ahorrando?'), const Offset(300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.text('Moto'), findsOneWidget);
+        await tester.fling(find.text('¿Para qué estás ahorrando?'), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.text('Paseo de fin de año'), findsOneWidget);
+      },
+    );
+
+    testWidgets('/app/vacas abre la misma pantalla en Grupales', (tester) async {
+      await pump(tester, Routes.vacas, textScale: 1);
+      expect(find.text('¿Para qué estás ahorrando?'), findsOneWidget);
+      expect(find.text('Paseo de fin de año'), findsOneWidget);
+      expect(find.text('Nueva vaca'), findsOneWidget);
+      expect(find.text('Moto'), findsNothing);
+      // Una vaca es en grupo: el formulario abre directo, sin «Solo para mí».
+      await tester.ensureVisible(find.text('Nueva vaca'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nueva vaca'));
+      await tester.pumpAndSettle();
+      expect(find.text('Solo para mí'), findsNothing);
+      expect(find.text('Cómo se reparte'), findsOneWidget);
+    });
+
+    testWidgets('las metas y vacas cumplidas van al final, aparte, sin «Te faltan» ni contarse', (
+      tester,
+    ) async {
+      Vaca done(Map<String, dynamic> json) => Vaca.fromJson({...json, 'status': 'completada'});
+      await pump(
+        tester,
+        Routes.goals,
+        textScale: 1,
+        list: [
+          done(_vaca(personal: true, name: 'Viaje')),
+          Vaca.fromJson(_vaca(personal: true)),
+          done(_vaca(name: 'Regalo de Laura')),
+          Vaca.fromJson(_vaca()),
+        ],
+      );
+      expect(find.text('Personales (1)'), findsOneWidget);
+      expect(find.text('Grupales (1)'), findsOneWidget);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Moto'), lessThan(top('Cumplidas')));
+      expect(top('Cumplidas'), lessThan(top('Viaje')));
+      expect(find.textContaining('Te faltan', findRichText: true), findsOneWidget, reason: 'solo la activa');
+
+      await tester.tap(find.text('Grupales (1)'));
+      await tester.pump();
+      expect(top('Paseo de fin de año'), lessThan(top('Cumplidas')));
+      expect(top('Cumplidas'), lessThan(top('Regalo de Laura')));
+
+      // Con solo vacas cumplidas no se dice «Aún no tienes vacas» encima de ellas.
+      await pump(tester, Routes.vacas, textScale: 1, list: [done(_vaca(name: 'Regalo de Laura'))]);
+      expect(find.text('Aún no tienes vacas'), findsNothing);
+      expect(find.text('Regalo de Laura'), findsOneWidget);
+      // Y sin ninguna, sí.
+      await pump(tester, Routes.vacas, textScale: 1, list: const []);
+      expect(find.text('Aún no tienes vacas'), findsOneWidget);
+    });
+
+    testWidgets('el detalle pide por semana lo mismo que la tarjeta: redondeado, no la cifra cruda', (
+      tester,
+    ) async {
+      await pump(tester, Routes.vaca(_id), textScale: 1);
+      expect(
+        find.textContaining(RegExp(r'Hacen falta .*97\.000 por semana'), findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.textContaining('96.250', findRichText: true), findsNothing);
     });
 
     testWidgets('la pestaña Calendario: aportes del mes, la fecha límite y cuánto le falta a cada uno', (
@@ -622,6 +872,22 @@ void main() {
         }
       });
     }
+  });
+
+  test('lo de cada semana (tarjeta y detalle): redondeado según la moneda y sin pasarse de lo que falta', () {
+    Vaca v(num remaining, num? perWeek) => Vaca.fromJson({
+      ..._vaca(personal: true),
+      'projection': {
+        ...(_vaca(personal: true)['projection'] as Map<String, dynamic>),
+        'remaining': remaining,
+        'neededPerWeek': perWeek,
+      },
+    });
+    expect(weeklyNeed(v(550000, 96250), 'COP'), 97000);
+    // Faltan $30.000 a 3 días: el servidor pide 70.000 «por semana»; se piden los 30.000.
+    expect(weeklyNeed(v(30000, 70000), 'COP'), 30000);
+    expect(weeklyNeed(v(550000, null), 'COP'), isNull);
+    expect(weeklyNeed(v(550000, 0), 'COP'), isNull);
   });
 
   test('el plan por semana se redondea según la moneda: a miles en COP, a la unidad en dólares', () {
@@ -707,6 +973,25 @@ void main() {
         'Si apartas ${money(500)} cada semana, llegas a tiempo.',
       );
     });
+
+    test(
+      '«A este ritmo no llegas» pide la misma cifra que la tarjeta y el Plazo (revisión de la fase 1)',
+      () {
+        const t = Tr('es', {});
+        final money = HomeMoney(
+          format: formatFor(kDefaultRegion),
+          hidden: false,
+          hiddenLabel: 'Monto oculto',
+        );
+        final late = Vaca.fromJson({
+          ..._vaca(personal: true),
+          'projection': {...(_vaca(personal: true)['projection'] as Map<String, dynamic>), 'onTrack': false},
+        });
+        final text = projectionText(t, late, money, today, kDefaultRegion).text;
+        expect(text, contains(money(97000)));
+        expect(text, isNot(contains(money(96250))));
+      },
+    );
   });
 
   group('pestaña Calendario (vacaCalendarData.js)', () {

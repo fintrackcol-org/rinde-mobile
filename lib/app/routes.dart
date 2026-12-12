@@ -62,6 +62,10 @@ abstract final class Routes {
   /// pendientes).
   static const debtsPayable = '$debts?lado=debo';
   static const debtsReceivable = '$debts?lado=me-deben';
+
+  /// El detalle de una cuenta y el historial de todos los abonos.
+  static String debt(String id) => '$debts/${Uri.encodeComponent(id)}';
+  static const debtPayments = '$debts/abonos';
   static const insights = '/app/insights';
   static const export = '/app/transacciones/exportar';
   static const renta = '/app/renta';

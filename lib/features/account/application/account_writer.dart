@@ -12,6 +12,7 @@ import '../../home/application/tour_controller.dart' show tourSeenStoreProvider;
 import '../../money/application/money_providers.dart' show dismissedStoreProvider;
 import '../../money/application/money_writer.dart' show inDoubt;
 import '../../movements/application/movement_saver.dart' show afterMovementChange, pendingStoreProvider;
+import '../../movements/application/recent_categories.dart' show recentCategoriesStoreProvider;
 import '../../movements/application/movements_controller.dart' show movementCategoriesProvider;
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import '../../onboarding/data/draft_store.dart';
@@ -237,8 +238,8 @@ class AccountWriter {
 }
 
 /// Lo que la app guarda de una cuenta en el teléfono: la cola sin conexión (con sus rechazados), el
-/// borrador de la bienvenida, la marca del tutorial y los avisos de pago cerrados. Lo de la demostración
-/// lo borra su reinicio.
+/// borrador de la bienvenida, la marca del tutorial, los avisos de pago cerrados y las categorías
+/// recientes. Lo de la demostración lo borra su reinicio.
 /// El tema, la región y «ocultar montos» son del dispositivo, no de la cuenta.
 Future<void> forgetAccountOnDevice(Ref ref, String userId) async {
   await Future.wait([
@@ -246,6 +247,7 @@ Future<void> forgetAccountOnDevice(Ref ref, String userId) async {
     ref.read(draftStoreProvider).clear(userId),
     ref.read(tourSeenStoreProvider).clear(userId),
     ref.read(dismissedStoreProvider).clear(userId),
+    ref.read(recentCategoriesStoreProvider).clear(userId),
   ]);
 }
 

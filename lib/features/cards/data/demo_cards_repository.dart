@@ -455,7 +455,7 @@ class DemoCardsRepository implements CardsRepository {
   }
 
   @override
-  Future<void> pay(String id, {required num amount, required String date, String? idempotencyKey}) =>
+  Future<CreditCard> pay(String id, {required num amount, required String date, String? idempotencyKey}) =>
       _write((all) async {
         final raw = all.where((c) => c['id'] == id).firstOrNull ?? (throw _notFound);
         if (amount <= 0) throw _invalid({'amount': 'Debe ser un número mayor que 0'});
@@ -475,6 +475,7 @@ class DemoCardsRepository implements CardsRepository {
           ],
         };
         await _save([for (final c in all) c['id'] == id ? next : c]);
+        return _served(id);
       });
 
   @override

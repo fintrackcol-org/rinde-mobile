@@ -13,6 +13,8 @@ import '../features/auth/presentation/register_screen.dart';
 import '../features/cards/presentation/card_detail_screen.dart';
 import '../features/cards/presentation/cards_screen.dart';
 import '../features/debts/data/debt_models.dart' show DebtKind;
+import '../features/debts/presentation/debt_detail_screen.dart';
+import '../features/debts/presentation/debt_payments_screen.dart';
 import '../features/debts/presentation/debts_screen.dart';
 import '../features/entry/presentation/boot_screen.dart';
 import '../features/entry/presentation/entry_screen.dart';
@@ -149,6 +151,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             _ => null,
           },
         ),
+      ),
+      // Antes que `:id`: «abonos» no es una cuenta.
+      GoRoute(path: Routes.debtPayments, builder: (_, _) => const DebtPaymentsScreen()),
+      GoRoute(
+        path: '${Routes.debts}/:id',
+        builder: (_, state) => DebtDetailScreen(debtId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.plan,

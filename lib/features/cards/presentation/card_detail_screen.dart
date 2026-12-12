@@ -47,8 +47,9 @@ class CardDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
-  /// Lo que salió bien, en verde. Se queda hasta la siguiente acción, como la web (CardDetail.jsx:235).
-  /// Un pago en duda sin confirmar va en el mismo lugar con [_noticeTone] de error.
+  /// Lo que salió bien: en verde el pago, en violeta lo editado y lo actualizado con el banco (nivel 2
+  /// del Punto 9). Se queda hasta la siguiente acción, como la web (CardDetail.jsx:235). Un pago en duda
+  /// sin confirmar va en el mismo lugar con [_noticeTone] de error.
   String? _notice;
   var _noticeTone = RindeBannerTone.success;
 
@@ -85,12 +86,11 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
 
   Future<void> _pay(CreditCard card) async {
     _setNotice(null);
+    // Registrado, la confirmación es la pantalla violeta; aquí solo queda la duda.
     final paid = await showPayCardSheet(context, card: card);
-    if (paid == null || !mounted) return;
-    final t = ref.read(trProvider);
-    paid
-        ? _setNotice(t('Pago registrado.'))
-        : _setNotice(t(CardsWriter.unconfirmedText), tone: RindeBannerTone.error);
+    if (paid == false && mounted) {
+      _setNotice(ref.read(trProvider)(CardsWriter.unconfirmedText), tone: RindeBannerTone.error);
+    }
   }
 
   Future<void> _sync(CreditCard card) async {
@@ -103,13 +103,17 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
       done.chargeAmount == null
           ? t('Tarjeta actualizada con el banco.')
           : t('Se registró un gasto de {v1} en Cargos del banco.', {'v1': money(done.chargeAmount!)}),
+      tone: RindeBannerTone.confirm,
     );
   }
 
   Future<void> _edit(CreditCard card) async {
     _setNotice(null);
     final saved = await showCardSheet(context, initial: card);
-    if (saved == true && mounted) _setNotice(ref.read(trProvider)('Cambios guardados.'));
+    if (saved == true && mounted) {
+      final t = ref.read(trProvider);
+      _setNotice(t('Cambios guardados.'), tone: RindeBannerTone.confirm);
+    }
   }
 
   Future<void> _deletePayment(String paymentId) async {
@@ -121,8 +125,10 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
   Future<void> _deleteCard() async {
     _setNotice(null);
     await ref.read(cardsWriterProvider).deleteCard(widget.cardId);
-    // Como la web: al terminar vuelve a la lista, sin mensaje (CardDetail.jsx:257-260).
+    // Vuelve a la lista con un aviso breve: la tarjeta ya no está a la vista (Punto 9, nivel 3).
     if (mounted) {
+      final t = ref.read(trProvider);
+      showRindeNotice(context, t('Tarjeta eliminada.'));
       context.canPop() ? context.pop() : context.go(Routes.cards);
     }
   }

@@ -303,7 +303,7 @@ class _AttachmentsPanelState extends ConsumerState<AttachmentsPanel> {
             const SizedBox(height: RindeSpace.s3),
             Text(
               t('Solo tú puedes ver tus soportes. Se borran si eliminas el movimiento.'),
-              style: RindeType.caption.copyWith(color: p.inkSubtle),
+              style: RindeType.caption.copyWith(color: p.inkMuted),
             ),
           ],
         ],
@@ -482,7 +482,7 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
                       TextSpan(text: '${t('Soportes')} '),
                       TextSpan(
                         text: t('(opcional)'),
-                        style: TextStyle(color: p.inkSubtle, fontWeight: FontWeight.w400),
+                        style: TextStyle(color: p.inkMuted, fontWeight: FontWeight.w400),
                       ),
                     ],
                   ),
@@ -561,7 +561,7 @@ class _AttachmentPickerState extends ConsumerState<AttachmentPicker> {
             const SizedBox(height: RindeSpace.s2),
             Text(
               '${t('Foto de la factura o PDF, hasta')} ${limits.max} ${t('y de 5 MB cada uno.')}',
-              style: RindeType.caption.copyWith(color: p.inkSubtle),
+              style: RindeType.caption.copyWith(color: p.inkMuted),
             ),
           ],
         ],

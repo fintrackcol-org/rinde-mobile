@@ -38,6 +38,44 @@ void main() {
       ),
       // En la web es la parte de una vaca («Share»); aquí es la cuota de un crédito.
       'Cuota': ('Loan payment', 'Prestação'),
+      // Reflexión después de guardar (Punto 8): textos sin culpa; las claves de la API no cambian.
+      'Pudo esperar': ('Could have waited', 'Podia esperar'),
+      'No me convenció': ('Didn’t win me over', 'Não me convenceu'),
+      'Gustos y antojos: domicilios, ropa, salidas.': (
+        'Treats and cravings: deliveries, clothes, going out.',
+        'Gostos e vontades: delivery, roupas, saídas.',
+      ),
+      '¿Qué tipo de gasto fue?': ('What kind of expense was it?', 'Que tipo de gasto foi?'),
+      'Tipo de gasto · Kakeibo': ('Type of expense · Kakeibo', 'Tipo de gasto · Kakeibo'),
+      // Confirmaciones (Punto 9): el cierre guardado sin conexión.
+      'Gasto guardado en tu celular': ('Expense saved on your phone', 'Gasto salvo no seu celular'),
+      'Ingreso guardado en tu celular': ('Income saved on your phone', 'Receita salva no seu celular'),
+      // Avisos breves del nivel 3 (Punto 9, fase 2).
+      'Tarjeta eliminada.': ('Card deleted.', 'Cartão excluído.'),
+      'Deuda de {person} borrada.': ('Debt with {person} deleted.', 'Dívida de {person} excluída.'),
+      'Pago fijo borrado.': ('Fixed payment deleted.', 'Pagamento fixo excluído.'),
+      'Presupuesto de {category} eliminado.': (
+        '{category} budget deleted.',
+        'Orçamento de {category} excluído.',
+      ),
+      'Saliste de la vaca.': ('You left the pool.', 'Você saiu da vaquinha.'),
+      'Meta eliminada.': ('Goal deleted.', 'Meta excluída.'),
+      'Vaca eliminada.': ('Pool deleted.', 'Vaquinha excluída.'),
+      'País guardado.': ('Country saved.', 'País salvo.'),
+      // Confirmaciones del nivel 2 (Punto 9, fase 3).
+      'Presupuesto de {category} actualizado.': (
+        '{category} budget updated.',
+        'Orçamento de {category} atualizado.',
+      ),
+      'Pago fijo creado.': ('Fixed payment created.', 'Pagamento fixo criado.'),
+      'Suscripción creada.': ('Subscription created.', 'Assinatura criada.'),
+      'Pago de {name} registrado.': ('{name} payment recorded.', 'Pagamento de {name} registrado.'),
+      'Tarjeta agregada.': ('Card added.', 'Cartão adicionado.'),
+      // Confirmaciones del nivel 1 de Deudas (Punto 9, fase 4).
+      'Deuda guardada': ('Debt saved', 'Dívida salva'),
+      'Abono registrado': ('Payment recorded', 'Pagamento registrado'),
+      'Deuda saldada': ('Debt settled', 'Dívida quitada'),
+      'Volver a Deudas': ('Back to Debts', 'Voltar para Dívidas'),
       // Del backend (tope de ideas por día de «Lo que viene»).
       'Ya enviaste varias ideas hoy. Gracias: vuelve mañana.': (
         'You already sent several ideas today. Thanks: come back tomorrow.',

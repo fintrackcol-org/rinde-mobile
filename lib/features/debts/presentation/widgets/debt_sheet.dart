@@ -8,7 +8,6 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
-import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
@@ -27,24 +26,29 @@ import '../../../money/data/money_models.dart' show Commitment;
 import '../../../../design/widgets/rinde_checkbox.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
+import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 
 /// Abre «Nueva deuda» (del lado [kind], el de la pestaña activa) o, con [initial], «Editar deuda».
-/// Devuelve el aviso que la pantalla debe mostrar al cerrarse (sin confirmar, ya saldada, ya no
-/// existe), o null. Al crear, [onCreated] recibe el lado de la cuenta nueva. [dueDate] precarga la
-/// fecha de pago de una nueva (el «Agregar a este día» del Calendario).
-Future<String?> showDebtSheet(
+/// Devuelve el aviso que la pantalla debe mostrar al cerrarse, con su tono: lo editado (nivel 2 del
+/// Punto 9) o lo que hay que revisar (sin confirmar, ya saldada, ya no existe); null si no hay aviso.
+/// Al crear, [onCreated] recibe el lado de la cuenta nueva y la hoja da paso a «Deuda guardada»
+/// (nivel 1), cuyo botón principal dice [back]. [dueDate] precarga la fecha de pago de una nueva (el
+/// «Agregar a este día» del Calendario).
+Future<(String, RindeBannerTone)?> showDebtSheet(
   BuildContext context, {
   Debt? initial,
   DebtKind kind = DebtKind.receivable,
   ValueChanged<DebtKind>? onCreated,
   String? dueDate,
-}) => showRindeSheet<String>(
+  String? back,
+}) => showRindeSheet<(String, RindeBannerTone)>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (_) => DebtSheet(initial: initial, kind: kind, onCreated: onCreated, dueDate: dueDate),
+  builder: (_) => DebtSheet(initial: initial, kind: kind, onCreated: onCreated, dueDate: dueDate, back: back),
 );
 
 /// El formulario de una cuenta (DebtForm.jsx) en DOS pasos: «Quién y cuánto» y «Cómo se paga». El
@@ -54,10 +58,17 @@ Future<String?> showDebtSheet(
 ///   defecto, un crédito en curso chocaba con su primera cuota pasada sin que la persona la tocara.
 /// - Con cuotas, la primera cuota se precarga con `firstDueDate`: el `dueDate` leído es la PRÓXIMA.
 /// - Un 422 vuelve al paso de su primer campo con error y le pone el foco.
-/// - Editar agrega «Abonos» (cada uno con «Borrar abono» en línea) y «Borrar deuda».
+/// - Los abonos y «Borrar deuda» están en el detalle de la cuenta, no aquí.
 /// - En el paso 2, el atrás del sistema vuelve al paso 1, como el botón «Atrás».
 class DebtSheet extends ConsumerStatefulWidget {
-  const DebtSheet({super.key, this.initial, this.kind = DebtKind.receivable, this.onCreated, this.dueDate});
+  const DebtSheet({
+    super.key,
+    this.initial,
+    this.kind = DebtKind.receivable,
+    this.onCreated,
+    this.dueDate,
+    this.back,
+  });
 
   final Debt? initial;
   final DebtKind kind;
@@ -66,6 +77,9 @@ class DebtSheet extends ConsumerStatefulWidget {
   /// AAAA-MM-DD con que arranca la fecha de pago de una cuenta nueva.
   final String? dueDate;
 
+  /// El botón principal de «Deuda guardada»; por defecto «Volver a Deudas».
+  final String? back;
+
   @override
   ConsumerState<DebtSheet> createState() => _DebtSheetState();
 }
@@ -73,8 +87,8 @@ class DebtSheet extends ConsumerStatefulWidget {
 class _DebtSheetState extends ConsumerState<DebtSheet> {
   static const _focusOrder = ['person', 'amount', 'loanDate', 'note', 'installments', 'dueDate'];
 
-  /// La cuenta que se edita; cambia al borrar un abono (la respuesta del servidor).
-  late Debt? _debt = widget.initial;
+  /// La cuenta que se edita.
+  late final Debt? _debt = widget.initial;
   late DebtKind _kind = widget.initial?.kind ?? widget.kind;
   int _step = 0;
   late final _person = TextEditingController(text: widget.initial?.person ?? '');
@@ -100,6 +114,26 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   bool _saving = false;
 
   bool get _editing => widget.initial != null;
+
+  /// Lo que hay escrito; distinto de como abrió, cerrar pregunta antes de perderlo.
+  Object get _snapshot => (
+    _person.text.trim(),
+    _amount,
+    _loanDate,
+    _note.text.trim(),
+    _inInstallments,
+    _installments.text.trim(),
+    _frequency,
+    _dueDate,
+    _replaces,
+  );
+  late final Object _opened;
+
+  @override
+  void initState() {
+    super.initState();
+    _opened = _snapshot;
+  }
 
   static String _raw(num amount) {
     final fixed = amount.toStringAsFixed(2);
@@ -191,16 +225,41 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     try {
       if (widget.initial case final initial?) {
         await writer.update(initial.id, debtBody(_values));
+        _close(t('Cambios guardados.'), RindeBannerTone.confirm);
       } else {
-        await writer.create({
-          ...debtBody(_values, kind: _kind),
+        final kind = _kind;
+        final person = _values.person.trim();
+        final replaces = kind == DebtKind.payable && _inInstallments ? _replaces : null;
+        // El nombre se toma antes: al guardar, Mi plata se vuelve a pedir sin ese pago fijo.
+        final name = ref
+            .read(moneyProfileProvider(ref.read(accountProvider)))
+            .value
+            ?.commitments
+            .where((c) => c.id == replaces)
+            .firstOrNull
+            ?.name;
+        final (created, replaced) = await writer.create({
+          ...debtBody(_values, kind: kind),
           // Solo una por pagar en cuotas reemplaza un pago fijo.
-          if (_kind == DebtKind.payable && _inInstallments && _replaces != null)
-            'replacesCommitmentId': _replaces,
+          'replacesCommitmentId': ?replaces,
         });
-        widget.onCreated?.call(_kind);
+        widget.onCreated?.call(kind);
+        if (mounted) {
+          showRindeDone(
+            context,
+            DebtDoneView(
+              action: DebtDoneAction.create,
+              kind: kind,
+              person: created?.person ?? person,
+              debt: created,
+              // Solo si el servidor dice que quitó ESE pago fijo.
+              replaced: replaced != null && replaced == replaces ? name : null,
+              inInstallments: _inInstallments,
+              back: widget.back,
+            ),
+          );
+        }
       }
-      _close();
     } on ApiException catch (e) {
       if (!mounted) return;
       // En duda sin confirmar, ya saldada o ya no existe: la hoja se cierra y la pantalla (ya
@@ -225,33 +284,17 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     }
   }
 
-  /// Borrar un abono: la lista de la hoja pasa a la cuenta como quedó. Con un 404 que no es «ya
-  /// estaba borrado» (la cuenta quedó saldada o ya no existe), la hoja se cierra con el mensaje.
-  Future<void> _deletePayment(DebtPayment payment) async {
-    final t = ref.read(trProvider);
-    try {
-      final updated = await ref.read(debtsWriterProvider).deletePayment(_debt!, payment);
-      if (mounted) setState(() => _debt = updated);
-    } on ApiException catch (e) {
-      if (e.status != 404) rethrow;
-      _close(moneyErrorText(e, t));
-    }
-  }
-
   void _back() => setState(() {
     _step = 0;
     _error = null;
   });
 
-  Future<void> _deleteDebt() async {
-    await ref.read(debtsWriterProvider).delete(_debt!.id);
-    _close();
-  }
-
-  /// Cierra la hoja UNA vez: guardar y borrar pueden terminar los dos (o la hoja ya se cerró con
-  /// atrás), y un segundo pop durante la salida, que no mira PopScope, sacaría de Cuentas.
-  void _close([String? notice]) {
-    if (mounted && (ModalRoute.of(context)?.isActive ?? false)) Navigator.of(context).pop(notice);
+  /// Cierra la hoja UNA vez: guardar puede terminar con la hoja ya cerrada con atrás, y un segundo
+  /// pop durante la salida, que no mira PopScope, sacaría de Cuentas.
+  void _close([String? notice, RindeBannerTone tone = RindeBannerTone.error]) {
+    if (mounted && (ModalRoute.of(context)?.isActive ?? false)) {
+      Navigator.of(context).pop(notice == null ? null : (notice, tone));
+    }
   }
 
   @override
@@ -487,8 +530,9 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       ],
     ];
 
-    final sheet = PopScope(
-      canPop: !_saving,
+    final sheet = RindeSheetGuard(
+      busy: _saving,
+      dirty: () => _snapshot != _opened,
       child: Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: SingleChildScrollView(
@@ -559,23 +603,6 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                   onPressed: _next,
                 ),
               ),
-              if (_debt case final debt?) ...[
-                if (debt.payments.isNotEmpty) ...[
-                  const SizedBox(height: RindeSpace.s5),
-                  Divider(height: 1, color: p.line),
-                  const SizedBox(height: RindeSpace.s4),
-                  _Payments(debt: debt, money: money, today: today, region: region, onDelete: _deletePayment),
-                ],
-                const SizedBox(height: RindeSpace.s4),
-                ConfirmInline(
-                  label: t('Borrar deuda'),
-                  question: t('¿Borrar la deuda de {person}? No se puede deshacer.', {'person': debt.person}),
-                  confirmLabel: t('Sí, borrar'),
-                  cancelLabel: t('Cancelar'),
-                  onConfirm: _deleteDebt,
-                  errorText: (e) => moneyErrorText(e, t),
-                ),
-              ],
             ],
           ),
         ),
@@ -591,91 +618,6 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     if (_saving || _step == 0) return false;
     _back();
     return true;
-  }
-}
-
-/// «Abonos» de la hoja de editar (PaymentHistory de Debts.jsx): fecha, monto y «Borrar abono» en línea.
-class _Payments extends ConsumerWidget {
-  const _Payments({
-    required this.debt,
-    required this.money,
-    required this.today,
-    required this.region,
-    required this.onDelete,
-  });
-
-  final Debt debt;
-  final HomeMoney money;
-  final String today;
-  final Region region;
-  final Future<void> Function(DebtPayment payment) onDelete;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(t('Abonos'), style: RindeType.small.w(FontWeight.w500).copyWith(color: p.inkLabel)),
-        ),
-        for (final (payment, question) in [
-          for (final payment in debt.payments)
-            (
-              payment,
-              t('¿Borrar el abono de {amount}?{v2}', {
-                'amount': money(payment.amount),
-                'v2': payment.transactionId == null
-                    ? ''
-                    : t(' También se borra el movimiento que se anotó con él.'),
-              }),
-            ),
-        ])
-          Padding(
-            // Si la lista cambia con una confirmación abierta, esta sigue con SU abono.
-            key: ValueKey('abono-${payment.id}'),
-            padding: const EdgeInsets.only(top: RindeSpace.s2),
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: p.wash, borderRadius: RindeRadius.brXl),
-              child: Padding(
-                padding: const EdgeInsets.all(RindeSpace.s3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: RindeSpace.s3,
-                      children: [
-                        Text(
-                          debtShortDate(payment.date, today, region),
-                          style: RindeType.small.copyWith(color: p.ink),
-                        ),
-                        MoneyText(
-                          money(payment.amount),
-                          money: money,
-                          style: RindeType.small.w(FontWeight.w600).copyWith(color: p.ink),
-                        ),
-                      ],
-                    ),
-                    ConfirmInline(
-                      compact: true,
-                      label: t('Borrar abono'),
-                      question: question,
-                      questionSemantics: money.spoken(question),
-                      confirmLabel: t('Sí, borrar'),
-                      cancelLabel: t('Cancelar'),
-                      onConfirm: () => onDelete(payment),
-                      errorText: (e) => moneyErrorText(e, t),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }
 

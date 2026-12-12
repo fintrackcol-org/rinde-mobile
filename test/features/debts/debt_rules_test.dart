@@ -188,6 +188,31 @@ void main() {
     });
   });
 
+  group('fase 2 de UI/UX', () {
+    test('el % pagado va hacia abajo y la saldada es 100', () {
+      Debt debt({num paid = 0, String? settledAt}) =>
+          Debt.fromJson(onceJson(id: 'x', amount: 1000, paid: paid, settledAt: settledAt));
+      expect(debtPaidPercent(debt(paid: 996)), 99, reason: 'falta algo: no dice 100');
+      expect(debtPaidPercent(debt(paid: 0)), 0);
+      expect(debtPaidShare(debt(paid: 250)), 0.25);
+      expect(debtPaidPercent(debt(paid: 290)), 29, reason: '0,29 × 100 en coma flotante da 28,999…');
+      expect(debtPaidPercent(debt(paid: 570)), 57);
+      expect(debtPaidPercent(debt(paid: 1000, settledAt: '2026-11-20T10:00:00Z')), 100);
+      // Saldada con «Ya me pagó todo» sin abonos: la línea y el % dicen lo mismo.
+      expect(debtPaidShare(debt(paid: 0, settledAt: '2026-11-20T10:00:00Z')), 1);
+      expect(debtPaidPercent(debt(paid: 0, settledAt: '2026-11-20T10:00:00Z')), 100);
+    });
+
+    test('el abono salda solo si completa lo que falta (ni menos ni más)', () {
+      expect(debtPaymentSettles(60000, 60000), isTrue);
+      expect(debtPaymentSettles(33333.33, 33333.333), isTrue, reason: 'lo que queda es menor que 0,005');
+      expect(debtPaymentSettles(59999, 60000), isFalse);
+      expect(debtPaymentSettles(60001, 60000), isFalse, reason: 'pasarse es un error, no saldar');
+      expect(debtPaymentSettles(null, 60000), isFalse);
+      expect(debtPaymentSettles(0, 0), isFalse);
+    });
+  });
+
   group('validación (lib/validation/debt.js)', () {
     test('cada mensaje de la web', () {
       expect(debtFormProblems(_t, _form()), isEmpty);

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,9 @@ import 'package:rinde_mobile/features/movements/application/movements_controller
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
+import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
@@ -25,6 +29,7 @@ import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
+import 'package:rinde_mobile/features/movements/application/recent_categories.dart';
 import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
 import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
 import 'package:rinde_mobile/features/movements/data/attachments_repository.dart';
@@ -35,6 +40,7 @@ import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
+import 'package:rinde_mobile/features/plan/application/plan_providers.dart' show budgetsMonthProvider;
 import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart' show initialRegionProvider;
 import 'package:rinde_mobile/features/movements/data/exchange_rates_repository.dart';
@@ -60,6 +66,9 @@ class _Sessions extends SessionController {
 
   @override
   Future<SessionState> build() => SynchronousFuture(SessionState(session: session));
+
+  /// Otra cuenta entra en el mismo proceso (cerrar sesión y entrar con otra).
+  void become(Session other) => state = AsyncData(SessionState(session: other));
 }
 
 const _categories = CategoryLists(
@@ -78,6 +87,7 @@ const _categories = CategoryLists(
 late FakeMovementsRepository repo;
 late FakeCardsRepository cards;
 late MemoryJsonListStore store;
+late MemoryJsonListStore recentStore;
 final inputs = <MovementInput>[];
 
 /// Solo crear categoría: devuelve la clave que el servidor le puso.
@@ -102,6 +112,18 @@ class _Accounts implements AccountRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Lo que devolvería el servidor tras guardar la reflexión: el gasto con la emoción y el Kakeibo pedidos.
+Movement _reflected(String id, MovementInput input) => Movement(
+  id: id,
+  type: MovementType.expense,
+  amount: 1000,
+  description: 'Café',
+  source: 'manual',
+  date: '2026-11-20',
+  emotion: input.emotion,
+  kakeibo: input.kakeibo,
+);
+
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   String initial = '/app/anotar',
@@ -118,6 +140,7 @@ Future<ProviderContainer> _pump(
   Region? region,
   ExchangeRatesRepository? rates,
   FakeMoneyRepository? money,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -157,7 +180,8 @@ Future<ProviderContainer> _pump(
         movementsRepositoryProvider.overrideWithValue(repo),
         cardsRepositoryProvider.overrideWithValue(cards),
         pendingStoreProvider.overrideWithValue(store),
-        clockProvider.overrideWithValue(() => DateTime(2026, 11, 22, 10)),
+        recentCategoriesStoreProvider.overrideWithValue(recentStore),
+        clockProvider.overrideWithValue(clock ?? () => DateTime(2026, 11, 22, 10)),
         homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
         if (accounts != null) accountRepositoryProvider.overrideWithValue(accounts),
         if (mic != null) voiceCaptureProvider.overrideWithValue(mic),
@@ -274,11 +298,25 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Las vibraciones pedidas en la prueba (HapticFeedback va por el canal de la plataforma).
+List<Object?> _haptics(WidgetTester tester) {
+  final calls = <Object?>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments);
+    return null;
+  });
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return calls;
+}
+
 void main() {
   setUp(() {
     repo = FakeMovementsRepository()..onCategories = () async => _categories;
     cards = FakeCardsRepository();
     store = MemoryJsonListStore();
+    recentStore = MemoryJsonListStore();
     inputs.clear();
     repo.onCreate = (input, localId) async {
       inputs.add(input);
@@ -347,6 +385,66 @@ void main() {
     expect(repo.calls, contains('get srv-1'));
   });
 
+  testWidgets('editar: sin cambios atrás no pregunta; con un cambio pregunta «¿Salir sin guardar?»', (
+    tester,
+  ) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'srv-1',
+      type: MovementType.expense,
+      amount: 12500,
+      description: 'Almuerzo',
+      source: 'ia',
+      date: '2026-11-22',
+      category: 'alimentacion',
+    );
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Cambiar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo'), 'Almuerzo y jugo');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Seguir editando'));
+    expect(find.text('Guardar cambios'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo y jugo'), 'Almuerzo');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsNothing);
+    expect(find.text('Guardar cambios'), findsNothing);
+  });
+
+  testWidgets('editar: mientras guarda, atrás no sale ni dice que se perderá', (tester) async {
+    repo.onGet = (_) async => const Movement(
+      id: 'srv-1',
+      type: MovementType.expense,
+      amount: 12500,
+      description: 'Almuerzo',
+      source: 'ia',
+      date: '2026-11-22',
+      category: 'alimentacion',
+    );
+    final done = Completer<Movement>();
+    repo.onUpdate = (id, input) => done.future;
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Cambiar'));
+    await tester.enterText(find.widgetWithText(TextField, 'Almuerzo'), 'Almuerzo y jugo');
+    await tester.pump();
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('¿Salir sin guardar?'), findsNothing);
+    expect(find.text('Editar movimiento'), findsWidgets);
+    done.complete(movementOf('srv-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cambios guardados.'), findsOneWidget);
+  });
+
   testWidgets('un gasto de antes del día del saldo: el saldo de ahora y por qué puede no cambiar', (
     tester,
   ) async {
@@ -398,6 +496,138 @@ void main() {
     );
   });
 
+  testWidgets('el cierre vibra una sola vez cuando el servidor confirma', (tester) async {
+    final haptics = _haptics(tester);
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(haptics, ['HapticFeedbackType.lightImpact']);
+  });
+
+  testWidgets('con el presupuesto superado el cierre no vibra: pasarse no se celebra', (tester) async {
+    final haptics = _haptics(tester);
+    final home = FakeHomeRepository()
+      ..onBudgets = () async => [budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104)];
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.textContaining('Presupuesto superado', findRichText: true), findsOneWidget);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('mientras llegan las cifras nuevas se ve el bloque de carga, nunca las de antes', (
+    tester,
+  ) async {
+    final plan = Completer<MoneyPlan>();
+    final budgets = Completer<List<BudgetStatus>>();
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => planOf(money: 300000))
+      ..onBudgets = () async => [
+        budgetOf(BudgetLevel.none, category: 'alimentacion', amount: 450000, consumed: 100000),
+      ];
+    final container = await _pump(tester, home: home);
+    // Antes de guardar ya estaban en memoria el saldo y el presupuesto viejos.
+    await container.read(homePlanProvider(container.read(accountProvider)).future);
+    // Planear abierto detrás mantiene vivos los presupuestos del mes.
+    final month = budgetsMonthProvider((container.read(accountProvider), '2026-11'));
+    container.listen(month, (_, _) {});
+    await container.read(month.future);
+    home
+      ..onPlan = (() => plan.future)
+      ..onBudgets = () => budgets.future;
+    await _fill(tester);
+    await tester.ensureVisible(_save());
+    await tester.tap(_save());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.byType(RindeSkeleton), findsOneWidget);
+    expect(find.textContaining('300.000'), findsNothing);
+    expect(find.text('Te quedan en Alimentación'), findsNothing);
+    plan.complete(planOf(money: 287500));
+    budgets.complete([
+      budgetOf(BudgetLevel.none, category: 'alimentacion', amount: 450000, consumed: 112500),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byType(RindeSkeleton), findsNothing);
+    expect(find.textContaining('287.500'), findsOneWidget);
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    expect(find.textContaining('337.500'), findsOneWidget);
+  });
+
+  testWidgets('al tocar una cara las cifras ya confirmadas se quedan mientras se vuelven a pedir', (
+    tester,
+  ) async {
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => planOf(money: 400000))
+      ..onBudgets = () async => [
+        budgetOf(
+          BudgetLevel.warning,
+          category: 'alimentacion',
+          amount: 450000,
+          consumed: 400000,
+          percentage: 88.89,
+        ),
+      ];
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    // Guardar la cara vuelve a pedir el saldo y los presupuestos; esta vez no responden.
+    home
+      ..onPlan = (() => Completer<MoneyPlan>().future)
+      ..onBudgets = () => Completer<List<BudgetStatus>>().future;
+    await tester.tap(find.text('Normal'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('Anotado como «Normal»'), findsOneWidget);
+    expect(find.byType(RindeSkeleton), findsNothing);
+    expect(find.textContaining('400.000'), findsOneWidget);
+    expect(find.text('Te quedan en Alimentación'), findsOneWidget);
+    expect(find.textContaining('Cerca del límite', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('si los presupuestos venían de un error, espera la cifra nueva para decidir si vibra', (
+    tester,
+  ) async {
+    final haptics = _haptics(tester);
+    final home = FakeHomeRepository()
+      ..onBudgets = () async => throw const ApiException(code: ApiCodes.network);
+    final container = await _pump(tester, home: home);
+    // Planear abierto detrás se quedó con el error de cuando no había señal.
+    final month = budgetsMonthProvider((container.read(accountProvider), '2026-11'));
+    container.listen(month, (_, _) {});
+    await expectLater(container.read(month.future), throwsA(isA<ApiException>()));
+    final fresh = Completer<List<BudgetStatus>>();
+    home.onBudgets = () => fresh.future;
+    await _fill(tester);
+    await tester.ensureVisible(_save());
+    await tester.tap(_save());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(haptics, isEmpty);
+    fresh.complete([budgetOf(BudgetLevel.exceeded, category: 'alimentacion', percentage: 104)]);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Presupuesto superado', findRichText: true), findsOneWidget);
+    expect(haptics, isEmpty);
+  });
+
+  testWidgets('si el saldo nuevo no llega, el cierre no muestra esa fila', (tester) async {
+    final home = FakeHomeRepository()
+      ..onPlan = (() async => throw const ApiException(code: ApiCodes.network));
+    await _pump(tester, home: home);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Tu saldo ahora'), findsNothing);
+    expect(find.byType(RindeSkeleton), findsNothing);
+  });
+
   testWidgets('«¿Cómo te sentiste?» del cierre guarda solo la emoción; «Ahora no» lo quita', (tester) async {
     Map<String, dynamic>? body;
     repo.onUpdate = (id, input) async {
@@ -444,6 +674,8 @@ void main() {
     await _tap(tester, _save());
     expect(find.text('1 soporte adjunto.'), findsOneWidget);
     expect(files.names, ['recibo.png']);
+    // Deshacer borraría también el soporte subido: no se ofrece.
+    expect(find.text('Deshacer'), findsNothing);
   });
 
   group('dictar (FT-0013, VoiceEntryPanel.jsx)', () {
@@ -469,6 +701,30 @@ void main() {
 
     /// Un botón de la hoja (el formulario de atrás tiene otro «Guardar gasto»).
     Finder inSheet(String text) => find.descendant(of: find.byType(VoiceSheet), matching: find.text(text));
+
+    testWidgets('con movimiento reducido la onda queda quieta aunque la voz suba', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final mic = await dictate(tester);
+      List<double> heights() => [
+        for (final e
+            in find
+                .descendant(of: find.byType(VoiceSheet), matching: find.byType(AnimatedContainer))
+                .evaluate())
+          if (tester.getSize(find.byWidget(e.widget)).width == 4)
+            tester.getSize(find.byWidget(e.widget)).height,
+      ];
+      final still = heights();
+      expect(still, hasLength(7));
+      for (var i = 0; i < 5; i++) {
+        mic.levels.add(0.8);
+        await tester.pump(const Duration(milliseconds: 80));
+      }
+      expect(find.text('Habla ahora…'), findsOneWidget);
+      expect(heights(), still);
+    });
 
     testWidgets('se detiene sola tras 1,5 s de silencio y «Editar antes de guardar» llena el formulario', (
       tester,
@@ -497,6 +753,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('“almuerzo 15 mil”'), findsOneWidget);
       expect(find.text(_m(15000)), findsOneWidget);
+      // Sin fecha dicha, el día con que se guardaría: el del formulario.
+      expect(find.text('Almuerzo · hoy', findRichText: true), findsOneWidget);
       expect(find.text('La IA elige la categoría al guardar.'), findsOneWidget);
       await _tap(tester, find.text('Editar antes de guardar'));
       expect(find.text('15.000'), findsOneWidget);
@@ -537,7 +795,7 @@ void main() {
       repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
       await _tap(tester, find.text('Listo'));
       await _tap(tester, inSheet('Guardar gasto'));
-      expect(find.text('Gasto guardado'), findsOneWidget);
+      expect(find.text('Gasto guardado en tu celular'), findsOneWidget);
       expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
       expect(store.data['a'], contains('Almuerzo'));
     });
@@ -875,6 +1133,42 @@ void main() {
       expect(inputs.single.amount, 500);
       expect(inputs.single.original, isNull);
     });
+
+    testWidgets('«Deshacer» de lo pagado en COP vuelve en COP: no se convierte como si fuera en MXN', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, date) async => (rate: 220, date: date, stale: false)),
+      );
+      await _tap(tester, find.text('COP'));
+      await _fill(tester, amount: '50000', description: 'Almuerzo');
+      await _tap(tester, _save());
+      await _tap(tester, find.text('Deshacer'));
+      await _tap(tester, _save('Guardar gasto · ${_m(50000)}'));
+      expect(inputs.last.amount, 50000);
+      expect(inputs.last.original, isNull);
+    });
+
+    testWidgets('«Deshacer» de lo pagado en MXN vuelve con la tasa escrita, no con la del día', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        region: mexico,
+        rates: _Rates((_, _, date) async => (rate: 220, date: date, stale: false)),
+      );
+      await _fill(tester, amount: '500', description: 'Tacos');
+      await _tap(tester, find.text('Corregir tasa'));
+      await tester.enterText(find.byType(TextField).at(1), '210');
+      await tester.pump();
+      await _tap(tester, _save());
+      await _tap(tester, find.text('Deshacer'));
+      await _tap(tester, _save('Guardar gasto · ${_m(105000)}'));
+      expect(inputs.last.amount, 105000);
+      expect(inputs.last.original, const OriginalAmount(currency: 'MXN', amount: 500, rate: 210));
+    });
   });
 
   testWidgets(
@@ -892,7 +1186,7 @@ void main() {
         findsOneWidget,
       );
       await _tap(tester, find.text('Ayer'));
-      expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+      expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
       await _tap(tester, find.textContaining('Más detalles'));
       expect(find.text('Deseo'), findsNothing);
       expect(
@@ -907,28 +1201,117 @@ void main() {
     },
   );
 
-  testWidgets('el Kakeibo se pregunta después de guardar y queda en el mismo gasto (no crea otro)', (
+  testWidgets('el tipo de gasto es el segundo paso: sale después de la cara y queda en el mismo gasto', (
     tester,
   ) async {
     final updated = <String>[];
-    Map<String, dynamic>? body;
+    final bodies = <Map<String, dynamic>>[];
     repo.onUpdate = (id, input) async {
       updated.add(id);
-      body = input.changesFrom(repo.froms.last!);
-      return movementOf(id);
+      bodies.add(input.changesFrom(repo.froms.last!));
+      return _reflected(id, input);
     };
     await _pump(tester);
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsOneWidget);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
+    expect(find.text('Deseo'), findsNothing);
+    await _tap(tester, find.text('Pudo esperar'));
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsOneWidget);
     await _tap(tester, find.text('Deseo'));
-    expect(updated, ['srv-1']);
-    expect(body, {'kakeibo': 'deseo'});
+    expect(updated, ['srv-1', 'srv-1']);
+    expect(bodies, [
+      {'emotion': 'no_lo_necesitaba'},
+      {'kakeibo': 'deseo'},
+    ]);
     expect(inputs, hasLength(1));
+    // Quitar la cara no esconde el segundo paso (la pantalla no salta).
+    await _tap(tester, find.text('Pudo esperar'));
+    expect(bodies.last, {'emotion': null});
+    expect(find.text('Deseo'), findsOneWidget);
     // Omitirlo no borra nada: el gasto sigue guardado.
     await _tap(tester, find.text('Ahora no'));
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
     expect(find.text('Gasto guardado'), findsOneWidget);
+  });
+
+  testWidgets('«Ahora no» no vuelve a preguntar en los gastos de hoy; al otro día, sí', (tester) async {
+    var now = DateTime(2026, 11, 22, 10);
+    await _pump(tester, clock: () => now);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Ahora no'));
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    now = DateTime(2026, 11, 23, 8);
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+    expect(inputs, hasLength(3));
+  });
+
+  testWidgets('«Ahora no» con la cara ya elegida cierra solo ese gasto: el siguiente vuelve a preguntar', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Normal'));
+    await _tap(tester, find.text('Ahora no'));
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+  });
+
+  testWidgets('«Ahora no» es de cada cuenta: si entra otra el mismo día, a ella sí se le pregunta', (
+    tester,
+  ) async {
+    final container = await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Ahora no'));
+    (container.read(sessionControllerProvider.notifier) as _Sessions).become(
+      const Session(
+        user: AuthUser(id: 'b', email: 'beto@rinde.co', name: 'Beto'),
+        accessToken: 'b',
+        refreshToken: 'r',
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+  });
+
+  testWidgets('si se cae la red al tocar la cara, dice que quedó sin conexión (no «Anotado»)', (
+    tester,
+  ) async {
+    repo.onCreate = (input, localId) async => Movement(
+      id: 'srv-$localId',
+      type: MovementType.expense,
+      amount: input.amount,
+      description: input.description,
+      source: 'manual',
+      date: input.date,
+      updatedAt: DateTime.utc(2026, 11, 22, 15),
+    );
+    repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
+    final container = await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Normal'));
+    expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
+    expect(find.textContaining('Anotado como'), findsNothing);
+    final queued = (await container.read(pendingMovementsProvider.future)).changes.single;
+    expect(queued.serverId, startsWith('srv-'), reason: 'sobre el gasto ya guardado, no uno nuevo');
+    expect(queued.changes, {'emotion': 'normal'});
   });
 
   testWidgets('«+ Nueva» crea una categoría con su ícono y color sin salir y la deja elegida', (
@@ -1082,14 +1465,15 @@ void main() {
     expect(find.text('Pagado con'), findsNothing);
   });
 
-  testWidgets('Kakeibo después de guardar: si el servidor falla, vuelve a como estaba y el gasto sigue', (
+  testWidgets('reflexión después de guardar: si el servidor falla, vuelve a como estaba y el gasto sigue', (
     tester,
   ) async {
     repo.onUpdate = (_, _) async => throw const ApiException(code: ApiCodes.network);
     await _pump(tester);
     await _fill(tester);
     await _tap(tester, _save());
-    await _tap(tester, find.text('Deseo'));
+    await _tap(tester, find.text('Normal'));
+    expect(find.text('Deseo'), findsNothing, reason: 'la cara no se guardó: no hay segundo paso');
     expect(
       find.byWidgetPredicate(
         (w) => w is Semantics && w.properties.selected == true && w.properties.button == true,
@@ -1105,12 +1489,14 @@ void main() {
     repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.network);
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Gasto guardado en tu celular'), findsOneWidget);
     expect(find.text('Guardado sin conexión. Se sincronizará cuando vuelva internet.'), findsOneWidget);
     // Sin id del servidor no hay cómo guardar la emoción ni el Kakeibo: se ponen luego en el detalle.
     expect(find.text('¿Cómo te sentiste?'), findsNothing);
-    expect(find.textContaining('¿Podías evitarlo?', findRichText: true), findsNothing);
+    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
     expect(store.data['a'], contains('Almuerzo'));
+    // Sin id del servidor no hay qué borrar.
+    expect(find.text('Deshacer'), findsNothing);
   });
 
   testWidgets('sin conexión y con la cola llena: error de red y lo escrito se queda', (tester) async {
@@ -1179,6 +1565,171 @@ void main() {
     await _tap(tester, find.byTooltip('Cerrar sin anotar'));
     expect(find.text('INICIO'), findsOneWidget);
     expect(inputs, isEmpty);
+  });
+
+  testWidgets('con algo escrito, la X y atrás preguntan antes de perderlo', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.byTooltip('Cerrar sin anotar'));
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Seguir editando'));
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await _tap(tester, find.text('Salir'));
+    expect(find.text('INICIO'), findsOneWidget);
+    expect(inputs, isEmpty);
+  });
+
+  testWidgets('la fecha va segunda: debajo de Gasto e Ingreso y antes del monto', (tester) async {
+    await _pump(tester);
+    final type = tester.getTopLeft(find.text('Ingreso')).dy;
+    final date = tester.getTopLeft(find.text('Fecha')).dy;
+    final amount = tester.getTopLeft(find.text('Monto *')).dy;
+    expect(type < date && date < amount, isTrue, reason: 'tipo $type, fecha $date, monto $amount');
+  });
+
+  testWidgets('el cierre de lo de ayer lo dice; sin categoría de la IA dice «Sin clasificar»', (
+    tester,
+  ) async {
+    repo.onCreate = (input, _) async {
+      inputs.add(input);
+      return Movement(
+        id: 'srv-1',
+        type: input.type,
+        amount: input.amount,
+        description: input.description,
+        source: 'sin_clasificar',
+        date: input.date,
+      );
+    };
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, _save());
+    expect(find.text('Almuerzo · ${_m(12500)} · ayer'), findsOneWidget);
+    expect(find.text('Sin clasificar'), findsOneWidget);
+  });
+
+  testWidgets('«Deshacer» borra el gasto y vuelve al formulario lleno; guardarlo de nuevo es otro borrador', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, find.text('Transporte'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Deshacer'));
+    expect(repo.calls, contains('delete srv-1'));
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+    expect(find.text('12.500'), findsOneWidget);
+    for (final chip in ['Ayer', 'Transporte']) {
+      expect(
+        find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == chip && w.selected),
+        findsOneWidget,
+      );
+    }
+    // Lo vuelto a llenar cuenta como escrito: salir pregunta.
+    await _tap(tester, find.byTooltip('Cerrar sin anotar'));
+    await _tap(tester, find.text('Seguir editando'));
+    await _tap(tester, _save());
+    expect(inputs, hasLength(2));
+    expect(
+      (inputs.last.amount, inputs.last.description, inputs.last.date, inputs.last.category),
+      (12500, 'Almuerzo', '2026-11-21', 'transporte'),
+    );
+    expect(repo.localIds.toSet(), hasLength(2));
+  });
+
+  testWidgets('«Deshacer»: si el borrado falla, lo dice y el gasto sigue guardado', (tester) async {
+    repo.onDelete = (_) async => throw const ApiException(code: 'INTERNAL_ERROR', status: 500);
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Deshacer'));
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('Deshacer'), findsOneWidget);
+    expect(find.text('Algo salió mal. Inténtalo de nuevo.'), findsOneWidget);
+  });
+
+  testWidgets('mientras se deshace no se puede salir del cierre ni responder la reflexión', (tester) async {
+    final done = Completer<void>();
+    repo.onDelete = (_) => done.future;
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    await tester.tap(find.text('Deshacer'));
+    await tester.pump();
+    expect(find.text('Deshaciendo…'), findsOneWidget);
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Anotar otro')).onPressed, isNull);
+    await tester.tap(find.text('Volver al inicio'));
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('INICIO'), findsNothing);
+    done.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Anotar un gasto'), findsOneWidget);
+    expect(find.text('Almuerzo'), findsOneWidget);
+  });
+
+  testWidgets('con la cara ya elegida, «Deshacer» avisa que también la borra', (tester) async {
+    repo.onUpdate = (id, input) async => Movement(
+      id: id,
+      type: input.type,
+      amount: input.amount,
+      description: input.description,
+      source: 'ia',
+      date: input.date,
+      category: 'alimentacion',
+      emotion: input.emotion,
+    );
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Deshacer también borra cómo te sentiste.'), findsNothing);
+    await _tap(tester, find.text('Valió la pena'));
+    expect(find.text('Deshacer también borra cómo te sentiste.'), findsOneWidget);
+  });
+
+  testWidgets('«Anotar otro» después de uno de ayer sigue en ayer', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    await _tap(tester, find.text('Ayer'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Anotar otro'));
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Ayer' && w.selected),
+      findsOneWidget,
+    );
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(inputs.last.date, '2026-11-21');
+    await _tap(tester, find.text('Anotar otro'));
+    await _fill(tester);
+    await _tap(tester, find.text('Hoy'));
+    await _tap(tester, _save());
+    await _tap(tester, find.text('Anotar otro'));
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Hoy' && w.selected),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('las categorías usadas hace poco salen primero, sin abrir «Ver todas»', (tester) async {
+    await _pump(tester);
+    await _fill(tester);
+    expect(find.text('Educación'), findsNothing);
+    await _tap(tester, find.text('Ver todas'));
+    await _tap(tester, find.text('Educación'));
+    await _tap(tester, _save());
+    expect(recentStore.data['a'], contains('gasto:educacion'));
+    await _tap(tester, find.text('Anotar otro'));
+    final education = tester.getTopLeft(find.text('Educación'));
+    final food = tester.getTopLeft(find.text('Alimentación'));
+    expect(education.dy < food.dy || (education.dy == food.dy && education.dx < food.dx), isTrue);
   });
 
   testWidgets('demo: muestra la franja de demostración', (tester) async {
@@ -1389,6 +1940,39 @@ void main() {
       expect(updates.single.changesFrom(saved), {'description': 'Mercado grande'});
     });
 
+    testWidgets('editar uno vinculado (RIN-009): monto bloqueado, sin fecha ni tarjeta; la descripción sí', (
+      tester,
+    ) async {
+      final updates = <MovementInput>[];
+      const saved = Movement(
+        id: 'id-7',
+        type: MovementType.expense,
+        amount: 50000,
+        description: 'Abono a Ana',
+        source: 'manual',
+        date: '2026-11-20',
+        category: 'otros',
+        card: MovementCard(id: 't1', name: 'Mi Visa', last4: '4242', deleted: false),
+        link: MovementLink(kind: 'debt_payment', parentId: 'd1'),
+      );
+      repo.onGet = (_) async => saved;
+      repo.onUpdate = (id, input) async {
+        updates.add(input);
+        return saved;
+      };
+      await _pump(tester, initial: '/app/transacciones/id-7/editar');
+      expect(
+        find.text('Este movimiento es un abono a una cuenta: corrígelo desde la cuenta'),
+        findsOneWidget,
+      );
+      expect(tester.widget<RindeMoneyField>(find.byType(RindeMoneyField)).enabled, isFalse);
+      expect(find.text('Pagado con'), findsNothing);
+      expect(find.text('Fecha'), findsNothing);
+      await tester.enterText(_description, 'Abono a Ana (marzo)');
+      await _tap(tester, find.text('Guardar cambios'));
+      expect(updates.single.changesFrom(saved), {'description': 'Abono a Ana (marzo)'});
+    });
+
     testWidgets('editar: cambiar SOLO la tarjeta sí se guarda', (tester) async {
       final updates = <MovementInput>[];
       const saved = Movement(
@@ -1455,8 +2039,11 @@ void main() {
       expect(body['card'], 'card-1');
       expect(body['installments'], 2);
       expect(body['emotion'], 'normal');
-      // Como TransactionEdit.jsx: «Cambios guardados.» y «Listo» para volver.
-      expect(find.text('Cambios guardados.'), findsOneWidget);
+      // Como TransactionEdit.jsx: «Cambios guardados.» y «Listo» para volver; llegó al servidor: violeta.
+      expect(
+        tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, 'Cambios guardados.')).tone,
+        RindeBannerTone.confirm,
+      );
       expect(find.textContaining('Cerca del límite', findRichText: true), findsNothing);
       await _tap(tester, find.text('Listo'));
       expect(find.text('INICIO'), findsOneWidget);
@@ -1539,9 +2126,11 @@ void main() {
         await _pump(tester, initial: '/app/transacciones/id-1/editar', home: home);
         await tester.enterText(_description, 'Mercado grande');
         await _tap(tester, find.text('Guardar cambios'));
+        // Solo quedó en el celular: neutro, no se confirma en violeta.
+        const offline = 'Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.';
         expect(
-          find.text('Cambios guardados sin conexión. Se sincronizarán cuando vuelva internet.'),
-          findsOneWidget,
+          tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, offline)).tone,
+          RindeBannerTone.neutral,
         );
         expect(find.textContaining('Presupuesto superado', findRichText: true), findsNothing);
         final queued = (jsonDecode(store.data['a']!) as List).single as Map;

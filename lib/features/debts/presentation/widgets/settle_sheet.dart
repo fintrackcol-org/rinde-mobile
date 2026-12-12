@@ -14,25 +14,30 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import '../../../home/presentation/widgets/home_money.dart' show MoneyText;
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
+import 'debt_done_view.dart';
 import 'debt_payment_sheet.dart' show DebtMovementBox;
 import '../../../../design/widgets/rinde_sheet.dart';
 
-/// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Devuelve el aviso para la pantalla (la cuenta ya no
-/// existe) o null.
-Future<String?> showSettleSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => SettleSheet(debt: debt),
-);
+/// Abre «Ya me pagó todo» / «Ya pagué todo» («Ya pagué toda la deuda» con cuotas). Al saldar da paso a
+/// «Deuda saldada» (nivel 1). Devuelve el aviso para la pantalla (ya no existe o ya estaba saldada) o
+/// null. [back]: el botón principal de «Deuda saldada» (por defecto «Volver a Deudas»).
+Future<String?> showSettleSheet(BuildContext context, {required Debt debt, String? back}) =>
+    showRindeSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => SettleSheet(debt: debt, back: back),
+    );
 
 /// SettleForm de Debts.jsx: salda lo que falta y, con la casilla (marcada), registra el movimiento por
 /// lo que faltaba. No manda fecha, como la web: el servidor usa el hoy del usuario. Avisa que no se puede
 /// deshacer (una saldada no se reabre) y, con cuotas, cuántas quedan; tiene «Cancelar».
 class SettleSheet extends ConsumerStatefulWidget {
-  const SettleSheet({super.key, required this.debt});
+  const SettleSheet({super.key, required this.debt, this.back});
 
   final Debt debt;
+  final String? back;
 
   @override
   ConsumerState<SettleSheet> createState() => _SettleSheetState();
@@ -51,8 +56,23 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       _error = null;
     });
     try {
-      await ref.read(debtsWriterProvider).settle(widget.debt.id, createTransaction: _record);
-      if (mounted) Navigator.of(context).pop();
+      final debt = widget.debt;
+      final record = _record;
+      final settled = await ref.read(debtsWriterProvider).settle(debt.id, createTransaction: record);
+      if (mounted) {
+        showRindeDone(
+          context,
+          DebtDoneView(
+            action: DebtDoneAction.settle,
+            kind: debt.kind,
+            person: settled?.person ?? debt.person,
+            debt: settled,
+            movement: record,
+            movementId: settled?.transactionId,
+            back: widget.back,
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       // Ya no existe o ya la saldaron en otro lado: se cierra y la lista, ya recargada, lo dice.

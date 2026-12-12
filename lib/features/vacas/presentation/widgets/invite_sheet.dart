@@ -231,7 +231,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
               text: code,
               style: RindeType.bodyMedium.w(FontWeight.w700).copyWith(color: p.ink, letterSpacing: 3),
             ),
-            TextSpan(text: ' ${t('(en Vacas → Tengo un código).')}'),
+            TextSpan(text: ' ${t('(en Metas → Grupales → Tengo un código).')}'),
           ],
         ),
         style: RindeType.small.copyWith(color: p.inkMuted),

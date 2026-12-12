@@ -161,13 +161,35 @@ final _datePatterns = <(RegExp, DateTime? Function(RegExpMatch, DateTime))>[
   ),
   (
     _re(
-      r'(?<!\p{L})(?:el\s+)?(?:pasado\s+)?(domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)(?:\s+pasado)?(?!\p{L})',
+      r'(?<!\p{L})hace\s+(\d{1,2}|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+semanas?(?!\p{L})',
+      ignoreCase: true,
+    ),
+    (m, today) => _addDays(today, -7 * (_daysAgo[m[1]!.toLowerCase()] ?? int.parse(m[1]!))),
+  ),
+  (
+    // «el lunes de la semana pasada»: ese día de la semana anterior, no hoy menos 7.
+    _re(
+      r'(?<!\p{L})(?:el\s+)?(domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)\s+de\s+la\s+semana\s+pasada(?!\p{L})',
       ignoreCase: true,
     ),
     (m, today) {
       final plain = m[1]!.toLowerCase().replaceAll('é', 'e').replaceAll('á', 'a');
-      final weekday = _weekdays.indexOf(plain);
-      return _addDays(today, -((today.weekday % 7 - weekday + 7) % 7));
+      // Semanas de lunes a domingo, como se dice en Colombia.
+      final monday = _addDays(today, -((today.weekday + 6) % 7) - 7);
+      return _addDays(monday, (_weekdays.indexOf(plain) + 6) % 7);
+    },
+  ),
+  (_re(r'(?<!\p{L})(?:la\s+)?semana\s+pasada(?!\p{L})', ignoreCase: true), (m, today) => _addDays(today, -7)),
+  (
+    _re(
+      r'(?<!\p{L})(?:el\s+)?(pasado\s+)?(domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)(\s+pasado)?(?!\p{L})',
+      ignoreCase: true,
+    ),
+    (m, today) {
+      final plain = m[2]!.toLowerCase().replaceAll('é', 'e').replaceAll('á', 'a');
+      final back = (today.weekday % 7 - _weekdays.indexOf(plain) + 7) % 7;
+      // «El lunes pasado» dicho un lunes es el de hace una semana; «el lunes», hoy.
+      return _addDays(today, -(back == 0 && (m[1] != null || m[3] != null) ? 7 : back));
     },
   ),
   (

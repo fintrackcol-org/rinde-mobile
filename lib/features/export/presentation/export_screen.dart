@@ -239,7 +239,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
     return PushedFrame(
       title: t('Exportar movimientos'),
-      fallback: Routes.account,
+      fallback: Routes.movements,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
         children: [

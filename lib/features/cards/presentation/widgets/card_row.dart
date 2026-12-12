@@ -6,6 +6,7 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_line.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 import '../../data/card_models.dart';
@@ -28,28 +29,7 @@ class CardUsageBar extends ConsumerWidget {
       container: true,
       label: t('Uso de {name}', {'name': card.name}),
       value: '$pct %',
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(RindeRadius.pill),
-        child: SizedBox(
-          height: 6,
-          child: Stack(
-            children: [
-              Positioned.fill(child: ColoredBox(color: p.ink.withValues(alpha: 0.1))),
-              // heightFactor: sin él, el relleno queda de 0 de alto dentro del Stack y no se ve.
-              FractionallySizedBox(
-                widthFactor: pct / 100,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: p.brandSolid,
-                    borderRadius: BorderRadius.circular(RindeRadius.pill),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: RindeLine(value: pct / 100, color: p.brandSolid, showCoin: false),
     );
   }
 }

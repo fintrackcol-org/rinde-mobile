@@ -13,7 +13,7 @@ import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_segmented.dart';
-import '../../../design/widgets/rinde_spinner.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../cards/domain/card_rules.dart' show shortCardDate;
 import '../../debts/data/debt_models.dart' show DebtKind;
@@ -50,6 +50,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   late String _month = isoMonth(ref.read(todayProvider));
   var _filter = CalendarFilter.all;
 
+  /// Lo que dejó el formulario de un pago (nivel 2 del Punto 9 o el conflicto). Se borra al abrir otro
+  /// día o cambiar de mes: un pago de otro mes o anual no se ve en el calendario, el aviso sí.
+  (String, RindeBannerTone)? _notice;
+
   void _reload() {
     final account = ref.read(accountProvider);
     ref.invalidate(calendarMonthProvider((account, _month)));
@@ -57,6 +61,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Future<void> _openDay(PaymentCalendar data, String day, Shortfall? shortfall) async {
+    setState(() => _notice = null);
     final choice = await showRindeSheet<_AddChoice>(
       context: context,
       isScrollControlled: true,
@@ -66,9 +71,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     if (!mounted || choice == null) return;
     // Lo que se agrega sale del mismo formulario de Mi plata o de Cuentas; después se vuelve a pedir el mes.
     if (choice == _AddChoice.payment) {
-      await showCommitmentSheet(context, date: day);
+      final notice = await showCommitmentSheet(context, date: day);
+      if (mounted) setState(() => _notice = notice);
     } else {
-      await showDebtSheet(context, kind: DebtKind.payable, dueDate: day);
+      final t = ref.read(trProvider);
+      final notice = await showDebtSheet(
+        context,
+        kind: DebtKind.payable,
+        dueDate: day,
+        back: t('Volver al calendario'),
+      );
+      if (mounted) setState(() => _notice = notice);
     }
     if (mounted) _reload();
   }
@@ -99,7 +112,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           IconButton(
-            onPressed: () => setState(() => _month = shiftMonth(_month, -1)),
+            onPressed: () => setState(() {
+              _month = shiftMonth(_month, -1);
+              _notice = null;
+            }),
             tooltip: t('Mes anterior'),
             style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
             icon: RindeIcon(RindeIcons.chevronLeft, color: p.ink),
@@ -115,7 +131,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
           IconButton(
-            onPressed: () => setState(() => _month = shiftMonth(_month, 1)),
+            onPressed: () => setState(() {
+              _month = shiftMonth(_month, 1);
+              _notice = null;
+            }),
             tooltip: t('Mes siguiente'),
             style: IconButton.styleFrom(minimumSize: const Size(44, 44)),
             icon: RindeIcon(RindeIcons.chevronRight, color: p.ink),
@@ -123,6 +142,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ],
       ),
       const SizedBox(height: RindeSpace.s3),
+      if (_notice case (final message, final tone)) ...[
+        RindeBanner(message: message, tone: tone),
+        const SizedBox(height: RindeSpace.s3),
+      ],
     ];
 
     if (data == null && async.hasError && !async.isLoading) {
@@ -136,9 +159,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       children.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
+          // Del alto de la cuadrícula del mes: al llegar no salta.
           child: Semantics(
+            container: true,
             label: t('Cargando el calendario'),
-            child: const Center(child: ExcludeSemantics(child: RindeSpinner())),
+            child: const RindeSkeleton(width: double.infinity, height: 320, radius: 16),
           ),
         ),
       );
@@ -236,25 +261,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 const SizedBox(height: RindeSpace.s4),
                 if (events.isEmpty)
-                  HomeSurface(
-                    padding: const EdgeInsets.all(RindeSpace.s5),
-                    child: Column(
-                      children: [
-                        Text(
-                          t('No hay pagos este mes.'),
-                          textAlign: TextAlign.center,
-                          style: RindeType.bodyMedium.copyWith(color: p.ink),
-                        ),
-                        const SizedBox(height: RindeSpace.s1),
-                        Text(
-                          t(
-                            'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes en',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: RindeType.small.copyWith(color: p.inkMuted),
-                        ),
-                        HomeLink(label: '${t('Mi plata')}.', onTap: () => context.push(Routes.myMoney)),
-                      ],
+                  RindeEmptyState(
+                    icon: RindeIcons.calendarDays,
+                    title: t('No hay pagos este mes.'),
+                    message: t(
+                      'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes.',
+                    ),
+                    action: RindeButton(
+                      label: t('Pagos fijos'),
+                      variant: RindeButtonVariant.soft,
+                      onPressed: () => context.push(Routes.payments),
                     ),
                   )
                 else
@@ -480,9 +496,7 @@ class _MonthGrid extends ConsumerWidget {
                       child: Text(
                         d,
                         textAlign: TextAlign.center,
-                        style: RindeType.caption
-                            .w(FontWeight.w600)
-                            .copyWith(color: p.ink.withValues(alpha: 0.5)),
+                        style: RindeType.caption.w(FontWeight.w600).copyWith(color: p.inkMuted),
                       ),
                     ),
                 ],
@@ -541,6 +555,7 @@ class _EventRow extends ConsumerWidget {
     'vaca' => Routes.vacas,
     'card' || 'corte' || 'limite' when event.id != null => Routes.card(event.id!),
     'card' || 'corte' || 'limite' => Routes.cards,
+    'cuenta' || 'cobro' when event.id != null => Routes.debt(event.id!),
     'cuenta' => Routes.debtsPayable,
     'cobro' => Routes.debtsReceivable,
     'ingreso' => Routes.myMoney,

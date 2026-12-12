@@ -10,6 +10,8 @@ Estado: **decidido el 22 de noviembre de 2026: opción B**, aplicada en el códi
 - **Bienvenida:** Rin aparece solo en el **saludo**, en la nota de **ingresos** y en la **celebración
   final**. No aparece en País, en las cinco escenas de «Cómo funciona», en Saldo ni en Pagos. Las notas
   de Saldo y Pagos se conservan sin el dibujo.
+- **Entrada sin sesión:** grande, saluda una vez e invita a crear la cuenta (`welcome_screen.dart`,
+  como el cierre de la landing).
 - **Inicio:** solo en el estado vacío.
 - **Siempre:** dibujo oficial, gesto breve y quieto con «reducir movimiento».
 - El manual visual de Rinde Web no se modificó: esta decisión vale para Rinde Mobile.
@@ -93,5 +95,4 @@ Es una decisión de marca y le corresponde a quien dirige la identidad de Rinde:
   se quita de País, las escenas, Saldo y Pagos. Es un cambio pequeño en cuatro archivos.
 
 Recomendación: **opción B con el final incluido** (tres apariciones). Mantiene lo que hace especial a
-Rin y deja la bienvenida igual de clara. Mientras no se decida, el código sigue con «todos los pasos»,
-que fue la última instrucción recibida.
+Rin y deja la bienvenida igual de clara.

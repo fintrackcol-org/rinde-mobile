@@ -11,6 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show homeCategoryNamesProvider, todayProvider;
 import '../../home/data/home_models.dart';
@@ -117,11 +118,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       ),
       const SizedBox(height: RindeSpace.s4),
       if (_notice case final notice?) ...[
-        Semantics(
-          liveRegion: true,
-          child: Text(notice, style: RindeType.small.copyWith(color: p.positive)),
-        ),
-        const SizedBox(height: RindeSpace.s2),
+        RindeBanner(message: notice, tone: RindeBannerTone.confirm),
+        const SizedBox(height: RindeSpace.s4),
       ],
       if (async.hasError && !async.isLoading)
         RindeBanner(
@@ -132,19 +130,12 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           ),
         ),
       if (budgets == null && !async.hasError)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
-          child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
-        )
+        const RindeSkeletonList(rows: 4)
       else if (budgets != null && budgets.isEmpty && !async.hasError)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: RindeSpace.s6),
-          child: Text(
-            '${t('No tienes presupuestos en')} $monthLabel'
-            '${t('. Crea uno para ver cuánto llevas gastado en esa categoría.')}',
-            textAlign: TextAlign.center,
-            style: RindeType.body.copyWith(color: p.inkMuted),
-          ),
+        RindeEmptyState(
+          icon: RindeIcons.chartPie,
+          title: '${t('No tienes presupuestos en')} $monthLabel',
+          message: t('Crea uno para ver cuánto llevas gastado en esa categoría.'),
         )
       else if (budgets != null)
         HomeSurface(

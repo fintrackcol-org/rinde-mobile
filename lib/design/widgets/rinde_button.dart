@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/rinde_colors.dart';
 import '../tokens/rinde_layout.dart';
 import '../tokens/rinde_typography.dart';
+import 'rinde_icon.dart';
 import 'rinde_spinner.dart';
 
 /// Variantes de `components/ui/button.jsx` más las dos del cierre violeta de la landing.
@@ -31,6 +32,12 @@ enum RindeButtonVariant {
 
   /// Sobre fondo violeta: borde blanco/40 ("Ya tengo cuenta").
   onBrandOutline,
+
+  /// bg-destructive: blanco sobre el rojo oscuro en los dos temas, por contraste («Sí, eliminar»).
+  danger,
+
+  /// Borde negative/30 y texto rojo: abre la confirmación de borrar («Eliminar»).
+  dangerOutline,
 }
 
 enum RindeButtonSize {
@@ -122,6 +129,8 @@ class _RindeButtonState extends State<RindeButton> {
         RindeBrand.white,
         RindeBrand.white.withValues(alpha: 0.4),
       ),
+      RindeButtonVariant.danger => (p.negativeSolid, RindeBrand.white, null),
+      RindeButtonVariant.dangerOutline => (Colors.transparent, p.negative, p.negative.withValues(alpha: 0.3)),
     };
     final textStyle = widget._labelStyle.copyWith(color: fg);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -222,9 +231,15 @@ class RindeTextLink extends StatelessWidget {
     this.color,
     this.style,
     this.semanticsLabel,
+    this.leading,
+    this.button = false,
   });
 
   final String label;
+
+  /// Hace algo en la pantalla en vez de llevar a otra: el lector lo dice «botón», como el TextButton
+  /// que reemplaza.
+  final bool button;
 
   /// Lo que oye el lector en vez de [label] (con montos ocultos, `money.spoken(label)`).
   final String? semanticsLabel;
@@ -232,25 +247,47 @@ class RindeTextLink extends StatelessWidget {
   final Color? color;
   final TextStyle? style;
 
+  /// Ícono antes del texto («+ Nueva»), del color del enlace.
+  final RindeIcons? leading;
+
   @override
   Widget build(BuildContext context) {
-    final c = color ?? context.palette.brand;
+    // Apagado se ve a la mitad, como RindeButton.
+    final base = color ?? context.palette.brand;
+    final c = onPressed == null ? base.withValues(alpha: base.a * 0.5) : base;
+    final text = Text(
+      label,
+      semanticsLabel: semanticsLabel,
+      style: (style ?? RindeType.small.w(FontWeight.w500)).copyWith(color: c),
+    );
     return Semantics(
       container: true,
-      link: true,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(RindeRadius.sm),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s1),
-            child: Align(
-              widthFactor: 1,
-              child: Text(
-                label,
-                semanticsLabel: semanticsLabel,
-                style: (style ?? RindeType.small.w(FontWeight.w500)).copyWith(color: c),
+      link: !button,
+      button: button,
+      // El lector dice «desactivado» mientras no se puede tocar.
+      enabled: onPressed != null,
+      // La tinta se pinta en el Material más cercano: este la deja encima de hojas y cajas de color.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(RindeRadius.sm),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: RindeSize.tapTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s1),
+              child: Align(
+                widthFactor: 1,
+                child: leading == null
+                    ? text
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: RindeSpace.s1,
+                        children: [
+                          RindeIcon(leading!, size: 16, color: c),
+                          Flexible(child: text),
+                        ],
+                      ),
               ),
             ),
           ),

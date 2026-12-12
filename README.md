@@ -97,8 +97,9 @@ El botón «Continuar con Google» se enciende al compilar con `GOOGLE_SERVER_CL
   ese cliente, y el servidor lo acepta.
 - Android necesita además un cliente de tipo **Android** con el paquete `online.rindecol.app` y la huella
   **SHA-1 de la llave que firma la app**. Hoy existe «Rinde Android», con la SHA-1 de la llave de
-  depuración con la que se firman los APK de prueba. Sin ese cliente, Google responde error al elegir
-  la cuenta.
+  depuración con la que se firman los APK de prueba, y «Rinde Android (subida)», con la SHA-1 de la
+  llave de subida (`D2:89:22:BB:65:7F:29:75:49:AA:F3:95:B3:ED:A4:03:B6:F4:E9:84`) para la versión
+  release instalada por cable. Sin ese cliente, Google responde error al elegir la cuenta.
 - **Al publicar en Google Play**, la tienda vuelve a firmar la app con su propia llave. Hay que crear
   otro cliente Android con la SHA-1 de Play (Play Console → Integridad de la app → Firma de apps); si
   no, Google no funciona en la versión de la tienda.
@@ -122,6 +123,31 @@ APK de prueba:
 
 ```bash
 flutter build apk --debug --dart-define-from-file=config/qa.json
+```
+
+### Firmar la versión para Google Play
+
+La versión release se firma con la **llave de subida** (alias `upload`), que nunca entra al repositorio
+(es público). La llave (`rinde-subida.jks`) y su clave están en el gestor de contraseñas del equipo, a
+cargo de dos custodios. Para compilar:
+
+1. Guarda la llave **fuera del repositorio**, por ejemplo en `C:/Users/<tú>/rinde-llaves/`.
+2. Crea `android/key.properties` (ya está en `android/.gitignore`). En la ruta van barras `/`:
+
+   ```properties
+   storePassword=...
+   keyPassword=...
+   keyAlias=upload
+   storeFile=C:/Users/<tú>/rinde-llaves/rinde-subida.jks
+   ```
+
+3. `flutter build appbundle --release --dart-define-from-file=config/production.json`
+
+Sin `key.properties`, la versión release se firma con la llave de depuración: sirve para probar, pero
+Google Play la rechaza. Para ver con qué llave quedó firmado un `.aab`:
+
+```bash
+keytool -J-Duser.language=en -printcert -jarfile build/app/outputs/bundle/release/app-release.aab
 ```
 
 ## Pruebas

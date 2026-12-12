@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/rinde_colors.dart';
@@ -5,7 +8,36 @@ import '../tokens/rinde_layout.dart';
 import '../tokens/rinde_typography.dart';
 import 'rinde_icon.dart';
 
-enum RindeBannerTone { error, success, info, neutral }
+/// [confirm] es el nivel 2 de las confirmaciones (Punto 9): un cambio guardado que deja la pantalla a la
+/// vista. Violeta con chulo, para no confundirse con [info] (violeta sin ícono: invitaciones y pistas).
+enum RindeBannerTone { error, success, info, neutral, confirm }
+
+/// Altura del aviso breve sobre el borde de abajo: lo deja encima de la barra de pestañas.
+const noticeBottom = 96.0;
+
+/// Nivel 3 de las confirmaciones (Punto 9): un aviso breve abajo que se va solo, para lo que cierra la
+/// pantalla sin dejar nada a la vista (borrar, cambiar una preferencia). Si la pantalla sigue a la
+/// vista, va dentro de ella ([RindeBannerTone.confirm]). Reemplaza al que estaba, para no apilarlos.
+void showRindeNotice(BuildContext context, String message) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final p = context.palette;
+  unawaited(HapticFeedback.selectionClick());
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message, style: RindeType.control.copyWith(color: p.canvas)),
+        backgroundColor: p.ink,
+        behavior: SnackBarBehavior.floating,
+        // Encima de la barra de pestañas (64 + 12 de margen + 12 que sobresale Anotar) y de los botones
+        // fijos de abajo: no tapa la siguiente acción.
+        margin: const EdgeInsets.fromLTRB(RindeSpace.s4, 0, RindeSpace.s4, noticeBottom),
+        shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
+        duration: const Duration(seconds: 4),
+      ),
+    );
+}
 
 /// Avisos de Rinde Web: error del servidor (destructive/10), éxito (mint/10), invitación
 /// (violet/15) y neutro (white/10). Se anuncian al lector de pantalla al aparecer.
@@ -34,12 +66,20 @@ class RindeBanner extends StatelessWidget {
       RindeBannerTone.success => isPublic ? RindeBrand.mint : p.positive,
       RindeBannerTone.info => isPublic ? RindeBrand.violetLight : p.brand,
       RindeBannerTone.neutral => p.ink.withValues(alpha: 0.8),
+      // Tinta sobre violeta suave: el texto se lee en los tres temas; el violeta lo pone el chulo.
+      RindeBannerTone.confirm => p.ink,
     };
     final background = switch (tone) {
       RindeBannerTone.info => RindeBrand.violet.withValues(alpha: 0.15),
       RindeBannerTone.neutral => p.ink.withValues(alpha: 0.1),
+      RindeBannerTone.confirm => p.brandSoft,
       _ => color.withValues(alpha: 0.1),
     };
+    final text = Text(
+      message,
+      semanticsLabel: semanticsLabel,
+      style: RindeType.small.copyWith(color: color),
+    );
     return Semantics(
       liveRegion: true,
       container: true,
@@ -50,11 +90,23 @@ class RindeBanner extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                message,
-                semanticsLabel: semanticsLabel,
-                style: RindeType.small.copyWith(color: color),
-              ),
+              if (tone == RindeBannerTone.confirm)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: RindeIcon(
+                        RindeIcons.circleCheck,
+                        size: 20,
+                        color: isPublic ? RindeBrand.violetLight : p.brand,
+                      ),
+                    ),
+                    const SizedBox(width: RindeSpace.s2),
+                    Expanded(child: text),
+                  ],
+                )
+              else
+                text,
               if (action != null) ...[const SizedBox(height: RindeSpace.s2), action!],
             ],
           ),
@@ -84,6 +136,50 @@ class RindeCard extends StatelessWidget {
       child: Semantics(
         explicitChildNodes: true,
         child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Vacío dentro de una pantalla (sin movimientos, sin avisos...): tarjeta con ícono, título, texto y
+/// una acción opcional (un [RindeButton] soft o un enlace) para salir del vacío.
+class RindeEmptyState extends StatelessWidget {
+  const RindeEmptyState({super.key, required this.title, this.icon, this.message, this.action});
+
+  final String title;
+  final RindeIcons? icon;
+  final String? message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return RindeCard(
+      padding: const EdgeInsets.all(RindeSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (icon != null) ...[
+            Center(
+              child: ExcludeSemantics(child: RindeIcon(icon!, size: 24, color: p.inkMuted)),
+            ),
+            const SizedBox(height: RindeSpace.s2),
+          ],
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: RindeType.bodyMedium.copyWith(color: p.ink),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: RindeSpace.s2),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: RindeType.small.copyWith(color: p.inkMuted),
+            ),
+          ],
+          if (action != null) ...[const SizedBox(height: RindeSpace.s4), action!],
+        ],
       ),
     );
   }

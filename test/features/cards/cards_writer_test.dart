@@ -211,16 +211,26 @@ void main() {
       expect((put.data as Map).containsKey('available'), isFalse);
     });
 
-    test('POST /payments con {amount, date AAAA-MM-DD}', () async {
+    test('POST /payments con {amount, date AAAA-MM-DD}; devuelve la tarjeta del servidor', () async {
       final (c, adapter) = await open(
         (o) => o.method == 'POST'
             ? jsonBody(201, {'payment': _payment, 'card': cardJson(used: 400000, paidThisCycle: true)})
             : jsonBody(200, const <Object>[]),
       );
-      await c.read(cardsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23');
+      final paid = await c.read(cardsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23');
       final post = adapter.requests.where((r) => r.method == 'POST').single;
       expect(post.path, '$_card/payments');
       expect(post.data, {'amount': 100000, 'date': '2026-11-23'});
+      expect(paid?.used, 400000);
+      expect(paid?.paidThisCycle, isTrue);
+    });
+
+    test('un 2xx que no se puede leer: hecho sin cifras, sin error y sin otro POST', () async {
+      final (c, adapter) = await open(
+        (o) => o.method == 'POST' ? jsonBody(201, {'payment': _payment}) : jsonBody(200, const <Object>[]),
+      );
+      expect(await c.read(cardsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23'), isNull);
+      expect(adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
     });
 
     test('sync-with-bank: los opcionales vacíos se omiten y devuelve el cargo del banco', () async {
@@ -354,7 +364,8 @@ void main() {
           // Antes del envío no había pagos; después sí (la respuesta se perdió, pero llegó).
           return jsonBody(200, posted ? [_payment] : const <Object>[]);
         });
-        await c.read(cardsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23');
+        // Hecho, pero la respuesta se perdió: sin las cifras de la tarjeta.
+        expect(await c.read(cardsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23'), isNull);
         expect(sent(adapter), ['GET $_card/movements', 'POST $_card/payments', 'GET $_card/movements']);
       },
     );

@@ -41,7 +41,10 @@ class _CountrySheetState extends ConsumerState<CountrySheet> {
     });
     try {
       await ref.read(accountWriterProvider).saveCountry(_country);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        showRindeNotice(context, t('País guardado.'));
+        Navigator.of(context).pop();
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = moneyErrorText(e, t));
     } finally {

@@ -15,6 +15,9 @@ abstract final class RindeBrand {
   /// Texto secundario sobre fondo violeta. La web usa blanco/80 (4,2:1); aquí 90 % para llegar a AA (4,8:1).
   static const onVioletMuted = Color(0xE6FFFFFF);
 
+  /// Caja hundida sobre el violeta (negro al 12 % sobre [violet]): el blanco encima llega a 6,8:1.
+  static const violetSunken = Color(0xFF553AE0);
+
   /// Rojo claro legible sobre el violeta (contraste mayor que 3:1 para cifras grandes).
   static const onVioletNegative = Color(0xFFFFB4AB);
 }
@@ -109,7 +112,8 @@ class RindePalette extends ThemeExtension<RindePalette> {
 
   // En Rinde Web los textos y bordes secundarios son ink con opacidad, no tokens propios.
   Color get inkMuted => ink.withValues(alpha: 0.6); // text-ink/60, texto de apoyo
-  Color get inkSubtle => ink.withValues(alpha: 0.5);
+  Color get inkSoft => ink.withValues(alpha: 0.7); // text-ink/70
+  Color get inkSubtle => ink.withValues(alpha: 0.5); // solo íconos: como texto no llega a 4,5:1
   Color get inkLabel => ink.withValues(alpha: 0.8); // labels
   Color get inkPlaceholder => ink.withValues(alpha: 0.35);
   Color get line => ink.withValues(alpha: 0.10); // border-ink/10

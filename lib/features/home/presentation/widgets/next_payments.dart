@@ -56,7 +56,7 @@ class NextPayments extends ConsumerWidget {
                 _Row(
                   key: ValueKey('${payment.id}-${payment.date}'),
                   name: payment.isDebt ? t('Cuota a {name}', {'name': payment.name}) : payment.name,
-                  onTap: payment.isDebt ? () => context.push(Routes.debtsPayable) : null,
+                  onTap: payment.isDebt ? () => context.push(Routes.debt(payment.debtId!)) : null,
                   // Las fechas AAAA-MM-DD se comparan como texto.
                   overdue: payment.date.compareTo(today) < 0,
                   date: payment.date.compareTo(today) < 0

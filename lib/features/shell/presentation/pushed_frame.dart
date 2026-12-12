@@ -9,6 +9,7 @@ import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_sheet.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../onboarding/presentation/widgets/onboarding_shell.dart';
@@ -28,6 +29,7 @@ class PushedFrame extends ConsumerWidget {
     this.back = true,
     this.fallback = Routes.app,
     this.busy = false,
+    this.dirty = false,
   });
 
   final Widget child;
@@ -46,14 +48,24 @@ class PushedFrame extends ConsumerWidget {
   /// para que nadie crea que no se guardó y lo anote otra vez.
   final bool busy;
 
+  /// Hay algo escrito sin guardar (Anotar): la X y atrás preguntan antes de perderlo.
+  final bool dirty;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final t = ref.watch(trProvider);
     final demo = ref.watch(sessionControllerProvider.select((s) => s.value?.session?.demo ?? false));
     // Fuera del router (pruebas de un widget suelto) no hay ruta: sin barra.
-    final tab = GoRouter.maybeOf(context) == null ? null : subScreenTab(GoRouterState.of(context).uri.path);
-    void leave() => context.canPop() ? context.pop() : context.go(fallback);
+    final tab = GoRouter.maybeOf(context) == null || RindeTabScaffold.keyboardOpen(context)
+        ? null
+        : subScreenTab(GoRouterState.of(context).uri.path);
+    Future<void> leave() async {
+      if (dirty && !await confirmLeave(context, t)) return;
+      if (!context.mounted) return;
+      context.canPop() ? context.pop() : context.go(fallback);
+    }
+
     final close = IconButton(
       onPressed: busy ? null : leave,
       tooltip: closeLabel ?? t('Volver'),
@@ -65,13 +77,20 @@ class PushedFrame extends ConsumerWidget {
         : Expanded(
             child: Semantics(
               header: true,
-              child: Text(title!, style: RindeType.headline.copyWith(color: p.ink)),
+              // Un nombre largo con la letra grande no empuja la pantalla: dos líneas (el lector lo lee entero).
+              child: Text(
+                title!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: RindeType.headline.copyWith(color: p.ink),
+              ),
             ),
           );
     return PopScope(
-      canPop: !busy && context.canPop(),
+      canPop: !busy && !dirty && context.canPop(),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) context.go(fallback);
+        if (didPop || busy) return;
+        dirty ? leave() : context.go(fallback);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: (p.brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)

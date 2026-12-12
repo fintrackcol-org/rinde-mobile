@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,7 +29,10 @@ const _subScreenTabs = {
   Routes.myMoney: RindeTab.home,
   Routes.income: RindeTab.home,
   Routes.expenses: RindeTab.home,
-  Routes.toConfirm: RindeTab.movements,
+  Routes.export: RindeTab.movements,
+  Routes.payments: RindeTab.plan,
+  Routes.liquidity: RindeTab.plan,
+  Routes.insights: RindeTab.plan,
   Routes.calendar: RindeTab.plan,
   Routes.budgets: RindeTab.plan,
   Routes.goals: RindeTab.plan,
@@ -39,8 +43,14 @@ const _subScreenTabs = {
 };
 
 /// La pestaña de la subpantalla en [path], o null si esa pantalla va sin barra.
-RindeTab? subScreenTab(String path) =>
-    _subScreenTabs[path.length > 1 ? path.replaceAll(RegExp(r'/+$'), '') : path];
+RindeTab? subScreenTab(String path) {
+  final key = path.length > 1 ? path.replaceAll(RegExp(r'/+$'), '') : path;
+  return key == Routes.toConfirm ? toConfirmTab() : _subScreenTabs[key];
+}
+
+/// Por confirmar vive en Planear solo en el iPhone (atajo de Apple Pay). En Android se llega desde el
+/// Inicio, cuando hay alguno pendiente: allí queda marcada y allí vuelve.
+RindeTab toConfirmTab() => defaultTargetPlatform == TargetPlatform.iOS ? RindeTab.plan : RindeTab.home;
 
 /// Marco de las pantallas con barra de pestañas: el contenido debajo de la barra de estado y la
 /// barra flotando abajo, con «Anotar» en el centro. El contenido se desplaza por debajo de la barra:
@@ -68,6 +78,10 @@ class RindeTabScaffold extends ConsumerWidget {
   /// (104 sin zona segura, como el `6.5rem` de AppShell).
   static double bottomInset(BuildContext context) =>
       _barBottom(context) + _barHeight + _raise + RindeSpace.s4;
+
+  /// Con el teclado abierto la barra se esconde: encima de él taparía lo que se está escribiendo o
+  /// buscando (NAV-1).
+  static bool keyboardOpen(BuildContext context) => MediaQuery.viewInsetsOf(context).bottom > 0;
 
   /// Lo anotado sin conexión que sigue en el teléfono, arriba del contenido (SyncStatus de AppShell).
   static Widget _withSync(Widget child) => Column(
@@ -119,7 +133,11 @@ class RindeTabScaffold extends ConsumerWidget {
                 left: math.max(safe.left, _margin),
                 right: math.max(safe.right, _margin),
                 bottom: _barBottom(context),
-                child: RindeTabBar(current: current, anchors: anchors),
+                // Offstage y no `if`: el tutorial de encima conserva su lugar en el Stack y no se rehace.
+                child: Offstage(
+                  offstage: keyboardOpen(context),
+                  child: RindeTabBar(current: current, anchors: anchors),
+                ),
               ),
               if (overlay != null) Positioned.fill(child: overlay!),
             ],

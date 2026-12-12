@@ -1,4 +1,7 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/i18n/tr.dart';
 
 /// Bloque que late mientras carga un dato (`animate-pulse` sobre `bg-current opacity-20` de la web):
 /// toma el color del texto de alrededor y va de 20 % a 50 %. Con movimiento reducido queda quieto.
@@ -48,6 +51,47 @@ class _RindeSkeletonState extends State<RindeSkeleton> with SingleTickerProvider
           color: DefaultTextStyle.of(context).style.color,
           borderRadius: BorderRadius.circular(widget.radius),
         ),
+      ),
+    ),
+  );
+}
+
+/// Lista que carga: [rows] filas de 56 dp (texto y monto) del alto de la lista real, para que la
+/// pantalla no salte al llegar los datos. El lector de pantalla oye un solo «Cargando…».
+class RindeSkeletonList extends ConsumerWidget {
+  const RindeSkeletonList({super.key, this.rows = 3});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: ref.watch(trProvider)('Cargando…'),
+    child: ExcludeSemantics(
+      child: Column(
+        children: [
+          for (var i = 0; i < rows; i++)
+            SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      // Anchos distintos por fila: una lista de textos iguales no parece una lista.
+                      child: FractionallySizedBox(
+                        widthFactor: const [0.7, 0.5, 0.6][i % 3],
+                        child: const RindeSkeleton(width: double.infinity, height: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 32),
+                  const RindeSkeleton(width: 72, height: 14),
+                ],
+              ),
+            ),
+        ],
       ),
     ),
   );

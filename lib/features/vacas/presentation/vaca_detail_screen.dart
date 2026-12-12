@@ -168,17 +168,15 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
               // Sin borde y a la izquierda, como «Salirme» y «Eliminar» (VacaDetail.jsx).
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
+                child: RindeTextLink(
+                  button: true,
+                  label: vaca.personal
+                      ? t('Editar nombre, meta y plazo')
+                      : t('Editar nombre, meta y reparto'),
+                  leading: RindeIcons.pencil,
+                  color: sheet.palette.ink,
+                  style: RindeType.bodyMedium,
                   onPressed: () => Navigator.of(sheet).pop('edit'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: sheet.palette.ink,
-                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.button),
-                    textStyle: RindeType.bodyMedium,
-                  ),
-                  icon: RindeIcon(RindeIcons.pencil, size: 18, color: sheet.palette.ink),
-                  label: Text(
-                    vaca.personal ? t('Editar nombre, meta y plazo') : t('Editar nombre, meta y reparto'),
-                  ),
                 ),
               ),
               const SizedBox(height: RindeSpace.s3),
@@ -194,7 +192,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 errorText: (e) => moneyErrorText(e, t),
                 onConfirm: () async {
                   await writer.leave(vaca.id);
-                  if (sheet.mounted) Navigator.of(sheet).pop('gone');
+                  if (sheet.mounted) Navigator.of(sheet).pop('left');
                 },
               ),
               const SizedBox(height: RindeSpace.s3),
@@ -212,7 +210,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                 errorText: (e) => moneyErrorText(e, t),
                 onConfirm: () async {
                   await writer.delete(vaca.id);
-                  if (sheet.mounted) Navigator.of(sheet).pop('gone');
+                  if (sheet.mounted) Navigator.of(sheet).pop('deleted');
                 },
               ),
           ],
@@ -220,10 +218,21 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
       ),
     );
     if (!mounted) return;
-    if (result == 'gone') return _leave();
+    // Ya no hay detalle que mirar: un aviso breve dice qué pasó (Punto 9, nivel 3).
+    if (result == 'left' || result == 'deleted') {
+      showRindeNotice(
+        context,
+        result == 'left'
+            ? t('Saliste de la vaca.')
+            : vaca.personal
+            ? t('Meta eliminada.')
+            : t('Vaca eliminada.'),
+      );
+      return _leave();
+    }
     if (result == 'edit') {
       final saved = await showVacaSheet(context, initial: vaca);
-      if (saved != null) _setNotice(t('Cambios guardados.'));
+      if (saved != null) _setNotice(t('Cambios guardados.'), tone: RindeBannerTone.confirm);
     }
   }
 
@@ -336,6 +345,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
     final personal = vaca.personal;
     final noun = personal ? t('la meta') : t('la vaca');
     final pr = vaca.projection;
+    final need = weeklyNeed(vaca, region.currency);
     // FT-0066: una vaca de un solo integrante, del que la creó, probablemente es una meta. No se
     // sugiere recién creada ni con invitaciones pendientes.
     final soloVaca =
@@ -496,10 +506,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                     label: t('Plazo'),
                     value: deadlineText(t, vaca, today, region, withDate: false),
                     fit: false,
-                    hint: pr.neededPerWeek != null
-                        ? t('Hacen falta {neededPerWeek} por semana', {
-                            'neededPerWeek': pesos(money, pr.neededPerWeek!),
-                          })
+                    hint: need != null
+                        ? t('Hacen falta {neededPerWeek} por semana', {'neededPerWeek': pesos(money, need)})
                         : vaca.deadline == null
                         ? null
                         : vacaDate(vaca.deadline!, today, region),

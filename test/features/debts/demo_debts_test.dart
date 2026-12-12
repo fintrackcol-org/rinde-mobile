@@ -238,10 +238,15 @@ void main() {
     });
 
     test('saldar después de abonos: el movimiento va solo por lo que faltaba', () async {
-      await debts(_journey).create(_body(kind: 'payable', person: 'Beto', amount: 100000));
-      final id = (await debts(_journey).list()).items.single.id;
-      await debts(_journey).pay(id, amount: 30000, date: '2026-11-22', createTransaction: false);
-      await debts(_journey).settle(id, createTransaction: true);
+      // Crear, abonar y saldar devuelven la cuenta como la serviría GET /debts (Punto 9, F4).
+      final (created, replaced) = await debts(_journey)
+          .create(_body(kind: 'payable', person: 'Beto', amount: 100000));
+      expect((created.person, created.pending, replaced), ('Beto', 100000, null));
+      final id = created.id;
+      final (paid, movementId) = await debts(_journey)
+          .pay(id, amount: 30000, date: '2026-11-22', createTransaction: false);
+      expect((paid.pending, movementId), (70000, null));
+      final settled = await debts(_journey).settle(id, createTransaction: true);
       final beto = (await debts(_journey).list()).items.single;
       final [movement] = await movements(_journey);
       expect(
@@ -249,6 +254,10 @@ void main() {
         ('Le pagué a Beto', 70000, 'gasto'),
       );
       expect((beto.settled, beto.transactionId), (true, movement['id']));
+      expect(
+        (settled.settled, settled.transactionId, settled.amount - settled.paid),
+        (true, movement['id'], 70000),
+      );
     });
 
     test('borrar un abono borra su movimiento; en una cuenta saldada da 404', () async {

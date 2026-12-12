@@ -73,6 +73,24 @@ class OriginalAmount {
   int get hashCode => Object.hash(currency, amount, rate);
 }
 
+/// De dónde salió un movimiento que otro módulo creó (`link` de la API, RIN-009). Su monto, fecha y
+/// tipo se corrigen desde ese módulo, no desde Movimientos: el servidor responde 409
+/// `LINKED_MOVEMENT`. [kind]: `vaca_contribution`, `debt_payment`, `debt_settlement`,
+/// `business_withdrawal` o `card_adjustment`; [parentId]: la meta, la cuenta, el negocio o la tarjeta.
+class MovementLink {
+  const MovementLink({required this.kind, required this.parentId});
+
+  final String kind;
+  final String parentId;
+
+  static MovementLink? tryParse(Object? raw) {
+    if (raw is! Map || raw['kind'] is! String || raw['parentId'] is! String) return null;
+    return MovementLink(kind: raw['kind'] as String, parentId: raw['parentId'] as String);
+  }
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'parentId': parentId};
+}
+
 class Movement {
   const Movement({
     required this.id,
@@ -92,6 +110,7 @@ class Movement {
     this.emotion,
     this.kakeibo,
     this.original,
+    this.link,
   });
 
   /// Lee un movimiento de la API. Lo que no cuadra con el contrato es [ContractException].
@@ -130,6 +149,7 @@ class Movement {
       emotion: json['emotion'] is String ? json['emotion'] as String : null,
       kakeibo: json['kakeibo'] is String ? json['kakeibo'] as String : null,
       original: OriginalAmount.tryParse(json['original']),
+      link: MovementLink.tryParse(json['link']),
     );
   }
 
@@ -165,6 +185,9 @@ class Movement {
   final String? kakeibo;
   final OriginalAmount? original;
 
+  /// null: lo anotó la persona y se corrige aquí. Si no, ver [MovementLink].
+  final MovementLink? link;
+
   bool get isIncome => type == MovementType.income;
 
   /// La misma forma del servidor (la usa la demostración para guardar).
@@ -185,6 +208,7 @@ class Movement {
     'emotion': emotion,
     'kakeibo': kakeibo,
     'original': original?.toJson(),
+    'link': link?.toJson(),
   };
 }
 

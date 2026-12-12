@@ -11,7 +11,6 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
-import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
@@ -26,14 +25,12 @@ import '../../domain/vaca_rules.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 
 /// Abre el formulario (VacaForm.jsx) para crear o, con [initial], editar. [personal]: una meta (sin
-/// reparto). [askWho]: antes pregunta «¿Es solo para ti o con más personas?» (FT-0066, Vacas.jsx).
-/// [prefillName]/[prefillGoal]: el colchón con la cifra puesta. [weeklyIncome]: avisa si el plan se
+/// reparto). [prefillName]/[prefillGoal]: el colchón con la cifra puesta. [weeklyIncome]: avisa si el plan se
 /// come más del 30 %. Devuelve la vaca creada o editada, o null si se cerró.
 Future<Vaca?> showVacaSheet(
   BuildContext context, {
   Vaca? initial,
   bool personal = false,
-  bool askWho = false,
   String? prefillName,
   num? prefillGoal,
   num? weeklyIncome,
@@ -44,7 +41,6 @@ Future<Vaca?> showVacaSheet(
   builder: (_) => _VacaSheet(
     initial: initial,
     personal: personal,
-    askWho: askWho,
     prefillName: prefillName,
     prefillGoal: prefillGoal,
     weeklyIncome: weeklyIncome,
@@ -55,7 +51,6 @@ class _VacaSheet extends ConsumerStatefulWidget {
   const _VacaSheet({
     this.initial,
     required this.personal,
-    required this.askWho,
     this.prefillName,
     this.prefillGoal,
     this.weeklyIncome,
@@ -63,7 +58,6 @@ class _VacaSheet extends ConsumerStatefulWidget {
 
   final Vaca? initial;
   final bool personal;
-  final bool askWho;
   final String? prefillName;
   final num? prefillGoal;
   final num? weeklyIncome;
@@ -73,8 +67,7 @@ class _VacaSheet extends ConsumerStatefulWidget {
 }
 
 class _VacaSheetState extends ConsumerState<_VacaSheet> {
-  /// null: todavía no eligió para quién es (solo con askWho).
-  late bool? _personal = widget.askWho ? null : (widget.initial?.personal ?? widget.personal);
+  late final bool _personal = widget.initial?.personal ?? widget.personal;
   late final _name = TextEditingController(text: widget.initial?.name ?? widget.prefillName ?? '');
   late String _goal = _raw(widget.initial?.goal ?? widget.prefillGoal);
   late final _description = TextEditingController(text: widget.initial?.description ?? '');
@@ -101,7 +94,7 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
   Future<void> _save() async {
     if (_saving) return;
     final t = ref.read(trProvider);
-    final personal = _personal ?? false;
+    final personal = _personal;
     final name = _name.text.trim();
     final goal = moneyValue(_goal);
     final description = _description.text.trim();
@@ -170,9 +163,8 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
     final region = ref.watch(appRegionProvider);
     final personal = _personal;
     final editing = widget.initial != null;
-    // Desde Metas la hoja pregunta para qué es (Metas.jsx); desde Vacas, «Nueva meta».
-    final title = personal == true
-        ? (editing ? t('Editar meta') : (widget.askWho ? t('Nueva meta') : t('¿Para qué quieres ahorrar?')))
+    final title = personal
+        ? (editing ? t('Editar meta') : t('¿Para qué quieres ahorrar?'))
         : (editing ? t('Editar vaca') : t('Nueva vaca'));
     return PopScope(
       canPop: !_saving,
@@ -185,16 +177,10 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
             children: [
               Semantics(
                 header: true,
-                child: Text(
-                  personal == null ? t('Nueva vaca') : title,
-                  style: RindeType.title.copyWith(color: p.ink),
-                ),
+                child: Text(title, style: RindeType.title.copyWith(color: p.ink)),
               ),
               const SizedBox(height: RindeSpace.s4),
-              if (personal == null)
-                _WhoChoice(onChoose: (solo) => setState(() => _personal = solo))
-              else
-                ..._form(t, p, region, personal),
+              ..._form(t, p, region, personal),
             ],
           ),
         ),
@@ -215,28 +201,6 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
           )
         : null;
     return [
-      if (widget.askWho && personal) ...[
-        DecoratedBox(
-          decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
-          child: Padding(
-            padding: const EdgeInsets.all(RindeSpace.s3),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: '${t('Como es solo para ti, la guardamos en')} '),
-                  TextSpan(
-                    text: t('Metas'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(text: t(': sin invitaciones ni reparto.')),
-                ],
-              ),
-              style: RindeType.small.copyWith(color: p.ink),
-            ),
-          ),
-        ),
-        const SizedBox(height: RindeSpace.s4),
-      ],
       RindeTextField(
         label: personal ? t('Ponle nombre *') : t('Nombre'),
         controller: _name,
@@ -366,74 +330,9 @@ class _VacaSheetState extends ConsumerState<_VacaSheet> {
           label: t('Cancelar'),
           variant: RindeButtonVariant.outline,
           expand: false,
-          onPressed: _saving
-              ? null
-              : () => widget.askWho ? setState(() => _personal = null) : Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
       ),
     ];
-  }
-}
-
-/// «¿Es solo para ti o con más personas?» (WhoChoice de Vacas.jsx).
-class _WhoChoice extends ConsumerWidget {
-  const _WhoChoice({required this.onChoose});
-
-  final ValueChanged<bool> onChoose;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    Widget option(bool solo, RindeIcons icon, String title, String hint) => Padding(
-      padding: const EdgeInsets.only(top: RindeSpace.s3),
-      child: Material(
-        color: p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: RindeRadius.brX2,
-          side: BorderSide(color: p.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => onChoose(solo),
-          child: Padding(
-            padding: const EdgeInsets.all(RindeSpace.s4),
-            child: Row(
-              children: [
-                RindeIconTile(icon, tone: p.brand),
-                const SizedBox(width: RindeSpace.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink)),
-                      Text(hint, style: RindeType.small.copyWith(color: p.inkMuted)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(t('¿Es solo para ti o con más personas?'), style: RindeType.small.copyWith(color: p.inkMuted)),
-        option(
-          true,
-          RindeIcons.userRound,
-          t('Solo para mí'),
-          t('Una meta propia: la moto, el semestre, un viaje.'),
-        ),
-        option(
-          false,
-          RindeIcons.users,
-          t('Con más personas'),
-          t('Juntan plata entre varios: el paseo, un regalo.'),
-        ),
-      ],
-    );
   }
 }

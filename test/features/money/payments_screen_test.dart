@@ -17,6 +17,7 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/region/region_provider.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
 import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
@@ -174,7 +175,14 @@ Future<ProviderContainer> _pump(
       ),
       GoRoute(path: Routes.myMoney, builder: (_, _) => const MyMoneyScreen()),
       GoRoute(path: Routes.payments, builder: (_, _) => const MoneyPaymentsScreen()),
-      for (final path in [Routes.calendar, Routes.plan, Routes.budgets, Routes.fixBalance, Routes.debts])
+      for (final path in [
+        Routes.calendar,
+        Routes.plan,
+        Routes.budgets,
+        Routes.fixBalance,
+        Routes.debts,
+        Routes.debt('d1'),
+      ])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('RUTA $path')),
@@ -249,6 +257,10 @@ Future<void> _type(WidgetTester tester, String label, String text) async {
 
 bool _focused(WidgetTester tester, String label) =>
     tester.widget<EditableText>(_field(label)).focusNode.hasFocus;
+
+/// El tono del aviso con ese texto: violeta con chulo (confirm) o rojo (error).
+RindeBannerTone _tone(WidgetTester tester, String text) =>
+    tester.widget<RindeBanner>(find.widgetWithText(RindeBanner, text)).tone;
 
 void main() {
   setUp(() {
@@ -403,6 +415,8 @@ void main() {
       expect(movements.calls.where((c) => c.startsWith('create')), hasLength(1));
       // Se vuelve a pedir el calendario (y con él, si ya quedó pagado).
       expect(repo.count('calendar'), 2);
+      // Ya lo tiene el servidor: la confirmación del nivel 2 en la página.
+      expect(_tone(tester, 'Pago de Internet registrado.'), RindeBannerTone.confirm);
     });
 
     testWidgets('ya pagado: mientras llega el calendario nuevo, otro toque no anota otro gasto', (
@@ -451,6 +465,8 @@ void main() {
       final saved = jsonDecode(queue.data['a']!) as List;
       expect(saved, hasLength(1));
       expect((saved.single as Map)['input']['description'], 'Internet');
+      // Sigue en la cola: no se confirma como registrado.
+      expect(find.text('Pago de Internet registrado.'), findsNothing);
     });
 
     testWidgets('el error de «Ya lo pagué» se muestra en la página', (tester) async {
@@ -458,7 +474,7 @@ void main() {
           throw const ApiException(code: 'X', status: 422, serverMessage: 'No');
       await _pump(tester);
       await _tap(tester, _paid.first);
-      expect(find.text('No'), findsOneWidget);
+      expect(_tone(tester, 'No'), RindeBannerTone.error);
     });
 
     testWidgets('montos ocultos: ni un dígito de los montos', (tester) async {
@@ -555,6 +571,23 @@ void main() {
         'expectedVersion': 4,
       });
       expect(find.text('Guardar'), findsNothing);
+      expect(_tone(tester, 'Cambios guardados.'), RindeBannerTone.confirm);
+      // Volver a editar lo borra.
+      await _tap(tester, find.text('Cambiar'));
+      expect(find.text('Cambios guardados.'), findsNothing);
+      await _tap(tester, find.text('Cancelar'));
+
+      // Es el aviso de la pantalla: la siguiente acción (aquí, crear un pago) lo reemplaza, no se suman.
+      await _tap(tester, find.text('Cambiar'));
+      await _tap(tester, find.text('Guardar'));
+      expect(find.text('Cambios guardados.'), findsOneWidget);
+      await _tap(tester, find.text('Agregar pago'));
+      await _type(tester, 'Nombre', 'Arriendo');
+      await _type(tester, 'Monto', '900000');
+      await _type(tester, 'Día', '5');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text('Pago fijo creado.'), findsOneWidget);
+      expect(find.text('Cambios guardados.'), findsNothing);
     });
   });
 
@@ -759,6 +792,28 @@ void main() {
       await _type(tester, 'Día', '5');
       await _tap(tester, find.text('Guardar pago'));
     }
+
+    testWidgets('«Agregar pago» guardado: la hoja se cierra y dice «Pago fijo creado.» en violeta', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await fill(tester);
+      expect(find.text('Nuevo pago'), findsNothing);
+      expect(_tone(tester, 'Pago fijo creado.'), RindeBannerTone.confirm);
+    });
+
+    testWidgets('una suscripción nueva dice «Suscripción creada.», no «Pago fijo creado.»', (tester) async {
+      await _pump(tester);
+      await _tap(tester, find.text('Agregar pago'));
+      await _tap(tester, find.text('Suscripción'));
+      await _type(tester, 'Nombre', 'Netflix');
+      await _type(tester, 'Monto', '30000');
+      await _type(tester, 'Día', '5');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(repo.sentCommitments.single['kind'], 'subscription');
+      expect(_tone(tester, 'Suscripción creada.'), RindeBannerTone.confirm);
+      expect(find.text('Pago fijo creado.'), findsNothing);
+    });
 
     testWidgets('TalkBack: «Agregar pago» es su propio botón, no arrastra los textos de la pantalla', (
       tester,
@@ -1044,6 +1099,7 @@ void main() {
       });
       expect(find.text('Editar pago'), findsNothing);
       expect((repo.count('profile') >= 3, repo.count('calendar')), (true, 2));
+      expect(_tone(tester, 'Cambios guardados.'), RindeBannerTone.confirm);
     });
 
     testWidgets('después de guardar, mientras llega el perfil nuevo, el lápiz no abre el pago de antes', (
@@ -1111,14 +1167,32 @@ void main() {
       await _pump(tester, theme: RindeTheme.dark);
       await _tap(tester, find.byTooltip('Editar Internet'));
       await _tap(tester, find.text('Eliminar pago'));
-      final style = tester
-          .widget<FilledButton>(
-            find.ancestor(of: find.text('Eliminar pago').last, matching: find.byType(FilledButton)),
-          )
-          .style!;
-      final under = style.backgroundColor!.resolve({})!;
-      final text = style.foregroundColor!.resolve({})!;
+      final button = find.ancestor(of: find.text('Eliminar pago').last, matching: find.byType(RindeButton));
+      expect(tester.widget<RindeButton>(button).variant, RindeButtonVariant.danger);
+      final under = tester
+          .widget<Material>(find.descendant(of: button, matching: find.byType(Material)))
+          .color!;
+      final text = tester.widget<Text>(find.text('Eliminar pago').last).style!.color!;
       expect((text.computeLuminance() + 0.05) / (under.computeLuminance() + 0.05), greaterThanOrEqualTo(4.5));
+    });
+
+    testWidgets('editar: atrás sin cambios cierra; con el monto cambiado pregunta «¿Salir sin guardar?»', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _tap(tester, find.byTooltip('Editar Internet'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Editar pago'), findsNothing);
+
+      await _tap(tester, find.byTooltip('Editar Internet'));
+      await _type(tester, 'Monto', '70000');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+      await _tap(tester, find.text('Salir'));
+      expect(find.text('Editar pago'), findsNothing);
+      expect(repo.sentUpdates, isEmpty);
     });
 
     testWidgets('editar uno que ya no existe (404): la hoja se cierra y se recarga', (tester) async {
@@ -1148,7 +1222,10 @@ void main() {
       await _tap(tester, find.text('Guardar pago'));
       expect(repo.count('updateCommitment'), 0);
       expect(find.text('Editar pago'), findsNothing);
-      expect(find.text('Tu plata cambió en otro dispositivo. Revisa y vuelve a guardar.'), findsOneWidget);
+      expect(
+        _tone(tester, 'Tu plata cambió en otro dispositivo. Revisa y vuelve a guardar.'),
+        RindeBannerTone.error,
+      );
     });
 
     testWidgets('eliminar: se confirma con los textos nuevos y entonces DELETE', (tester) async {
@@ -1167,6 +1244,7 @@ void main() {
       await _tap(tester, find.text('Eliminar pago').last);
       expect(repo.deleted, ['c2']);
       expect(find.text('Editar pago'), findsNothing);
+      expect(find.text('Pago fijo borrado.'), findsOneWidget);
       expect(find.text('¿Eliminar Internet?'), findsNothing);
     });
   });
@@ -1186,8 +1264,9 @@ void main() {
       await _pump(tester, route: Routes.myMoney);
       expect(inNotice(find.text('Cuota a Banco vence el 25 de noviembre')), findsOneWidget);
       expect(inNotice(_paid), findsNothing);
-      await _tap(tester, inNotice(find.text('Ir a Deudas')));
-      expect(find.text('RUTA ${Routes.debts}'), findsOneWidget);
+      // La cuota lleva a SU deuda, no a la lista.
+      await _tap(tester, inNotice(find.text('Ver la deuda')));
+      expect(find.text('RUTA ${Routes.debt('d1')}'), findsOneWidget);
     });
 
     testWidgets('el aviso: «1 de N», venció/vence y la X lo cierra solo en este teléfono, por cuenta', (
@@ -1276,7 +1355,15 @@ void main() {
       expect(movements.localIds, hasLength(1));
       fresh.complete(planOf(pending: pendingPayments.skip(1).toList()));
       await tester.pumpAndSettle();
-      expect(inNotice(find.textContaining('PILA')), findsNothing);
+      // La tarjeta del pago se fue y queda la confirmación del nivel 2, una sola vez.
+      expect(inNotice(find.textContaining(RegExp('PILA venc'))), findsNothing);
+      expect(inNotice(find.text('Pago de PILA registrado.')), findsOneWidget);
+      expect(
+        tester
+            .widget<RindeBanner>(inNotice(find.widgetWithText(RindeBanner, 'Pago de PILA registrado.')))
+            .tone,
+        RindeBannerTone.confirm,
+      );
       expect(movements.localIds, hasLength(1));
     });
 

@@ -55,7 +55,7 @@ List<CoachStep> coachSteps(Tr t) => [
     TourTarget.planear,
     t('Lo que viene, en Planear'),
     t(
-      'Lo que pagas, lo que quieres lograr y más herramientas: por confirmar, consejos, exportar y renta. Ponle fecha a una meta y Rinde te dice cuánto apartar.',
+      'Tus deudas, tus pagos fijos, tus metas y tus gastos, cada uno en su grupo, y más herramientas: consejos y renta. Ponle fecha a una meta y Rinde te dice cuánto apartar.',
     ),
   ),
   CoachStep(

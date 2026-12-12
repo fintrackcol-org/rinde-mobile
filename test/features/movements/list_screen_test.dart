@@ -377,11 +377,16 @@ void main() {
     expect(repo.queries.last.toParams().keys, isNot(contains('card')));
   });
 
-  testWidgets('sin movimientos dice el periodo, sin datos inventados', (tester) async {
+  testWidgets('sin movimientos dice el periodo, sin datos inventados, y ofrece anotar uno', (tester) async {
     repo.onList = (q) async => _pageOf(q, const []);
     await _pump(tester, repo);
     expect(find.text('No hay movimientos en noviembre.'), findsOneWidget);
     expect(find.textContaining('movimiento '), findsNothing);
+    await tester.ensureVisible(find.text('Anotar un movimiento'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anotar un movimiento'));
+    await tester.pumpAndSettle();
+    expect(find.text('RUTA ${Routes.record}'), findsOneWidget);
   });
 
   testWidgets('el buscador espera 300 ms y manda el texto recortado', (tester) async {
@@ -395,6 +400,8 @@ void main() {
     expect(repo.queries.last.search, 'café');
     expect(repo.queries.last.page, 1);
     expect(find.text('Ningún movimiento coincide en noviembre.'), findsOneWidget);
+    // Con filtro, la salida es ampliar la búsqueda, no anotar.
+    expect(find.text('Anotar un movimiento'), findsNothing);
     await tester.tap(find.text('Buscar en todo el año'));
     await tester.pumpAndSettle();
     final q = repo.queries.last;

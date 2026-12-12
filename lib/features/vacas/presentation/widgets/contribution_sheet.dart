@@ -82,11 +82,7 @@ class _ContributionSheetState extends ConsumerState<_ContributionSheet> {
   String? _sent;
 
   /// El plan de la semana, sin pasarse de lo que falta (Metas.jsx).
-  num? _plan() {
-    final week = widget.vaca.projection.neededPerWeek ?? 0;
-    final currency = ref.read(appRegionProvider).currency;
-    return week > 0 ? math.min(planRound(week, currency), widget.vaca.projection.remaining) : null;
-  }
+  num? _plan() => weeklyNeed(widget.vaca, ref.read(appRegionProvider).currency);
 
   @override
   void dispose() {

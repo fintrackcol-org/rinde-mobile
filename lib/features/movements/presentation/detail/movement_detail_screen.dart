@@ -15,7 +15,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_spinner.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
 import '../../../home/application/home_providers.dart';
@@ -32,6 +32,7 @@ import '../list/movement_row.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../widgets/attachments_panel.dart';
+import '../widgets/linked_origin.dart';
 import '../../data/attachments_repository.dart';
 
 /// La copia que trajo la lista, sin crear la lista si no existe: con ella se ve y se edita sin conexión.
@@ -132,16 +133,27 @@ class _MovementDetailScreenState extends ConsumerState<MovementDetailScreen> {
         ),
       );
     } else {
-      body = Padding(
-        padding: const EdgeInsets.all(RindeSpace.s4),
-        child: Row(
-          children: [
-            RindeSpinner(color: p.inkMuted),
-            const SizedBox(width: RindeSpace.s2),
-            Flexible(
-              child: Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted)),
+      // Bloques con la forma del detalle: al llegar, la pantalla no salta.
+      body = Semantics(
+        container: true,
+        label: t('Cargando…'),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: p.ink),
+          child: const Padding(
+            padding: EdgeInsets.all(RindeSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: RindeSpace.s3,
+              children: [
+                RindeSkeleton(width: 180, height: 16),
+                RindeSkeleton(width: 220, height: 36),
+                SizedBox(height: RindeSpace.s1),
+                RindeSkeleton(width: double.infinity, height: 48),
+                RindeSkeleton(width: double.infinity, height: 48),
+                RindeSkeleton(width: double.infinity, height: 48),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
@@ -421,7 +433,26 @@ class _Body extends ConsumerWidget {
           onPressed: onEdit,
         ),
         const SizedBox(height: RindeSpace.s2),
-        _DangerButton(label: income ? t('Eliminar ingreso') : t('Eliminar gasto'), onPressed: onDelete),
+        // Lo creó otra sección (RIN-009): se borra y se corrige su monto desde allá.
+        if (m.link case final link?)
+          RindeBanner(
+            tone: RindeBannerTone.info,
+            message: t(linkedMovementMessage(link)),
+            action: switch (linkedOrigin(link)) {
+              final origin? => RindeTextLink(
+                label: t(origin.label),
+                onPressed: () => context.push(origin.route),
+              ),
+              null => null,
+            },
+          )
+        else
+          RindeButton(
+            label: income ? t('Eliminar ingreso') : t('Eliminar gasto'),
+            variant: RindeButtonVariant.dangerOutline,
+            leading: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
+            onPressed: onDelete,
+          ),
         if (!income) ...[
           const SizedBox(height: RindeSpace.s6),
           _Reflection(key: ValueKey(m.id), movement: m),
@@ -440,7 +471,7 @@ class _Body extends ConsumerWidget {
   }
 }
 
-/// «¿Cómo te sentiste?» y «¿Podías evitarlo?» de un gasto (FT-0070), ambos opcionales. El cambio se
+/// «¿Cómo te sentiste?» y «¿Qué tipo de gasto fue?» de un gasto (FT-0070), ambos opcionales. El cambio se
 /// ve al instante y se guarda solo con lo que cambió; sin conexión queda en la cola, como Editar
 /// (saveTransactionChanges.js); si falla, vuelve a como estaba.
 class _Reflection extends ConsumerStatefulWidget {
@@ -528,7 +559,7 @@ class _ReflectionState extends ConsumerState<_Reflection> {
               onChanged: (e) => _save(emotion: e, kakeibo: _kakeibo),
             ),
             const SizedBox(height: RindeSpace.s5),
-            Semantics(header: true, child: Text(t('¿Podías evitarlo?'), style: heading)),
+            Semantics(header: true, child: Text(t('¿Qué tipo de gasto fue?'), style: heading)),
             Text(
               t('El grupo Kakeibo del gasto. Cámbialo cuando quieras.'),
               style: RindeType.meta.copyWith(color: p.inkMuted),
@@ -550,31 +581,6 @@ class _ReflectionState extends ConsumerState<_Reflection> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Borde y texto en rojo (outline de la web con border-negative/30).
-class _DangerButton extends StatelessWidget {
-  const _DangerButton({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-        foregroundColor: p.negative,
-        side: BorderSide(color: p.negative.withValues(alpha: 0.3)),
-        shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-        textStyle: RindeType.buttonLg,
-      ),
-      label: Text(label, textAlign: TextAlign.center),
     );
   }
 }
@@ -661,25 +667,11 @@ class _DeleteMovementSheetState extends ConsumerState<DeleteMovementSheet> {
                 ),
                 const SizedBox(height: RindeSpace.s3),
               ],
-              FilledButton(
-                onPressed: _removing ? null : _remove,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(RindeSize.buttonLg),
-                  backgroundColor: p.negativeSolid,
-                  foregroundColor: RindeBrand.white,
-                  disabledBackgroundColor: p.negativeSolid.withValues(alpha: 0.6),
-                  disabledForegroundColor: RindeBrand.white,
-                  shape: const RoundedRectangleBorder(borderRadius: RindeRadius.brXl),
-                  textStyle: RindeType.buttonLg,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: RindeSpace.s2,
-                  children: [
-                    if (_removing) const RindeSpinner(color: RindeBrand.white),
-                    Flexible(child: Text(t('Sí, eliminar'), textAlign: TextAlign.center)),
-                  ],
-                ),
+              RindeButton(
+                label: t('Sí, eliminar'),
+                variant: RindeButtonVariant.danger,
+                loading: _removing,
+                onPressed: _remove,
               ),
               const SizedBox(height: RindeSpace.s2),
               RindeButton(

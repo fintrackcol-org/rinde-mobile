@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/i18n/tr.dart';
+import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_row_group.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show todayProvider;
@@ -25,16 +27,21 @@ import '../domain/debt_rules.dart';
 import 'widgets/debt_card.dart';
 import 'widgets/debt_payment_sheet.dart';
 import 'widgets/debt_sheet.dart';
-import 'widgets/settle_sheet.dart';
 import 'widgets/side_switch.dart';
 
-/// `/app/cuentas` (Debts.jsx): lo que te deben y lo que debes, con abonos y cuotas. Una sola pantalla
-/// con hojas, sin detalle, como la web. Se abre empujada, sin barra de pestañas (como Mi plata y
-/// Tarjetas); sin pantalla anterior, atrás va a Planear (backPath de la web).
+/// Los avisos de abonar y saldar son siempre para revisar: lo hecho se confirma en su pantalla de
+/// nivel 1 (DebtDoneView).
+Future<(String, RindeBannerTone)?> debtReview(Future<String?> notice) =>
+    notice.then((n) => n == null ? null : (n, RindeBannerTone.error));
+
+/// `/app/cuentas` (Debts.jsx): lo que te deben y lo que debes. Arriba un resumen del lado elegido (cuotas
+/// vencidas, la próxima y el historial de abonos); cada cuenta es una tarjeta compacta que abre su
+/// detalle (`/app/cuentas/:id`), con «Registrar abono» a un toque. Se abre empujada, sin barra de
+/// pestañas (como Mi plata y Tarjetas); sin pantalla anterior, atrás va a Planear (backPath de la web).
 ///
-/// Como la web, no hay avisos de éxito: la hoja se cierra y la lista se recarga. Solo se avisa lo que
-/// hay que revisar (un abono o una cuenta sin confirmar, una cuenta ya saldada o que ya no existe), y
-/// ese aviso se borra con la siguiente acción.
+/// Se avisa lo que hay que revisar (un abono o una cuenta sin confirmar, una cuenta ya saldada o que ya
+/// no existe) y, en violeta, una cuenta editada (nivel 2 del Punto 9). El aviso se borra con la
+/// siguiente acción.
 ///
 /// Abre en [side] (`?lado=` de los enlaces de una cuota) o, sin él, en el lado que tiene pendientes:
 /// abrir siempre en «Me deben» mostraba «Nadie te debe nada» a quien venía a ver su cuota.
@@ -50,7 +57,7 @@ class DebtsScreen extends ConsumerStatefulWidget {
 class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   /// El lado elegido (por la ruta, la persona o la última acción); null: el que tenga pendientes.
   late DebtKind? _chosen = widget.side;
-  String? _notice;
+  (String, RindeBannerTone)? _notice;
 
   DebtKind _side(DebtsList? data) {
     if (_chosen case final chosen?) return chosen;
@@ -82,7 +89,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       ref.refresh(debtsProvider(ref.read(accountProvider)).future).then<void>((_) {}, onError: (_) {});
 
   /// Abre una hoja y, al cerrarse, deja su aviso (o ninguno).
-  Future<void> _open(Future<String?> Function() sheet) async {
+  Future<void> _open(Future<(String, RindeBannerTone)?> Function() sheet) async {
     // El lado queda fijo: saldar la última de «Debo» no debe saltar solo a «Me deben».
     setState(() {
       _notice = null;
@@ -136,13 +143,13 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
       const SizedBox(height: RindeSpace.s3),
       Align(alignment: AlignmentDirectional.centerStart, child: add()),
       const SizedBox(height: RindeSpace.s5),
-      if (_notice case final notice?) ...[
+      if (_notice case (final notice, final tone)) ...[
         Semantics(
           container: true,
           liveRegion: true,
           label: money.spoken(notice),
           excludeSemantics: true,
-          child: RindeBanner(message: notice),
+          child: RindeBanner(message: notice, tone: tone),
         ),
         const SizedBox(height: RindeSpace.s4),
       ],
@@ -167,12 +174,26 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
           const SizedBox(height: RindeSpace.s4),
         ]);
       }
+      void open(String route) {
+        // El aviso de la acción anterior no debe seguir ahí al volver.
+        setState(() => _notice = null);
+        context.push(route);
+      }
+
       children.addAll([
         DebtSideSwitch(
           value: tab,
           data: data,
           money: money,
           onChanged: (kind) => setState(() => _chosen = kind),
+        ),
+        const SizedBox(height: RindeSpace.s4),
+        _Overview(
+          pending: data.items.where((d) => d.kind == tab && !d.settled).toList(),
+          hasPayments: data.items.any((d) => d.payments.isNotEmpty),
+          money: money,
+          today: today,
+          onOpen: open,
         ),
         const SizedBox(height: RindeSpace.s5),
         Semantics(
@@ -188,14 +209,8 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             // Con la lista vieja (falló la recarga) sus montos no son verdad: «Registrar abono»
             // propondría lo ya abonado. Se desactivan hasta recargar, como la web sin conexión.
             stale: async.hasError,
-            onPay: (debt) => _open(() => showDebtPaymentSheet(context, debt: debt)),
-            onSettle: (debt) => _open(() => showSettleSheet(context, debt: debt)),
-            onEdit: (debt) => _open(() => showDebtSheet(context, initial: debt)),
-            onOpenMovement: (id) {
-              // El aviso de la acción anterior no debe seguir ahí al volver.
-              setState(() => _notice = null);
-              context.push(Routes.movement(id));
-            },
+            onPay: (debt) => _open(() => debtReview(showDebtPaymentSheet(context, debt: debt))),
+            onOpen: (debt) => open(Routes.debt(debt.id)),
           ),
         ),
       ]);
@@ -240,9 +255,7 @@ class _DebtList extends ConsumerWidget {
     required this.add,
     required this.stale,
     required this.onPay,
-    required this.onSettle,
-    required this.onEdit,
-    required this.onOpenMovement,
+    required this.onOpen,
   });
 
   final List<Debt> items;
@@ -252,9 +265,7 @@ class _DebtList extends ConsumerWidget {
   final Widget add;
   final bool stale;
   final ValueChanged<Debt> onPay;
-  final ValueChanged<Debt> onSettle;
-  final ValueChanged<Debt> onEdit;
-  final ValueChanged<String> onOpenMovement;
+  final ValueChanged<Debt> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -298,9 +309,8 @@ class _DebtList extends ConsumerWidget {
                     debt: debt,
                     money: money,
                     today: today,
+                    onOpen: () => onOpen(debt),
                     onPay: stale ? null : () => onPay(debt),
-                    onSettle: stale ? null : () => onSettle(debt),
-                    onEdit: stale ? null : () => onEdit(debt),
                   ),
                 ],
               ],
@@ -329,7 +339,7 @@ class _DebtList extends ConsumerWidget {
                     key: ValueKey('saldada-${debt.id}'),
                     debt: debt,
                     money: money,
-                    onOpenMovement: onOpenMovement,
+                    onOpen: () => onOpen(debt),
                   ),
                 ],
               ],
@@ -356,10 +366,68 @@ class _Loading extends ConsumerWidget {
           const SizedBox(height: RindeSpace.s5),
           for (var i = 0; i < 2; i++) ...[
             if (i > 0) const SizedBox(height: RindeSpace.s3),
-            const RindeSkeleton(width: double.infinity, height: 160),
+            const RindeSkeleton(width: double.infinity, height: 132),
           ],
         ],
       ),
     ),
   );
+}
+
+/// El resumen del lado elegido: cuántas cuotas vencieron (abre la más atrasada), la próxima por vencer y
+/// el historial de todos los abonos. Solo lo que hay; los totales ya están en el selector.
+class _Overview extends ConsumerWidget {
+  const _Overview({
+    required this.pending,
+    required this.hasPayments,
+    required this.money,
+    required this.today,
+    required this.onOpen,
+  });
+
+  final List<Debt> pending;
+  final bool hasPayments;
+  final HomeMoney money;
+  final String today;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(trProvider);
+    final region = ref.watch(appRegionProvider);
+    // Por fecha de la próxima cuota (AAAA-MM-DD se compara como texto): la primera es la más atrasada.
+    final dated = [
+      for (final debt in pending)
+        if (debtNextText(t, debt, money, today, region) case final next?) (debt, next),
+    ]..sort((a, b) => a.$1.nextInstallment!.date.compareTo(b.$1.nextInstallment!.date));
+    final late = dated.where((e) => e.$2.late).toList();
+    final upcoming = dated.where((e) => !e.$2.late).firstOrNull;
+    String line(Debt debt, String text) => '${debt.person} · ${text.substring(3)}';
+    final rows = <Widget>[
+      if (late case [(final debt, final next), ...])
+        RindeLinkRow(
+          icon: RindeIcons.circleAlert,
+          // Cuenta deudas con la cuota atrasada, no cuotas: la lista solo trae la próxima de cada una.
+          label: late.length == 1 ? t('1 deuda atrasada') : t('{n} deudas atrasadas', {'n': late.length}),
+          detail: money.spoken(line(debt, next.suffix)),
+          onTap: () => onOpen(Routes.debt(debt.id)),
+        ),
+      if (upcoming case (final debt, final next)?)
+        RindeLinkRow(
+          icon: RindeIcons.calendarDays,
+          label: t('Próxima cuota'),
+          detail: money.spoken(line(debt, next.suffix)),
+          onTap: () => onOpen(Routes.debt(debt.id)),
+        ),
+      if (hasPayments)
+        RindeLinkRow(
+          icon: RindeIcons.list,
+          label: t('Historial de abonos'),
+          detail: t('Quién abonó, cuándo y cuánto'),
+          onTap: () => onOpen(Routes.debtPayments),
+        ),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return RindeRowGroup(label: t('Resumen'), children: rows);
+  }
 }

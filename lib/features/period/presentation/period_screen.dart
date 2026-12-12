@@ -10,6 +10,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/domain/home_dates.dart';
@@ -179,7 +180,7 @@ class _PeriodScreenState extends ConsumerState<PeriodScreen> {
         ),
       );
     } else if (!list.hasValue || list.isReloading) {
-      movements = Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      movements = const RindeSkeletonList(rows: 4);
     } else if (list.value!.items.isEmpty) {
       movements = Text(empty, style: RindeType.small.copyWith(color: p.inkMuted));
     } else {
@@ -344,7 +345,7 @@ class _ByCategory extends StatelessWidget {
     return HomeSurface(
       padding: const EdgeInsets.all(14),
       child: totals == null
-          ? Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+          ? const RindeSkeletonList()
           : rows.isEmpty
           ? Text(empty, style: RindeType.small.copyWith(color: p.inkMuted))
           : Column(
@@ -392,7 +393,7 @@ List<Color> kakeiboColors(Brightness brightness) => brightness == Brightness.dar
     ? const [Color(0xFF3987E5), Color(0xFFD95926), Color(0xFF199E70), Color(0xFFC98500)]
     : const [Color(0xFF2A78D6), Color(0xFFEB6834), Color(0xFF1BAF7A), Color(0xFFEDA100)];
 
-/// «¿Podías evitarlo? · Kakeibo» (KakeiboSplit.jsx): la barra de los 4 grupos del periodo con sus
+/// «Tipo de gasto · Kakeibo» (KakeiboSplit.jsx): la barra de los 4 grupos del periodo con sus
 /// porcentajes en texto y una idea sobre los deseos. Sin todos los gastos del periodo no se muestra.
 class _Kakeibo extends ConsumerWidget {
   const _Kakeibo({required this.from, required this.to, required this.money});
@@ -439,7 +440,7 @@ class _Kakeibo extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              t('¿Podías evitarlo? · Kakeibo').toUpperCase(),
+              t('Tipo de gasto · Kakeibo').toUpperCase(),
               style: RindeType.eyebrow.copyWith(color: p.inkMuted),
             ),
           ),

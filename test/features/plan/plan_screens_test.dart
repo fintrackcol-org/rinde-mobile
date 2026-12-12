@@ -3,7 +3,9 @@
 // letra agrandada, en los dos temas.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +16,16 @@ import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/widgets/rinde_feedback.dart';
+import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
+import 'package:rinde_mobile/design/widgets/rinde_text_field.dart';
+import 'package:rinde_mobile/core/network/api_exception.dart';
+import 'package:rinde_mobile/features/debts/application/debts_writer.dart';
+import 'package:rinde_mobile/features/debts/data/debt_models.dart';
 import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
+import 'package:rinde_mobile/features/money/application/money_writer.dart';
 import 'package:rinde_mobile/features/money/presentation/widgets/money_shortcuts.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart';
@@ -26,6 +35,9 @@ import 'package:rinde_mobile/features/plan/presentation/budgets_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/calendar_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/liquidity_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/plan_screen.dart';
+import 'package:rinde_mobile/features/shell/presentation/rinde_tab_scaffold.dart' show RindeTabBar;
+
+import '../../support/debt_fixtures.dart';
 
 String _m(num value) => formatFor(kDefaultRegion).money(value);
 
@@ -133,6 +145,38 @@ Map<String, dynamic> _huge(Map<String, dynamic> json) =>
     jsonDecode(jsonEncode(json), reviver: (_, v) => v is num && v != 0 ? v.sign * 9999999999 : v)
         as Map<String, dynamic>;
 
+/// Crear un pago fijo sin servidor: solo guarda lo que se mandó.
+class _MoneyWriter extends MoneyWriter {
+  _MoneyWriter(super.ref);
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> createCommitment(Map<String, dynamic> body) async => sent.add(body);
+}
+
+/// Crear una deuda responde la cuenta guardada, o [fail].
+class _DebtsWriter extends DebtsWriter {
+  _DebtsWriter(super.ref);
+  Object? fail;
+
+  @override
+  Future<(Debt?, String?)> create(Map<String, dynamic> body) async {
+    if (fail case final e?) throw e;
+    return (Debt.fromJson(onceJson(kind: 'payable', person: '${body['person']}', dueDate: null)), null);
+  }
+}
+
+/// El campo de texto de un formulario por su etiqueta.
+Finder _field(String label) => find.descendant(
+  of: find
+      .ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((w) => w is RindeTextField || w is RindeMoneyField),
+      )
+      .first,
+  matching: find.byType(EditableText),
+);
+
 Future<GoRouter> _pump(
   WidgetTester tester,
   String initial, {
@@ -142,6 +186,7 @@ Future<GoRouter> _pump(
   ThemeData? theme,
   PaymentCalendar? calendar,
   Liquidity? liquidity,
+  List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -161,7 +206,15 @@ Future<GoRouter> _pump(
       GoRoute(path: Routes.calendar, builder: (_, _) => const CalendarScreen()),
       GoRoute(path: Routes.liquidity, builder: (_, _) => const LiquidityScreen()),
       // Los destinos a los que llevan: un marcador con su ruta.
-      for (final path in [Routes.app, Routes.myMoney, Routes.payments, Routes.debts, Routes.record])
+      for (final path in [
+        Routes.app,
+        Routes.myMoney,
+        Routes.payments,
+        Routes.toConfirm,
+        Routes.debts,
+        '${Routes.debts}/:id',
+        Routes.record,
+      ])
         GoRoute(
           path: path,
           builder: (_, s) => Scaffold(body: Text('DESTINO ${s.uri}')),
@@ -185,6 +238,7 @@ Future<GoRouter> _pump(
         ),
         calendarMonthProvider.overrideWith((ref, _) async => calendar ?? _calendar),
         liquidityProvider.overrideWith((ref, _) async => liquidity ?? _liquidity),
+        ...overrides,
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -264,6 +318,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(DebtDateField), matching: find.text('27 nov')), findsOneWidget);
   });
+
+  testWidgets('Calendario: un cobro con id abre SU deuda, no la lista', (tester) async {
+    await _pump(tester, Routes.calendar);
+    await tester.ensureVisible(find.text('Laura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laura'));
+    await tester.pumpAndSettle();
+    expect(find.text('DESTINO ${Routes.debt('d1')}'), findsOneWidget);
+  });
+
+  testWidgets('Calendario: «Pago fijo creado.» queda arriba del calendario y cambiar de mes lo borra', (
+    tester,
+  ) async {
+    late _MoneyWriter writer;
+    await _pump(
+      tester,
+      Routes.calendar,
+      // Alta: el formulario entero cabe sin desplazarse.
+      size: const Size(390, 2000),
+      overrides: [moneyWriterProvider.overrideWith((ref) => writer = _MoneyWriter(ref))],
+    );
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar a este día'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pago fijo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Nombre'), 'Gimnasio');
+    await tester.enterText(_field('Monto'), '90000');
+    await tester.tap(find.text('Guardar pago'));
+    await tester.pumpAndSettle();
+
+    expect(writer.sent.single, containsPair('dayOfMonth', 27));
+    final banner = find.widgetWithText(RindeBanner, 'Pago fijo creado.');
+    expect(tester.widget<RindeBanner>(banner).tone, RindeBannerTone.confirm);
+    expect(
+      tester.getTopLeft(banner).dy,
+      lessThan(tester.getTopLeft(find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento'))).dy),
+    );
+
+    await tester.tap(find.byTooltip('Mes siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pago fijo creado.'), findsNothing);
+  });
+
+  testWidgets(
+    'Calendario: una deuda nueva abre «Deuda guardada» y vuelve al calendario; sin confirmar, el aviso '
+    'se queda (antes se perdía)',
+    (tester) async {
+      late _DebtsWriter writer;
+      await _pump(
+        tester,
+        Routes.calendar,
+        size: const Size(390, 2000),
+        overrides: [debtsWriterProvider.overrideWith((ref) => writer = _DebtsWriter(ref))],
+      );
+      Future<void> create() async {
+        for (final step in [
+          find.bySemanticsLabel(RegExp(r'^27 nov, 1 elemento')),
+          find.text('Agregar a este día'),
+        ]) {
+          await tester.tap(step);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Cuenta'));
+        await tester.pumpAndSettle();
+        await tester.enterText(_field('¿A quién le debes?'), 'Tío Jorge');
+        await tester.enterText(_field('¿Cuánto? (COP)'), '120000');
+        await tester.tap(find.text('Siguiente'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Guardar deuda'));
+        await tester.pumpAndSettle();
+      }
+
+      await create();
+      expect(find.text('Deuda guardada'), findsOneWidget);
+      expect(find.text('Le debes a Tío Jorge'), findsOneWidget);
+      await tester.tap(find.text('Volver al calendario'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalendarScreen), findsOneWidget);
+      expect(find.byType(RindeBanner), findsNothing);
+
+      writer.fail = const ApiException(
+        code: ApiCodes.unconfirmed,
+        serverMessage: DebtsWriter.unconfirmedText,
+      );
+      await create();
+      expect(find.text('Deuda guardada'), findsNothing);
+      expect(find.widgetWithText(RindeBanner, DebtsWriter.unconfirmedText), findsOneWidget);
+    },
+  );
 
   testWidgets('Próximos días: el resumen, por qué pasa y cómo evitarlo salen de la proyección del servidor', (
     tester,
@@ -347,9 +492,9 @@ void main() {
         final at = '$size ×${scaler.scale(16) / 16}';
         await _pump(tester, Routes.plan, size: size, scaler: scaler);
         double top(String label) => tester.getTopLeft(find.text(label)).dy;
-        expect(top('Deudas'), top('Pagos fijos'), reason: '$at: dos por fila');
-        await tester.scrollUntilVisible(find.text('Metas'), 300);
-        expect(top('Metas'), top('Presupuestos'), reason: '$at: dos por fila');
+        expect(top('Deudas'), top('Tarjetas'), reason: '$at: dos por fila');
+        await tester.scrollUntilVisible(find.text('Próximos días'), 300);
+        expect(top('Presupuestos'), top('Próximos días'), reason: '$at: dos por fila');
         final texts = find.descendant(of: find.byType(ShortcutGrid), matching: find.byType(RichText));
         for (final element in texts.evaluate()) {
           final text = element.renderObject! as RenderParagraph;
@@ -372,9 +517,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await _pump(tester, Routes.plan);
     for (final (label, detail) in [
-      ('Por confirmar', 'Gastos que llegaron solos'),
       ('Consejos', 'Tu semana y la IA'),
-      ('Exportar', 'Excel o PDF'),
       ('Renta y DIAN', 'Si te toca declarar'),
     ]) {
       await tester.scrollUntilVisible(find.text(detail), 300);
@@ -384,7 +527,95 @@ void main() {
         reason: label,
       );
     }
+    // Exportar vive en Movimientos: Planear no lo repite.
+    expect(find.text('Excel o PDF'), findsNothing);
     handle.dispose();
+  });
+
+  testWidgets('la barra se esconde con el teclado abierto, en Planear y en una subpantalla (NAV-1)', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetViewInsets);
+    for (final route in [Routes.plan, Routes.budgets]) {
+      await _pump(tester, route);
+      expect(find.byType(RindeTabBar), findsOneWidget, reason: route);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+      expect(find.byType(RindeTabBar), findsNothing, reason: '$route con teclado');
+      tester.view.resetViewInsets();
+      await tester.pump();
+      expect(find.byType(RindeTabBar), findsOneWidget, reason: '$route sin teclado');
+    }
+  });
+
+  group('Próximos días y Calendario llevan a donde se arregla lo que falta', () {
+    Future<void> follow(WidgetTester tester, String link, String route) async {
+      await tester.scrollUntilVisible(find.text(link), 200);
+      // Al centro: abajo la tapa la barra de pestañas.
+      await Scrollable.ensureVisible(tester.element(find.text(link)), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(link));
+      await tester.pumpAndSettle();
+      expect(find.text('DESTINO $route'), findsOneWidget, reason: link);
+    }
+
+    testWidgets('sin Mi plata configurada, Próximos días manda a Mi plata', (tester) async {
+      await _pump(
+        tester,
+        Routes.liquidity,
+        liquidity: Liquidity.fromJson({'ready': false, 'today': '2026-11-22'}),
+      );
+      expect(find.text('Ir a Pagos fijos'), findsNothing);
+      await follow(tester, 'Ir a Mi plata', Routes.myMoney);
+    });
+
+    testWidgets('con Mi plata pero sin nada que proyectar, manda a Pagos fijos', (tester) async {
+      await _pump(
+        tester,
+        Routes.liquidity,
+        liquidity: Liquidity.fromJson({
+          ..._liquidityJson,
+          'days': [
+            {'date': '2026-11-22', 'end': 180000, 'events': []},
+          ],
+          'firstShortfall': null,
+          'lowest': null,
+          'risk': 'ok',
+        }),
+      );
+      expect(find.text('Ir a Mi plata'), findsNothing);
+      await follow(tester, 'Ir a Pagos fijos', Routes.payments);
+    });
+
+    testWidgets('con proyección, «Editar mis pagos fijos» abre Pagos fijos', (tester) async {
+      await _pump(tester, Routes.liquidity);
+      await follow(tester, 'Editar mis pagos fijos', Routes.payments);
+    });
+
+    testWidgets('el Calendario sin pagos manda a Pagos fijos, no a Mi plata', (tester) async {
+      await _pump(
+        tester,
+        Routes.calendar,
+        calendar: PaymentCalendar.fromJson({..._calendarJson, 'events': [], 'cardDates': []}),
+      );
+      await follow(tester, 'Pagos fijos', Routes.payments);
+    });
+  });
+
+  testWidgets('Planear en el iPhone: «Por confirmar» sí aparece (allí llega el atajo de Apple Pay)', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _pump(tester, Routes.plan);
+      await tester.scrollUntilVisible(find.text('Gastos que llegaron solos'), 300);
+      expect(find.text('Por confirmar'), findsOneWidget);
+      await tester.tap(find.text('Por confirmar'));
+      await tester.pumpAndSettle();
+      expect(find.text('DESTINO ${Routes.toConfirm}'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }
 

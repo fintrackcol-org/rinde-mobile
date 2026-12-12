@@ -21,25 +21,30 @@ import '../../application/debts_writer.dart';
 import '../../data/debt_models.dart';
 import '../../domain/debt_rules.dart';
 import 'debt_date_field.dart';
+import '../../../../design/widgets/rinde_done_view.dart' show showRindeDone;
+import 'debt_done_view.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 
-/// Abre «Registrar abono». Devuelve el aviso para la pantalla (en duda sin confirmar, ya saldada, ya
-/// no existe) o null.
-Future<String?> showDebtPaymentSheet(BuildContext context, {required Debt debt}) => showRindeSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => DebtPaymentSheet(debt: debt),
-);
+/// Abre «Registrar abono». Al registrarlo da paso a «Abono registrado» (nivel 1). Devuelve el aviso
+/// para la pantalla (en duda sin confirmar, ya saldada, ya no existe) o null. [back]: el botón principal
+/// de «Abono registrado» (por defecto «Volver a Deudas»).
+Future<String?> showDebtPaymentSheet(BuildContext context, {required Debt debt, String? back}) =>
+    showRindeSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => DebtPaymentSheet(debt: debt, back: back),
+    );
 
 /// «Registrar abono» (PaymentForm.jsx): propone la próxima cuota (o lo pendiente) y ofrece «Todo lo que
 /// falta»; no deja pasar de lo pendiente; la fecha es hoy por defecto y como máximo; la casilla de
 /// anotar el movimiento viene marcada. El monto precargado se ve aunque los montos estén ocultos,
 /// como la web: es un campo que se va a editar.
 class DebtPaymentSheet extends ConsumerStatefulWidget {
-  const DebtPaymentSheet({super.key, required this.debt});
+  const DebtPaymentSheet({super.key, required this.debt, this.back});
 
   final Debt debt;
+  final String? back;
 
   @override
   ConsumerState<DebtPaymentSheet> createState() => _DebtPaymentSheetState();
@@ -90,13 +95,30 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
       _error = null;
     });
     try {
-      await ref
+      final amount = moneyValue(_amount)!;
+      final (date, record) = (_date, _record);
+      final (paid, movementId) = await ref
           .read(debtsWriterProvider)
-          .pay(debt.id, amount: moneyValue(_amount)!, date: _date, createTransaction: _record);
-      if (mounted) Navigator.of(context).pop();
+          .pay(debt.id, amount: amount, date: date, createTransaction: record);
+      if (mounted) {
+        showRindeDone(
+          context,
+          DebtDoneView(
+            action: DebtDoneAction.pay,
+            kind: debt.kind,
+            person: paid?.person ?? debt.person,
+            amount: amount,
+            debt: paid,
+            movement: record,
+            movementId: movementId,
+            date: date,
+            back: widget.back,
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
-      // Sin confirmar: se cierra para no repetirlo a ciegas (los abonos quedan en «Editar»). Ya
+      // Sin confirmar: se cierra para no repetirlo a ciegas (los abonos quedan en el detalle de la cuenta). Ya
       // saldada o ya no existe: se cierra y la lista, ya recargada, muestra el mensaje del servidor.
       if (e.code == ApiCodes.unconfirmed || e.status == 404 || e.status == 409) {
         Navigator.of(context).pop(moneyErrorText(e, t));
@@ -137,6 +159,9 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
     ].join();
     final header = '$lead${money(debt.pending)}$tail';
     final all = '${t('Todo lo que falta (')}${money(debt.pending)})';
+    // Con lo que falta la deuda queda saldada y sus abonos ya no se pueden borrar: se avisa antes, como
+    // en «Ya pagué todo».
+    final settles = debtPaymentSettles(moneyValue(_amount), debt.pending);
 
     return PopScope(
       canPop: !_saving,
@@ -184,22 +209,29 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
               if ((_suggested * 100).round() != (debt.pending * 100).round())
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
+                  child: RindeTextLink(
+                    button: true,
+                    label: all,
+                    // Con montos ocultos el lector oye «Monto oculto», no la máscara.
+                    semanticsLabel: money.spoken(all),
                     onPressed: _saving
                         ? null
                         : () => setState(() {
                             _amount = _raw(debt.pending);
                             _errors = {..._errors}..remove('amount');
                           }),
-                    style: TextButton.styleFrom(
-                      foregroundColor: p.brand,
-                      minimumSize: const Size(48, RindeSize.button),
-                      textStyle: RindeType.small.w(FontWeight.w500),
-                    ),
-                    // El botón conserva su acción y su estado para el lector; solo cambia lo que oye.
-                    child: Text(all, semanticsLabel: money.spoken(all)),
                   ),
                 ),
+              if (settles) ...[
+                const SizedBox(height: RindeSpace.s2),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    t('Con este abono la deuda queda saldada. Después no podrás borrar sus abonos.'),
+                    style: RindeType.small.w(FontWeight.w500).copyWith(color: p.ink),
+                  ),
+                ),
+              ],
               const SizedBox(height: RindeSpace.s4),
               DebtDateField(
                 label: t('¿Cuándo?'),
@@ -227,7 +259,7 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
               ],
               const SizedBox(height: RindeSpace.s5),
               RindeButton(
-                label: t('Registrar abono'),
+                label: settles ? t('Registrar y saldar') : t('Registrar abono'),
                 loading: _saving,
                 loadingLabel: t('Guardando…'),
                 onPressed: _save,

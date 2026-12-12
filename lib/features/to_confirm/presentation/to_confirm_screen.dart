@@ -13,6 +13,7 @@ import '../../../design/widgets/confirm_inline.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../../design/widgets/rinde_text_field.dart';
 import '../../auth/application/session_controller.dart';
 import '../../cards/application/cards_providers.dart' show cardsProvider;
@@ -27,6 +28,7 @@ import '../../movements/presentation/list/movement_dates.dart';
 import '../../movements/application/movements_controller.dart' show movementCategoriesProvider;
 import '../../movements/presentation/record/movement_form.dart' show PaidWithPicker;
 import '../../shell/presentation/pushed_frame.dart';
+import '../../shell/presentation/rinde_tab_scaffold.dart' show RindeTab, toConfirmTab;
 import '../application/to_confirm_writer.dart';
 import '../data/to_confirm_repository.dart';
 import '../../movements/presentation/widgets/category_grid.dart';
@@ -35,7 +37,7 @@ import '../../../core/network/online.dart';
 
 /// `/app/por-confirmar` (PendingPayments.jsx): pagos con Apple Pay que esperan aprobación (FT-0047).
 /// Confirmar anota el gasto (hoja «Confirmar pago»); descartar no anota nada. Sin pantalla anterior,
-/// atrás va a Movimientos (backPath de la web).
+/// atrás va a Planear en el iPhone y al Inicio en Android (de donde se abre).
 class ToConfirmScreen extends ConsumerStatefulWidget {
   const ToConfirmScreen({super.key});
 
@@ -44,7 +46,8 @@ class ToConfirmScreen extends ConsumerStatefulWidget {
 }
 
 class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
-  String? _notice;
+  /// Anotado (nivel 2 del Punto 9, violeta) o descartado (neutro: no se guardó nada).
+  (String, RindeBannerTone)? _notice;
 
   /// Los que ya se confirmaron o descartaron: salen de la lista sin esperar a que llegue la recarga.
   final _resolved = <String>{};
@@ -61,10 +64,13 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     final t = ref.read(trProvider);
     _resolved.add(payment.id);
     setState(
-      () => _notice = t('Anotado: {description}, {amount}.', {
-        'description': description,
-        'amount': moneyOf(ref)(payment.amount),
-      }),
+      () => _notice = (
+        t('Anotado: {description}, {amount}.', {
+          'description': description,
+          'amount': moneyOf(ref)(payment.amount),
+        }),
+        RindeBannerTone.confirm,
+      ),
     );
   }
 
@@ -76,7 +82,10 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
     _resolved.add(payment.id);
     if (mounted) {
       setState(
-        () => _notice = t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
+        () => _notice = (
+          t('Descartado: {merchant}. No se anotó nada.', {'merchant': payment.merchant}),
+          RindeBannerTone.neutral,
+        ),
       );
     }
   }
@@ -117,11 +126,11 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
           ),
         )
       else if (items == null)
-        Text(t('Cargando…'), style: RindeType.body.copyWith(color: p.inkMuted))
+        const RindeSkeletonList()
       else ...[
-        if (_notice case final notice?) ...[
+        if (_notice case (final notice, final tone)) ...[
           RindeBanner(
-            tone: RindeBannerTone.info,
+            tone: tone,
             message: notice,
             semanticsLabel: money.spoken(notice),
             action: RindeTextLink(label: t('Ver movimientos'), onPressed: () => context.go(Routes.movements)),
@@ -189,7 +198,7 @@ class _ToConfirmScreenState extends ConsumerState<ToConfirmScreen> {
 
     return PushedFrame(
       title: t('Por confirmar'),
-      fallback: Routes.movements,
+      fallback: toConfirmTab() == RindeTab.plan ? Routes.plan : Routes.app,
       child: RefreshIndicator(
         color: p.brandSolid,
         backgroundColor: p.surface,
@@ -462,7 +471,12 @@ class _ConfirmSheetState extends ConsumerState<_ConfirmSheet> {
                           onPressed: () => ref.invalidate(movementCategoriesProvider),
                         ),
                       )
-                    : Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted))
+                    // Dos filas de cuadros de categoría: el formulario no salta al llegar.
+                    : Semantics(
+                        container: true,
+                        label: t('Cargando…'),
+                        child: const RindeSkeleton(width: double.infinity, height: 176, radius: 16),
+                      )
               else
                 CategoryGrid(
                   options: ref.watch(movementCategoriesProvider(ref.watch(accountProvider))).value!.expense,

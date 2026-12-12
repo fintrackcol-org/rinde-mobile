@@ -4,6 +4,7 @@
 // (un toque a la vez; en duda se relee y nunca se reintenta solo), los refrescos de Mi plata y
 // Movimientos, y el aislamiento por cuenta.
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -217,6 +218,61 @@ void main() {
       expect(posts(adapter, '$_debt/settle').single.data, {'createTransaction': false});
     });
 
+    test('crear, abonar y saldar devuelven la cuenta del servidor (Punto 9, F4)', () async {
+      final (c, _) = await open(
+        (o) => switch ((o.method, o.path)) {
+          ('POST', '/debts') => jsonBody(201, {..._created, 'replacedCommitmentId': 'c7'}),
+          ('POST', '$_debt/payments') => jsonBody(201, {
+            'debt': _afterPayment,
+            'payment': {'id': _pid, 'transactionId': 'm1'},
+            'transaction': {'id': 'm1', 'type': 'gasto'},
+          }),
+          ('POST', '$_debt/settle') => jsonBody(200, {'debt': _settledQa, 'transaction': null}),
+          _ => _list([]),
+        },
+      );
+      final writer = c.read(debtsWriterProvider);
+      final (created, replaced) = await writer.create({
+        'kind': 'payable',
+        'person': 'Prueba QA',
+        'amount': 300000,
+      });
+      final next = created?.nextInstallment;
+      expect((next?.number, next?.date, next?.amount, replaced), (1, '2026-12-01', 100000, 'c7'));
+      final (paid, movement) = await writer.pay(
+        _id,
+        amount: 100000,
+        date: '2026-11-23',
+        createTransaction: true,
+      );
+      expect((paid?.pending, paid?.paidInstallments, movement), (200000, 1, 'm1'));
+      final settled = await writer.settle(_id, createTransaction: true);
+      expect((settled?.settled, settled?.transactionId), (true, _settledQa['transactionId']));
+    });
+
+    test('repetición del abono (payment y transaction en null): la cuenta, sin movimiento', () async {
+      final (c, _) = await open(
+        (o) => o.method == 'POST'
+            ? jsonBody(201, {'debt': _afterPayment, 'payment': null, 'transaction': null})
+            : _list([_created]),
+      );
+      final (debt, movement) = await c
+          .read(debtsWriterProvider)
+          .pay(_id, amount: 100000, date: '2026-11-23', createTransaction: true);
+      expect((debt?.pending, movement), (200000, null));
+    });
+
+    test('un 2xx que no se puede leer es hecho sin cifras, nunca un error para repetir', () async {
+      final (c, adapter) = await open(
+        (o) => o.method == 'POST' ? jsonBody(o.path == '/debts' ? 201 : 200, {'raro': 1}) : _list([_created]),
+      );
+      final writer = c.read(debtsWriterProvider);
+      expect(await writer.create({'kind': 'payable', 'person': 'Ana', 'amount': 1000}), (null, null));
+      expect(await writer.pay(_id, amount: 1000, date: '2026-11-23', createTransaction: true), (null, null));
+      expect(await writer.settle(_id, createTransaction: true), isNull);
+      expect(adapter.requests.where((r) => r.method == 'POST'), hasLength(3), reason: 'sin reintentos');
+    });
+
     test('borrar la cuenta: 204 o 404 cuentan como hechos', () async {
       for (final status in [204, 404]) {
         final (c, _) = await open(
@@ -334,8 +390,12 @@ void main() {
         }
         return _list([posted ? _afterPayment : _created]);
       });
-      await c.read(debtsWriterProvider).pay(_id, amount: 100000, date: '2026-11-23', createTransaction: true);
+      final (debt, movement) = await c
+          .read(debtsWriterProvider)
+          .pay(_id, amount: 100000, date: '2026-11-23', createTransaction: true);
       expect(posts(adapter, '$_debt/payments'), hasLength(1));
+      // La cuenta leída y el movimiento del abono que se emparejó (Punto 9, F4).
+      expect((debt?.pending, movement), (200000, '359a15f5-01db-4c28-9f5d-f7ab570d9f11'));
     });
 
     test('abono en duda y el abono que se ve YA estaba: no es este; UNCONFIRMED sin reintentar', () async {
@@ -487,8 +547,9 @@ void main() {
 
     test('saldar en duda y la lectura ya la ve saldada: hecho', () async {
       final (c, adapter) = await open((o) => o.method == 'POST' ? _timeout(o) : _list([_settledQa]));
-      await c.read(debtsWriterProvider).settle(_id, createTransaction: true);
+      final debt = await c.read(debtsWriterProvider).settle(_id, createTransaction: true);
       expect(posts(adapter, '$_debt/settle'), hasLength(1));
+      expect(debt?.transactionId, _settledQa['transactionId'], reason: 'la cuenta leída');
     });
 
     test('POST /debts en duda: una cuenta NUEVA igual (persona sin espacios) es la nuestra', () async {
@@ -500,12 +561,14 @@ void main() {
         }
         return _list([onceJson(), if (posted) _created]);
       });
-      await c.read(debtsWriterProvider).create({
+      final (debt, replaced) = await c.read(debtsWriterProvider).create({
         'kind': 'payable',
         'person': '  Prueba QA ',
         'amount': 300000,
       });
       expect(posts(adapter, '/debts'), hasLength(1));
+      // La cuenta leída; GET /debts no dice qué pago fijo quitó.
+      expect((debt?.id, replaced), (_created['id'], null));
     });
 
     test('POST /debts en duda sin una cuenta nueva igual: UNCONFIRMED, un solo POST', () async {
@@ -734,6 +797,71 @@ void main() {
       expect(keys[0], isA<String>());
       expect(keys[1], keys[0]);
       expect(keys[2], isNot(keys[0]));
+    });
+  });
+
+  test(
+    'abono: 409 IDEMPOTENCY_KEY_REUSED (otra casilla con la misma llave) es UNCONFIRMED: el primero sí quedó, y un abono nuevo igual saca otra llave',
+    () async {
+      var step = 0;
+      final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return _list([_created]);
+        step++;
+        return switch (step) {
+          1 => _timeout(o),
+          2 => errorBody(409, 'IDEMPOTENCY_KEY_REUSED', 'Esa llave ya se usó con otros datos.'),
+          _ => jsonBody(201, {'debt': _afterPayment, 'payment': null, 'transaction': null}),
+        };
+      });
+      final writer = c.read(debtsWriterProvider);
+      Future<void> pay({required bool record}) =>
+          writer.pay(_id, amount: 100000, date: '2026-11-23', createTransaction: record);
+      final unconfirmed = throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed));
+      await expectLater(pay(record: false), unconfirmed);
+      await expectLater(pay(record: true), unconfirmed);
+      await pay(record: false);
+      final keys = [for (final r in posts(adapter, '$_debt/payments')) r.headers['Idempotency-Key']];
+      expect(keys, hasLength(3));
+      expect(keys[1], keys[0], reason: 'el mismo abono en duda va con su llave');
+      expect(keys[2], isNot(keys[0]), reason: 'el 409 probó que el primero llegó: este es otro abono');
+    },
+  );
+
+  group('Idempotency-Key de la cuenta nueva', () {
+    test('la misma cuenta tras una duda reusa la llave, también después de un intento sin conexión; otra cuenta saca otra', () async {
+      var timeout = true;
+      var offline = false;
+      final (c, adapter) = await open((o) {
+        if (o.method != 'POST') return _list([]);
+        if (offline) {
+          throw DioException(type: DioExceptionType.connectionError, error: const SocketException('x'), requestOptions: o);
+        }
+        return timeout ? _timeout(o) : jsonBody(201, _created);
+      });
+      final writer = c.read(debtsWriterProvider);
+      Future<void> create(String person) =>
+          writer.create({'kind': 'payable', 'person': person, 'amount': 100000});
+
+      // En duda y la relectura no la muestra: UNCONFIRMED.
+      await expectLater(
+        create('Ana'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.unconfirmed)),
+      );
+      timeout = false;
+      offline = true;
+      // Sin conexión no prueba nada: la duda sigue y la llave también.
+      await expectLater(create('Ana'), throwsA(isA<ApiException>().having((e) => e.code, 'code', ApiCodes.network)));
+      offline = false;
+      await create('Ana'); // reintento a mano: misma llave, el servidor no crea otra
+      await create('Ana'); // ya se confirmó: una cuenta nueva igual es otra llave
+      await create('Luis');
+      final keys = [for (final r in posts(adapter, '/debts')) r.headers['Idempotency-Key']];
+      expect(keys, hasLength(5));
+      expect(keys[0], isA<String>());
+      expect(keys[1], keys[0]);
+      expect(keys[2], keys[0]);
+      expect(keys[3], isNot(keys[0]));
+      expect(keys[4], isNot(keys[3]));
     });
   });
 }

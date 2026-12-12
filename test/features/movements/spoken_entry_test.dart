@@ -194,6 +194,30 @@ void main() {
       expect(p('el miércoles cine 20 mil').date, '2026-10-28');
     });
 
+    test(
+      'entiende semanas: «la semana pasada», «hace N semanas» y «el miércoles pasado» dicho un miércoles',
+      () {
+        expect(
+          (p('la semana pasada mercado 80 mil').date, p('la semana pasada mercado 80 mil').description),
+          ('2026-10-21', 'Mercado'),
+        );
+        expect(p('hace una semana cine 20 mil').date, '2026-10-21');
+        expect(p('hace 2 semanas gasolina 50 mil').date, '2026-10-14');
+        // Hoy es miércoles: «pasado» es el de hace una semana; sin «pasado», hoy.
+        expect(p('el miércoles pasado cine 20 mil').date, '2026-10-21');
+        expect(p('el pasado miércoles cine 20 mil').date, '2026-10-21');
+        expect(p('el lunes pasado mercado 80 mil').date, '2026-10-26');
+        expect(
+          (
+            p('el lunes de la semana pasada mercado 80 mil').date,
+            p('el lunes de la semana pasada mercado 80 mil').description,
+          ),
+          ('2026-10-19', 'Mercado'),
+        );
+        expect(p('el domingo de la semana pasada cine 20 mil').date, '2026-10-25');
+      },
+    );
+
     test('nunca da una fecha futura', () {
       expect(p('el 20 de diciembre regalos 100 mil').date, '2025-12-20');
       expect((p('el 30 cine 20 mil').date, p('el 30 cine 20 mil').amount), ('2026-09-30', 20000));

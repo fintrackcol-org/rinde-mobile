@@ -25,7 +25,9 @@ abstract interface class MovementsRepository {
   Future<Movement> get(String id);
 
   /// POST /transactions con `localId`: el servidor devuelve el mismo movimiento si ya lo recibió.
-  Future<Movement> create(MovementInput input, {required String localId});
+  /// [pendingMs]: cuánto esperó en la cola del teléfono. Con él, Mi plata lo cuenta desde cuando se
+  /// anotó y no desde cuando llegó (RIN-011).
+  Future<Movement> create(MovementInput input, {required String localId, int? pendingMs});
 
   /// PUT /transactions/:id con el estado completo del formulario.
   /// Con [from], solo lo que cambió (lo que no se tocó no se vuelve a decidir en el servidor).
@@ -68,11 +70,16 @@ class ApiMovementsRepository implements MovementsRepository {
 
   // POST y PUT responden `{ transaction, alert }`; la alerta de presupuesto no se lee todavía.
   @override
-  Future<Movement> create(MovementInput input, {required String localId}) async => Movement.fromJson(
-    readMap(
-      await _api.post('/transactions', body: {...input.toJson(), 'localId': localId}, auth: true),
-    )['transaction'],
-  );
+  Future<Movement> create(MovementInput input, {required String localId, int? pendingMs}) async =>
+      Movement.fromJson(
+        readMap(
+          await _api.post(
+            '/transactions',
+            body: {...input.toJson(), 'localId': localId, 'pendingMs': ?pendingMs},
+            auth: true,
+          ),
+        )['transaction'],
+      );
 
   @override
   Future<Movement> update(String id, MovementInput input, {Movement? from}) async => Movement.fromJson(

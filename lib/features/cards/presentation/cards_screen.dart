@@ -55,8 +55,19 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
     }
   }
 
+  /// «Tarjeta agregada.» (nivel 2 del Punto 9): se borra con la siguiente acción.
+  String? _notice;
+
   Future<void> _add() async {
-    await showCardSheet(context);
+    setState(() => _notice = null);
+    if (await showCardSheet(context) != true || !mounted) return;
+    final t = ref.read(trProvider);
+    setState(() => _notice = t('Tarjeta agregada.'));
+  }
+
+  void _go(String route) {
+    setState(() => _notice = null);
+    context.push(route);
   }
 
   Future<void> _refresh() =>
@@ -79,7 +90,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           label: t('Anotar'),
           icon: RindeIcons.plus,
           primary: true,
-          onTap: () => context.push(Routes.record),
+          onTap: () => _go(Routes.record),
         ),
         RindeCircleAction(label: t('Agregar tarjeta'), icon: RindeIcons.creditCard, onTap: _add),
       ],
@@ -116,7 +127,14 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
         const SizedBox(height: RindeSpace.s5),
       ]);
     }
-    children.addAll([actions, const SizedBox(height: RindeSpace.s5)]);
+    children.addAll([
+      actions,
+      const SizedBox(height: RindeSpace.s5),
+      if (_notice case final notice?) ...[
+        RindeBanner(message: notice, tone: RindeBannerTone.confirm),
+        const SizedBox(height: RindeSpace.s4),
+      ],
+    ]);
     if (cards == null && async.hasError && !async.isLoading) {
       children.add(retry());
     } else if (cards == null) {
@@ -145,7 +163,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
           const SizedBox(height: RindeSpace.s2),
           for (final (i, card) in cards.indexed) ...[
             if (i > 0) const SizedBox(height: 10),
-            CardRow(card: card, money: money, onTap: () => context.push(Routes.card(card.id))),
+            CardRow(card: card, money: money, onTap: () => _go(Routes.card(card.id))),
           ],
         ]);
       }

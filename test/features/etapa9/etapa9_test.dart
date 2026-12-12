@@ -24,6 +24,7 @@ import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
+import 'package:rinde_mobile/design/widgets/rinde_line.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/export/data/export_repository.dart';
@@ -468,6 +469,14 @@ void main() {
       await tester.tap(find.text('Estabilidad'));
       await tester.pumpAndSettle();
       expect(find.textContaining('promedio de tus 3 meses'), findsOneWidget);
+      // Con movimiento reducido la flecha gira sin animar; las barras son RindeLine sin moneda.
+      expect(
+        tester.widgetList<AnimatedRotation>(find.byType(AnimatedRotation)).map((r) => r.duration),
+        everyElement(Duration.zero),
+      );
+      final bars = tester.widgetList<RindeLine>(find.byType(RindeLine));
+      expect(bars, isNotEmpty);
+      expect(bars.map((l) => (l.height, l.showCoin)), everyElement((6.0, false)));
     });
 
     testWidgets('sin una semana de historial muestra «tu mes hasta hoy» con el resumen y los presupuestos', (

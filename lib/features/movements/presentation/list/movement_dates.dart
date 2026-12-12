@@ -62,6 +62,12 @@ String relativeDay(String iso, DateTime now, Region region, Tr t, {bool spoken =
   return region.language == 'en' ? '$day, ${date.year}' : '$day de ${date.year}';
 }
 
+/// [relativeDay] dentro de una frase: «hoy» y «ayer» van en minúscula («Almuerzo · ayer»).
+String relativeDayInline(String iso, DateTime now, Region region, Tr t) {
+  final label = relativeDay(iso, now, region, t);
+  return label == t('Hoy') || label == t('Ayer') ? label.toLowerCase() : label;
+}
+
 /// longDay del detalle: «Hoy, 4 nov 2026» o solo la fecha.
 String longDay(String iso, DateTime now, Region region, Tr t) {
   final near = _daysBetween(parseIsoDay(iso), now);

@@ -28,6 +28,7 @@ class RindeMoneyField extends StatefulWidget {
     this.onSubmitted,
     this.errorText,
     this.enabled = true,
+    this.prominent = false,
   });
 
   /// Valor crudo.
@@ -52,6 +53,9 @@ class RindeMoneyField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final String? errorText;
   final bool enabled;
+
+  /// Anotar: el monto en grande y con el símbolo de la moneda, lo primero que se lee.
+  final bool prominent;
 
   @override
   State<RindeMoneyField> createState() => _RindeMoneyFieldState();
@@ -88,6 +92,11 @@ class _RindeMoneyFieldState extends State<RindeMoneyField> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final prefix = widget.format.prefix.trim();
+    final suffix = widget.format.suffix.trim();
+    // Con letra grande, la display no deja ver las cifras en un teléfono angosto: un paso menos.
+    final big = largeText(context) ? RindeType.headline : RindeType.display;
+    final symbol = big.copyWith(color: p.inkMuted);
     final messageColor = switch (widget.messageTone) {
       RindeMoneyMessageTone.info => p.inkMuted,
       RindeMoneyMessageTone.warning => p.caution,
@@ -114,7 +123,7 @@ class _RindeMoneyFieldState extends State<RindeMoneyField> {
             textInputAction: widget.textInputAction,
             onSubmitted: widget.onSubmitted,
             inputFormatters: [_MoneyFormatter(widget.format)],
-            style: RindeType.body.copyWith(color: p.ink).tabular,
+            style: (widget.prominent ? big : RindeType.body).copyWith(color: p.ink).tabular,
             cursorColor: RindeBrand.violet,
             onChanged: (text) => widget.onChanged(parseMoneyInput(text, decimal: widget.format.inputDecimal)),
             onTapOutside: (_) => FocusScope.of(context).unfocus(),
@@ -123,12 +132,17 @@ class _RindeMoneyFieldState extends State<RindeMoneyField> {
             scrollPadding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.textScalerOf(context).scale(120)),
             decoration: InputDecoration(
               hintText: widget.hint,
+              hintStyle: widget.prominent ? big.copyWith(color: p.inkPlaceholder) : null,
               errorText: widget.errorText,
               errorStyle: RindeType.small.copyWith(color: p.negative),
               constraints: const BoxConstraints(minHeight: RindeSize.field),
               contentPadding: const EdgeInsetsDirectional.fromSTEB(0, 14, RindeSpace.s4, 14),
               prefixIcon: const SizedBox(width: RindeSpace.s4),
               prefixIconConstraints: const BoxConstraints.tightFor(width: RindeSpace.s4),
+              prefixText: widget.prominent && prefix.isNotEmpty ? '$prefix ' : null,
+              prefixStyle: symbol,
+              suffixText: widget.prominent && suffix.isNotEmpty ? ' $suffix' : null,
+              suffixStyle: symbol,
             ),
           ),
         ),

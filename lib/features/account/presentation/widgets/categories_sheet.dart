@@ -394,7 +394,7 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
             Text(
               t('Puedes tener hasta 20 categorías propias.'),
               textAlign: TextAlign.center,
-              style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.55)),
+              style: RindeType.caption.copyWith(color: p.inkMuted),
             ),
           ],
         ],

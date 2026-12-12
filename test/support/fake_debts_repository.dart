@@ -1,3 +1,4 @@
+import 'package:rinde_mobile/features/auth/data/auth_models.dart' show ContractException;
 import 'package:rinde_mobile/features/debts/data/debt_models.dart';
 import 'package:rinde_mobile/features/debts/data/debts_repository.dart';
 
@@ -5,6 +6,9 @@ import 'package:rinde_mobile/features/debts/data/debts_repository.dart';
 class FakeDebtsRepository implements DebtsRepository {
   final calls = <String>[];
   final bodies = <Map<String, dynamic>>[];
+
+  /// `Idempotency-Key` de cada `create`.
+  final createKeys = <String?>[];
 
   /// La cabecera `Idempotency-Key` de cada abono.
   final payKeys = <String?>[];
@@ -20,6 +24,13 @@ class FakeDebtsRepository implements DebtsRepository {
     date,
     createTransaction,
   ) async {};
+
+  /// Lo que responden crear, abonar y saldar después de su `on…`. null = una respuesta 2xx ilegible,
+  /// que el escritor da por hecha sin cifras.
+  (Debt, String?)? created;
+  (Debt, String?)? paid;
+  Debt? settled;
+
   Future<Debt> Function(String id, String paymentId) onDeletePayment = (id, paymentId) async =>
       throw UnimplementedError(paymentId);
 
@@ -35,10 +46,12 @@ class FakeDebtsRepository implements DebtsRepository {
   }
 
   @override
-  Future<void> create(Map<String, dynamic> body) {
+  Future<(Debt, String?)> create(Map<String, dynamic> body, {String? idempotencyKey}) async {
     calls.add('create');
     bodies.add(body);
-    return onCreate(body);
+    createKeys.add(idempotencyKey);
+    await onCreate(body);
+    return created ?? (throw const ContractException('sin cuerpo'));
   }
 
   @override
@@ -55,24 +68,26 @@ class FakeDebtsRepository implements DebtsRepository {
   }
 
   @override
-  Future<void> settle(String id, {required bool createTransaction}) {
+  Future<Debt> settle(String id, {required bool createTransaction}) async {
     calls.add('settle $id');
     bodies.add({'createTransaction': createTransaction});
-    return onSettle(id, createTransaction);
+    await onSettle(id, createTransaction);
+    return settled ?? (throw const ContractException('sin cuerpo'));
   }
 
   @override
-  Future<void> pay(
+  Future<(Debt, String?)> pay(
     String id, {
     required num amount,
     required String date,
     required bool createTransaction,
     String? idempotencyKey,
-  }) {
+  }) async {
     calls.add('pay $id');
     payKeys.add(idempotencyKey);
     bodies.add({'amount': amount, 'date': date, 'createTransaction': createTransaction});
-    return onPay(id, amount, date, createTransaction);
+    await onPay(id, amount, date, createTransaction);
+    return paid ?? (throw const ContractException('sin cuerpo'));
   }
 
   @override

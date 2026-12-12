@@ -16,6 +16,7 @@ import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../../design/widgets/rinde_text_field.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../cards/application/cards_providers.dart' show cardsProvider;
@@ -24,18 +25,22 @@ import '../../../cards/domain/card_rules.dart' show cardListLabel;
 import '../../../home/application/home_providers.dart' show clockProvider;
 import '../../../home/domain/home_dates.dart';
 import '../../application/movements_controller.dart';
+import '../../application/recent_categories.dart';
 import '../../data/exchange_rates_repository.dart';
 import '../list/movement_dates.dart' show parseIsoDay, shortDate;
 import '../../domain/movement.dart';
+import '../../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
 import '../widgets/attachments_panel.dart';
+import '../widgets/category_grid.dart';
+import '../widgets/linked_origin.dart';
 
 /// BigAmountWarning de la web: desde este monto el primer toque en Guardar pregunta.
 const kBigAmount = 5000000;
 
-/// Las que se ven sin tocar «Ver todas» (Anotar.jsx).
+/// Las que se ven sin abrir «Ver todas» (Anotar.jsx): primero las que se usaron hace poco.
 const _visibleCategories = 5;
 
 /// Campos del formulario que el servidor puede marcar en un 422.
@@ -143,6 +148,9 @@ class MovementForm extends ConsumerStatefulWidget {
     this.initialCard,
     this.initialCategory,
     this.onTypeChanged,
+    this.draft,
+    this.initialDate,
+    this.onDirty,
   });
 
   final Movement? initial;
@@ -157,6 +165,15 @@ class MovementForm extends ConsumerStatefulWidget {
   /// en gastos. Si no está en el catálogo, sigue a la vista y el servidor la valida.
   final String? initialCategory;
   final ValueChanged<MovementType>? onTypeChanged;
+
+  /// Al anotar: lo que se había guardado y se deshizo; el formulario vuelve lleno con eso.
+  final MovementInput? draft;
+
+  /// Al anotar: la fecha con que arranca («Anotar otro» sigue en el día del anterior).
+  final String? initialDate;
+
+  /// Hay monto o descripción escritos: salir sin guardar los perdería.
+  final ValueChanged<bool>? onDirty;
 
   /// [opened]: el movimiento con que se abrió el formulario (null al anotar). Editar manda solo lo que
   /// cambió respecto a él, aunque la pantalla de abajo se haya refrescado mientras tanto.
@@ -184,39 +201,59 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   /// Lo guardado al abrir: se compara contra esto aunque la pantalla de abajo se refresque.
   late final Movement? _saved = widget.initial;
-  late final _description = TextEditingController(text: _saved?.description ?? '');
-  late MovementType _type = _saved?.type ?? widget.initialType;
-  late String _amount = _saved == null ? '' : _raw(_saved.amount);
-  late String _date = _saved?.date ?? _today();
+  late final MovementInput? _draft = _saved == null ? widget.draft : null;
+  late final _description = TextEditingController(text: _saved?.description ?? _draft?.description ?? '');
+  late MovementType _type = _saved?.type ?? _draft?.type ?? widget.initialType;
+  // De viaje, lo deshecho vuelve en la moneda en que se pagó.
+  late String _amount = _saved != null
+      ? _raw(_saved.amount)
+      : _draft == null
+      ? ''
+      : _raw(_draft.original?.amount ?? _draft.amount);
+  late String _date = _saved?.date ?? _draft?.date ?? widget.initialDate ?? _today();
   // null: la elige la IA del servidor.
-  late String? _category = _saved == null
-      ? (_type == MovementType.expense ? widget.initialCategory : null)
-      : _saved.category;
+  late String? _category = _saved != null
+      ? _saved.category
+      : _draft != null
+      ? _draft.category
+      : (_type == MovementType.expense ? widget.initialCategory : null);
 
   /// null = «Efectivo o débito». Al editar, una tarjeta borrada arranca como efectivo
   /// (TransactionForm.jsx:40-41).
-  late String? _card = _saved == null
-      ? (_type == MovementType.expense ? widget.initialCard : null)
-      : (_saved.card == null || _saved.card!.deleted ? null : _saved.card!.id);
-  late final _installments = TextEditingController(text: '${_saved?.installments ?? 1}');
+  late String? _card = _saved != null
+      ? (_saved.card == null || _saved.card!.deleted ? null : _saved.card!.id)
+      : _draft != null
+      ? _draft.card
+      : (_type == MovementType.expense ? widget.initialCard : null);
+  late final _installments = TextEditingController(
+    text: '${_saved?.installments ?? _draft?.installments ?? 1}',
+  );
   final _installmentsFocus = FocusNode();
 
   /// De viaje: la moneda en que se pagó; null = la del país elegido (la de allá), como la web.
-  String? _currency;
+  // Lo deshecho vuelve en la moneda en que se pagó: sin `original` fue la propia, no la de allá.
+  late String? _currency = _draft == null
+      ? null
+      : (_draft.original?.currency ?? ref.read(appRegionProvider).currency);
 
   /// La tasa escrita a mano (la de su banco o casa de cambio); vacía = la del día que trae el servidor.
-  final _rate = TextEditingController();
+  // Lo deshecho vuelve con la tasa con que se guardó, a la vista: si no, la del día cambiaría el monto.
+  late final _rate = TextEditingController(
+    text: _draft?.original == null
+        ? ''
+        : '${_draft!.original!.rate}'.replaceAll('.', formatFor(ref.read(appRegionProvider)).inputDecimal),
+  );
   final _rateFocus = FocusNode();
-  bool _editingRate = false;
+  late bool _editingRate = _draft?.original != null;
 
   /// El monto se escribió en su casilla: la descripción ya no lo llena (manualAmount de Anotar.jsx).
-  bool _manualAmount = false;
+  late bool _manualAmount = _draft != null;
 
-  /// La persona eligió el tipo: «me pagaron» ya no lo cambia solo.
-  late bool _typeTouched = widget.typeChosen;
+  /// La persona eligió el tipo: «me pagaron» ya no lo cambia solo. Lo deshecho ya lo tenía elegido.
+  late bool _typeTouched = widget.typeChosen || _draft != null;
 
   /// El tipo se eligió a mano o en `?tipo=`; un dictado no cuenta (lo que dice el siguiente manda).
-  late bool _typeChosen = widget.typeChosen;
+  late bool _typeChosen = widget.typeChosen || _draft != null;
 
   /// La frase escrita que lo volvió ingreso solo («me pagaron»), para avisarlo; null si no fue así.
   String? _incomeCue;
@@ -225,7 +262,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   List<double> _options = const [];
 
   List<PendingFile> _files = const [];
-  bool _allCategories = false;
   bool _details = false;
   bool _tried = false;
   bool _saving = false;
@@ -323,15 +359,34 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     if (_serverFields.containsKey('date')) _serverFields = {..._serverFields}..remove('date');
   }
 
-  void _edit(String field, VoidCallback change) => setState(() {
-    change();
-    if (_serverFields.containsKey(field)) _serverFields = {..._serverFields}..remove(field);
-  });
+  void _edit(String field, VoidCallback change) {
+    setState(() {
+      change();
+      if (_serverFields.containsKey(field)) _serverFields = {..._serverFields}..remove(field);
+    });
+    widget.onDirty?.call(_dirty);
+  }
+
+  /// Al anotar: hay monto o descripción. Al editar: algo difiere de lo guardado.
+  bool get _dirty {
+    final saved = _saved;
+    if (saved == null) return _amount.isNotEmpty || _description.text.trim().isNotEmpty;
+    return editedInput(
+          saved,
+          type: _type,
+          amount: moneyValue(_amount) ?? 0,
+          description: _description.text,
+          date: _date,
+          category: _category,
+          card: _sentCard(null),
+          installments: int.tryParse(_installments.text.trim()),
+        ) !=
+        null;
+  }
 
   void _close([String? message]) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (message != null) showRindeNotice(context, message);
     context.canPop() ? context.pop() : context.go(Routes.app);
-    if (message != null) messenger?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Lleva la fecha (y su error) a la vista, con el teclado cerrado para que no la tape.
@@ -387,15 +442,18 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     final installments = card == null ? null : int.parse(_installments.text.trim());
     final MovementInput input;
     if (_editing) {
+      final saved = _saved!;
+      // Uno vinculado (RIN-009) conserva tal cual lo de plata: solo viajan descripción y categoría.
+      final linked = saved.link != null;
       final edited = editedInput(
-        _saved!,
-        type: _type,
-        amount: amount!,
+        saved,
+        type: linked ? saved.type : _type,
+        amount: linked ? saved.amount : amount!,
         description: _description.text,
-        date: _date,
+        date: linked ? saved.date : _date,
         category: _category,
-        card: card,
-        installments: installments,
+        card: linked ? MovementInput.of(saved).card : card,
+        installments: linked ? saved.installments : installments,
       );
       if (edited == null) return _close();
       input = edited;
@@ -552,6 +610,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       type: _typeChosen ? _type : null,
       canSave: _local(ref.read(appRegionProvider)) == null,
       categoryChosen: _category != null,
+      date: _date,
     );
     if (draft == null || !mounted) return;
     _typeTouched = true;
@@ -584,6 +643,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       if (!_editing) _card = type == MovementType.expense ? widget.initialCard : null;
     });
     widget.onTypeChanged?.call(type);
+    widget.onDirty?.call(_dirty);
   }
 
   /// Lo que lleva «Más detalles» cerrado: cómo se pagó (gastos) y cuántos soportes. Un ingreso sin
@@ -659,6 +719,8 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       conversion = t('No pudimos traer la tasa. Escríbela abajo.');
     }
     final rateMissing = foreign != null && _tried && !(foreign.rate > 0);
+    // Lo creó otra sección (RIN-009): aquí solo se cambian descripción, categoría y reflexión.
+    final link = _saved?.link;
 
     final String saveLabel;
     if (confirming) {
@@ -675,7 +737,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     // «Pagado con» y «Cuotas» (Anotar.jsx:684-714, TransactionForm.jsx:216-231). Cuotas solo con una
     // tarjeta elegida de la lista.
     final paidWith = <Widget>[
-      if (cards != null && cards.isNotEmpty) ...[
+      if (cards != null && cards.isNotEmpty && link == null) ...[
         const SizedBox(height: RindeSpace.s5),
         PaidWithPicker(
           cards: cards,
@@ -712,6 +774,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     );
 
     final form = <Widget>[
+      if (link != null) ...[
+        RindeBanner(tone: RindeBannerTone.info, message: t(linkedMovementMessage(link))),
+        const SizedBox(height: RindeSpace.s5),
+      ],
       // Arriba de todo, como TransactionEdit.jsx: se lee antes de tocar el monto.
       if (_saved?.original case final original?) ...[
         RindeBanner(
@@ -726,11 +792,13 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         semanticLabel: t('Tipo de movimiento'),
         options: {MovementType.expense: t('Gasto'), MovementType.income: t('Ingreso')},
         value: _type,
-        onChanged: _saving ? null : _pickType,
+        onChanged: _saving || link != null ? null : _pickType,
       ),
       const SizedBox(height: RindeSpace.s5),
+      // La fecha va segunda, a la vista: anotar lo de ayer no debe esconderse ni quedar al final.
+      if (link == null) ...[date, const SizedBox(height: RindeSpace.s5)],
       // De viaje: se paga en la moneda de allá (por defecto) o en la propia (Anotar.jsx).
-      if (local != null) ...[
+      if (local != null && link == null) ...[
         RindeSegmented<String>(
           semanticLabel: t('Moneda del gasto'),
           options: {local: local, region.currency: region.currency},
@@ -750,9 +818,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
         format: fieldFormat,
         label: _editing ? '${t('Monto')} (${region.currency})' : '${t('Monto')} *',
         semanticLabel: t('Monto'),
+        prominent: true,
         focusNode: _amountFocus,
         autofocus: !_editing,
-        enabled: !_saving,
+        enabled: !_saving && link == null,
         textInputAction: TextInputAction.next,
         onSubmitted: (_) => _descriptionFocus.requestFocus(),
         errorText: problem('amount'),
@@ -829,7 +898,11 @@ class _MovementFormState extends ConsumerState<MovementForm> {
                 onPressed: _saving ? null : _dictate,
                 icon: RindeIcon(RindeIcons.mic, size: 20, color: p.brand),
               ),
-        helper: _editing ? null : t('O toca el micrófono y dilo: «almuerzo 15 mil» llena las dos casillas.'),
+        helper: _editing
+            ? null
+            : _expense
+            ? t('O toca el micrófono y dilo: «almuerzo 15 mil» llena las dos casillas.')
+            : t('O toca el micrófono y dilo: «me pagaron 300 mil» llena las dos casillas.'),
         focusNode: _descriptionFocus,
         enabled: !_saving,
         label: _editing ? t('Descripción') : '${t(_expense ? '¿En qué fue?' : '¿De qué fue?')} *',
@@ -858,15 +931,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
       MovementCategoryPicker(
         type: _type,
         value: _category,
-        showAll: _allCategories,
         editing: _editing,
         error: problem('category'),
-        onShowAll: () => setState(() => _allCategories = true),
         onChanged: (c) => _edit('category', () => _category = c),
       ),
-      // La fecha va a la vista, no en «Más detalles»: anotar lo de ayer no debe esconderse.
-      const SizedBox(height: RindeSpace.s5),
-      date,
       if (_editing) ...paidWith,
       if (!_editing) ...[
         const SizedBox(height: RindeSpace.s5),
@@ -1059,38 +1127,59 @@ class _ErrorText extends StatelessWidget {
   );
 }
 
-/// Categoría: «Que la elija la IA» (null, la decide el servidor al guardar) o una del catálogo.
+/// Categoría: «Que la elija la IA» (null, la decide el servidor al guardar) o una del catálogo. Las
+/// usadas hace poco van primero; «Ver todas» abre la hoja con todas, con su ícono.
 class MovementCategoryPicker extends ConsumerWidget {
   const MovementCategoryPicker({
     super.key,
     required this.type,
     required this.value,
-    required this.showAll,
     required this.editing,
-    required this.onShowAll,
     required this.onChanged,
     this.error,
   });
 
   final MovementType type;
   final String? value;
-  final bool showAll;
   final bool editing;
   final String? error;
-  final VoidCallback onShowAll;
   final ValueChanged<String?> onChanged;
+
+  Future<void> _showAll(BuildContext context, Tr t, List<CategoryOption> catalog) async {
+    // Un registro: elegir «Sugerir con IA» (null) no es lo mismo que cerrar la hoja.
+    final picked = await showAccountSheet<({String? key})>(
+      context,
+      title: t('Todas las categorías'),
+      child: Builder(
+        builder: (sheet) => CategoryGrid(
+          options: catalog,
+          value: value,
+          allowAuto: true,
+          createType: type == MovementType.income ? 'ingreso' : 'gasto',
+          autoLabel: t('Que la elija la IA'),
+          onChanged: (key) => Navigator.of(sheet).pop((key: key)),
+        ),
+      ),
+    );
+    if (picked != null) onChanged(picked.key);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final categories = ref.watch(movementCategoriesProvider(ref.watch(accountProvider)));
-    final list = categories.value?.of(type) ?? const <CategoryOption>[];
-    final index = list.indexWhere((c) => c.key == value);
+    final catalog = categories.value?.of(type) ?? const <CategoryOption>[];
+    final recent = RecentCategories.of(ref.watch(recentCategoriesProvider).value ?? const [], type);
+    final list = [
+      for (final key in recent) ...catalog.where((c) => c.key == key),
+      ...catalog.where((c) => !recent.contains(c.key)),
+    ];
     // Una elegida que ya no está en el catálogo (se borró) sigue a la vista.
-    final missing = value != null && index < 0 && categories.hasValue;
-    final all = showAll || index >= _visibleCategories;
-    final visible = all ? list : list.take(_visibleCategories).toList();
+    final missing = value != null && !list.any((c) => c.key == value) && categories.hasValue;
+    final visible = list.take(_visibleCategories).toList();
+    // La elegida en «Ver todas» se ve aunque no esté entre las primeras.
+    if (!visible.any((c) => c.key == value)) visible.addAll(list.where((c) => c.key == value));
     String name(CategoryOption c) => c.custom ? c.name : t(c.name);
 
     return Column(
@@ -1110,17 +1199,19 @@ class MovementCategoryPicker extends ConsumerWidget {
             if (missing) ChoiceChipButton(label: value!, selected: true, onTap: () {}),
             for (final c in visible)
               ChoiceChipButton(label: name(c), selected: c.key == value, onTap: () => onChanged(c.key)),
-            if (!all && list.length > _visibleCategories)
-              TextButton(
-                onPressed: onShowAll,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(
-                  t('Ver todas'),
-                  style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand),
-                ),
+            if (list.length > _visibleCategories)
+              RindeTextLink(
+                button: true,
+                label: t('Ver todas'),
+                style: RindeType.meta.w(FontWeight.w600),
+                onPressed: () => _showAll(context, t, catalog),
               ),
             // Crear una propia sin salir; queda elegida (NewCategoryDialog de Anotar.jsx).
-            TextButton.icon(
+            RindeTextLink(
+              button: true,
+              label: t('Nueva'),
+              leading: RindeIcons.plus,
+              style: RindeType.meta.w(FontWeight.w600),
               onPressed: () async {
                 final key = await showNewCategorySheet(
                   context,
@@ -1128,16 +1219,21 @@ class MovementCategoryPicker extends ConsumerWidget {
                 );
                 if (key != null) onChanged(key);
               },
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: RindeIcon(RindeIcons.plus, size: 14, color: p.brand),
-              label: Text(t('Nueva'), style: RindeType.meta.w(FontWeight.w600).copyWith(color: p.brand)),
             ),
           ],
         ),
         if (categories.isLoading)
+          // Del alto de una fila de categorías: al llegar, el formulario no salta.
           Padding(
-            padding: const EdgeInsets.only(top: RindeSpace.s2),
-            child: Text(t('Cargando…'), style: RindeType.small.copyWith(color: p.inkMuted)),
+            padding: const EdgeInsets.only(top: 6),
+            child: Semantics(
+              container: true,
+              label: t('Cargando…'),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: p.ink),
+                child: const RindeSkeleton(width: double.infinity, height: 36, radius: RindeRadius.pill),
+              ),
+            ),
           )
         else if (categories.hasError && !categories.hasValue)
           Align(
@@ -1258,7 +1354,6 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
-    final p = context.palette;
     // El chip sale solo de la fecha: si cambia al escribir o dictar («ayer taxi»), el chip la sigue.
     final mode = widget.value == widget.today
         ? 'today'
@@ -1297,11 +1392,12 @@ class _DateQuickPickState extends ConsumerState<_DateQuickPick> {
             alignment: AlignmentDirectional.centerStart,
             child: Semantics(
               label: t('Fecha del movimiento'),
-              child: TextButton.icon(
+              child: RindeTextLink(
+                button: true,
+                label: label,
+                leading: RindeIcons.calendarRange,
+                style: RindeType.bodyMedium,
                 onPressed: _pick,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                icon: RindeIcon(RindeIcons.calendarRange, size: 18, color: p.brand),
-                label: Text(label, style: RindeType.bodyMedium.copyWith(color: p.brand)),
               ),
             ),
           ),

@@ -141,7 +141,7 @@ class _HelloStepState extends ConsumerState<HelloStep> {
                                   const TextSpan(text: ' '),
                                   TextSpan(
                                     text: t('Entendámosla juntos.'),
-                                    style: TextStyle(color: p.inkSubtle),
+                                    style: TextStyle(color: p.inkMuted),
                                   ),
                                 ],
                               ),

@@ -51,12 +51,12 @@ abstract final class RindeMotion {
   static const fast = Duration(milliseconds: 150); // transition-colors
   static const base = Duration(milliseconds: 200);
   static const page = Duration(milliseconds: 240); // page-in / switch-in
-  static const rise = Duration(milliseconds: 420);
-  static const fadeUp = Duration(milliseconds: 600);
+  static const state = Duration(milliseconds: 200); // cambio de estado (barras, valores)
+  static const rise = Duration(milliseconds: 320);
+  static const fadeUp = Duration(milliseconds: 320);
 
   static const out = Cubic(0.22, 1, 0.36, 1); // salida
   static const screen = Cubic(0.32, 0.72, 0, 1); // pantallas y hojas
   static const segment = Cubic(0.23, 1, 0.32, 1);
-  static const pop = Cubic(0.34, 1.56, 0.64, 1);
   static const standard = Cubic(0.4, 0, 0.2, 1);
 }

@@ -120,7 +120,7 @@ enum VacaTone { positive, caution, neutral }
       // TEXTO NUEVO: «hacia el» (la web lo deja sin traducir).
       'v2': estimated == null ? '' : ' ($would ${t('hacia el')} $estimated)',
       'need': solo ? t('Necesitas') : t('Necesitan'),
-      'formatPesos': pesos(money, p.neededPerWeek ?? p.remaining),
+      'formatPesos': pesos(money, weeklyNeed(vaca, region.currency) ?? p.remaining.ceil()),
       'each': solo ? '' : t(' entre todos'),
     }),
   );
@@ -195,15 +195,22 @@ bool isCushionGoal(Vaca meta) =>
   return null;
 }
 
+/// Lo que hace falta por semana para llegar a tiempo, igual en la tarjeta y en el detalle: redondeado
+/// como el plan y sin pasarse de lo que falta (con $500 por juntar no se piden $1.000). null sin dato.
+num? weeklyNeed(Vaca v, String currency) {
+  final need = v.projection.neededPerWeek;
+  if (need == null || need <= 0) return null;
+  // Hacia arriba también lo que falta: con centavos no se pide menos de lo que falta.
+  return math.min(planRound(need, currency), v.projection.remaining.ceil());
+}
+
 /// Qué hacer para llegar (adviceText de Metas.jsx).
 String metaAdvice(Tr t, Vaca meta, HomeMoney money, String today, Region region) {
   final p = meta.projection;
   if (meta.status == VacaStatus.completed) return t('Ya completaste la meta.');
-  if (meta.deadline != null && (p.neededPerWeek ?? 0) > 0) {
-    return t('Si apartas {formatPesos} cada semana, llegas a tiempo.', {
-      // Sin pasarse de lo que falta: con $500 por juntar no se piden $1.000 por semana.
-      'formatPesos': pesos(money, math.min(planRound(p.neededPerWeek!, region.currency), p.remaining)),
-    });
+  final need = weeklyNeed(meta, region.currency);
+  if (meta.deadline != null && need != null) {
+    return t('Si apartas {formatPesos} cada semana, llegas a tiempo.', {'formatPesos': pesos(money, need)});
   }
   if (p.estimatedDate != null) {
     return t('A tu ritmo la completas el {estimatedDate}.', {

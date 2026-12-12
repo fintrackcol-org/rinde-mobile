@@ -10,6 +10,7 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../home/domain/home_dates.dart' show dayAndMonth;
 import '../../../home/presentation/widgets/home_money.dart';
@@ -69,7 +70,19 @@ class WeeklyReflectionCard extends ConsumerWidget {
         ),
       );
     } else if (data == null) {
-      body = Text(t('Cargando tu semana…'), style: RindeType.body.copyWith(color: p.inkMuted));
+      // La barra y las filas de la reflexión: al llegar no salta.
+      body = Semantics(
+        container: true,
+        label: t('Cargando tu semana…'),
+        child: const Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: RindeSpace.s3,
+          children: [
+            RindeSkeleton(width: double.infinity, height: 12),
+            RindeSkeleton(width: double.infinity, height: 96, radius: 16),
+          ],
+        ),
+      );
     } else if (data.expenses.count == 0) {
       body = Text(
         t(
@@ -217,13 +230,13 @@ class _KakeiboBar extends ConsumerWidget {
                       r.label,
                       style: RindeType.control
                           .w(FontWeight.w400)
-                          .copyWith(color: r.value.total == 0 ? p.inkSubtle : p.ink),
+                          .copyWith(color: r.value.total == 0 ? p.inkMuted : p.ink),
                     ),
                   ),
                   MoneyText(
                     money(r.value.total),
                     money: money,
-                    style: RindeType.control.copyWith(color: r.value.total == 0 ? p.inkSubtle : p.ink),
+                    style: RindeType.control.copyWith(color: r.value.total == 0 ? p.inkMuted : p.ink),
                   ),
                   SizedBox(
                     width: 44,
@@ -270,7 +283,7 @@ class _Feelings extends ConsumerWidget {
                 child: Builder(
                   builder: (context) {
                     final n = data.emotions[key]?.count ?? 0;
-                    final color = n == 0 ? p.ink.withValues(alpha: 0.45) : p.ink;
+                    final color = n == 0 ? p.inkMuted : p.ink;
                     return MergeSemantics(
                       child: DecoratedBox(
                         decoration: BoxDecoration(color: p.wash, borderRadius: RindeRadius.brX2),

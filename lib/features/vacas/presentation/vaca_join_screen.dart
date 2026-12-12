@@ -11,7 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
-import '../../../design/widgets/rinde_spinner.dart';
+import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/domain/home_dates.dart';
@@ -98,18 +98,12 @@ class _VacaJoinScreenState extends ConsumerState<VacaJoinScreen> {
         ],
       );
     } else if (preview == null) {
+      // Del alto de la tarjeta de la invitación: al llegar no salta.
       body = Semantics(
+        container: true,
         liveRegion: true,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RindeSpinner(size: 16, color: p.inkMuted),
-            const SizedBox(width: RindeSpace.s2),
-            Flexible(
-              child: Text(t('Cargando la invitación…'), style: RindeType.small.copyWith(color: p.inkMuted)),
-            ),
-          ],
-        ),
+        label: t('Cargando la invitación…'),
+        child: const RindeSkeleton(width: double.infinity, height: 160, radius: 16),
       );
     } else {
       final region = ref.watch(appRegionProvider);

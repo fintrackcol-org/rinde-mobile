@@ -44,6 +44,10 @@
             <!-- go_router recibe la ruta del enlace. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>
         </activity>
+        <!-- Firebase Analytics no recolecta nada hasta que la persona dé permiso (Ley 1581, E0-4). -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
         <!-- Avisos push de Firebase: canal «avisos» (lo crea MainActivity) e ícono de la barra de estado. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
