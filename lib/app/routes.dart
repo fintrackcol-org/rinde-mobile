@@ -5,6 +5,9 @@ abstract final class Routes {
 
   /// Primera pantalla sin sesión (en la web, el cierre de la landing).
   static const welcome = '/bienvenida';
+
+  /// Las preguntas de la bienvenida SIN cuenta (contrato B04-1): pública, por eso va fuera de /app.
+  static const welcomeQuestions = '/bienvenida/preguntas';
   static const login = '/login';
   static const register = '/registro';
   static const forgot = '/recuperar';
