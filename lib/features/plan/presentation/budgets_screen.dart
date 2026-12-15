@@ -10,6 +10,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -265,6 +266,11 @@ class _BudgetRow extends ConsumerWidget {
           children: [
             Row(
               children: [
+                // El mismo objeto que en Anotar; con la letra agrandada el ancho es para el nombre.
+                if (!largeText(context)) ...[
+                  CategoryIcon(category: b.category, size: 32),
+                  const SizedBox(width: RindeSpace.s3),
+                ],
                 Expanded(
                   child: Text(name, style: RindeType.bodyMedium.copyWith(color: p.ink)),
                 ),

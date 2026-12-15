@@ -13,6 +13,8 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_art.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_line.dart';
 import '../../../design/widgets/rinde_segmented.dart';
@@ -502,6 +504,7 @@ class _CushionCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (!largeText(context)) const RindeArtImage(RindeArt.shield, size: 48),
         ],
       ),
       const SizedBox(height: RindeSpace.s2),
@@ -585,6 +588,16 @@ class _MetaCard extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // shortcut: la meta no guarda un objeto elegido; se deduce del nombre. Añadir el
+                      // campo al servidor cuando se quiera elegir a mano.
+                      if (!stacked) ...[
+                        CategoryBadge(
+                          art: suggestCategoryArt(meta.name) ?? RindeArt.star,
+                          colorKey: 'emerald',
+                          size: 44,
+                        ),
+                        const SizedBox(width: RindeSpace.s3),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -676,6 +689,10 @@ class _VacaCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!largeText(context)) ...[
+                  const CategoryBadge(art: RindeArt.group, colorKey: 'fuchsia', size: 40),
+                  const SizedBox(width: RindeSpace.s3),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
