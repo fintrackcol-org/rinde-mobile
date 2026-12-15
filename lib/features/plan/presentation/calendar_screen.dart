@@ -264,7 +264,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 const SizedBox(height: RindeSpace.s4),
                 if (events.isEmpty)
                   RindeEmptyState(
-                    icon: RindeIcons.calendarDays,
+                    art: RindeArt.calendar,
                     title: t('No hay pagos este mes.'),
                     message: t(
                       'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes.',
@@ -638,13 +638,7 @@ class _EventRow extends ConsumerWidget {
           builder: (context, box) => Row(
             children: [
               // El objeto dice de qué es el compromiso; el estado va en texto, no solo en color.
-              switch (e.kind) {
-                'ingreso' || 'cobro' => const CategoryBadge(art: RindeArt.cash, colorKey: 'emerald'),
-                'vaca' => const CategoryBadge(art: RindeArt.group, colorKey: 'fuchsia'),
-                'card' || 'corte' || 'limite' => const CategoryBadge(art: RindeArt.card, colorKey: 'indigo'),
-                'cuenta' => const CategoryBadge(art: RindeArt.debt, colorKey: 'indigo'),
-                _ => CategoryBadge(art: suggestCategoryArt(e.name) ?? RindeArt.receipt, colorKey: 'sky'),
-              },
+              CommitmentBadge(kind: e.kind, name: e.name),
               const SizedBox(width: RindeSpace.s3),
               Expanded(
                 child: Column(

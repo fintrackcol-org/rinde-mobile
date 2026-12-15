@@ -11,6 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_circle_actions.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_art.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -207,7 +208,7 @@ class _Empty extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     return RindeEmptyState(
-      icon: RindeIcons.creditCard,
+      art: RindeArt.card,
       title: t('Aún no tienes tarjetas'),
       message: t('Agrega una para ver cuánto cupo te queda y cuándo toca pagar.'),
       action: RindeButton(label: t('Agregar mi primera tarjeta'), onPressed: onAdd),

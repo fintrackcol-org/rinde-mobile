@@ -13,6 +13,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_spinner.dart';
 import '../../auth/application/session_controller.dart';
@@ -262,29 +263,40 @@ class _Detail extends ConsumerWidget {
             heading(t('Por qué pasa')),
             const SizedBox(height: RindeSpace.s3),
             for (final c in shortfall.causes) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: RindeType.bodyMedium.copyWith(color: p.ink),
-                        ),
-                        Text(
-                          '${_kindText(t, c.kind)} · '
-                          '${shortCardDate(c.date == null || c.date!.compareTo(today) < 0 ? today : c.date!, region)}',
-                          style: RindeType.caption.copyWith(color: p.inkMuted),
-                        ),
-                        if (stacked) causeAmount(c.amount),
-                      ],
+              LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    if (!stacked) ...[
+                      CommitmentBadge(kind: c.kind, name: c.name, size: 36),
+                      const SizedBox(width: RindeSpace.s3),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: RindeType.bodyMedium.copyWith(color: p.ink),
+                          ),
+                          Text(
+                            '${_kindText(t, c.kind)} · '
+                            '${shortCardDate(c.date == null || c.date!.compareTo(today) < 0 ? today : c.date!, region)}',
+                            style: RindeType.caption.copyWith(color: p.inkMuted),
+                          ),
+                          if (stacked) causeAmount(c.amount),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (!stacked) causeAmount(c.amount),
-                ],
+                    // El monto ocupa como mucho media fila y se achica si no cabe.
+                    if (!stacked)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                        child: causeAmount(c.amount),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: RindeSpace.s2),
             ],

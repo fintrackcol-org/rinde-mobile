@@ -277,3 +277,24 @@ class CategoryBadge extends StatelessWidget {
     );
   }
 }
+
+/// El objeto de un compromiso por su tipo (Calendario y Próximos días); el estado va siempre en texto.
+class CommitmentBadge extends StatelessWidget {
+  const CommitmentBadge({super.key, required this.kind, required this.name, this.size = 40});
+
+  final String kind;
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final (art, color) = switch (kind) {
+      'ingreso' || 'cobro' => (RindeArt.cash, 'emerald'),
+      'vaca' => (RindeArt.group, 'fuchsia'),
+      'card' || 'corte' || 'limite' => (RindeArt.card, 'indigo'),
+      'cuenta' || 'deuda' => (RindeArt.debt, 'indigo'),
+      _ => (suggestCategoryArt(name) ?? RindeArt.receipt, 'sky'),
+    };
+    return CategoryBadge(art: art, colorKey: color, size: size);
+  }
+}

@@ -11,6 +11,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../movements/presentation/widgets/category_icon.dart';
+import '../../../design/widgets/rinde_art.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -134,7 +135,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         const RindeSkeletonList(rows: 4)
       else if (budgets != null && budgets.isEmpty && !async.hasError)
         RindeEmptyState(
-          icon: RindeIcons.chartPie,
+          art: RindeArt.chart,
           title: '${t('No tienes presupuestos en')} $monthLabel',
           message: t('Crea uno para ver cuánto llevas gastado en esa categoría.'),
         )

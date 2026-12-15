@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/rinde_colors.dart';
 import '../tokens/rinde_layout.dart';
 import '../tokens/rinde_typography.dart';
+import 'rinde_art.dart';
 import 'rinde_icon.dart';
 
 /// [confirm] es el nivel 2 de las confirmaciones (Punto 9): un cambio guardado que deja la pantalla a la
@@ -144,10 +145,13 @@ class RindeCard extends StatelessWidget {
 /// Vacío dentro de una pantalla (sin movimientos, sin avisos...): tarjeta con ícono, título, texto y
 /// una acción opcional (un [RindeButton] soft o un enlace) para salir del vacío.
 class RindeEmptyState extends StatelessWidget {
-  const RindeEmptyState({super.key, required this.title, this.icon, this.message, this.action});
+  const RindeEmptyState({super.key, required this.title, this.icon, this.art, this.message, this.action});
 
   final String title;
   final RindeIcons? icon;
+
+  /// El objeto de la sección, en vez del ícono de trazo.
+  final RindeArt? art;
   final String? message;
   final Widget? action;
 
@@ -159,7 +163,10 @@ class RindeEmptyState extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (icon != null) ...[
+          if (art case final art?) ...[
+            Center(child: RindeArtImage(art, size: 64)),
+            const SizedBox(height: RindeSpace.s2),
+          ] else if (icon != null) ...[
             Center(
               child: ExcludeSemantics(child: RindeIcon(icon!, size: 24, color: p.inkMuted)),
             ),

@@ -1,30 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_art.dart';
 import '../../domain/income_sources.dart';
 
-/// Ícono y color de cada tipo de ingreso (SOURCE_KINDS de lib/incomeSources.js).
-///
-/// RindeIcons no trae Wallet, TrendingUp, BriefcaseBusiness, Bike ni Gift. Van aquí como SVG con los
-/// trazos LITERALES de lucide-react 1.48.0 (dist/esm/icons/*.mjs de Rinde Web; licencia ISC, la misma
-/// de assets/icons/). Cuando entren a RindeIcons, este archivo se reduce a los colores.
+/// Dibujo y color de cada tipo de ingreso (SOURCE_KINDS de lib/incomeSources.js).
 class IncomeKindIcon extends StatelessWidget {
-  const IncomeKindIcon(this.kind, {super.key, this.size = 20});
+  const IncomeKindIcon(this.kind, {super.key, this.size = 32});
   final IncomeKind kind;
   final double size;
 
   @override
-  Widget build(BuildContext context) => RindeIcon(
-    switch (kind) {
-      IncomeKind.sueldo => RindeIcons.wallet,
-      IncomeKind.comisiones => RindeIcons.trendingUp,
-      IncomeKind.proyectos => RindeIcons.briefcaseBusiness,
-      IncomeKind.diario => RindeIcons.bike,
-      IncomeKind.mesada => RindeIcons.gift,
-    },
-    size: size,
-    color: incomeTone(kind).icon,
-  );
+  Widget build(BuildContext context) => RindeArtImage(switch (kind) {
+    IncomeKind.sueldo => RindeArt.cash,
+    IncomeKind.comisiones => RindeArt.chart,
+    IncomeKind.proyectos => RindeArt.laptop,
+    IncomeKind.diario => RindeArt.moto,
+    IncomeKind.mesada => RindeArt.wallet,
+  }, size: size);
 }
 
 /// `tone` de la web: fondo del color al 15 % e ícono en su tono (paleta de Tailwind, igual en los

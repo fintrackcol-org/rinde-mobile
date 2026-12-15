@@ -12,6 +12,8 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_art.dart';
+import '../../../movements/presentation/widgets/category_icon.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
@@ -645,6 +647,14 @@ class _SmallExpenses extends ConsumerWidget {
           const SizedBox(height: RindeSpace.s3),
           Row(
             children: [
+              if (!largeText(context)) ...[
+                CategoryBadge(
+                  art: suggestCategoryArt(item.description) ?? RindeArt.receipt,
+                  colorKey: 'amber',
+                  size: 28,
+                ),
+                const SizedBox(width: RindeSpace.s2),
+              ],
               Expanded(
                 child: Text.rich(
                   TextSpan(
@@ -849,19 +859,20 @@ class MonthHighlights extends ConsumerWidget {
                     borderRadius: RindeRadius.brXl,
                   ),
                   alignment: Alignment.center,
-                  child: RindeIcon(
-                    switch (h.kind) {
-                      'top' => RindeIcons.chartPie,
-                      'balance' => RindeIcons.wallet,
-                      _ => switch (h.tone) {
+                  child: switch (h.kind) {
+                    'top' => const RindeArtImage(RindeArt.chart, size: 28),
+                    'balance' => const RindeArtImage(RindeArt.wallet, size: 28),
+                    // Una alerta se lee por su símbolo: sigue con el ícono de su tono.
+                    _ => RindeIcon(
+                      switch (h.tone) {
                         Tone.positive => RindeIcons.circleCheck,
                         Tone.caution => RindeIcons.triangleAlert,
                         _ => RindeIcons.circleAlert,
                       },
-                    },
-                    size: 18,
-                    color: _tone(p, h.tone),
-                  ),
+                      size: 18,
+                      color: _tone(p, h.tone),
+                    ),
+                  },
                 ),
                 const SizedBox(width: RindeSpace.s3),
                 Expanded(
