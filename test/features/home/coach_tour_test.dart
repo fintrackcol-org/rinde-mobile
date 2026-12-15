@@ -16,7 +16,7 @@ import 'package:rinde_mobile/features/home/presentation/tour_anchors.dart';
 const _es = Tr('es', {});
 
 const _titles = [
-  'Esto es lo que te queda',
+  'Así vas de plata',
   'Anota en dos toques',
   'Ingresos y Gastos se tocan',
   'En qué gastas y cómo van tus topes',
@@ -35,10 +35,12 @@ class _Home extends StatefulWidget {
     required this.totalesHeight,
     required this.strip,
     required this.below,
+    required this.missing,
   });
 
   final List<bool> closes;
   final Set<TourTarget> present;
+  final Set<TourTarget> missing;
   final double totalesGap;
   final double totalesHeight;
 
@@ -108,6 +110,7 @@ class _HomeState extends State<_Home> {
           Positioned.fill(
             child: CoachTour(
               anchors: anchors,
+              missing: widget.missing,
               onClose: (completed) {
                 widget.closes.add(completed);
                 setState(() => open = false);
@@ -132,6 +135,7 @@ Future<List<bool>> _pump(
   double totalesHeight = 100,
   double strip = 0,
   double below = 0,
+  Set<TourTarget> missing = const {},
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -149,6 +153,7 @@ Future<List<bool>> _pump(
           totalesHeight: totalesHeight,
           strip: strip,
           below: below,
+          missing: missing,
         ),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
@@ -276,6 +281,29 @@ void main() {
 
       expect(closes, [true]);
       expect(find.byType(CoachTour), findsNothing);
+    });
+
+    testWidgets('sin «Este mes» en pantalla no se explica: el corto queda en 3 pasos', (tester) async {
+      await _pump(
+        tester,
+        present: TourTarget.values.toSet()..remove(TourTarget.totales),
+        missing: {TourTarget.totales},
+      );
+      expect(find.text('PASO 1 DE 3'), findsOneWidget);
+      expect(_dots(tester), hasLength(3));
+      await _tap(tester, 'Siguiente');
+      expect(find.text(_titles[1]), findsOneWidget);
+      await _tap(tester, 'Siguiente');
+      // De Anotar salta a Planear: los dos pasos de Ingresos y Gastos no salen.
+      expect(find.text(_titles[4]), findsOneWidget);
+      expect(find.text('PASO 3 DE 3'), findsOneWidget);
+      await _tap(tester, 'Atrás');
+      expect(find.text(_titles[1]), findsOneWidget);
+      await _tap(tester, 'Siguiente');
+      await _tap(tester, 'Siguiente');
+      expect(find.text(_titles[5]), findsOneWidget);
+      expect(find.text(_titles[2]), findsNothing);
+      expect(find.text(_titles[3]), findsNothing);
     });
 
     testWidgets('Atrás devuelve un paso; desde el primero del largo vuelve a la pregunta', (tester) async {

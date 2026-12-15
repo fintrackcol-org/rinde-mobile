@@ -84,10 +84,8 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
     // budgetSchema de la web.
     final errors = {
       if (!_editing && _category == null) 'category': t('Elige una categoría'),
-      if (amount == null)
-        'amount': t('Ingresa un monto válido')
-      else if (amount <= 0)
-        'amount': t('El límite debe ser mayor que 0')
+      if (amount == null || amount <= 0)
+        'amount': t('Escribe un límite mayor que \$ 0')
       else if (amount > _max)
         'amount': t('El monto es demasiado grande'),
     };
@@ -191,7 +189,7 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
                 value: _category,
                 createType: 'gasto',
                 enabled: !_saving,
-                hasError: _errors.containsKey('category'),
+                // El mensaje único va debajo del grupo; sin borde rojo en cada ficha.
                 onChanged: (key) => setState(() {
                   _category = key;
                   _errors = {..._errors}..remove('category');

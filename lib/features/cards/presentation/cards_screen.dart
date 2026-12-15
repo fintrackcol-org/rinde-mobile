@@ -24,7 +24,6 @@ import '../domain/card_rules.dart';
 import '../../shell/presentation/pushed_frame.dart';
 import 'widgets/card_row.dart';
 import 'widgets/card_sheet.dart';
-import 'widgets/credit_card_art.dart';
 
 /// `/app/tarjetas` (Cards.jsx, variante de celular): «Debes en total», las acciones en círculos y
 /// las filas compactas. Se abre empujada, sin barra de pestañas (la web la muestra con «Planear»
@@ -198,7 +197,7 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
   }
 }
 
-/// Estado vacío (Cards.jsx:35-46): una tarjeta de ejemplo y la invitación.
+/// Estado vacío: ícono, qué ganas con una tarjeta y una sola acción principal.
 class _Empty extends ConsumerWidget {
   const _Empty({required this.onAdd});
 
@@ -207,38 +206,11 @@ class _Empty extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
-    final p = context.palette;
-    return HomeSurface(
-      padding: const EdgeInsets.all(RindeSpace.s5),
-      child: Column(
-        children: [
-          CreditCardArt(
-            network: 'visa',
-            tier: 'gold',
-            last4: '1234',
-            // TEXTO NUEVO (en la web va sin t(), Cards.jsx:37)
-            name: t('Ejemplo'),
-            small: true,
-          ),
-          const SizedBox(height: RindeSpace.s4),
-          Semantics(
-            header: true,
-            child: Text(
-              t('Aún no tienes tarjetas'),
-              textAlign: TextAlign.center,
-              style: RindeType.title.copyWith(color: p.ink),
-            ),
-          ),
-          const SizedBox(height: RindeSpace.s1),
-          Text(
-            t('Agrega una para ver cuánto cupo te queda y cuándo toca pagar.'),
-            textAlign: TextAlign.center,
-            style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
-          ),
-          const SizedBox(height: RindeSpace.s4),
-          RindeButton(label: t('Agregar mi primera tarjeta'), onPressed: onAdd),
-        ],
-      ),
+    return RindeEmptyState(
+      icon: RindeIcons.creditCard,
+      title: t('Aún no tienes tarjetas'),
+      message: t('Agrega una para ver cuánto cupo te queda y cuándo toca pagar.'),
+      action: RindeButton(label: t('Agregar mi primera tarjeta'), onPressed: onAdd),
     );
   }
 }

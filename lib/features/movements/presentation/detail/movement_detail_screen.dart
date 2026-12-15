@@ -432,7 +432,14 @@ class _Body extends ConsumerWidget {
           leading: const RindeIcon(RindeIcons.pencil, size: 18, color: RindeBrand.white),
           onPressed: onEdit,
         ),
-        const SizedBox(height: RindeSpace.s2),
+        if (!income) ...[
+          const SizedBox(height: RindeSpace.s6),
+          _Reflection(key: ValueKey(m.id), movement: m),
+        ],
+        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
+        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
+        // Eliminar va al final y separado: lejos de Editar, que es lo que se busca arriba.
+        const SizedBox(height: RindeSpace.s8),
         // Lo creó otra sección (RIN-009): se borra y se corrige su monto desde allá.
         if (m.link case final link?)
           RindeBanner(
@@ -453,12 +460,6 @@ class _Body extends ConsumerWidget {
             leading: RindeIcon(RindeIcons.trash2, size: 18, color: p.negative),
             onPressed: onDelete,
           ),
-        if (!income) ...[
-          const SizedBox(height: RindeSpace.s6),
-          _Reflection(key: ValueKey(m.id), movement: m),
-        ],
-        // Recibos (FT-0044): solo de movimientos que ya están en el servidor.
-        AttachmentsPanel(key: ValueKey('soportes-${m.id}'), movementId: m.id, framed: true),
       ],
     );
   }

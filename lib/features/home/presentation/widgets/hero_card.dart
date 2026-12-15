@@ -8,6 +8,7 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_skeleton.dart';
@@ -99,17 +100,25 @@ class HeroCard extends ConsumerWidget {
           ),
         };
         final free = tone == PlanTone.free;
-        final perDay = free && plan.mode == 'daily' && plan.perDay != null && plan.nextPay != null
+        // Con 0 libre (o menos) no hay «al día» que prometer.
+        final perDay =
+            free &&
+                plan.free > 0 &&
+                plan.mode == 'daily' &&
+                plan.perDay != null &&
+                plan.perDay! > 0 &&
+                plan.nextPay != null
             ? t('Más o menos {amount} al día hasta el {date}', {
                 'amount': money(plan.perDay!),
                 'date': dayAndMonth(plan.nextPay!, region),
               })
             : null;
         final fg = free ? RindeBrand.white : p.ink;
+        final basis = t('Según lo que anotas');
         return HeroFrame(
           skin: free ? HeroSkin.violet : HeroSkin.negative,
           onTap: open,
-          label: money.spoken('$title: $amount. ${perDay == null ? '' : '$perDay. '}$detail$seeMore'),
+          label: money.spoken('$title: $amount. ${perDay == null ? '' : '$perDay. '}$detail. $basis$seeMore'),
           children: [
             HeroEyebrow(title, color: free ? RindeBrand.white : p.ink.withValues(alpha: 0.85), chevron: fg),
             MoneyText(
@@ -131,20 +140,30 @@ class HeroCard extends ConsumerWidget {
                 color: free ? RindeBrand.onVioletMuted : p.ink.withValues(alpha: 0.85),
               ),
             ),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s1),
-                decoration: BoxDecoration(
-                  // La web usa blanco al 15 %: con texto de 13 queda en 4,3:1. Al 10 % llega a 4,7:1.
-                  color: free ? RindeBrand.white.withValues(alpha: 0.10) : p.wash,
-                  borderRadius: BorderRadius.circular(RindeRadius.pill),
+            Wrap(
+              spacing: RindeSpace.s3,
+              runSpacing: RindeSpace.s1,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s3, vertical: RindeSpace.s1),
+                  decoration: BoxDecoration(
+                    // La web usa blanco al 15 %: con texto de 13 queda en 4,3:1. Al 10 % llega a 4,7:1.
+                    color: free ? RindeBrand.white.withValues(alpha: 0.10) : p.wash,
+                    borderRadius: BorderRadius.circular(RindeRadius.pill),
+                  ),
+                  child: Text(
+                    t('¿De dónde sale?'),
+                    style: RindeType.meta.w(FontWeight.w600).copyWith(color: fg),
+                  ),
                 ),
-                child: Text(
-                  t('¿De dónde sale?'),
-                  style: RindeType.meta.w(FontWeight.w600).copyWith(color: fg),
+                Text(
+                  basis,
+                  style: RindeType.meta.copyWith(
+                    color: free ? RindeBrand.onVioletMuted : p.ink.withValues(alpha: 0.85),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         );
@@ -242,9 +261,15 @@ class HeroCard extends ConsumerWidget {
                   : t('No pudimos traer tu plata.'),
               style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.7)),
             ),
+            // Un botón de verdad (48 de alto, rol de botón), no un enlace suelto.
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: HomeLink(label: t('Reintentar'), onTap: onRetry),
+              child: RindeButton(
+                label: t('Reintentar'),
+                variant: RindeButtonVariant.outline,
+                expand: false,
+                onPressed: onRetry,
+              ),
             ),
           ],
         );

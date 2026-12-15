@@ -28,7 +28,6 @@ class VacasWriter {
   /// reabrir la hoja y repetir el mismo aporte, el servidor devuelve el que ya llegó en vez de otro.
   final _contributeKeys = <String, String>{};
 
-
   static const unconfirmedText = 'No pudimos confirmar si se guardó. Revisa antes de intentarlo otra vez.';
 
   VacasRepository get _repo => _ref.read(vacasRepositoryProvider);

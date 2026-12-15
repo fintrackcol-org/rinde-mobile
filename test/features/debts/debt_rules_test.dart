@@ -394,4 +394,14 @@ void main() {
       expect((list.total(DebtKind.payable), list.total(DebtKind.receivable)), (200000, 60000));
     });
   });
+
+  test('última cuota: solo con fechas; sin ellas, null', () {
+    final monthly = debtOf(debtJson(installments: 3, frequency: 'monthly', firstDueDate: '2026-11-30'));
+    expect(debtLastInstallmentDate(monthly), '2027-01-30');
+    expect(debtLastInstallmentDate(debtOf(onceJson())), isNull);
+    expect(
+      debtLastInstallmentDate(debtOf(debtJson(installments: 3, frequency: 'monthly', firstDueDate: null))),
+      isNull,
+    );
+  });
 }

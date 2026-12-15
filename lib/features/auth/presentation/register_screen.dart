@@ -139,21 +139,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Widget _checkInbox(BuildContext context, Tr t, String sentTo) {
-    final p = context.palette;
-    final muted = RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.55));
+    // Texto de apoyo con contraste suficiente sobre el fondo oscuro (no el blanco al 55 %).
+    final muted = RindeType.body.copyWith(color: const Color(0xFFB8B4C7));
+    // El correo va en blanco: se traduce la frase entera y se parte donde cae {correo}.
+    const mark = '\u0000';
+    final parts = t('Abre el enlace que enviamos a {correo} para activar tu cuenta.', {
+      'correo': mark,
+    }).split(mark);
     return AuthScaffold(
       key: const ValueKey('confirm'),
       icon: RindeIcons.mailCheck,
       title: t('Confirma tu correo'),
       // Sin selector: la cuenta ya está creada.
-      footer: Center(
-        child: RindeTextLink(
-          label: t('Ya lo confirmé, iniciar sesión'),
-          color: RindeBrand.violetLight,
-          onPressed: () => context.pushReplacement(
-            Uri(path: Routes.login, queryParameters: {'correo': sentTo}).toString(),
-          ),
-        ),
+      footer: RindeButton(
+        label: t('Ya confirmé mi correo'),
+        onPressed: () =>
+            context.pushReplacement(Uri(path: Routes.login, queryParameters: {'correo': sentTo}).toString()),
       ),
       // Se anuncia al lector al aparecer: el formulario acaba de cambiar por esta pantalla.
       subtitleWidget: Semantics(
@@ -161,12 +162,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         child: Text.rich(
           TextSpan(
             children: [
-              TextSpan(text: '${t('Te enviamos un enlace a')} '),
+              TextSpan(text: parts.first),
               TextSpan(
                 text: sentTo,
-                style: RindeType.small.w(FontWeight.w500).copyWith(color: RindeBrand.white),
+                style: RindeType.body.w(FontWeight.w500).copyWith(color: RindeBrand.white),
               ),
-              TextSpan(text: t('. Ábrelo para activar tu cuenta y entrar.')),
+              if (parts.length > 1) TextSpan(text: parts.last),
             ],
           ),
           textAlign: TextAlign.center,

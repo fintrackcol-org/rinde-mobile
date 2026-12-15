@@ -206,10 +206,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   late MovementType _type = _saved?.type ?? _draft?.type ?? widget.initialType;
   // De viaje, lo deshecho vuelve en la moneda en que se pagó.
   late String _amount = _saved != null
-      ? _raw(_saved.amount)
+      ? moneyRaw(_saved.amount)
       : _draft == null
       ? ''
-      : _raw(_draft.original?.amount ?? _draft.amount);
+      : moneyRaw(_draft.original?.amount ?? _draft.amount);
   late String _date = _saved?.date ?? _draft?.date ?? widget.initialDate ?? _today();
   // null: la elige la IA del servidor.
   late String? _category = _saved != null
@@ -271,11 +271,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   bool get _editing => _saved != null;
   bool get _expense => _type == MovementType.expense;
-
-  static String _raw(num amount) {
-    final fixed = amount.toStringAsFixed(2);
-    return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
-  }
 
   String _today() => isoDay(ref.read(clockProvider)());
 
@@ -579,7 +574,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     _edit('description', () {
       _options = read.options.length > 1 ? read.options : const [];
       if (read.date case final date?) _setDate(date);
-      if (!_manualAmount) _amount = read.amount == null ? '' : _raw(read.amount!);
+      if (!_manualAmount) _amount = read.amount == null ? '' : moneyRaw(read.amount!);
     });
     if (_typeTouched) return;
     _incomeCue = read.incomeCue;
@@ -598,7 +593,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void _pickOption(double value) => _edit('amount', () {
     _description.text = _read(_description.text).description;
     _manualAmount = true;
-    _amount = _raw(value);
+    _amount = moneyRaw(value);
   });
 
   /// applyDraft de Anotar.jsx: lo dictado ya viene separado; el monto va a su casilla y el resto a
@@ -617,7 +612,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     _edit('description', () {
       _manualAmount = _manualAmount || draft.amount != null;
       _options = const [];
-      if (draft.amount case final amount?) _amount = _raw(amount);
+      if (draft.amount case final amount?) _amount = moneyRaw(amount);
       _description.text = draft.description;
       if (draft.date case final date?) _setDate(date);
     });

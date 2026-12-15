@@ -41,6 +41,7 @@ class BudgetDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
+  final _listKey = GlobalKey();
   // Aquí y no en _Detail: guardar recarga el mes con el esqueleto, que desmonta _Detail.
   String? _notice;
 
@@ -82,7 +83,14 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
         ),
       );
     } else {
-      body = _Detail(budget: budget, name: name, month: month, money: money, onNotice: _setNotice);
+      body = _Detail(
+        budget: budget,
+        name: name,
+        month: month,
+        money: money,
+        onNotice: _setNotice,
+        listKey: _listKey,
+      );
     }
 
     return PushedFrame(
@@ -109,8 +117,11 @@ class _Detail extends ConsumerWidget {
     required this.month,
     required this.money,
     required this.onNotice,
+    required this.listKey,
   });
 
+  /// Marca la lista de movimientos para llevar a ella cuando el presupuesto está pasado.
+  final GlobalKey listKey;
   final BudgetStatus budget;
   final String name;
   final String month;
@@ -213,10 +224,22 @@ class _Detail extends ConsumerWidget {
         RindeCircleActions(
           label: t('Acciones del presupuesto'),
           actions: [
+            // Pasado del tope: primero revisar en qué se fue; anotar y editar quedan después.
+            if (over)
+              RindeCircleAction(
+                label: t('Ver movimientos'),
+                icon: RindeIcons.list,
+                primary: true,
+                onTap: () {
+                  final ctx = listKey.currentContext;
+                  if (ctx == null) return;
+                  Scrollable.ensureVisible(ctx, duration: RindeMotion.base, curve: Curves.easeOut);
+                },
+              ),
             RindeCircleAction(
               label: t('Anotar'),
               icon: RindeIcons.plus,
-              primary: true,
+              primary: !over,
               onTap: () {
                 onNotice(null);
                 context.push('${Routes.record}?categoria=${Uri.encodeQueryComponent(b.category)}');
@@ -230,12 +253,20 @@ class _Detail extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: RindeSpace.s6),
-        Semantics(
-          header: true,
-          child: Text('${t('Movimientos de')} $name', style: RindeType.title.copyWith(color: p.ink)),
+        KeyedSubtree(
+          key: listKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text('${t('Movimientos de')} $name', style: RindeType.title.copyWith(color: p.ink)),
+              ),
+              const SizedBox(height: RindeSpace.s2),
+              list,
+            ],
+          ),
         ),
-        const SizedBox(height: RindeSpace.s2),
-        list,
       ],
     );
   }

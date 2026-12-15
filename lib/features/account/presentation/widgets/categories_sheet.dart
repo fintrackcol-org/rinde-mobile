@@ -44,6 +44,7 @@ class CategoriesSheet extends ConsumerStatefulWidget {
 
 class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
   String? _status;
+  bool _showBase = false;
 
   /// null: la lista. Con valor: el formulario, para crear (category null) o renombrar.
   ({CategoryOption? category, String type})? _form;
@@ -149,6 +150,35 @@ class _CategoriesSheetState extends ConsumerState<CategoriesSheet> {
               onDelete: () => _delete(own[i]),
             ),
           ],
+        if (lists.value case final all?) ...[
+          const SizedBox(height: RindeSpace.s3),
+          RindeButton(
+            label: _showBase ? t('Ocultar categorías incluidas') : t('Ver categorías incluidas'),
+            variant: RindeButtonVariant.ghost,
+            onPressed: () => setState(() => _showBase = !_showBase),
+          ),
+          if (_showBase)
+            for (final (name, list) in [(t('Gasto'), all.expense), (t('Ingreso'), all.income)]) ...[
+              const SizedBox(height: RindeSpace.s3),
+              SheetNote(name),
+              Wrap(
+                spacing: RindeSpace.s3,
+                runSpacing: RindeSpace.s2,
+                children: [
+                  for (final c in list)
+                    if (!c.custom)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CategoryIcon(category: c.key, size: 28),
+                          const SizedBox(width: RindeSpace.s2),
+                          Text(c.name, style: RindeType.small.copyWith(color: p.ink)),
+                        ],
+                      ),
+                ],
+              ),
+            ],
+        ],
       ],
     );
   }

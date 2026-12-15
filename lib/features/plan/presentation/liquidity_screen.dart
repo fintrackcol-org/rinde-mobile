@@ -237,6 +237,14 @@ class _Detail extends ConsumerWidget {
             ],
           ),
         ),
+        if (data.assumptions.isNotEmpty) ...[
+          const SizedBox(height: RindeSpace.s3),
+          for (final a in data.assumptions)
+            Padding(
+              padding: const EdgeInsets.only(bottom: RindeSpace.s1),
+              child: Text(a, style: RindeType.small.copyWith(color: p.inkSoft)),
+            ),
+        ],
         const SizedBox(height: RindeSpace.s4),
         panel([
           heading('${t('Día por día, hasta el')} $until'),
@@ -327,14 +335,6 @@ class _Detail extends ConsumerWidget {
             RindeTextLink(label: t('Editar mis pagos fijos'), onPressed: () => context.push(Routes.payments)),
           ],
         ),
-        if (data.assumptions.isNotEmpty) ...[
-          const SizedBox(height: RindeSpace.s3),
-          for (final a in data.assumptions)
-            Padding(
-              padding: const EdgeInsets.only(bottom: RindeSpace.s1),
-              child: Text(a, style: RindeType.caption.copyWith(color: p.inkMuted)),
-            ),
-        ],
       ],
     );
   }

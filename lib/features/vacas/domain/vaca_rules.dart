@@ -79,13 +79,23 @@ enum VacaTone { positive, caution, neutral }
           : t('Aún no hay aportes. Con el primero calculamos el ritmo del grupo.'),
     );
   }
-  final estimated = p.estimatedDate == null ? null : vacaDate(p.estimatedDate!, today, region);
+  // Con un solo aporte el ritmo no dice nada: sin fecha de cierre, prioriza lo que falta.
+  final single = vaca.contributions.length == 1;
+  final estimated = p.estimatedDate == null || single ? null : vacaDate(p.estimatedDate!, today, region);
   // TEXTO NUEVO: la web deja «completan», «completas», «no llegan» y «no llegas» sin traducir.
   final complete = solo ? t('completas') : t('completan');
   if (vaca.status == VacaStatus.expired) {
     return (
       tone: VacaTone.caution,
       text: t('Pasó la fecha límite y faltan {remaining}.', {'remaining': pesos(money, p.remaining)}),
+    );
+  }
+  if (single && (vaca.deadline == null || p.onTrack == true)) {
+    return (
+      tone: VacaTone.neutral,
+      text: t('Con un solo aporte aún no hay ritmo. Faltan {remaining}.', {
+        'remaining': pesos(money, p.remaining),
+      }),
     );
   }
   if (vaca.deadline == null) {

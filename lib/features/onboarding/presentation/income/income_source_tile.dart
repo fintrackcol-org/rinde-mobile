@@ -12,6 +12,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
+import '../../../home/domain/home_dates.dart' show monthName;
 import '../../domain/income_sources.dart';
 import 'income_kind_icon.dart';
 import 'pay_days_field.dart';
@@ -291,6 +292,18 @@ class _KindQuestions extends StatelessWidget {
     errorText: errors[field == 'month-0' ? 'lastMonths' : field],
   );
 
+  /// Este mes y los dos anteriores, por su nombre real (no «Hace 1 mes»).
+  List<String> _monthLabels() {
+    final now = DateTime.now();
+    final region = Region(country: 'CO', currency: 'COP', language: t.language);
+    String name(int back) {
+      final n = monthName(DateTime(now.year, now.month - back).month, region);
+      return n[0].toUpperCase() + n.substring(1);
+    }
+
+    return ['${name(0)} (${t('Este mes').toLowerCase()})', name(1), name(2)];
+  }
+
   Widget _payDays() => PayDaysField(
     legend: t('¿Qué días te pagan? (opcional)'),
     payDays: form.payDays,
@@ -343,19 +356,17 @@ class _KindQuestions extends StatelessWidget {
           style: RindeType.label.copyWith(color: p.inkLabel),
         ),
         const SizedBox(height: RindeSpace.s2),
-        _Columns(
-          gap: RindeSpace.s2,
-          children: [
-            for (final (i, label) in [t('Este mes'), t('Hace 1 mes'), t('Hace 2')].indexed)
-              _amount(
-                'month-$i',
-                label,
-                form.lastMonths[i],
-                (v) => onChanged(form.copyWith(lastMonths: [...form.lastMonths]..[i] = v)),
-                action: i < 2 ? TextInputAction.next : TextInputAction.done,
-              ),
-          ],
-        ),
+        // Uno por fila y a lo ancho: tres columnas recortaban «$ 999.999.999» a 320 dp o con letra grande.
+        for (final (i, label) in _monthLabels().indexed) ...[
+          if (i > 0) const SizedBox(height: RindeSpace.s3),
+          _amount(
+            'month-$i',
+            label,
+            form.lastMonths[i],
+            (v) => onChanged(form.copyWith(lastMonths: [...form.lastMonths]..[i] = v)),
+            action: i < 2 ? TextInputAction.next : TextInputAction.done,
+          ),
+        ],
       ],
       IncomeKind.diario => [
         Text(t('¿Cuántos días trabajas a la semana?'), style: RindeType.label.copyWith(color: p.ink)),

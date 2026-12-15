@@ -33,6 +33,7 @@ import 'package:rinde_mobile/features/cards/presentation/widgets/card_paid_view.
 import 'package:rinde_mobile/features/cards/presentation/widgets/card_row.dart' show CardUsageBar;
 import 'package:rinde_mobile/features/cards/presentation/widgets/card_sheet.dart';
 import 'package:rinde_mobile/features/cards/presentation/widgets/pay_card_sheet.dart';
+import 'package:rinde_mobile/features/cards/presentation/widgets/credit_card_art.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/money/data/money_models.dart' show MoneyProfile;
@@ -235,16 +236,14 @@ void main() {
       expect(find.text('ANOTAR -'), findsOneWidget);
     });
 
-    testWidgets('vacío: la tarjeta de ejemplo, la invitación y los círculos; sin «Debes en total»', (
-      tester,
-    ) async {
+    testWidgets('vacío: ícono, la invitación y los círculos; sin «Debes en total»', (tester) async {
       repo.onList = () async => const [];
       await _pump(tester);
       expect(find.text('Aún no tienes tarjetas'), findsOneWidget);
       expect(find.text('Agrega una para ver cuánto cupo te queda y cuándo toca pagar.'), findsOneWidget);
       expect(find.text('Agregar mi primera tarjeta'), findsOneWidget);
-      expect(find.text('Ejemplo'), findsOneWidget);
-      expect(find.text('•••• 1234'), findsOneWidget);
+      expect(find.text('Ejemplo'), findsNothing);
+      expect(find.byType(CreditCardArt), findsNothing);
       expect(find.text('Debes en total'), findsNothing);
       expect(find.bySemanticsLabel('Agregar tarjeta'), findsOneWidget);
     });
@@ -381,6 +380,7 @@ void main() {
       expect(find.text('Vence pronto (01/27) · pide la nueva al banco'), findsOneWidget);
       expect(find.text('Total del extracto ${_m(650000)} · vence el 25 nov'), findsOneWidget);
       expect(find.bySemanticsLabel('Uso de Amex Gold ••1005'), findsOneWidget);
+      expect(find.text('Actualizar el saldo no registra una compra.'), findsOneWidget);
       expect(find.text('Compras y pagos'), findsOneWidget);
       expect(find.text('Nevera'), findsOneWidget);
       expect(find.textContaining('a 6 cuotas*'), findsOneWidget);

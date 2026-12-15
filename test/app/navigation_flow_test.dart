@@ -47,7 +47,7 @@ void main() {
 
   testWidgets('el botón principal abre las preguntas sin pedir cuenta y atrás vuelve', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Crear cuenta gratis'));
+    await tester.tap(find.text('Empezar sin cuenta'));
     await tester.pumpAndSettle();
     expect(find.byType(HelloStep), findsOneWidget);
     expect(find.byType(RegisterScreen), findsNothing);

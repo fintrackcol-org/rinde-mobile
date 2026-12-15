@@ -280,9 +280,7 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
         const SizedBox(height: RindeSpace.s3),
         Text(
           _group
-              ? t(
-                  'Junten plata en grupo para una meta. Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.',
-                )
+              ? '${t('Una vaca es una meta entre varias personas.')} ${t('Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.')}'
               : t('Cada peso que apartas sale de tu plata disponible.'),
           style: RindeType.body.copyWith(color: p.ink.withValues(alpha: 0.7)),
         ),
@@ -354,14 +352,6 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
     // Sin Mi plata leída no se sabe si hay pagos fijos: mejor no pedirlos a quien ya los tiene.
     final profileRead = ref.watch(moneyProfileProvider(ref.watch(accountProvider))).hasValue;
     return [
-      if (profileRead) ...[
-        _CushionCard(
-          fixed: plata.fixed,
-          meta: cushionMeta,
-          onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
-        ),
-        const SizedBox(height: RindeSpace.s4),
-      ],
       if (others.isEmpty)
         HomeSurface(
           radius: RindeRadius.brX3,
@@ -388,6 +378,15 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
             ],
           ),
         ),
+      // Opción secundaria: va después de las metas propias.
+      if (profileRead) ...[
+        const SizedBox(height: RindeSpace.s4),
+        _CushionCard(
+          fixed: plata.fixed,
+          meta: cushionMeta,
+          onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
+        ),
+      ],
       ..._done([for (final meta in completed) _MetaCard(meta: meta, onSave: () => _save(meta))]),
     ];
   }

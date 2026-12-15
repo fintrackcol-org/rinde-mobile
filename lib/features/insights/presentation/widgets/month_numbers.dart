@@ -626,6 +626,7 @@ class _SmallExpenses extends ConsumerWidget {
     final p = context.palette;
     final f = moneyOf(ref).shown;
     final s = data.smallExpenses;
+    final bars = smallExpenseBars(s.top);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -640,7 +641,7 @@ class _SmallExpenses extends ConsumerWidget {
           smallExpensesMessage(s, t, f),
           style: RindeType.small.copyWith(color: p.ink.withValues(alpha: 0.75)),
         ),
-        for (final item in s.top) ...[
+        for (final (i, item) in s.top.indexed) ...[
           const SizedBox(height: RindeSpace.s3),
           Row(
             children: [
@@ -668,7 +669,7 @@ class _SmallExpenses extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: RindeSpace.s1),
-          _Bar(value: s.top.first.total == 0 ? 0 : item.total / s.top.first.total, color: p.caution),
+          _Bar(value: bars[i], color: p.caution),
         ],
       ],
     );
