@@ -37,6 +37,7 @@ import 'movement_row.dart';
 import 'period_bar.dart';
 import '../widgets/category_icon.dart';
 import '../detail/movement_detail_screen.dart' show DeleteMovementSheet;
+import 'swipe_hint_store.dart';
 import 'swipe_row.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 
@@ -63,6 +64,9 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
   bool _retrying = false;
   bool _retryLeftItems = false;
 
+  /// La pista de deslizar sale solo la primera vez (se queda mientras esta pantalla siga abierta).
+  bool _showSwipeHint = false;
+
   /// Cuántos de la cola acaban de llegar al servidor (el aviso «Se sincronizó…» de la web).
   int _synced = 0;
 
@@ -80,7 +84,17 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
     super.initState();
     _date = ref.read(clockProvider)();
     _reapply();
+    unawaited(_loadSwipeHint());
   }
+
+  Future<void> _loadSwipeHint() async {
+    final store = ref.read(swipeHintStoreProvider);
+    if (await store.seen() || !mounted) return;
+    setState(() => _showSwipeHint = true);
+  }
+
+  /// Se marca vista cuando de verdad se dibuja (con al menos una fila), una sola vez.
+  bool _hintMarked = false;
 
   @override
   void dispose() {
@@ -359,15 +373,23 @@ class _MovementsScreenState extends ConsumerState<MovementsScreen> {
           );
         },
       // La pista va antes de las filas: al final no la ve quien no baja hasta allá.
-      if (rows.any((r) => r is Movement))
-        () => Padding(
-          padding: const EdgeInsets.only(top: RindeSpace.s2),
-          child: Text(
-            t('Desliza una fila a la izquierda para editarla o eliminarla.'),
-            textAlign: TextAlign.center,
-            style: RindeType.meta.copyWith(color: p.inkMuted),
-          ),
-        ),
+      if (_showSwipeHint && rows.any((r) => r is Movement))
+        () {
+          if (!_hintMarked) {
+            _hintMarked = true;
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => mounted ? unawaited(ref.read(swipeHintStoreProvider).markSeen()) : null,
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: RindeSpace.s2),
+            child: Text(
+              t('Desliza una fila a la izquierda para editarla o eliminarla.'),
+              textAlign: TextAlign.center,
+              style: RindeType.meta.copyWith(color: p.inkMuted),
+            ),
+          );
+        },
       ..._groups(rows, now, region, t, names, money, pending),
       if (s.hasMore && s.server.isNotEmpty)
         () => Padding(
@@ -625,6 +647,20 @@ class _Header extends StatelessWidget {
                 child: RindeIcon(RindeIcons.search, size: 18, color: p.inkMuted),
               ),
               prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: search,
+                builder: (_, value, _) => value.text.isEmpty
+                    ? const SizedBox.shrink()
+                    : IconButton(
+                        tooltip: t('Borrar búsqueda'),
+                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                        onPressed: () {
+                          search.clear();
+                          onSearch('');
+                        },
+                        icon: RindeIcon(RindeIcons.x, size: 18, color: p.inkMuted),
+                      ),
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(RindeRadius.pill),
                 borderSide: BorderSide.none,

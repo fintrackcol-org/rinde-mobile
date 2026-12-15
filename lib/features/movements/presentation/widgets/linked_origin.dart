@@ -15,7 +15,7 @@ String linkedMovementMessage(MovementLink link) => switch (link.kind) {
 /// A dónde ir a corregirlo y cómo se llama el botón. null si la app no tiene esa sección (negocios).
 ({String label, String route})? linkedOrigin(MovementLink link) => switch (link.kind) {
   'vaca_contribution' => (label: 'Ir a la meta', route: Routes.vaca(link.parentId)),
-  'debt_payment' || 'debt_settlement' => (label: 'Ir a tus cuentas', route: Routes.debts),
+  'debt_payment' || 'debt_settlement' => (label: 'Ir a tus cuentas', route: Routes.debt(link.parentId)),
   'card_adjustment' => (label: 'Ir a la tarjeta', route: Routes.card(link.parentId)),
   _ => null,
 };

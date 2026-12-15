@@ -507,34 +507,41 @@ class _MonthGrid extends ConsumerWidget {
             const SizedBox(height: RindeSpace.s3),
             Divider(height: 1, color: p.ink.withValues(alpha: 0.1)),
             const SizedBox(height: RindeSpace.s3),
-            Semantics(
-              container: true,
-              label: t('Qué significa cada color'),
-              child: Wrap(
-                spacing: RindeSpace.s4,
-                runSpacing: 6,
-                children: [
-                  for (final (color, label) in legend)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            label,
-                            style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.7)),
+            if (events.isEmpty)
+              Text(
+                t('Aún no hay pagos este mes'),
+                textAlign: TextAlign.center,
+                style: RindeType.caption.copyWith(color: p.inkSoft),
+              )
+            else
+              Semantics(
+                container: true,
+                label: t('Qué significa cada color'),
+                child: Wrap(
+                  spacing: RindeSpace.s4,
+                  runSpacing: 6,
+                  children: [
+                    for (final (color, label) in legend)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                           ),
-                        ),
-                      ],
-                    ),
-                ],
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.7)),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

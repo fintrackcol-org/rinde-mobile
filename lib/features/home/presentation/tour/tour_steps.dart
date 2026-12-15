@@ -6,12 +6,15 @@ import '../tour_anchors.dart';
 enum TourSection { corto, pregunta, largo }
 
 class CoachStep {
-  const CoachStep(this.section, this.target, this.title, this.text);
+  const CoachStep(this.section, this.target, this.title, this.text, {this.needs});
 
   final TourSection section;
 
   /// Lo que se resalta. null = nada: la tarjeta sale en el centro y el paso se explica igual.
   final TourTarget? target;
+
+  /// Lo que el paso nombra y debe estar dibujado: si el Inicio no lo muestra, el paso se salta.
+  final TourTarget? needs;
   final String title;
   final String text;
 }
@@ -21,10 +24,8 @@ List<CoachStep> coachSteps(Tr t) => [
   CoachStep(
     TourSection.corto,
     TourTarget.saldo,
-    t('Esto es lo que te queda'),
-    t(
-      'La cifra grande es tu plata del mes. La línea muestra hasta qué día te alcanza, y la moneda verde es donde llega.',
-    ),
+    t('Así vas de plata'),
+    t('Esta tarjeta te dice cómo vas hoy. Tócala para ver el detalle.'),
   ),
   CoachStep(
     TourSection.corto,
@@ -39,6 +40,7 @@ List<CoachStep> coachSteps(Tr t) => [
     TourTarget.totales,
     t('Ingresos y Gastos se tocan'),
     t('Ábrelos para ver en qué se fue cada peso y cuánto te entró este mes.'),
+    needs: TourTarget.totales,
   ),
   // En la web resalta «graficos», que solo existe en el Inicio de computador: en celular la web
   // también lo explica con la tarjeta en el centro.
@@ -47,8 +49,9 @@ List<CoachStep> coachSteps(Tr t) => [
     null,
     t('En qué gastas y cómo van tus topes'),
     t(
-      'Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si uno pasa del 90 %, se pone rojo.',
+      'Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si te pasas de uno, se pone rojo.',
     ),
+    needs: TourTarget.totales,
   ),
   CoachStep(
     TourSection.corto,

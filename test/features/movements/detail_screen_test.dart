@@ -26,6 +26,7 @@ import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/movements/presentation/detail/movement_detail_screen.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/linked_origin.dart';
 
 import '../../support/card_fixtures.dart';
 import '../../support/fake_cards_repository.dart';
@@ -268,6 +269,10 @@ void main() {
     expect(find.text('Editar gasto'), findsOneWidget);
   });
 
+  test('el movimiento de un abono lleva a su deuda, no a la pestaña por defecto', () {
+    expect(linkedOrigin(const MovementLink(kind: 'debt_payment', parentId: 'd1'))?.route, Routes.debt('d1'));
+  });
+
   testWidgets('un ingreso no muestra con qué se pagó y va en positivo', (tester) async {
     repo.onGet = (_) async => const Movement(
       id: 'm1',
@@ -339,12 +344,11 @@ void main() {
     expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
   });
 
-  testWidgets('Editar y Eliminar van antes de la reflexión', (tester) async {
+  testWidgets('Editar va antes de la reflexión y Eliminar al final, separado', (tester) async {
     await _pump(tester, repo);
-    expect(
-      tester.getTopLeft(find.text('Eliminar gasto')).dy,
-      lessThan(tester.getTopLeft(find.text('¿Cómo te sentiste?')).dy),
-    );
+    final feeling = tester.getTopLeft(find.text('¿Cómo te sentiste?')).dy;
+    expect(tester.getTopLeft(find.text('Editar gasto')).dy, lessThan(feeling));
+    expect(tester.getTopLeft(find.text('Eliminar gasto')).dy, greaterThan(feeling));
   });
 
   testWidgets('la hoja de eliminar dice cuántos soportes se van con él', (tester) async {

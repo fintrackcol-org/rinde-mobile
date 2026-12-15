@@ -36,6 +36,9 @@ enum OnboardingOutcome {
   /// MODO DEMOSTRACIÓN: terminó, pero nada llegó a ningún servidor.
   demoSaved,
   demoSkipped,
+
+  /// Sin cuenta: las respuestas quedaron SOLO en el dispositivo; la cuenta se pide a continuación.
+  savedLocally,
 }
 
 /// Texto para mostrar: clave en español + variables (se traduce al dibujar), o un mensaje del
@@ -118,6 +121,9 @@ class OnboardingState {
   );
 }
 
+/// Id del borrador de quien aún no tiene cuenta.
+const _anonId = 'anon';
+
 /// Idiomas del sistema (para sugerir el país). Se puede reemplazar en pruebas.
 final systemLocalesProvider = Provider<List<Locale>>(
   (ref) => WidgetsBinding.instance.platformDispatcher.locales,
@@ -134,6 +140,9 @@ class OnboardingController extends Notifier<OnboardingState> {
   bool _disposed = false;
   late String _userId;
 
+  /// Sin sesión: nada va al servidor; las respuestas quedan en el dispositivo hasta crear la cuenta.
+  bool get _anon => _userId == _anonId;
+
   // Se toman al construir: después de cerrarse la pantalla, `ref` y `state` ya no se pueden usar
   // (Riverpod 3), pero una respuesta del servidor que llega tarde igual debe borrar el borrador.
   late OnboardingRepository _repo;
@@ -146,7 +155,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   @override
   OnboardingState build() {
     final session = ref.read(sessionControllerProvider).value?.session;
-    _userId = session?.user.id ?? 'anon';
+    _userId = session?.user.id ?? _anonId;
     _repo = ref.read(onboardingRepositoryProvider);
     _store = ref.read(draftStoreProvider);
     _container = ref.container;
@@ -200,13 +209,35 @@ class OnboardingController extends Notifier<OnboardingState> {
   bool _unreadable = false;
 
   Future<void> _load(String suggested) async {
-    final raw = await _store.read(_userId);
+    var raw = await _store.read(_userId);
     if (_disposed) return;
+    var adopted = false;
+    if (raw == null && !_anon && mode == OnboardingMode.full && !state.isDemo) {
+      // Primer ingreso tras responder sin cuenta: el borrador anónimo pasa a esta cuenta y se retoma.
+      final anon = await _store.read(_anonId);
+      if (_disposed) return;
+      if (anon is Map<String, dynamic>) {
+        raw = anon;
+        adopted = true;
+        await _store.write(_userId, anon);
+        await _store.clear(_anonId);
+      }
+    }
     _unreadable = raw == draftUnreadable;
     _hadDraft = raw != null && !_unreadable;
     var draft = !_hadDraft
         ? _freshDraft(suggested)
         : OnboardingDraft.fromJson(raw, suggestedCountry: suggested);
+    if (adopted) {
+      // No se retoma en Pagos: si la región elegida sin cuenta difiere de la de la cuenta, «Seguir» en
+      // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo.
+      final region = ref.read(appRegionProvider);
+      draft = draft.copyWith(
+        position: draft.country != region.country || draft.language != region.language
+            ? OnboardingSteps.country
+            : OnboardingSteps.balance,
+      );
+    }
     if (mode == OnboardingMode.questions) {
       // El recorrido abreviado siempre empieza en «¿Cómo te entra la plata?».
       if (draft.position < OnboardingSteps.income) draft = draft.copyWith(position: OnboardingSteps.income);
@@ -224,6 +255,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// Propuesta de saldo y guarda de «ya la hizo». Si falla (sin red), se sigue sin ellas.
   Future<void> _loadStatus() async {
+    if (_anon) return;
     try {
       final status = await ref.read(welcomeStatusProvider(ref.read(accountProvider)).future);
       // Si ya está guardando, escribir aquí pisaría la marca de lo que va en camino.
@@ -376,6 +408,17 @@ class OnboardingController extends Notifier<OnboardingState> {
     if (_blocked) return;
     state = state.copyWith(busy: () => OnboardingBusy.region, error: () => null);
     try {
+      if (_anon) {
+        // Sin cuenta la región vive solo en el dispositivo; al iniciar sesión, «Seguir» en País la guarda en la cuenta.
+        final draft = state.draft;
+        final base = regionForCountry(draft.country);
+        await ref
+            .read(appRegionProvider.notifier)
+            .set(Region(country: base.country, currency: base.currency, language: draft.language));
+        if (_disposed) return;
+        state = state.copyWith(busy: () => null);
+        return go(OnboardingSteps.tour);
+      }
       final saved = await _repo.saveRegion(country: state.draft.country, language: state.draft.language);
       if (_disposed) return;
       // En la demostración la región vive solo en memoria: la próxima cuenta real no la hereda.
@@ -510,11 +553,25 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// borrador solo se borran DESPUÉS de que el servidor lo confirma.
   Future<void> later() async {
     if (_blocked) return;
+    if (_anon) return _finishLocally(OnboardingBusy.later);
     state = state.copyWith(busy: () => OnboardingBusy.later, error: () => null);
     final repo = _repo;
     try {
       await repo.finishWelcome(const {});
       await _done(repo.isDemo ? OnboardingOutcome.demoSkipped : OnboardingOutcome.skipped);
+    } on Object catch (e) {
+      if (_disposed) return;
+      state = state.copyWith(busy: () => null, error: () => _problem(e));
+    }
+  }
+
+  /// Sin cuenta: deja el borrador cifrado en el dispositivo y avisa que sigue crear la cuenta.
+  Future<void> _finishLocally(OnboardingBusy busy) async {
+    state = state.copyWith(busy: () => busy, error: () => null, errorItemKey: () => null);
+    try {
+      await flush();
+      if (_disposed) return;
+      state = state.copyWith(busy: () => null, outcome: () => OnboardingOutcome.savedLocally);
     } on Object catch (e) {
       if (_disposed) return;
       state = state.copyWith(busy: () => null, error: () => _problem(e));
@@ -542,6 +599,7 @@ class OnboardingController extends Notifier<OnboardingState> {
       // Ninguno es lo mismo que omitirlos: con otra huella se reenviaría lo que ya quedó.
       commitments = read.commitments.isEmpty ? null : read.commitments;
     }
+    if (_anon) return _finishLocally(OnboardingBusy.finishing);
     final body = welcomeBody(balance: state.draft.balance, commitments: commitments);
     final print = fingerprint(body);
     state = state.copyWith(busy: () => OnboardingBusy.finishing, error: () => null, errorItemKey: () => null);
@@ -741,6 +799,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   }
 
   OnboardingMessage _problem(Object e) {
+    if (_anon) return const OnboardingMessage('No pudimos continuar. Intenta de nuevo.');
     if (e is ApiException) {
       // Solo sin conexión: una espera vencida puede haber llegado al servidor.
       if (e.code == ApiCodes.network) {

@@ -216,10 +216,9 @@ void main() {
     await tap(tester, find.text('Registrar abono'));
     expect(find.text('Anotar el gasto en Movimientos'), findsOneWidget);
     await tester.enterText(_money('¿Cuánto pagaste?'), '20000');
-    await tap(
-      tester,
-      find.descendant(of: find.byType(DebtPaymentSheet), matching: find.text('Registrar abono')).last,
-    );
+    // El botón dice el monto: «Registrar abono de {monto}».
+    await tester.pump(); // el botón recoge el monto escrito
+    await tap(tester, find.textContaining('Registrar abono de'));
     expect(find.byType(DebtPaymentSheet), findsNothing);
     expect(find.text('Abono registrado'), findsOneWidget);
     expect(find.text('Te falta pagar'), findsOneWidget);
@@ -275,10 +274,11 @@ void main() {
     expect(find.text('Aún no tienes tarjetas'), findsOneWidget);
     expect(find.text('Visa ••4242'), findsNothing);
     await openShortcut(tester, router, 'Créditos, préstamos y lo que te deben');
-    expect(find.text('Nadie te debe nada. Anota aquí cuando le prestes plata a alguien.'), findsOneWidget);
-    await tap(tester, find.text('Debo'));
+    // Deudas abre en «Debo».
     expect(find.text('No le debes a nadie. Anota aquí lo que te prestan para no olvidarlo.'), findsOneWidget);
     expect(find.text('Tío Jorge'), findsNothing);
+    await tap(tester, find.text('Me deben'));
+    expect(find.text('Nadie te debe nada. Anota aquí cuando le prestes plata a alguien.'), findsOneWidget);
     router.go(Routes.app);
     await settle(tester);
     expect(find.textContaining('••4242'), findsNothing);

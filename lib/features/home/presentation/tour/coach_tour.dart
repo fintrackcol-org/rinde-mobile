@@ -76,9 +76,12 @@ double _radiusOf(RenderObject? node, Size size) {
 /// solo lo que se explica, con una tarjeta corta. Recorrido corto, una pregunta y el largo. Siempre
 /// se puede cerrar: Omitir, tocar fuera, «atrás» o terminar. `completed` = llegó al final.
 class CoachTour extends ConsumerStatefulWidget {
-  const CoachTour({super.key, required this.anchors, required this.onClose});
+  const CoachTour({super.key, required this.anchors, required this.onClose, this.missing = const {}});
 
   final TourAnchors anchors;
+
+  /// Lo que el Inicio no dibuja ahora (sin movimientos no hay «Este mes»): sus pasos se saltan.
+  final Set<TourTarget> missing;
   final void Function(bool completed) onClose;
 
   @override
@@ -228,9 +231,15 @@ class _CoachTourState extends ConsumerState<CoachTour> with SingleTickerProvider
     final p = context.palette;
     final steps = coachSteps(t);
     final step = steps[_index];
-    final last = _index == steps.length - 1;
-    final section = [
+    // Solo se recorren los pasos de lo que está en pantalla (y el actual, si el Inicio cambió debajo).
+    final shown = [
       for (var i = 0; i < steps.length; i++)
+        if (i == _index || !widget.missing.contains(steps[i].needs)) i,
+    ];
+    final here = shown.indexOf(_index);
+    final last = here == shown.length - 1;
+    final section = [
+      for (final i in shown)
         if (steps[i].section == step.section) i,
     ];
     final at = section.indexOf(_index);
@@ -249,7 +258,7 @@ class _CoachTourState extends ConsumerState<CoachTour> with SingleTickerProvider
       RindeButtonVariant variant = RindeButtonVariant.primary,
       RindeButtonSize size = RindeButtonSize.md,
     ]) => RindeButton(label: label, onPressed: onPressed, variant: variant, size: size, expand: false);
-    void next() => last ? _close(true) : _go(_index + 1);
+    void next() => last ? _close(true) : _go(shown[here + 1]);
 
     final dots = Row(
       mainAxisSize: MainAxisSize.min,
@@ -344,8 +353,8 @@ class _CoachTourState extends ConsumerState<CoachTour> with SingleTickerProvider
                               button(t('Ver lo demás'), next),
                             ]
                           : [
-                              if (_index > 0)
-                                button(t('Atrás'), () => _go(_index - 1), RindeButtonVariant.ghost),
+                              if (here > 0)
+                                button(t('Atrás'), () => _go(shown[here - 1]), RindeButtonVariant.ghost),
                               button(last ? t('Listo') : t('Siguiente'), next),
                             ],
                     ),

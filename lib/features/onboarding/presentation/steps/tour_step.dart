@@ -128,6 +128,9 @@ class _TourStepState extends ConsumerState<TourStep> {
         const SizedBox(height: RindeSpace.s1),
         // Solo título y texto, como HowItWorksTour.jsx (sin la nota de cómo se activa WhatsApp).
         StepTitle(title, subtitle: text),
+        const SizedBox(height: RindeSpace.s2),
+        // Aclara que es un ejemplo de previsión: Rinde no toca el dinero real.
+        Text(t('Rinde no mueve tu plata.'), style: RindeType.small.copyWith(color: p.inkMuted)),
       ],
     );
 

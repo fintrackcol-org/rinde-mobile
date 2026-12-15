@@ -20,6 +20,7 @@ import 'package:rinde_mobile/features/movements/application/movement_saver.dart'
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/list/swipe_hint_store.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movement_dates.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movement_row.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
@@ -100,6 +101,7 @@ Future<void> _pump(
   FakeMovementsRepository repo, {
   PeriodRepository? period,
   MemoryJsonListStore? store,
+  SwipeHintStore? hintStore,
   bool hidden = false,
   Size size = const Size(390, 844),
   double textScale = 1,
@@ -142,6 +144,7 @@ Future<void> _pump(
         sessionStorageProvider.overrideWithValue(MemorySessionStorage(_ana)),
         movementsRepositoryProvider.overrideWithValue(repo),
         pendingStoreProvider.overrideWithValue(store ?? MemoryJsonListStore()),
+        swipeHintStoreProvider.overrideWithValue(hintStore ?? MemorySwipeHintStore()),
         clockProvider.overrideWithValue(() => _now),
         initialRegionProvider.overrideWithValue(const Region(country: 'CO', currency: 'COP', language: 'es')),
         initialHiddenAmountsProvider.overrideWithValue(hidden),
@@ -276,6 +279,20 @@ void main() {
     expect((repo.queries.last.from, repo.queries.last.to), ('2024-01-01', '2024-12-31'));
   });
 
+  testWidgets('la X de la búsqueda mide 48 y borra el texto', (tester) async {
+    await _pump(tester, repo);
+    expect(find.byTooltip('Borrar búsqueda'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'almu');
+    await tester.pump();
+    final x = find.byTooltip('Borrar búsqueda');
+    expect(tester.getSize(x).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(x).height, greaterThanOrEqualTo(48));
+    await tester.tap(x);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '');
+    expect(find.byTooltip('Borrar búsqueda'), findsNothing);
+  });
+
   group('deslizar una fila (SwipeRow.jsx)', () {
     Future<void> swipe(WidgetTester tester, String row) async {
       await tester.drag(find.text(row), const Offset(-200, 0));
@@ -294,6 +311,24 @@ void main() {
       await tester.tap(find.text('Editar'));
       await tester.pumpAndSettle();
       expect(find.text('RUTA /app/transacciones/m1/editar'), findsOneWidget);
+    });
+
+    testWidgets('la pista sale una sola vez', (tester) async {
+      final hints = MemorySwipeHintStore();
+      await _pump(tester, repo, hintStore: hints);
+      const hint = 'Desliza una fila a la izquierda para editarla o eliminarla.';
+      expect(find.text(hint), findsOneWidget);
+      expect(hints.isSeen, isTrue);
+      await _pump(tester, repo, hintStore: hints);
+      expect(find.text(hint), findsNothing);
+    });
+
+    testWidgets('sin filas la pista no se dibuja y tampoco se marca como vista', (tester) async {
+      repo.onList = (q) async => _pageOf(q, const []);
+      final hints = MemorySwipeHintStore();
+      await _pump(tester, repo, hintStore: hints);
+      expect(find.text('Desliza una fila a la izquierda para editarla o eliminarla.'), findsNothing);
+      expect(hints.isSeen, isFalse);
     });
 
     testWidgets('Eliminar pide confirmar en la hoja de siempre', (tester) async {

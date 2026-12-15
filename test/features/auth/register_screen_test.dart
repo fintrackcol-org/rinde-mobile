@@ -141,15 +141,12 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Confirma tu correo'), findsOneWidget);
     expect(
-      find.text(
-        'Te enviamos un enlace a ana@correo.com. Ábrelo para activar tu cuenta y entrar.',
-        findRichText: true,
-      ),
+      find.text('Abre el enlace que enviamos a ana@correo.com para activar tu cuenta.', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('Iniciar sesión'), findsNothing, reason: 'sin selector en la confirmación');
 
-    await tester.tap(find.text('Ya lo confirmé, iniciar sesión'));
+    await tester.tap(find.text('Ya confirmé mi correo'));
     await tester.pumpAndSettle();
     expect(find.text('login:ana@correo.com'), findsOneWidget);
     await _close(tester);

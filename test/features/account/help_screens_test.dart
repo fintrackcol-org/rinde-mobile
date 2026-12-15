@@ -99,35 +99,27 @@ void main() {
   });
 
   group('Planes', () {
-    testWidgets('los dos planes de ejemplo y nada para pagar', (tester) async {
+    testWidgets('informativo: sin precio, sin Pro y con las tres promesas de Premium', (tester) async {
       await _pump(tester, Routes.plans);
       for (final text in [
-        'Así podrían verse cuando Rinde salga de la beta.',
-        'Beta: aún no se cobra nada. Los precios y lo que incluye cada plan son ejemplos y pueden cambiar.',
+        'Premium llega pronto. Hoy no se cobra nada.',
         'Gratis',
-        r'$ 0',
-        'Lo que ya usas hoy.',
-        'Vacas y negocios',
-        'Pro',
-        r'O $ 79.000 al año: ahorras 27 %.',
-        'Alertas de gastos inusuales',
-        'Lo nuevo de este plan aún no existe: son ideas.',
+        '15 consultas al asistente al mes',
+        'Los primeros 10 registros por WhatsApp',
+        'Premium',
+        'Anota sin abrir la app',
+        'Que no se te pase un pago',
+        'Pregúntale a Rin por tu plata',
+        'Hasta 40 consultas al día.',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
-      expect(find.textContaining(r'$ 9.000'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Volver a Yo'), 200);
+      expect(find.text('Volver a Yo'), findsOneWidget);
+      expect(find.text('Pro'), findsNothing);
+      expect(find.textContaining(r'$ '), findsNothing);
+      expect(find.textContaining('ilimitad'), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
-    });
-
-    test('precio y ahorro como la web', () {
-      expect(formatPrice(9000), r'$ 9.000');
-      expect(formatPrice(1234567), r'$ 1.234.567');
-      expect(yearlySavings(proMonthly, proYearly), 27);
-    });
-
-    test('con otra moneda el precio dice COP y no un «\$» que parezca de ese país', () {
-      expect(formatPrice(9000), r'$ 9.000');
-      expect(formatPrice(9000, currency: 'USD'), 'COP 9.000');
     });
   });
 

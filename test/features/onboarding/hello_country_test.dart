@@ -249,7 +249,7 @@ void main() {
     testWidgets('a 320x568 con texto 2x no se desborda', (tester) async {
       await _pumpOnboarding(tester, drafts: _atCountry(), size: const Size(320, 568), textScale: 2);
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Los dos se cambian cuando quieras en Cuenta.'));
+      await tester.ensureVisible(find.text('Los dos se cambian cuando quieras en Yo.'));
       await tester.pump();
       expect(tester.takeException(), isNull);
       await _finish(tester);

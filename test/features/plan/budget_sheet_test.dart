@@ -21,6 +21,7 @@ import 'package:rinde_mobile/features/plan/application/budgets_writer.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart';
 import 'package:rinde_mobile/features/plan/presentation/budget_detail_screen.dart';
 import 'package:rinde_mobile/features/plan/presentation/budgets_screen.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/category_grid.dart';
 import 'package:rinde_mobile/features/plan/presentation/widgets/budget_sheet.dart';
 
 const _food = BudgetStatus(
@@ -317,5 +318,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(RindeSkeleton), findsNothing);
+  });
+
+  testWidgets('formulario vacío: un solo mensaje por grupo y el del monto, sin bordes rojos por ficha', (
+    tester,
+  ) async {
+    await _pump(tester, opener(), const []);
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear presupuesto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige una categoría'), findsOneWidget);
+    expect(find.text(r'Escribe un límite mayor que $ 0'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is CategoryGrid && w.hasError), findsNothing);
   });
 }

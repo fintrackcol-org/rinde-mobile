@@ -26,7 +26,9 @@ import 'package:rinde_mobile/features/home/data/home_models.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/home/presentation/home_screen.dart';
 import 'package:rinde_mobile/features/home/presentation/tour/coach_tour.dart';
+import 'package:rinde_mobile/features/home/presentation/tour_anchors.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/hero_card.dart';
+import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/home_empty.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/home_notice_card.dart';
 import 'package:rinde_mobile/features/home/presentation/widgets/home_tap.dart';
@@ -319,7 +321,11 @@ void main() {
       expect(find.text('Lo próximo'), findsNothing);
       expect(find.text('¿No es tu plata real? Corrígela'), findsOneWidget);
 
-      await _tapAndExpectRoute(tester, find.text('¿Cuánta plata tienes hoy?'), Routes.myMoney);
+      await _tapAndExpectRoute(
+        tester,
+        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+        Routes.myMoney,
+      );
     });
 
     testWidgets(
@@ -431,6 +437,36 @@ void main() {
       expect(find.text('Sin conexión'), findsNothing);
       handle.dispose();
     });
+
+    testWidgets('sin cifra: «Reintentar» es un botón de 48 de alto con rol de botón', (tester) async {
+      final handle = tester.ensureSemantics();
+      final server = _Server();
+      server
+        ..status = (() async => throw offlineError)
+        ..repo.onPlan = (() async => throw offlineError)
+        ..repo.onTotals = ((_) async => throw offlineError);
+      await _pump(tester, server);
+      final retry = find.widgetWithText(RindeButton, 'Reintentar');
+      expect(retry, findsOneWidget);
+      expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));
+      expect(tester.getSemantics(retry), isSemantics(isButton: true, hasTapAction: true));
+      handle.dispose();
+    });
+
+    testWidgets(
+      'libre en cero: se ve el cero, sin «al día»; con libre, «Según lo que anotas» y un solo botón',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pump(tester, _Server()..repo.onPlan = () async => planOf(free: 0));
+        expect(_inside(_hero, find.text(_m(0))), findsOneWidget);
+        expect(find.textContaining('al día'), findsNothing);
+        expect(find.text('Según lo que anotas'), findsOneWidget);
+        final card = tester.getSemantics(find.byType(HeroCard));
+        expect(card.label, contains('Según lo que anotas'));
+        expect(card, isSemantics(isButton: true, hasTapAction: true));
+        handle.dispose();
+      },
+    );
 
     testWidgets('sin conexión con cifras ya traídas: la nota trae su propio «Reintentar»', (tester) async {
       var online = true;
@@ -859,7 +895,12 @@ void main() {
 
     testWidgets('bienvenida hecha y plan sin armar: el acceso a Mi plata', (tester) async {
       await _pump(tester, _Server()..repo.onPlan = () async => const MoneyPlan.notReady());
-      expect(find.byType(MoneySetupLink), findsOneWidget);
+      // Con el saldo solo, el acceso va bajo la tarjeta (una vez), no también al final.
+      expect(find.byType(MoneySetupLink), findsNothing);
+      expect(
+        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+        findsOneWidget,
+      );
       expect(find.byType(MoneyInviteCard), findsNothing);
     });
 
@@ -892,10 +933,7 @@ void main() {
       expect(rin.gesture, RinGesture.saludar);
       expect(rin.semanticLabel, isNull);
       expect(tester.getSize(find.byType(Rin)).height, 96);
-      expect(
-        tester.getSemantics(find.text('Todavía no has anotado nada este mes')),
-        isSemantics(isHeader: true),
-      );
+      expect(tester.getSemantics(find.text('Anota tu primer gasto')), isSemantics(isHeader: true));
       await _tapAndExpectRoute(tester, find.text('Anotar mi primer gasto'), Routes.recordExpense);
       handle.dispose();
     });
@@ -940,16 +978,13 @@ void main() {
       expect(tester.getTopLeft(rin).dy - tester.getTopLeft(find.byType(HomeEmpty)).dy, lessThanOrEqualTo(24));
     });
 
-    testWidgets('las otras dos salidas: anotar un ingreso y conectar WhatsApp', (tester) async {
+    testWidgets('la acción va antes que «Este mes», que no sale en ceros; sin enlace de WhatsApp', (
+      tester,
+    ) async {
       await pumpEmpty(tester);
+      expect(find.byType(MonthSection), findsNothing);
+      expect(find.text('O conecta WhatsApp y anota desde el chat'), findsNothing);
       await _tapAndExpectRoute(tester, find.text('O anota lo que te entró'), Routes.recordIncome);
-      await tester.pumpWidget(const SizedBox());
-      await pumpEmpty(tester);
-      await _tapAndExpectRoute(
-        tester,
-        find.text('O conecta WhatsApp y anota desde el chat'),
-        Routes.accountWhatsapp,
-      );
     });
 
     testWidgets('con movimientos Rin no aparece en el Inicio', (tester) async {
@@ -1373,6 +1408,55 @@ void main() {
       unawaited(container.read(tourControllerProvider.notifier).close());
       await _settle(tester);
       expect(find.byType(CoachTour), findsNothing);
+    });
+
+    testWidgets('sin movimientos no hay «Este mes»: el tutorial se salta sus pasos', (tester) async {
+      final container = await _pump(tester, _Server()..status = () async => statusOf(hasTransactions: false));
+      container.read(tourRequestedProvider.notifier).request();
+      await _settle(tester);
+      expect(find.byType(MonthSection), findsNothing);
+      expect(tester.widget<CoachTour>(find.byType(CoachTour)).missing, {TourTarget.totales});
+      expect(find.text('PASO 1 DE 3'), findsOneWidget);
+    });
+
+    testWidgets('sin saldo ni plan («Ahora no» en la bienvenida): el paso 1 no promete una cifra', (
+      tester,
+    ) async {
+      final server = _Server()
+        ..status = (() async =>
+            statusOf(money: null, hasTransactions: false, balanceSet: false, tutorialDone: false))
+        ..repo.onPlan = () async => const MoneyPlan.notReady();
+      await _pump(tester, server);
+      expect(find.byType(CoachTour), findsOneWidget);
+      expect(find.text('Todavía no sabemos cuánta plata tienes.'), findsOneWidget);
+      expect(find.text('Así vas de plata'), findsOneWidget);
+      expect(find.textContaining('cifra'), findsNothing);
+    });
+
+    testWidgets('pedido con la tarjeta de error: espera a que llegue la plata', (tester) async {
+      var online = false;
+      final server = _Server();
+      server
+        ..status = (() async => online ? statusOf() : throw offlineError)
+        ..repo.onPlan = (() async => online ? planOf() : throw offlineError)
+        ..repo.onTotals = ((_) async => online ? totalsOf() : throw offlineError);
+      final container = await _pump(tester, server);
+      container.read(tourRequestedProvider.notifier).request();
+      await _settle(tester);
+      expect(find.byType(CoachTour), findsNothing, reason: 'la tarjeta de error no se puede tocar');
+
+      online = true;
+      await tester.tap(find.text('Reintentar'));
+      await _settle(tester);
+      expect(find.byType(CoachTour), findsOneWidget);
+    });
+
+    testWidgets('con movimientos el tutorial explica «Este mes»: 5 pasos', (tester) async {
+      final container = await _pump(tester, _Server());
+      container.read(tourRequestedProvider.notifier).request();
+      await _settle(tester);
+      expect(tester.widget<CoachTour>(find.byType(CoachTour)).missing, isEmpty);
+      expect(find.text('PASO 1 DE 5'), findsOneWidget);
     });
 
     testWidgets('pedido mientras carga: espera a que haya algo que explicar', (tester) async {

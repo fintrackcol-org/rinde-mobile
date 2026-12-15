@@ -336,6 +336,15 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
                     '${debt.frequency == null ? '' : ' · ${frequencyLabel(t, debt.frequency!).toLowerCase()}'}',
                 money: money,
               ),
+            if (installments != null)
+              _Fact(
+                label: t('Última cuota'),
+                value: switch (debtLastInstallmentDate(debt)) {
+                  final last? => debtShortDate(last, today, region),
+                  null => t('Sin fecha final confirmada'),
+                },
+                money: money,
+              ),
             if (debt.loanDate case final loan?)
               _Fact(label: t('Fecha del préstamo'), value: debtShortDate(loan, today, region), money: money),
             if (debt.note case final note? when note.isNotEmpty)
@@ -369,7 +378,10 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
         const SizedBox(height: RindeSpace.s6),
         ConfirmInline(
           label: t('Borrar deuda'),
-          question: t('¿Borrar la deuda de {person}? No se puede deshacer.', {'person': debt.person}),
+          question: t(
+            '¿Borrar la deuda de {person}? Se borra la deuda y sus abonos. Los movimientos que ya anotaste se conservan. No se puede deshacer.',
+            {'person': debt.person},
+          ),
           confirmLabel: t('Sí, borrar'),
           cancelLabel: t('Cancelar'),
           onConfirm: () => _deleteDebt(debt),

@@ -111,18 +111,21 @@ class _IncomeStepState extends ConsumerState<IncomeStep> {
             ],
           ),
         ),
-        const SizedBox(height: RindeSpace.s5),
-        RinNote(
-          rin: Rin(
-            compact: true,
-            emotion: _happy ? RinEmotion.feliz : RinEmotion.tranquilo,
-            gesture: _nods > 0 ? RinGesture.asentir : null,
-            gestureKey: _nods,
+        // Con el teclado abierto Rin no aparece: el campo y el botón necesitan el espacio.
+        if (!OnboardingShell.keyboardOpenOf(context)) ...[
+          const SizedBox(height: RindeSpace.s5),
+          RinNote(
+            rin: Rin(
+              compact: true,
+              emotion: _happy ? RinEmotion.feliz : RinEmotion.tranquilo,
+              gesture: _nods > 0 ? RinGesture.asentir : null,
+              gestureKey: _nods,
+            ),
+            text: t(
+              'Con esto sé cuándo te entra plata y te aviso antes de que quedes corto. Es para planear: no se anota como ingreso.',
+            ),
           ),
-          text: t(
-            'Con esto sé cuándo te entra plata y te aviso antes de que quedes corto. Es para planear: no se anota como ingreso.',
-          ),
-        ),
+        ],
       ],
     );
   }

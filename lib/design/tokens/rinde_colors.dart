@@ -49,7 +49,7 @@ class RindePalette extends ThemeExtension<RindePalette> {
     surfaceMuted: Color(0x0FFFFFFF), // .06
     ink: Color(0xFFFFFFFF),
     field: Color(0xFF000000),
-    fieldLine: Color(0xFF323232),
+    fieldLine: Color(0xFF868195),
     brand: Color(0xFF8B66FF),
     brandSoft: Color(0x266142FF), // rgb(97 66 255 / .15)
     positive: Color(0xFF2FD6A3),
@@ -64,7 +64,7 @@ class RindePalette extends ThemeExtension<RindePalette> {
     surfaceMuted: Color(0xFFEFEDF6),
     ink: Color(0xFF16141F),
     field: Color(0xFFFFFFFF),
-    fieldLine: Color(0xFFD9D6E4),
+    fieldLine: Color(0xFF797584),
     brand: Color(0xFF5B3DF5),
     brandSoft: Color(0xFFECE8FF),
     positive: Color(0xFF087A59),
@@ -79,7 +79,7 @@ class RindePalette extends ThemeExtension<RindePalette> {
     surfaceMuted: Color(0xFF1E1C27),
     ink: Color(0xFFF2F1F7),
     field: Color(0xFF0F0E15),
-    fieldLine: Color(0xFF2D2B38),
+    fieldLine: Color(0xFF868195),
     brand: Color(0xFF9B85FF),
     brandSoft: Color(0x2E6142FF), // rgb(97 66 255 / .18)
     positive: Color(0xFF34D6A5),
@@ -115,7 +115,9 @@ class RindePalette extends ThemeExtension<RindePalette> {
   Color get inkSoft => ink.withValues(alpha: 0.7); // text-ink/70
   Color get inkSubtle => ink.withValues(alpha: 0.5); // solo íconos: como texto no llega a 4,5:1
   Color get inkLabel => ink.withValues(alpha: 0.8); // labels
-  Color get inkPlaceholder => ink.withValues(alpha: 0.35);
+  /// Texto de ejemplo: 5,4:1 o más sobre field/surface/canvas en las tres paletas (AA).
+  Color get inkPlaceholder =>
+      brightness == Brightness.light ? const Color(0xFF615F70) : const Color(0xFFB8B4C7);
   Color get line => ink.withValues(alpha: 0.10); // border-ink/10
   Color get lineStrong => ink.withValues(alpha: 0.15); // botón outline
   Color get wash => ink.withValues(alpha: 0.05); // bg-ink/5

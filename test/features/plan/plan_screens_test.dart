@@ -60,7 +60,7 @@ const _budgets = [
   ),
 ];
 
-final _calendarJson = {
+final _calendarJson = <String, dynamic>{
   'month': '2026-11',
   'today': '2026-11-22',
   'money': 180000,
@@ -282,6 +282,17 @@ void main() {
     expect(find.text('Aún no hay movimientos en este presupuesto.'), findsOneWidget);
   });
 
+  testWidgets('Presupuesto pasado del tope: primero «Ver movimientos», no «Anotar»', (tester) async {
+    await _pump(tester, Routes.budgets);
+    await tester.tap(find.text('Entretenimiento').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Ver movimientos'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Ver movimientos')).dx,
+      lessThan(tester.getTopLeft(find.text('Anotar')).dx),
+    );
+  });
+
   testWidgets('Calendario: lo que queda después de cada pago, el hueco del motor y lo que me deben aparte', (
     tester,
   ) async {
@@ -418,7 +429,26 @@ void main() {
     expect(find.text('—'), findsOneWidget, reason: 'sin gasto normal no se inventa uno');
     expect(find.text('Pago del mes · 27 nov'), findsOneWidget);
     expect(find.textContaining('Cobra lo que te deben (${_m(20000)}): te faltaría menos.'), findsOneWidget);
-    expect(find.text('No contamos ingresos futuros: solo la plata que ya tienes.'), findsOneWidget);
+    final assumption = find.text('No contamos ingresos futuros: solo la plata que ya tienes.');
+    expect(assumption, findsOneWidget);
+    // Antes del gráfico, no al final.
+    expect(
+      tester.getTopLeft(assumption).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Día por día, hasta el')).dy),
+    );
+  });
+
+  testWidgets('Calendario: la leyenda solo sale con pagos; vacío dice que aún no hay', (tester) async {
+    await _pump(tester, Routes.calendar);
+    expect(find.text('Te queda poco'), findsOneWidget);
+    expect(find.text('Aún no hay pagos este mes'), findsNothing);
+    await _pump(
+      tester,
+      Routes.calendar,
+      calendar: PaymentCalendar.fromJson({..._calendarJson, 'events': [], 'cardDates': []}),
+    );
+    expect(find.text('Te queda poco'), findsNothing);
+    expect(find.text('Aún no hay pagos este mes'), findsOneWidget);
   });
 
   testWidgets('Próximos días: tocar un día de la gráfica dice cuánto queda y qué se paga (DayTooltip)', (

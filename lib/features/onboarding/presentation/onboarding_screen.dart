@@ -8,6 +8,7 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_spinner.dart';
+import '../../auth/application/session_controller.dart' show accountProvider;
 import '../application/onboarding_controller.dart';
 import '../data/demo_onboarding_repository.dart';
 import '../data/onboarding_repository.dart';
@@ -79,6 +80,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // «Ahora no»: directo al Inicio, como la web; celebrar solo cuando se terminó de verdad.
     ref.listen(_provider.select((s) => s.outcome), (_, outcome) {
       if (outcome == OnboardingOutcome.skipped) _leave();
+      // Sin cuenta: las respuestas quedaron en el dispositivo; la cuenta se pide al final.
+      if (outcome == OnboardingOutcome.savedLocally) context.go(Routes.register);
     });
 
     if (!state.ready) {
@@ -87,7 +90,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     final outcome = state.outcome;
     if (outcome == OnboardingOutcome.saved) return CelebrationView(onDone: _leave);
-    if (outcome == OnboardingOutcome.skipped) {
+    if (outcome == OnboardingOutcome.skipped || outcome == OnboardingOutcome.savedLocally) {
       return const Scaffold(body: Center(child: RindeSpinner(size: 28)));
     }
     if (outcome == OnboardingOutcome.demoSaved || outcome == OnboardingOutcome.demoSkipped) {
@@ -183,7 +186,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
     if (position == OnboardingSteps.payments) {
       return RindeButton(
-        label: t('Ver mi plata'),
+        // Sin cuenta el botón lleva a crearla, no a la plata.
+        label: t(ref.watch(accountProvider) == null ? 'Guardar mi plan' : 'Ver mi plata'),
         loadingLabel: t('Guardando…'),
         loading: state.busy == OnboardingBusy.finishing,
         onPressed: state.busy != null ? null : _controller.finish,
