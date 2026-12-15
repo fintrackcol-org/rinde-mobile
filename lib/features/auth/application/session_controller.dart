@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
 import '../../../app/app.dart' show themeModeProvider;
+import '../../../core/analytics/analytics.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/i18n/tr.dart';
 import '../../../core/network/session_holder.dart';
@@ -37,6 +38,8 @@ class SessionController extends AsyncNotifier<SessionState> {
   @override
   Future<SessionState> build() async {
     final sub = _holder.onExpired.listen((_) {
+      // Analítica: primero, antes de cambiar el estado (catálogo de eventos §4.2).
+      ref.read(analyticsProvider).shutdown();
       final demo = state.value?.session?.demo ?? false;
       state = const AsyncData(SessionState(expired: true));
       _forget(demo: demo);
@@ -95,6 +98,7 @@ class SessionController extends AsyncNotifier<SessionState> {
   /// Después de eliminar la cuenta (en el servidor, o la demostración ya reiniciada): sale sin avisar al
   /// servidor (los tokens ya no sirven). Lo guardado de la cuenta en el teléfono lo borra AccountWriter.
   Future<void> leaveDeleted() async {
+    ref.read(analyticsProvider).shutdown();
     final current = _holder.current;
     await _holder.clear();
     state = AsyncData(SessionState(deleted: !(current?.demo ?? false)));
@@ -105,6 +109,8 @@ class SessionController extends AsyncNotifier<SessionState> {
   Future<void>? _leaving;
 
   Future<void> _signOut() async {
+    // Analítica: primero, antes de cualquier await (aquí no en _forget, que sale antes con cuentas reales).
+    ref.read(analyticsProvider).shutdown();
     final current = _holder.current;
     if (current != null && !current.demo) {
       // Antes del logout: después ya no hay sesión con qué quitar este teléfono de los avisos push.
