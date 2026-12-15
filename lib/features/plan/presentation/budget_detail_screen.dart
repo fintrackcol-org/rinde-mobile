@@ -10,6 +10,7 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_circle_actions.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -200,11 +201,23 @@ class _Detail extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          t('Vas en'),
-          style: RindeType.control.w(FontWeight.w400).copyWith(color: p.ink.withValues(alpha: 0.7)),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('Vas en'),
+                    style: RindeType.control.w(FontWeight.w400).copyWith(color: p.ink.withValues(alpha: 0.7)),
+                  ),
+                  Text('${b.percentage.round()} %', style: RindeType.display.tabular.copyWith(color: p.ink)),
+                ],
+              ),
+            ),
+            CategoryIcon(category: b.category, size: 56),
+          ],
         ),
-        Text('${b.percentage.round()} %', style: RindeType.display.tabular.copyWith(color: p.ink)),
         const SizedBox(height: RindeSpace.s3),
         Semantics(
           label: t('Consumo de {name}', {'name': name}),

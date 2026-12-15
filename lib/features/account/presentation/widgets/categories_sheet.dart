@@ -8,6 +8,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/confirm_inline.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
+import '../../../../design/widgets/rinde_art.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_segmented.dart';
 import '../../../../design/widgets/rinde_spinner.dart';
@@ -326,7 +327,23 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
   bool _saving = false;
   String? _error;
 
+  // Al editar, el ícono guardado ya es una elección; al crear lo es desde que se toca uno.
+  late bool _iconChosen = widget.category != null;
+
   bool get _editing => widget.category != null;
+
+  /// Mientras no se haya elegido a mano, el ícono sigue al nombre: el suyo si el servidor lo tiene, o
+  /// [kNamedArtIcon] para que el dibujo salga del nombre.
+  void _followName() {
+    _error = null;
+    if (_iconChosen) return;
+    final art = suggestCategoryArt(_name.text);
+    if (art == null) {
+      _icon = newCategoryIcon;
+      return;
+    }
+    _icon = kCategoryArt.entries.where((e) => e.value == art).firstOrNull?.key ?? kNamedArtIcon;
+  }
 
   @override
   void dispose() {
@@ -410,10 +427,35 @@ class _CategoryFormState extends ConsumerState<CategoryForm> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
             // También redibuja la vista previa con el nombre.
-            onChanged: (_) => setState(() => _error = null),
+            onChanged: (_) => setState(_followName),
           ),
+          if (!_iconChosen)
+            if (suggestCategoryArt(_name.text) case final art?) ...[
+              const SizedBox(height: RindeSpace.s2),
+              Row(
+                spacing: RindeSpace.s2,
+                children: [
+                  RindeIcon(RindeIcons.sparkles, size: 16, color: p.brand),
+                  Expanded(
+                    child: Text(
+                      t('Rinde sugiere «{name}». Puedes cambiarlo.', {'name': t(kArtLabels[art]!)}),
+                      style: RindeType.meta.copyWith(color: p.brand),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           const SizedBox(height: RindeSpace.s5),
-          _IconChoice(value: _icon, onChanged: _saving ? null : (icon) => setState(() => _icon = icon)),
+          _IconChoice(
+            value: _icon,
+            name: _name.text,
+            onChanged: _saving
+                ? null
+                : (icon) => setState(() {
+                    _icon = icon;
+                    _iconChosen = true;
+                  }),
+          ),
           const SizedBox(height: RindeSpace.s5),
           _ColorChoice(value: _color, onChanged: _saving ? null : (color) => setState(() => _color = color)),
           const SizedBox(height: RindeSpace.s6),
@@ -480,31 +522,30 @@ class _Preview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final tone = kCategoryColors[color]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s3),
-      decoration: BoxDecoration(
-        border: Border.all(color: p.line),
-        borderRadius: RindeRadius.brX2,
-      ),
+      decoration: BoxDecoration(color: p.surfaceMuted, borderRadius: RindeRadius.brX2),
       child: Row(
         children: [
-          ExcludeSemantics(
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: tone.withValues(alpha: 0.15), borderRadius: RindeRadius.brXl),
-              alignment: Alignment.center,
-              child: RindeIcon(kCategoryIcons[icon]!, size: 20, color: tone),
-            ),
+          CategoryBadge(
+            art: customCategoryArt(icon: icon, name: name),
+            icon: kCategoryIcons[icon],
+            colorKey: color,
+            size: 56,
           ),
           const SizedBox(width: RindeSpace.s3),
           Expanded(
-            child: Text(
-              name.isEmpty ? t('Tu categoría') : name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: RindeType.bodyMedium.copyWith(color: p.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('Así se verá'), style: RindeType.meta.copyWith(color: p.inkMuted)),
+                Text(
+                  name.isEmpty ? t('Tu categoría') : name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: RindeType.bodyMedium.w(FontWeight.w600).copyWith(color: p.ink),
+                ),
+              ],
             ),
           ),
         ],
@@ -515,8 +556,11 @@ class _Preview extends ConsumerWidget {
 
 /// «Ícono»: los 20 en una cuadrícula que llena el ancho, con el elegido en violeta.
 class _IconChoice extends ConsumerWidget {
-  const _IconChoice({required this.value, required this.onChanged});
+  const _IconChoice({required this.value, required this.name, required this.onChanged});
   final String value;
+
+  /// El nombre escrito: el cuadro «Otro» muestra el dibujo que sugiere.
+  final String name;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -566,11 +610,14 @@ class _IconChoice extends ConsumerWidget {
                             width: side,
                             height: RindeSize.tapTarget,
                             child: Center(
-                              child: RindeIcon(
-                                icon,
-                                size: 20,
-                                color: key == value ? p.brand : p.ink.withValues(alpha: 0.7),
-                              ),
+                              child: switch (iconChoiceArt(key, name)) {
+                                final art? => RindeArtImage(art, size: 32),
+                                null => RindeIcon(
+                                  icon,
+                                  size: 20,
+                                  color: key == value ? p.brand : p.ink.withValues(alpha: 0.7),
+                                ),
+                              },
                             ),
                           ),
                         ),

@@ -640,6 +640,9 @@ void main() {
       await _pump(tester, Routes.plan);
       await tester.scrollUntilVisible(find.text('Gastos que llegaron solos'), 300);
       expect(find.text('Por confirmar'), findsOneWidget);
+      // Con los dibujos los grupos son más altos: la fila se trae al centro antes de tocarla.
+      await tester.ensureVisible(find.text('Por confirmar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Por confirmar'));
       await tester.pumpAndSettle();
       expect(find.text('DESTINO ${Routes.toConfirm}'), findsOneWidget);

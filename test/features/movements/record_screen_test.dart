@@ -42,6 +42,7 @@ import 'package:rinde_mobile/features/movements/presentation/widgets/attachments
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/category_grid.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
@@ -83,6 +84,9 @@ const _categories = CategoryLists(
     CategoryOption(key: 'vivienda', name: 'Vivienda'),
     CategoryOption(key: 'salud', name: 'Salud'),
     CategoryOption(key: 'ocio', name: 'Ocio'),
+    // Siete a la vista en Anotar: «Educación» queda detrás de «Ver todas».
+    CategoryOption(key: 'ropa_accesorios', name: 'Ropa'),
+    CategoryOption(key: 'tecnologia', name: 'Tecnología'),
     CategoryOption(key: 'educacion', name: 'Educación'),
     CategoryOption(key: 'otros', name: 'Otros'),
   ],
@@ -1679,12 +1683,12 @@ void main() {
     expect(find.text('Anotar un gasto'), findsOneWidget);
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('12.500'), findsOneWidget);
-    for (final chip in ['Ayer', 'Transporte']) {
-      expect(
-        find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == chip && w.selected),
-        findsOneWidget,
-      );
-    }
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Ayer' && w.selected),
+      findsOneWidget,
+    );
+    // La categoría ya no es una pastilla: es la casilla elegida de la cuadrícula.
+    expect(find.byWidgetPredicate((w) => w is CategoryGrid && w.value == 'transporte'), findsOneWidget);
     // Lo vuelto a llenar cuenta como escrito: salir pregunta.
     await _tap(tester, find.byTooltip('Cerrar sin anotar'));
     await _tap(tester, find.text('Seguir editando'));

@@ -494,14 +494,15 @@ void main() {
     expect(find.byType(PlanScreen), findsOneWidget);
     // Por intención, deudas primero (decisión del 8-dic).
     final groups = ['Organizar mis deudas', 'Mis pagos del mes', 'Ahorrar', 'Cuidar mis gastos'];
-    for (final (i, title) in groups.indexed.skip(1)) {
+    // Con los dibujos el grupo anterior puede salir de la pantalla: se compara su posición en la lista.
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    var previous = double.negativeInfinity;
+    for (final title in groups) {
       await tester.ensureVisible(find.text(title));
       await tester.pump();
-      expect(
-        tester.getTopLeft(find.text(title)).dy,
-        greaterThan(tester.getTopLeft(find.text(groups[i - 1])).dy),
-        reason: title,
-      );
+      final y = tester.getTopLeft(find.text(title)).dy + scroll.pixels;
+      expect(y, greaterThan(previous), reason: title);
+      previous = y;
     }
     // Por confirmar solo sirve con el atajo de Apple Pay: en Android no se ofrece. Con la lista ya
     // construida hasta abajo, para que no pase solo porque la fila aún no existe.
@@ -521,6 +522,10 @@ void main() {
       ('Si te toca declarar', RentaScreen),
     ]) {
       final shortcut = find.text(hint);
+      // La lista solo construye lo cercano: se busca desde arriba.
+      tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+      await tester.pump();
+      await tester.scrollUntilVisible(shortcut, 200);
       await tester.ensureVisible(shortcut);
       await tester.pump();
       await tester.tap(shortcut);

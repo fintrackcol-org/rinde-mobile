@@ -8,6 +8,8 @@ import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_art.dart';
+import '../../../movements/presentation/widgets/category_icon.dart';
 import '../../application/home_providers.dart';
 import '../../data/home_models.dart';
 import '../../domain/home_dates.dart';
@@ -56,6 +58,9 @@ class NextPayments extends ConsumerWidget {
                 _Row(
                   key: ValueKey('${payment.id}-${payment.date}'),
                   name: payment.isDebt ? t('Cuota a {name}', {'name': payment.name}) : payment.name,
+                  // El dibujo sale del nombre («Arriendo» → casa); si no, el de cuota o el de pago fijo.
+                  art:
+                      suggestCategoryArt(payment.name) ?? (payment.isDebt ? RindeArt.debt : RindeArt.receipt),
                   onTap: payment.isDebt ? () => context.push(Routes.debt(payment.debtId!)) : null,
                   // Las fechas AAAA-MM-DD se comparan como texto.
                   overdue: payment.date.compareTo(today) < 0,
@@ -78,6 +83,7 @@ class _Row extends StatelessWidget {
   const _Row({
     super.key,
     required this.name,
+    required this.art,
     required this.overdue,
     required this.date,
     required this.amount,
@@ -87,6 +93,7 @@ class _Row extends StatelessWidget {
   });
 
   final String name;
+  final RindeArt art;
 
   /// Solo las cuotas: van a Cuentas.
   final VoidCallback? onTap;
@@ -116,6 +123,11 @@ class _Row extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: [
+              // Con la letra agrandada el ancho es para el nombre y el monto: el dibujo se quita primero.
+              if (!stacked) ...[
+                CategoryBadge(art: art, colorKey: 'indigo', size: 40),
+                const SizedBox(width: RindeSpace.s3),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
