@@ -12,6 +12,8 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_art.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_segmented.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -635,22 +637,14 @@ class _EventRow extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: [
-              ExcludeSemantics(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: p.ink.withValues(alpha: 0.05), shape: BoxShape.circle),
-                  child: Text(
-                    income ? r'$' : (e.name.isEmpty ? '·' : e.name[0].toUpperCase()),
-                    style: RindeType.bodyMedium
-                        .w(FontWeight.w700)
-                        .copyWith(
-                          color: income || receivable ? p.positive : (e.kind == 'vaca' ? p.caution : p.brand),
-                        ),
-                  ),
-                ),
-              ),
+              // El objeto dice de qué es el compromiso; el estado va en texto, no solo en color.
+              switch (e.kind) {
+                'ingreso' || 'cobro' => const CategoryBadge(art: RindeArt.cash, colorKey: 'emerald'),
+                'vaca' => const CategoryBadge(art: RindeArt.group, colorKey: 'fuchsia'),
+                'card' || 'corte' || 'limite' => const CategoryBadge(art: RindeArt.card, colorKey: 'indigo'),
+                'cuenta' => const CategoryBadge(art: RindeArt.debt, colorKey: 'indigo'),
+                _ => CategoryBadge(art: suggestCategoryArt(e.name) ?? RindeArt.receipt, colorKey: 'sky'),
+              },
               const SizedBox(width: RindeSpace.s3),
               Expanded(
                 child: Column(

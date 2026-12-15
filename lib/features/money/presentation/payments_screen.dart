@@ -12,6 +12,8 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_art.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
@@ -511,6 +513,9 @@ class _Row extends StatelessWidget {
           : LayoutBuilder(
               builder: (context, box) => Row(
                 children: [
+                  // El dibujo sale del nombre («Arriendo» → casa); si no, el recibo de pago fijo.
+                  CategoryBadge(art: suggestCategoryArt(name) ?? RindeArt.receipt, colorKey: 'sky', size: 40),
+                  const SizedBox(width: RindeSpace.s3),
                   Expanded(child: info),
                   if (trailing != null || edit != null) ...[
                     const SizedBox(width: RindeSpace.s2),
