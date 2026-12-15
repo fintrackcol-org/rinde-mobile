@@ -30,7 +30,6 @@ import '../../data/exchange_rates_repository.dart';
 import '../list/movement_dates.dart' show parseIsoDay, shortDate;
 import '../../domain/movement.dart';
 import '../../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
-import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
 import '../widgets/attachments_panel.dart';
@@ -41,7 +40,7 @@ import '../widgets/linked_origin.dart';
 const kBigAmount = 5000000;
 
 /// Las que se ven sin abrir «Ver todas» (Anotar.jsx): primero las que se usaron hace poco.
-const _visibleCategories = 5;
+const _visibleCategories = 7;
 
 /// Campos del formulario que el servidor puede marcar en un 422.
 const _formFields = {'type', 'amount', 'description', 'date', 'category', 'card', 'installments'};
@@ -1175,25 +1174,13 @@ class MovementCategoryPicker extends ConsumerWidget {
     final visible = list.take(_visibleCategories).toList();
     // La elegida en «Ver todas» se ve aunque no esté entre las primeras.
     if (!visible.any((c) => c.key == value)) visible.addAll(list.where((c) => c.key == value));
-    String name(CategoryOption c) => c.custom ? c.name : t(c.name);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Legend(t('Categoría')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        Row(
           children: [
-            ChoiceChipButton(
-              leading: RindeIcons.sparkles,
-              label: t('Que la elija la IA'),
-              selected: value == null,
-              onTap: () => onChanged(null),
-            ),
-            if (missing) ChoiceChipButton(label: value!, selected: true, onTap: () {}),
-            for (final c in visible)
-              ChoiceChipButton(label: name(c), selected: c.key == value, onTap: () => onChanged(c.key)),
+            Expanded(child: _Legend(t('Categoría'))),
             if (list.length > _visibleCategories)
               RindeTextLink(
                 button: true,
@@ -1201,21 +1188,26 @@ class MovementCategoryPicker extends ConsumerWidget {
                 style: RindeType.meta.w(FontWeight.w600),
                 onPressed: () => _showAll(context, t, catalog),
               ),
-            // Crear una propia sin salir; queda elegida (NewCategoryDialog de Anotar.jsx).
-            RindeTextLink(
-              button: true,
-              label: t('Nueva'),
-              leading: RindeIcons.plus,
-              style: RindeType.meta.w(FontWeight.w600),
-              onPressed: () async {
-                final key = await showNewCategorySheet(
-                  context,
-                  type: type == MovementType.income ? 'ingreso' : 'gasto',
-                );
-                if (key != null) onChanged(key);
-              },
-            ),
           ],
+        ),
+        if (missing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ChoiceChipButton(label: value!, selected: true, onTap: () {}),
+            ),
+          ),
+        // Las mismas casillas con dibujo de «Ver todas»: «Nueva» crea una propia sin salir y queda
+        // elegida (NewCategoryDialog de Anotar.jsx).
+        CategoryGrid(
+          options: visible,
+          value: missing ? '' : value,
+          allowAuto: true,
+          autoLabel: t('Que la elija la IA'),
+          createType: type == MovementType.income ? 'ingreso' : 'gasto',
+          hasError: error != null,
+          onChanged: onChanged,
         ),
         if (categories.isLoading)
           // Del alto de una fila de categorías: al llegar, el formulario no salta.

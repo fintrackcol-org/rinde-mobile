@@ -29,6 +29,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../domain/movement.dart';
 import '../list/movement_dates.dart';
 import '../list/movement_row.dart';
+import '../widgets/category_icon.dart';
 import '../widgets/reflection_pickers.dart';
 import '../../../../design/widgets/rinde_sheet.dart';
 import '../widgets/attachments_panel.dart';
@@ -332,6 +333,14 @@ class _Body extends ConsumerWidget {
           style: RindeType.meta.copyWith(color: p.inkMuted),
         ),
         const SizedBox(height: RindeSpace.s2),
+        // El mismo dibujo de la lista y de Anotar, para reconocer la categoría de un vistazo.
+        if (m.category != null) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CategoryIcon(category: m.category, size: 56),
+          ),
+          const SizedBox(height: RindeSpace.s3),
+        ],
         Semantics(
           header: true,
           child: Text(m.description, style: RindeType.headline.copyWith(color: p.ink)),

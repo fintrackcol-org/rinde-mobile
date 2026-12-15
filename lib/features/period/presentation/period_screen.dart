@@ -22,6 +22,7 @@ import '../../movements/application/movements_controller.dart' show movementCate
 import '../../movements/domain/movement.dart';
 import '../../movements/presentation/list/movement_dates.dart';
 import '../../movements/presentation/list/movement_row.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../movements/presentation/list/period_bar.dart';
 import '../../plan/presentation/widgets/plan_widgets.dart' show PlanBar;
 import '../../shell/presentation/pushed_frame.dart';
@@ -358,6 +359,10 @@ class _ByCategory extends StatelessWidget {
                     children: [
                       Row(
                         children: [
+                          if (r.key != 'otras') ...[
+                            CategoryIcon(category: r.category, size: 32),
+                            const SizedBox(width: RindeSpace.s2),
+                          ],
                           Expanded(
                             child: Text(
                               name(r),

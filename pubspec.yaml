@@ -55,6 +55,8 @@ flutter:
   assets:
     - assets/brand/
     - assets/icons/
+    # Dibujos a color de categorías y destinos (identidad de la fase 2).
+    - assets/illustrations/
     # Traducciones en/pt (las genera tool/export_l10n.mjs desde Rinde Web).
     - assets/l10n/
 

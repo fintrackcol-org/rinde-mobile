@@ -25,7 +25,7 @@ import 'package:rinde_mobile/features/movements/presentation/list/movement_dates
 import 'package:rinde_mobile/features/movements/presentation/list/movement_row.dart';
 import 'package:rinde_mobile/features/movements/presentation/list/movements_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/widgets/category_icon.dart';
-import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
+import 'package:rinde_mobile/design/widgets/rinde_art.dart';
 import 'package:rinde_mobile/features/period/data/period_models.dart';
 import 'package:rinde_mobile/features/period/data/period_repository.dart';
 
@@ -205,12 +205,12 @@ void main() {
     expect(find.textContaining('12.500'), findsOneWidget);
     expect(find.text('Alimentación'), findsNWidgets(2));
     expect(find.text('3 movimientos'), findsOneWidget);
-    // Cada fila con el ícono de su categoría (CategoryIcon.jsx): alimentación lleva cubiertos.
+    // Cada fila con el dibujo de su categoría: alimentación lleva la pizza.
     expect(find.byType(CategoryIcon), findsNWidgets(3));
     expect(
       find.descendant(
         of: find.byType(CategoryIcon).first,
-        matching: find.byWidgetPredicate((w) => w is RindeIcon && w.icon == RindeIcons.utensilsCrossed),
+        matching: find.byWidgetPredicate((w) => w is RindeArtImage && w.art == RindeArt.pizza),
       ),
       findsOneWidget,
     );
