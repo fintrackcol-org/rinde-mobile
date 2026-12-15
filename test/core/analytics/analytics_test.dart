@@ -1,16 +1,26 @@
+import 'dart:async' show unawaited;
+
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/core/analytics/analytics.dart';
 
 /// Firebase falso: guarda lo que le llega. [persisted] imita el valor que Firebase recuerda entre
 /// arranques (el que gana sobre el manifiesto).
 class FakeSink implements AnalyticsSink {
-  FakeSink({this.persisted = false});
+  FakeSink({this.persisted = false, this.slowOn = false});
   bool persisted;
+
+  /// Encender tarda (como un hilo lento en Android): sirve para ver que el orden se respeta.
+  final bool slowOn;
   final events = <(String, Map<String, Object>)>[];
   int resets = 0;
 
   @override
-  Future<void> setCollectionEnabled(bool enabled) async => persisted = enabled;
+  Future<void> setCollectionEnabled(bool enabled) async {
+    if (enabled && slowOn) await Future<void>.delayed(const Duration(milliseconds: 20));
+    persisted = enabled;
+  }
+
   @override
   Future<void> reset() async => resets++;
   @override
@@ -74,15 +84,29 @@ void main() {
         a.track('kakeibo_classified', {'pantalla': 'anotar', 'mi_${llave.toUpperCase()}_total': 1});
         await pumpEventQueue();
         expect(sink.events, isEmpty);
+        // Se rechaza por ser prohibida, no solo por no estar en la lista del evento.
+        expect(problemaDelEvento('kakeibo_classified', {llave: 'x'}), contains('prohibida'));
+        expect(
+          problemaDelEvento('kakeibo_classified', {'mi_${llave.toUpperCase()}_total': 1}),
+          contains('prohibida'),
+        );
         // En depuración lanza error.
         expect(
           () => layer(FakeSink(), strict: true).track('kakeibo_classified', {llave: 'x'}),
-          throwsArgumentError,
+          throwsA(isA<ArgumentError>().having((e) => '${e.message}', 'mensaje', contains('prohibida'))),
         );
       });
     }
-    test('con tilde: emoción', () {
-      expect(problemaDelEvento('kakeibo_classified', {'Emoción': 'feliz'}), contains('prohibida'));
+    test('con tildes, tildes sueltas u otros alfabetos', () {
+      for (final llave in [
+        'Emoción',
+        'MONTÓ',
+        'mo\u0301nto',
+        'm\u043Ento',
+        '\uFF4D\uFF4F\uFF4E\uFF54\uFF4F',
+      ]) {
+        expect(problemaDelEvento('kakeibo_classified', {llave: 'x'}), contains('prohibida'), reason: llave);
+      }
     });
   });
 
@@ -160,12 +184,67 @@ void main() {
     expect(sink.events.length, 1);
   });
 
-  test('si Firebase falla, la app sigue', () async {
+  test('si Firebase falla, la app sigue: nada lanza', () async {
     final a = AnalyticsLayer(sink: _Broken(), sends: true, ambiente: 'qa', plataforma: 'ios');
-    await expectLater(a.setEnabled(false), throwsA(isA<StateError>()));
+    await a.setEnabled(true);
+    a.track('weekly_review_completed');
     a.pause();
     a.shutdown();
     await pumpEventQueue();
+  });
+
+  test('un permiso que llega tarde de la sesión anterior no la enciende', () async {
+    final sink = FakeSink();
+    final a = layer(sink);
+    final antes = a.session; // se leyó antes de pedir /users/me
+    a.shutdown(); // la persona salió mientras tanto
+    await a.setEnabled(true, session: antes);
+    expect(a.enabled, isFalse);
+    expect(sink.persisted, isFalse);
+    await a.setEnabled(true, session: a.session);
+    expect(a.enabled, isTrue);
+  });
+
+  test('en segundo plano no se enciende; al volver, sí cuando se lee el permiso', () async {
+    final sink = FakeSink();
+    final a = layer(sink);
+    a.pause();
+    await a.setEnabled(true);
+    expect(a.enabled, isFalse);
+    expect(sink.persisted, isFalse);
+    a.resumed();
+    expect(a.enabled, isFalse); // volver no la enciende sola
+    await a.setEnabled(true);
+    expect(a.enabled, isTrue);
+  });
+
+  test('las llamadas a Firebase llegan en orden: un apagado no se adelanta a un encendido lento', () async {
+    final sink = FakeSink(slowOn: true);
+    final a = layer(sink);
+    unawaited(a.setEnabled(true));
+    a.pause();
+    await pumpEventQueue();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(sink.persisted, isFalse);
+  });
+
+  testWidgets('el ciclo de vida de la app: a segundo plano o cerrada se apaga', (tester) async {
+    final sink = FakeSink();
+    final a = layer(sink);
+    final listener = watchLifecycle(a);
+    addTearDown(listener.dispose);
+    await a.setEnabled(true);
+    final binding = tester.binding;
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(a.enabled, isFalse);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(a.enabled, isFalse); // sigue apagada hasta leer el permiso
+    await a.setEnabled(true);
+    expect(a.enabled, isTrue);
   });
 }
 

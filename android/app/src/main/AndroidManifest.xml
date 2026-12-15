@@ -55,6 +55,10 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <!-- Las pantallas las manda la capa con su lista cerrada, no Firebase con el nombre de la clase. -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
         <!-- Avisos push de Firebase: canal «avisos» (lo crea MainActivity) e ícono de la barra de estado. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

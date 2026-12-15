@@ -7,8 +7,6 @@
 /// - Sin Firebase, en modo demostración o en una versión de depuración no envía nada.
 library;
 
-import 'dart:async' show unawaited;
-
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -19,8 +17,10 @@ import '../config/app_config.dart';
 
 abstract class Analytics {
   /// Enciende o apaga el envío. Solo la enciende el permiso leído de GET /users/me en esta sesión
-  /// (E0-16, todavía no existe: hasta entonces nadie la enciende).
-  Future<void> setEnabled(bool enabled);
+  /// (E0-16, todavía no existe: hasta entonces nadie la enciende). Quien la llame pasa el [session]
+  /// que leyó antes de pedir /users/me: una respuesta tardía de la sesión anterior no la enciende.
+  /// Nunca lanza: si Firebase falla, la app sigue.
+  Future<void> setEnabled(bool enabled, {int? session});
 
   /// Apaga y borra lo que quedó en el teléfono, sin esperar. Va en la primera línea de cada salida
   /// de la cuenta, antes de cualquier `await` (catálogo §4.2).
@@ -42,7 +42,7 @@ abstract class Analytics {
 class OffAnalytics implements Analytics {
   const OffAnalytics();
   @override
-  Future<void> setEnabled(bool enabled) async {}
+  Future<void> setEnabled(bool enabled, {int? session}) async {}
   @override
   void shutdown() {}
   @override
@@ -74,7 +74,7 @@ class _FirebaseSink implements AnalyticsSink {
       _fa.logEvent(name: nombre, parameters: parametros);
   @override
   Future<void> logScreen(String pantalla, Map<String, Object> parametros) =>
-      _fa.logScreenView(screenName: pantalla, screenClass: pantalla, parameters: parametros);
+      _fa.logScreenView(screenName: pantalla, parameters: parametros);
 }
 
 /// main.dart, después de arrancar Firebase. Apaga la recolección de entrada: Firebase recuerda el
@@ -85,12 +85,17 @@ Analytics startAnalytics(AppConfig config) {
     sends: !kDebugMode && !config.demoMode,
     ambiente: config.environment == 'production' ? 'prod' : 'qa',
     plataforma: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-    versionApp: const String.fromEnvironment('APP_VERSION'),
+    versionApp: config.appVersion,
   );
-  // Al pasar a segundo plano se apaga: así el próximo arranque en frío empieza apagado (§4.2.1).
-  AppLifecycleListener(onPause: layer.pause, onDetach: layer.pause);
+  watchLifecycle(layer);
   return layer;
 }
+
+/// Al pasar a segundo plano se apaga: así el próximo arranque en frío empieza apagado (§4.2.1).
+/// Al volver sigue apagada hasta que el permiso se lea otra vez (§4.2.2).
+@visibleForTesting
+AppLifecycleListener watchLifecycle(AnalyticsLayer layer) =>
+    AppLifecycleListener(onPause: layer.pause, onDetach: layer.pause, onResume: layer.resumed);
 
 class AnalyticsLayer implements Analytics {
   /// [sends] false (depuración o demostración): valida igual, pero nunca enciende ni envía.
@@ -106,8 +111,8 @@ class AnalyticsLayer implements Analytics {
        _base = {
          'ambiente': ambiente,
          'plataforma': plataforma,
-         // shortcut: sin package_info en la app, la versión llega por --dart-define=APP_VERSION;
-         // Firebase igual registra app_version solo. Si hace falta en cada evento, agregar package_info_plus.
+         // atajo: sin package_info en la app, la versión llega por APP_VERSION (config/*.json); Firebase
+         // igual registra app_version solo. Si hace falta siempre, agregar package_info_plus.
          if (versionApp.isNotEmpty) 'version_app': versionApp,
        } {
     _call(() => _sink?.setCollectionEnabled(false));
@@ -118,7 +123,11 @@ class AnalyticsLayer implements Analytics {
   final bool _strict;
   final Map<String, Object> _base;
   bool _enabled = false;
+  bool _background = false;
   int _session = 0;
+  // Una sola fila de llamadas a Firebase: en Android el plugin las corre en hilos distintos y un
+  // «apagar» podría llegar antes que un «encender» anterior.
+  Future<void> _queue = Future.value();
 
   bool get enabled => _enabled;
 
@@ -126,17 +135,23 @@ class AnalyticsLayer implements Analytics {
   int get session => _session;
 
   @override
-  Future<void> setEnabled(bool enabled) async {
-    final on = enabled && sends;
+  Future<void> setEnabled(bool enabled, {int? session}) {
+    if (session != null && session != _session) return _queue;
+    // En segundo plano no se enciende: se guardaría «encendida» para el próximo arranque.
+    final on = enabled && sends && !_background;
     _enabled = on;
-    await _sink?.setCollectionEnabled(on);
+    return _call(() => _sink?.setCollectionEnabled(on));
   }
 
   /// Segundo plano o cierre: apaga sin esperar (catálogo §4.2.1).
   void pause() {
+    _background = true;
     _enabled = false;
     _call(() => _sink?.setCollectionEnabled(false));
   }
+
+  /// Volvió al frente: sigue apagada hasta que el permiso se lea de nuevo.
+  void resumed() => _background = false;
 
   @override
   void shutdown() {
@@ -167,12 +182,9 @@ class AnalyticsLayer implements Analytics {
     _call(() => _sink?.logScreen(pantalla, {..._base, 'pantalla': pantalla}));
   }
 
-  /// Sin esperar y sin romper la app si Firebase falla.
-  static void _call(Future<void>? Function() f) {
-    try {
-      unawaited(f()?.catchError((_) {}));
-    } catch (_) {}
-  }
+  /// En orden, sin bloquear a quien llama y sin romper la app si Firebase falla.
+  Future<void> _call(Future<void>? Function() f) =>
+      _queue = _queue.then((_) => f()).catchError((Object _) {});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -243,6 +255,10 @@ String _sinTildes(String s) => s
 String? problemaDelEvento(String nombre, Map<String, Object> parametros) {
   for (final llave in parametros.keys) {
     final limpia = _sinTildes(llave);
+    // Letras de otros alfabetos o tildes sueltas podrían esconder una llave prohibida.
+    if (!RegExp(r'^[a-z0-9_]+$').hasMatch(limpia)) {
+      return 'la llave «$llave» está prohibida (caracteres raros)';
+    }
     for (final prohibida in llavesProhibidas) {
       if (limpia.contains(prohibida)) return 'la llave «$llave» está prohibida';
     }

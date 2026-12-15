@@ -15,6 +15,7 @@ class AppConfig {
     this.googleServerClientId = '',
     this.googleIosClientId = '',
     this.revenueCatApiKey = '',
+    this.appVersion = '',
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -26,7 +27,11 @@ class AppConfig {
     googleServerClientId: String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
     googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
     revenueCatApiKey: String.fromEnvironment('REVENUECAT_API_KEY'),
+    appVersion: String.fromEnvironment('APP_VERSION'),
   );
+
+  /// La versión de la app (p. ej. 1.0.0+12) para la analítica (E0-9). Vacía: no se manda.
+  final String appVersion;
 
   /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.
   final String revenueCatApiKey;
