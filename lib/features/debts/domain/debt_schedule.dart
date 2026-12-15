@@ -41,7 +41,8 @@ List<Installment> schedule({
 }) {
   // Si el monto no alcanza para una unidad por cuota (300 pesos en 360), se reparte con centavos.
   final per = _wholeUnits.contains(currency) && amount >= installments ? 1 : 100;
-  final each = (amount / installments * per).floor() / per;
+  // En unidades enteras, como el servidor (B20-2b): 414 / 360 * 100 da 114,999… y truncarlo dejaba 1,14.
+  final each = ((amount * per).round() / installments).floor() / per;
   return [
     for (var i = 0; i < installments; i++)
       Installment(
