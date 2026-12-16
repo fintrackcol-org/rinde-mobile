@@ -263,6 +263,35 @@ void main() {
       expect(repo.calls, isEmpty);
     });
 
+    test('responde, cierra la app y al abrirla sigue donde iba, sin llamar al servidor', () async {
+      final first = await anon();
+      final controller = await open(first);
+      controller.start();
+      controller.pickCountry('MX');
+      await controller.saveRegion();
+      controller.go(OnboardingSteps.income);
+      controller.toggleSource(IncomeKind.sueldo);
+      controller.next();
+      controller.setBalance('350000');
+      controller.next();
+      final key = controller.addCustom()!;
+      controller.updateItem(key, name: 'Arriendo', amount: '200000', dayOfMonth: '5');
+      // Lo que hace la pantalla al pasar a segundo plano; después el sistema mata la app.
+      await controller.flush();
+      final before = stateOf(first).draft.toJson();
+      first.dispose();
+
+      final again = await anon();
+      await open(again);
+      expect(stateOf(again).position, OnboardingSteps.payments);
+      expect(stateOf(again).draft.toJson(), before);
+      expect(stateOf(again).draft.balance, '350000');
+      expect(stateOf(again).draft.items.single.name, 'Arriendo');
+      expect(store.data.keys, ['anon']);
+      expect(repo.calls, isEmpty);
+      expect(repo.statusCalls, 0);
+    });
+
     test('el borrador anon pasa al usuario al entrar; con otra región se retoma en País', () async {
       await store.write('anon', _draftJson(position: 9, country: 'MX', balance: '5000'));
       final c = await bootFake();
