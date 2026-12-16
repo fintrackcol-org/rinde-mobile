@@ -33,6 +33,59 @@ MoneyPlan planOf({
   pendingDebts: pendingDebts,
 );
 
+/// Los ejemplos del contrato B03-1 §5.1: L01 (normal), T22b (falta un dato) y L03 (negativo).
+const freeNormalJson = <String, dynamic>{
+  'status': 'ok',
+  'today': '2026-12-14',
+  'currency': 'COP',
+  'money': 850000,
+  'free': 190000,
+  'shortfall': 0,
+  'perDay': 11875,
+  'days': 16,
+  'horizonKind': 'next_income',
+  'horizonEnd': '2026-12-30',
+  'nextIncomeDate': '2026-12-30',
+  'deducted': {
+    'commitments': 460000,
+    'cards': 120000,
+    'debts': 50000,
+    'vacas': 30000,
+    'setAside': 0,
+    'total': 660000,
+  },
+  'missing': <String>[],
+  'warnings': <String>[],
+  'rulesVersion': 'libre-1.2',
+};
+
+const freeMissingJson = <String, dynamic>{
+  'status': 'missing_data',
+  'today': '2026-12-14',
+  'currency': 'COP',
+  'money': 500000,
+  'free': null,
+  'shortfall': null,
+  'perDay': null,
+  'days': null,
+  'horizonKind': null,
+  'horizonEnd': null,
+  'nextIncomeDate': null,
+  'deducted': null,
+  'missing': ['next_income_date'],
+  'warnings': <String>[],
+  'rulesVersion': 'libre-1.2',
+};
+
+final freeNegativeJson = <String, dynamic>{
+  ...freeNormalJson,
+  'status': 'negative',
+  'money': 300000,
+  'free': -300000,
+  'shortfall': 300000,
+  'perDay': 0,
+};
+
 WelcomeStatus statusOf({
   bool welcomeDone = true,
   bool tutorialDone = true,

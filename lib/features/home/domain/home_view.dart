@@ -69,6 +69,22 @@ class HeroPlan extends HomeHero {
       : PlanTone.free;
 }
 
+/// «Libre hasta tu próximo ingreso»: la cifra del servidor, o cuánto falta.
+class HeroFree extends HomeHero {
+  const HeroFree(this.money);
+  final FreeMoney money;
+
+  bool get negative => money.status == FreeStatus.negative;
+}
+
+/// Al servidor le falta un dato para dar la cifra: se dice cuál, sin ninguna cifra.
+class HeroMissing extends HomeHero {
+  const HeroMissing(this.what);
+
+  /// `missing[0]` del contrato; null si no llegó.
+  final String? what;
+}
+
 enum RunwayNote {
   /// Aún no llegan los gastos del mes.
   calculating,
@@ -159,15 +175,32 @@ class HomeView {
   /// El plan llegó pero aún no se puede calcular (faltan las preguntas de plata). Con el plan fallido es falso.
   final bool planPending;
 
-  bool get reviewExpenses => hero is HeroPlan && (hero as HeroPlan).tone == PlanTone.negative;
+  bool get reviewExpenses => switch (hero) {
+    final HeroPlan h => h.tone == PlanTone.negative,
+    final HeroFree h => h.negative && (h.money.money ?? 0) < 0,
+    _ => false,
+  };
 }
 
 /// `NEXT` de MobileHome.jsx.
 const maxNextPayments = 2;
 
+/// Si falla no hay cifra: ni la anterior ni la del plan (contrato B03-1 §6.6).
+HomeHero _freeHero(Block<FreeMoney> free) {
+  if (free.failed) return HeroUnknown(free.offline ? UnknownReason.offline : UnknownReason.error);
+  return switch (free.value) {
+    null => const HeroLoading(),
+    FreeMoney(status: FreeStatus.missing, :final missing) => HeroMissing(missing.firstOrNull),
+    final money => HeroFree(money),
+  };
+}
+
 HomeView buildHomeView({
   required Block<WelcomeStatus> status,
   required Block<MoneyPlan> plan,
+
+  /// null: este repositorio todavía no da «libre hasta tu próximo ingreso» y manda el plan.
+  Block<FreeMoney>? free,
   required Block<MonthTotals> totals,
   Block<List<BudgetStatus>> budgets = const Block(),
   Block<List<CardSummary>> cards = const Block(),
@@ -183,7 +216,9 @@ HomeView buildHomeView({
   final freshPlan = plan.failed ? null : plan.value;
 
   final HomeHero hero;
-  if (profile == null) {
+  if (free != null) {
+    hero = _freeHero(free);
+  } else if (profile == null) {
     // El plan sí llegó: un fallo del perfil o de los movimientos no lo esconde, ni al reintentar.
     hero = status.failed && freshPlan != null && freshPlan.ready
         ? HeroPlan(freshPlan)
@@ -224,7 +259,9 @@ HomeView buildHomeView({
     budgets: budgets.failed ? const [] : budgets.value ?? const [],
   );
   final settled = profile != null && !status.failed && !status.loading;
-  final main = [status, plan, totals];
+  final main = [status, plan, totals, ?free];
+  // Los próximos pagos salen del plan aunque la cifra grande sea la otra.
+  final payments = hero is HeroPlan || (free != null && (freshPlan?.ready ?? false)) ? freshPlan : null;
 
   return HomeView(
     hero: hero,
@@ -233,11 +270,13 @@ HomeView buildHomeView({
         profile != null &&
         (profile.balanceSet || !status.failed) &&
         (hero is HeroPlan ||
+            hero is HeroFree ||
+            hero is HeroMissing ||
             hero is HeroMoney ||
             (hero is HeroUnknown && hero.reason == UnknownReason.noBalance)),
     balanceSet: profile?.balanceSet ?? false,
     negativeNote: hero is HeroMoney && hero.money < 0,
-    nextPayments: hero is HeroPlan ? hero.plan.allPending.take(maxNextPayments).toList() : const [],
+    nextPayments: payments?.allPending.take(maxNextPayments).toList() ?? const [],
     totals: monthTotals,
     toConfirm: toConfirm,
     notice: notice,
@@ -246,7 +285,8 @@ HomeView buildHomeView({
         : !profile.welcomeDone
         // Con un dato viejo no se invita: puede estar pidiendo lo que acaba de responder.
         ? (status.failed ? HomeFooter.none : HomeFooter.invite)
-        : freshPlan != null && !freshPlan.ready
+        // La tarjeta ya dice qué falta.
+        : freshPlan != null && !freshPlan.ready && hero is! HeroMissing
         ? HomeFooter.setup
         : HomeFooter.none,
     // De una petición fallida no se concluye que no hay movimientos. Al refrescar se conserva: si

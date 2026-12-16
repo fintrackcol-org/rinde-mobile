@@ -340,12 +340,12 @@ void main() {
       await finishing;
       await tap(tester, find.text('Ir al inicio'));
       expect(path(c), Routes.app);
-      expect(c.read(homeViewProvider).hero, isA<HeroPlan>());
+      expect(c.read(homeViewProvider).hero, isA<HeroFree>());
       expect(find.text('Lo próximo'), findsOneWidget);
       expect(find.text('Internet'), findsOneWidget);
 
       // Mi plata desde la tarjeta grande: el pago de la bienvenida, una vez.
-      await tap(tester, find.text('¿De dónde sale?'));
+      await tap(tester, find.text('LIBRE HASTA TU PRÓXIMO INGRESO'));
       expect(path(c), Routes.myMoney);
       expect(find.text('25 nov · Internet'), findsOneWidget);
       expect(_banner, findsNothing);
@@ -384,7 +384,7 @@ void main() {
       expect(path(c), Routes.app);
       expect(find.text('Internet'), findsOneWidget);
       expect(find.text('Arriendo'), findsOneWidget);
-      final plan = (c.read(homeViewProvider).hero as HeroPlan).plan;
+      final plan = c.read(homePlanProvider(c.read(accountProvider))).requireValue;
       expect(plan.pending.map((p) => (p.id, p.amount)), [('demo-c1', 70000), ('demo-c2', 800000)]);
       expect(c.read(homeViewProvider).nextPayments.map((p) => p.id), ['demo-c1', 'demo-c2']);
 
@@ -403,47 +403,42 @@ void main() {
       expect((await store.read('demo-nuevo')).commitmentsWithIds.map((p) => p['id']), ['demo-c2']);
     });
 
-    testWidgets('«Sin plan»: Inicio → Mi plata → «Configurar» el sueldo → Atrás: «Libre para gastar»', (
-      tester,
-    ) async {
-      final c = await openApp(tester, 'sinPlan');
-      expect(path(c), Routes.app);
-      expect(c.read(homeViewProvider).hero, isA<HeroMoney>());
-      await tap(
-        tester,
-        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
-      );
-      expect(path(c), Routes.myMoney);
+    testWidgets(
+      '«Sin plan»: Inicio → Mi plata → «Configurar» el sueldo → Atrás: «Libre hasta tu próximo ingreso»',
+      (tester) async {
+        final c = await openApp(tester, 'sinPlan');
+        expect(path(c), Routes.app);
+        expect(c.read(homeViewProvider).hero, isA<HeroMissing>());
+        await tap(tester, find.text('Cuéntanos cómo te entra la plata para calcularlo.'));
+        expect(path(c), Routes.myMoney);
 
-      // La hoja de fuentes de Mi plata, como en la web: sueldo de 700.000 el 30.
-      await tap(tester, find.text('Configurar'));
-      await tap(tester, find.text('Sueldo fijo'));
-      final amount = find.descendant(
-        of: find.byKey(const ValueKey('income-sueldo-amount')),
-        matching: find.byType(EditableText),
-      );
-      await tester.ensureVisible(amount);
-      await tester.enterText(amount, '700000');
-      await tester.pump();
-      await tap(tester, find.descendant(of: find.byType(PayDaysField), matching: find.text('30')));
-      await tap(tester, find.text('Guardar'));
-      expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
+        // La hoja de fuentes de Mi plata, como en la web: sueldo de 700.000 el 30.
+        await tap(tester, find.text('Configurar'));
+        await tap(tester, find.text('Sueldo fijo'));
+        final amount = find.descendant(
+          of: find.byKey(const ValueKey('income-sueldo-amount')),
+          matching: find.byType(EditableText),
+        );
+        await tester.ensureVisible(amount);
+        await tester.enterText(amount, '700000');
+        await tester.pump();
+        await tap(tester, find.descendant(of: find.byType(PayDaysField), matching: find.text('30')));
+        await tap(tester, find.text('Guardar'));
+        expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
 
-      // Atrás cierra la hoja y luego Mi plata.
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-      expect(path(c), Routes.myMoney);
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-      expect(path(c), Routes.app);
-      // La plata sale de los movimientos (700.000 − 287.700) y sin pagos todo queda libre.
-      final hero = c.read(homeViewProvider).hero as HeroPlan;
-      expect((hero.tone, hero.plan.free), (PlanTone.free, 412300));
-      expect(
-        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
-        findsNothing,
-      );
-    });
+        // Atrás cierra la hoja y luego Mi plata.
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(path(c), Routes.myMoney);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(path(c), Routes.app);
+        // La plata sale de los movimientos (700.000 − 287.700) y sin pagos todo queda libre.
+        final hero = c.read(homeViewProvider).hero as HeroFree;
+        expect((hero.negative, hero.money.free), (false, 412300));
+        expect(find.text('Cuéntanos cómo te entra la plata para calcularlo.'), findsNothing);
+      },
+    );
 
     testWidgets('bienvenida a medias: el aviso de Mi plata la retoma y, al terminarla, se va', (
       tester,
@@ -473,10 +468,7 @@ void main() {
         await settle(tester);
       }
       expect(path(c), Routes.app);
-      await tap(
-        tester,
-        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
-      );
+      await tap(tester, find.text('Cuéntanos cómo te entra la plata para calcularlo.'));
       expect(path(c), Routes.myMoney);
       expect(_banner, findsOneWidget);
 

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart' show ContractException;
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 
+import '../../support/home_fixtures.dart';
+
 final _contract = throwsA(isA<ContractException>());
 
 /// Como llega de la red: los enteros son `int` y los decimales `double`.
@@ -23,6 +25,38 @@ Map<String, dynamic> _plan([Map<String, dynamic> changes = const {}]) => {
 };
 
 void main() {
+  group('FreeMoney (GET /liquidity/free)', () {
+    test('lee los ejemplos del contrato B03-1', () {
+      final ok = FreeMoney.fromJson(freeNormalJson);
+      expect((ok.status, ok.free, ok.perDay, ok.days), (FreeStatus.ok, 190000, 11875, 16));
+      expect((ok.monthEnd, ok.horizonEnd), (false, '2026-12-30'));
+      final missing = FreeMoney.fromJson(freeMissingJson);
+      expect((missing.status, missing.missing.single), (FreeStatus.missing, 'next_income_date'));
+      final negative = FreeMoney.fromJson(freeNegativeJson);
+      expect((negative.status, negative.shortfall), (FreeStatus.negative, 300000));
+    });
+
+    test('una cifra que no llegó o no es válida es un error, nunca un cero', () {
+      for (final broken in <Map<String, dynamic>>[
+        {...freeNormalJson, 'status': 'otro'},
+        {...freeNormalJson, 'free': null},
+        {...freeNormalJson, 'perDay': null},
+        {...freeNormalJson, 'perDay': -1},
+        {...freeNormalJson, 'days': 0},
+        {...freeNormalJson, 'horizonKind': null},
+        {...freeNormalJson, 'horizonEnd': 'mañana'},
+        {...freeMissingJson, 'today': null},
+      ]) {
+        expect(() => FreeMoney.fromJson(broken), throwsA(isA<ContractException>()), reason: '$broken');
+      }
+    });
+
+    test('redondea hacia lo prudente: lo libre baja, lo que falta sube', () {
+      expect(FreeMoney.fromJson({...freeNormalJson, 'free': 0.34}).shownFree, 0);
+      expect(FreeMoney.fromJson({...freeNegativeJson, 'free': -0.01, 'shortfall': 0.01}).shownShortfall, 1);
+    });
+  });
+
   group('readMoney', () {
     test('quita los residuos de coma flotante: nunca «-\$ 0,00»', () {
       final residue = 100000.26 + 0.2 - 100000.46;

@@ -175,6 +175,101 @@ class MoneyPlan {
   bool get negative => money < 0;
 }
 
+enum FreeStatus { ok, negative, missing }
+
+/// GET /liquidity/free (contrato B03-1, libre-1.2): lo libre hasta el próximo ingreso. Lo calcula SOLO
+/// el servidor; el estado también es el suyo.
+class FreeMoney {
+  const FreeMoney({
+    required this.status,
+    required this.today,
+    this.money,
+    this.free = 0,
+    this.shortfall = 0,
+    this.perDay = 0,
+    this.days = 0,
+    this.monthEnd = false,
+    this.horizonEnd = '',
+    this.missing = const [],
+    this.warnings = const [],
+  });
+
+  factory FreeMoney.fromJson(Object? data) {
+    final json = readMap(data);
+    String date(String key) => switch (json[key]) {
+      final String value when _isoDate.hasMatch(value) => value,
+      _ => throw ContractException('Falta "$key" o no es una fecha'),
+    };
+    int whole(String key, int min) => switch (json[key]) {
+      final int value when value >= min => value,
+      _ => throw ContractException('Falta "$key" o no es un entero válido'),
+    };
+    List<String> codes(String key) => [
+      if (json[key] case final List<dynamic> list)
+        for (final code in list)
+          if (code is String) code,
+    ];
+    final status = switch (json['status']) {
+      'ok' => FreeStatus.ok,
+      'negative' => FreeStatus.negative,
+      'missing_data' => FreeStatus.missing,
+      _ => throw const ContractException('"status" desconocido'),
+    };
+    if (status == FreeStatus.missing) {
+      return FreeMoney(
+        status: status,
+        today: date('today'),
+        money: readMoney(json['money']),
+        missing: codes('missing'),
+      );
+    }
+    return FreeMoney(
+      status: status,
+      today: date('today'),
+      money: _money(json, 'money'),
+      free: _money(json, 'free'),
+      shortfall: _money(json, 'shortfall'),
+      perDay: whole('perDay', 0),
+      days: whole('days', 1),
+      monthEnd: switch (json['horizonKind']) {
+        'next_income' => false,
+        'month_end' => true,
+        _ => throw const ContractException('"horizonKind" desconocido'),
+      },
+      horizonEnd: date('horizonEnd'),
+      warnings: codes('warnings'),
+    );
+  }
+
+  final FreeStatus status;
+
+  /// AAAA-MM-DD, el «hoy» del servidor.
+  final String today;
+
+  /// Solo informativo: no se muestra.
+  final num? money;
+
+  /// Las cifras y el horizonte solo valen si [status] no es [FreeStatus.missing].
+  final num free;
+  final num shortfall;
+  final int perDay;
+  final int days;
+
+  /// Sin fecha de ingreso: el horizonte es un fin de mes, no un pago.
+  final bool monthEnd;
+
+  /// AAAA-MM-DD.
+  final String horizonEnd;
+
+  /// Qué falta, en el orden en que hay que pedirlo.
+  final List<String> missing;
+  final List<String> warnings;
+
+  /// En pantalla se redondea hacia lo prudente (§6.4): lo libre hacia abajo, lo que falta hacia arriba.
+  int get shownFree => free.floor();
+  int get shownShortfall => shortfall.ceil();
+}
+
 /// Ingresos y gastos del mes (GET /transactions/summary?period=month).
 class MonthTotals {
   const MonthTotals({required this.month, required this.income, required this.expense});

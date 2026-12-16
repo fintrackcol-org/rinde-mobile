@@ -103,6 +103,9 @@ const _expected = <DemoScenario, _Figures>{
   DemoScenario.sinPlan: (money: 412300, pending: [], free: 0, perDay: 0, income: 700000, expense: 287700),
 };
 
+/// La tarjeta con el número único, por lo que queda libre (bajo cero: lo que falta).
+Matcher _free(num free) => isA<HeroFree>().having((h) => h.money.free, 'libre', free);
+
 void main() {
   late MemoryDemoStateStore store;
   late MemoryDraftStore drafts;
@@ -173,6 +176,7 @@ void main() {
         c.read(profileProvider(account).future),
         c.read(welcomeStatusProvider(account).future),
         c.read(homePlanProvider(account).future),
+        c.read(homeFreeProvider(account).future),
         c.read(homeTotalsProvider(account).future),
         c.read(homeBudgetsProvider(account).future),
         c.read(homeCardsProvider(account).future),
@@ -184,7 +188,7 @@ void main() {
     return c.read(homeViewProvider);
   }
 
-  MoneyPlan planOf(HomeView view) => (view.hero as HeroPlan).plan;
+  MoneyPlan planOf(ProviderContainer c) => c.read(homePlanProvider(c.read(accountProvider))).requireValue;
 
   /// La bienvenida contestada con su controlador real, hasta «Ver mi plata».
   Future<void> answer(
@@ -262,20 +266,15 @@ void main() {
           }
 
           expect(view.hero, switch (scenario) {
-            DemoScenario.nuevo => isA<HeroUnknown>().having(
-              (h) => h.reason,
-              'motivo',
-              UnknownReason.noBalance,
-            ),
+            DemoScenario.nuevo ||
             DemoScenario.movimientos ||
-            DemoScenario.sinPlan => isA<HeroMoney>().having((h) => h.money, 'saldo', status.money),
-            DemoScenario.planListo => isA<HeroPlan>().having((h) => h.tone, 'tono', PlanTone.free),
-            DemoScenario.teFaltan => isA<HeroPlan>().having((h) => h.tone, 'tono', PlanTone.short),
-            DemoScenario.negativo => isA<HeroPlan>().having((h) => h.tone, 'tono', PlanTone.negative),
+            DemoScenario.sinPlan => isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'),
+            DemoScenario.planListo => _free(190000 / scale),
+            DemoScenario.teFaltan => _free(-300000 / scale),
+            DemoScenario.negativo => _free(-80000 / scale),
           });
           expect(view.footer, switch (scenario) {
             DemoScenario.nuevo || DemoScenario.movimientos => HomeFooter.invite,
-            DemoScenario.sinPlan => HomeFooter.setup,
             _ => HomeFooter.none,
           });
           expect(view.notice?.kind, switch (scenario) {
@@ -320,7 +319,7 @@ void main() {
     test('cuenta nueva en USD: un solo saldo, sus pagos y ningún movimiento inventado', () async {
       final c = await open(scenario: 'nuevo');
       // El Inicio ya se había cargado sin respuestas: no puede quedarse con ese plan.
-      expect((await home(c)).hero, isA<HeroUnknown>());
+      expect((await home(c)).hero, isA<HeroMissing>());
 
       await answer(
         c,
@@ -330,7 +329,7 @@ void main() {
         payments: [('Rent', '500.25', '31'), ('Gym', '100.10', '15')],
       );
       final view = await home(c);
-      final plan = planOf(view);
+      final plan = planOf(c);
       final status = await c.read(welcomeStatusProvider(c.read(accountProvider)).future);
 
       expect(c.read(appRegionProvider).currency, 'USD');
@@ -368,16 +367,17 @@ void main() {
         payments: [('Arriendo', '800000', '5')],
       );
       final view = await home(c);
-      expect((view.hero as HeroPlan).tone, PlanTone.short);
-      expect(planOf(view).money, 300000);
-      expect(planOf(view).free, -500000);
-      expect(planOf(view).shortfall, 500000);
+      expect(planOf(c).money, 300000);
+      expect(planOf(c).free, -500000);
+      expect(planOf(c).shortfall, 500000);
+      // Cobra el 15 de diciembre: el arriendo del 5 también cae antes.
+      expect(view.hero, _free(-1300000));
       expect([view.totals.value!.income, view.totals.value!.expense], [0, 0]);
     });
 
     test('con movimientos: manda el saldo que dijo y los movimientos no cambian', () async {
       final c = await open(scenario: 'movimientos');
-      expect(((await home(c)).hero as HeroMoney).money, 650000);
+      expect((await home(c)).hero, isA<HeroMissing>());
       await answer(
         c,
         mode: OnboardingMode.questions,
@@ -385,8 +385,8 @@ void main() {
         payments: [('Internet', '65000', '10')],
       );
       final view = await home(c);
-      expect(planOf(view).money, 1200000);
-      expect(planOf(view).free, 1135000);
+      expect(planOf(c).money, 1200000);
+      expect(planOf(c).free, 1135000);
       expect([view.totals.value!.income, view.totals.value!.expense], [2500000, 1850000]);
       expect(view.footer, HomeFooter.none);
     });
@@ -395,30 +395,26 @@ void main() {
       final c = await open(scenario: 'nuevo');
       await c.read(onboardingRepositoryProvider).finishWelcome(const {});
       final view = await home(c);
-      expect(view.hero, isA<HeroUnknown>().having((h) => h.reason, 'motivo', UnknownReason.noBalance));
-      expect(view.footer, HomeFooter.setup);
+      expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'));
+      expect(view.footer, HomeFooter.none);
     });
 
-    test(
-      '«Sin plan»: guardar las fuentes (MoneyWriter) fija el tipo y el plan pasa a «Libre para gastar»',
-      () async {
-        final c = await open(scenario: 'sinPlan');
-        var view = await home(c);
-        expect(view.hero, isA<HeroMoney>().having((h) => h.money, 'saldo', 412300));
-        expect(view.footer, HomeFooter.setup);
+    test('«Sin plan»: guardar las fuentes (MoneyWriter) fija el tipo y el Inicio pasa a «Libre hasta tu próximo ingreso»', () async {
+      final c = await open(scenario: 'sinPlan');
+      var view = await home(c);
+      expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'));
 
-        await c.read(moneyWriterProvider).saveSources([
-          const IncomeSourceForm(kind: IncomeKind.sueldo, amount: '700000', payDays: [30]).toApi(),
-        ]);
-        view = await home(c);
-        // Como el servidor: con tipo de ingreso, la plata que dan los movimientos (700.000 − 287.700) y
-        // sin pagos, todo queda libre. No se inventa ninguna cifra.
-        expect((view.hero as HeroPlan).tone, PlanTone.free);
-        expect((planOf(view).money, planOf(view).pendingTotal, planOf(view).free), (412300, 0, 412300));
-        expect(view.footer, HomeFooter.none);
-        expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
-      },
-    );
+      await c.read(moneyWriterProvider).saveSources([
+        const IncomeSourceForm(kind: IncomeKind.sueldo, amount: '700000', payDays: [30]).toApi(),
+      ]);
+      view = await home(c);
+      // Como el servidor: con tipo de ingreso, la plata que dan los movimientos (700.000 − 287.700) y
+      // sin pagos, todo queda libre. No se inventa ninguna cifra.
+      expect(view.hero, _free(412300));
+      expect((planOf(c).money, planOf(c).pendingTotal, planOf(c).free), (412300, 0, 412300));
+      expect(view.footer, HomeFooter.none);
+      expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
+    });
 
     test('el estado expone los nombres de los pagos guardados, no los del escenario', () async {
       final c = await open(scenario: 'planListo');
@@ -459,8 +455,8 @@ void main() {
       c = await open();
       final view = await home(c);
       expect(c.read(accountProvider)?.user.id, 'demo-nuevo');
-      expect(planOf(view).money, 900);
-      expect(planOf(view).free, 500);
+      expect(planOf(c).money, 900);
+      expect(planOf(c).free, 500);
       expect(c.read(appRegionProvider), _us);
       expect(view.tourEligible, isFalse);
       // La región de la demostración no se guarda en el dispositivo.
@@ -540,7 +536,7 @@ void main() {
       controls.setOffline(false);
       invalidateHome(c.invalidate);
       view = await home(c);
-      expect(planOf(view).free, 74300);
+      expect(planOf(c).free, 74300);
     });
   });
 

@@ -20,12 +20,15 @@ String _hero(HomeHero hero) => switch (hero) {
   HeroPlan(:final tone) => 'plan:${tone.name}',
   HeroMoney(:final runway, :final note) =>
     runway != null ? 'plata:alcanza' : 'plata:${note?.name ?? 'sinNota'}',
+  HeroFree(:final negative) => negative ? 'libre:negativo' : 'libre:ok',
+  HeroMissing(:final what) => 'falta:$what',
   HeroUnknown(:final reason) => 'nada:${reason.name}',
 };
 
 HomeView _view({
   Block<WelcomeStatus>? status,
   Block<MoneyPlan>? plan,
+  Block<FreeMoney>? free,
   Block<MonthTotals>? totals,
   Block<List<BudgetStatus>> budgets = const Block(),
   Block<List<CardSummary>> cards = const Block(),
@@ -34,6 +37,7 @@ HomeView _view({
 }) => buildHomeView(
   status: status ?? Block.data(statusOf()),
   plan: plan ?? Block.data(planOf()),
+  free: free,
   totals: totals ?? Block.data(totalsOf()),
   budgets: budgets,
   cards: cards,
@@ -42,6 +46,43 @@ HomeView _view({
 );
 
 void main() {
+  group('libre hasta tu próximo ingreso (contrato B03-1)', () {
+    final normal = FreeMoney.fromJson(freeNormalJson);
+
+    test('manda sobre el plan: cifra, dato que falta y negativo', () {
+      expect(_hero(_view(free: Block.data(normal)).hero), 'libre:ok');
+      expect(
+        _hero(_view(free: Block.data(FreeMoney.fromJson(freeMissingJson))).hero),
+        'falta:next_income_date',
+      );
+      expect(_hero(_view(free: Block.data(FreeMoney.fromJson(freeNegativeJson))).hero), 'libre:negativo');
+    });
+
+    test('si falla no cae al plan ni a la cifra de antes', () {
+      expect(_hero(_view(free: const Block.failed(serverError)).hero), 'nada:error');
+      expect(_hero(_view(free: const Block.failed(offlineError)).hero), 'nada:offline');
+      final stale = _view(
+        free: Block(value: normal, error: serverError),
+      );
+      expect(_hero(stale.hero), 'nada:error');
+      expect(stale.loadError, isTrue);
+      expect(_hero(_view(free: const Block.loading()).hero), 'cargando');
+      expect(_hero(_view(free: Block(value: normal, loading: true)).hero), 'libre:ok');
+    });
+
+    test('los próximos pagos siguen saliendo del plan; sin plan, no hay', () {
+      expect(_view(free: Block.data(normal)).nextPayments, hasLength(maxNextPayments));
+      expect(_view(free: Block.data(normal), plan: const Block.failed(serverError)).nextPayments, isEmpty);
+    });
+
+    test('«Revisa tus gastos» solo con la plata misma bajo cero', () {
+      HomeView negative(num money) =>
+          _view(free: Block.data(FreeMoney.fromJson({...freeNegativeJson, 'money': money})));
+      expect(negative(300000).reviewExpenses, isFalse);
+      expect(negative(-1).reviewExpenses, isTrue);
+    });
+  });
+
   final plans = <String, Block<MoneyPlan>>{
     'cargando': const Block.loading(),
     'falló': const Block.failed(serverError),
