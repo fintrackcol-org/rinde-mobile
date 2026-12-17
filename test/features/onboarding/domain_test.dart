@@ -296,6 +296,11 @@ void main() {
       expect([for (var p = 7; p <= 9; p++) OnboardingSteps.stepNumber(p, m)], [1, 2, 3]);
     });
 
+    test('sin cuenta: solo las preguntas, sin País ni recorrido', () {
+      expect(OnboardingSteps.total(OnboardingMode.guest), 3);
+      expect(OnboardingSteps.first(OnboardingMode.guest), OnboardingSteps.income);
+    });
+
     test('posiciones: recorrido 2-6, ingresos 7, saldo 8, pagos 9', () {
       expect(OnboardingSteps.income, 7);
       expect(OnboardingSteps.balance, 8);
