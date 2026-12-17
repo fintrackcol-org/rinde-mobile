@@ -16,7 +16,8 @@ Esa parte la aprueba Nicolás.
   como el cierre de la landing).
 - **Inicio y lecciones:** en la cuenta vacía, en una tarjeta que ofrece una lección y dentro de la lección.
   Las reglas están en [Inicio y lecciones (Rinde 1.0)](#inicio-y-lecciones-rinde-10).
-- **Siempre:** dibujo oficial, gesto breve y quieto con «reducir movimiento».
+- **Siempre:** dibujo oficial, gesto breve y quieto cuando el teléfono pide quitar las animaciones (en iPhone
+  falta; ver [Siempre](#siempre)).
 - El manual visual de Rinde Web no se modificó: esta decisión vale para Rinde Mobile.
 - Pruebas que la fijan: `tour_test`, `hello_country_test` y `balance_payments_test`.
 
@@ -30,14 +31,22 @@ de la lección (B11-8a) todavía no están programadas: sus imágenes son **maqu
 
 ### La tarjeta del Inicio
 
-- **Una sola tarjeta**, en su propia línea, después del aviso o la invitación. **Si hay aviso, no sale.**
-- **Una vez al día como máximo.** Con «Después» o «No me interesa» no vuelve ese día.
-- Rin va en `compact`, con 96 de alto, como en la cuenta vacía: hace **un gesto una vez y queda quieto**.
+- **Una sola tarjeta**, en su propia línea del Inicio.
+- **Si el Inicio muestra un aviso, la tarjeta no sale** (fila E4 de B10-2).
+- **Pendiente de decisión:** su lugar frente a la invitación, es decir, si va después de ella o si tampoco
+  sale cuando hay invitación. B10-4b lo deja por confirmar y lo define Felipe en el contrato de lecciones
+  (B11-1).
+- **Una vez al día como máximo.** Con «Después» o «No me interesa» no vuelve ese día (B10-2 §4).
+- Rin va en `compact`, con 96 de alto, como en la cuenta vacía. **Si su fila de B10-2 tiene gesto, lo hace
+  una vez y queda quieto. Si no tiene, está quieto desde el comienzo.**
 - Lleva el texto de la tabla y tres botones: «Ver ahora», «Después» y «No me interesa».
 - **No muestra montos** ni nombra el tema de la lección.
-- Se puede **silenciar** desde Cuenta.
-- No sale sin conexión, con la cuenta vacía ni si no se sabe si hay un pago en riesgo.
-- **Como invitado, la tarjeta de Rin no sale.**
+- Se puede **silenciar** desde Cuenta, con el interruptor «Rin en el Inicio». Viene de las tarjetas B10-6,
+  B10-4b (la fila en Cuenta › Preferencias) y B10-5a (que el interruptor funcione), del plan v3.3 aprobado
+  por David. Todavía no está programado.
+- No sale sin conexión, con la cuenta vacía ni si no se sabe si hay un pago en riesgo (B10-2).
+- **Como invitado, la tarjeta de Rin no sale.** Lo aclaró David el 16-dic en B10-6: en el diseño aprobado,
+  el Inicio del invitado (P04B) no lleva tarjeta de Rin, y sin cuenta no hay lecciones del servidor.
 
 ### La cuenta vacía
 
@@ -56,7 +65,8 @@ B10-2, y lo corrige César en B10-3:
 ### Dentro de la lección
 
 - Rin está **pensativo** mientras explica.
-- El gesto sale de la columna «Rin» de «Contratos y catálogos» §5.1. Se hace una vez y queda quieto:
+- El gesto sale de la columna «Rin» de «Contratos y catálogos» §5.1. **Si la lección tiene gesto, Rin lo hace
+  una vez y queda quieto. Si es «Neutral», está quieto desde el comienzo:**
 
 | Gesto | Lecciones |
 |---|---|
@@ -77,7 +87,12 @@ B10-2, y lo corrige César en B10-3:
 - Solo los cuatro gestos que ya funcionan: asentir, saludar, celebrar y toque. Las chispas de celebrar son
   parte del gesto.
 - El texto dice todo: para el lector de pantalla, el dibujo es decorativo.
-- Con «reducir movimiento», Rin queda quieto en iPhone y en Android y el texto dice lo mismo.
+- **Movimiento reducido:**
+  - **Android:** con «Quitar animaciones» activo, Rin queda quieto y el texto dice lo mismo. `rin.dart` lee
+    `MediaQuery.disableAnimations`.
+  - **iPhone:** falta implementarlo. Según la documentación de Flutter (3.50.3), «Reducir movimiento» de iOS
+    llega como `reduceMotion`, que solo existe en iOS, y `rin.dart` no lo consulta. Por eso hoy Rin se mueve
+    en iPhone aunque esa opción esté activa. Lo debe corregir una tarjeta aparte: B10-6 no cambia código.
 - Con letra 1,3 ningún botón se corta.
 
 ### Las caras y los gestos
@@ -134,7 +149,7 @@ La 3 muestra el pendiente, no la regla: Rin debe saludar con la cara **C** (feli
 | <img src="rin-inicio-lecciones/maqueta-08-leccion-toque.png" alt="Maqueta de la lección: Rin pensativo con un toque" width="220"> | <img src="rin-inicio-lecciones/maqueta-09-leccion-sin-gesto.png" alt="Maqueta de la lección: Rin pensativo, sin gesto" width="220"> |
 
 Asentir y toque son gestos cortos: en una imagen quieta se parecen a «sin gesto», y en el celular se notan
-por el movimiento. **En todas, después del gesto Rin queda quieto.**
+por el movimiento. **En las que tienen gesto, después de hacerlo Rin queda quieto.**
 
 #### Cómo se hacen
 
@@ -158,9 +173,9 @@ sale**.
 | E2 | El Inicio está cargando | `hero` es `HeroLoading` | `tranquilo` | sin gesto | Calla | No sale, sin captura |
 | E3 | Sin conexión, haya o no lección | `offline` | `tranquilo` | sin gesto | Calla | No sale, sin captura |
 | E4 | El Inicio ya muestra un aviso | `notice` no es `null` | `tranquilo` | sin gesto | Calla | No sale, sin captura |
-| E5 | Cuenta sin movimientos y pago en riesgo | `empty` y pago en riesgo | `empatico` | sin gesto | Calla | No sale, sin captura. La cuenta vacía: 4, con la cara A |
-| E6 | Cuenta sin movimientos y datos al día: Rin recibe | `empty`, sin `stale` ni `loadError` | `feliz` | `saludar` | Calla; quedan los textos que ya tiene `HomeEmpty` | No sale, sin captura. La cuenta vacía: 3 (C) |
-| E6b | Cuenta sin movimientos, con datos viejos o error de carga | `empty` con `stale` o `loadError` | `tranquilo` | sin gesto | Calla; quedan los textos que ya tiene `HomeEmpty` | No sale, sin captura. La cuenta vacía: 4 (D) |
+| E5 | Cuenta sin movimientos y pago en riesgo | `empty` y pago en riesgo | `empatico` | sin gesto | Calla | No sale, sin captura. Para la cuenta vacía, ver H1 |
+| E6 | Cuenta sin movimientos y datos al día: Rin recibe | `empty`, sin `stale` ni `loadError` | `feliz` | `saludar` | Calla; quedan los textos que ya tiene `HomeEmpty` | No sale, sin captura. Para la cuenta vacía, ver H2 |
+| E6b | Cuenta sin movimientos, con datos viejos o error de carga | `empty` con `stale` o `loadError` | `tranquilo` | sin gesto | Calla; quedan los textos que ya tiene `HomeEmpty` | No sale, sin captura. Para la cuenta vacía, ver H3 |
 | E7 | Plan en negativo y hay lección | `HeroPlan` con `negative` y `hasOffer` | `empatico` | sin gesto | Vamos con calma. Tengo algo corto que te puede servir. ¿Lo vemos? | 1 (A) |
 | E8 | No alcanza para los pagos y hay lección | `HeroPlan` con `short` y `hasOffer` | `empatico` | sin gesto | Vamos con calma. Tengo algo corto que te puede servir. ¿Lo vemos? | 1 (A) |
 | E9 | Saldo bajo cero, sin plan, y hay lección | `HeroMoney` con `money` menor que cero y `hasOffer` | `empatico` | sin gesto | Vamos con calma. Tengo algo corto que te puede servir. ¿Lo vemos? | 1 (A) |
@@ -173,11 +188,13 @@ sale**.
 
 **La cuenta vacía (`HomeEmpty`)**
 
-| Id | Situación | Rin | Captura |
-|---|---|---|---|
-| H1 | Pago en riesgo, gane la fila que gane arriba | Quieto, con la cara de la fila que gana: empático en E5 | 4, con la cara A |
-| H2 | Gana E6 | Feliz, saluda una vez por sesión y queda quieto | 3 (C) |
-| H3 | Cualquier otro caso: E1 a E4 y E6b | Quieto, con la cara de la fila que gana: dormido en E1 y tranquilo en las demás | 4 (D); en E1, con la cara E |
+La columna «Regla vigente» es B10-2. La columna «Hoy en la app» es un pendiente de B10-3, no una regla.
+
+| Id | Situación | Regla vigente (B10-2) | Hoy en la app | Imágenes |
+|---|---|---|---|---|
+| H1 | Pago en riesgo, gane la fila que gane arriba (por ejemplo, E5) | Quieto y sin saludar, con la cara de la fila que gana: empático en E5 | Saluda con cara tranquila la primera vez en la sesión y después queda quieto | Cara esperada: **A**. En pantalla, la 4 muestra la cara de hoy (**D**) |
+| H2 | Gana E6 | Feliz, saluda una vez por sesión y queda quieto | Saluda con cara tranquila | Cara esperada: **C**. En pantalla, la 3 muestra la cara de hoy (**D**) |
+| H3 | Cualquier otro caso: E1 a E4 y E6b | Quieto y sin saludar, con la cara de la fila que gana: dormido en E1 y tranquilo en E2, E3, E4 y E6b | Igual que en H1 | Cara esperada: **E** en E1 y **D** en las demás. En pantalla, la 4 |
 
 **Dentro de la lección**
 
