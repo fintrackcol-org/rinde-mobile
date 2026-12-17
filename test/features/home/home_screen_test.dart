@@ -402,19 +402,21 @@ void main() {
       await _tapAndExpectRoute(tester, find.text('Revisa tus gastos'), Routes.expenses);
     });
 
-    testWidgets('sin plan: Mi plata con hasta cuándo alcanza y el acceso para configurarla', (tester) async {
+    testWidgets('sin plan: solo el saldo, sin hasta cuándo alcanza, y el acceso para configurarla', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
       final server = _Server()..repo.onPlan = () async => const MoneyPlan.notReady();
       await _pump(tester, server);
 
       expect(find.text('MI PLATA · NOVIEMBRE'), findsOneWidget);
       expect(_inside(_hero, find.text(_m(412300))), findsOneWidget);
-      // 412.300 × 12 ÷ 287.700 = 17 días; quedan 18 del mes.
-      expect(find.text('Te alcanza 17 días más'), findsOneWidget);
-      expect(find.text('hasta el 29 nov'), findsOneWidget);
-      final line = tester.widget<RindeLine>(find.byType(RindeLine));
-      expect(line.tone, RindeLineTone.brand);
-      expect(line.height, 4);
-      expect(line.value, closeTo(17 / 18, 1e-9));
+      expect(_inside(_hero, find.textContaining('alcanza')), findsNothing);
+      expect(_inside(_hero, find.byType(RindeLine)), findsNothing);
+      expect(
+        tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label,
+        'Mi plata · noviembre: ${_m(412300)}, ver Mi plata',
+      );
       expect(find.text('Lo próximo'), findsNothing);
       expect(find.text('¿No es tu plata real? Corrígela'), findsOneWidget);
 
@@ -423,53 +425,8 @@ void main() {
         find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
         Routes.myMoney,
       );
+      handle.dispose();
     });
-
-    testWidgets(
-      'sin plan: alcanza para todo el mes, un solo día, calculando, sin datos y sin gastos del mes',
-      (tester) async {
-        Future<void> check(
-          _Server server, {
-          List<String> shows = const [],
-          List<String> hides = const [],
-        }) async {
-          server.repo.onPlan = () async => const MoneyPlan.notReady();
-          await _pump(tester, server);
-          expect(_inside(_hero, find.text(_m(412300))), findsOneWidget);
-          for (final text in shows) {
-            expect(find.text(text), findsOneWidget, reason: text);
-          }
-          for (final text in hides) {
-            expect(find.textContaining(text), findsNothing, reason: text);
-          }
-          await tester.pumpWidget(const SizedBox());
-        }
-
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 1000),
-          shows: ['Te alcanza para todo el mes', 'pasa el fin de mes'],
-        );
-        // 412.300 × 12 ÷ 4.000.000 = 1,2.
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 4000000),
-          shows: ['Te alcanza 1 día más', 'hasta el 13 nov'],
-        );
-        await check(
-          _Server()..repo.onTotals = (_) => Completer<MonthTotals>().future,
-          shows: ['Calculando hasta cuándo te alcanza…'],
-          hides: ['Anota tu primer ingreso'],
-        );
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 0),
-          shows: ['Anota tu primer ingreso para saber hasta cuándo te alcanza.'],
-        );
-        // Los gastos del mes no llegaron: no se dice nada sobre hasta cuándo alcanza.
-        await check(
-          _Server()..repo.onTotals = (_) async => throw serverError,
-          hides: ['Te alcanza', 'Calculando', 'Anota tu primer ingreso'],
-        );
-      },
-    );
 
     testWidgets('saldo bajo cero sin plan: la nota lleva a revisar los gastos', (tester) async {
       final server = _Server()
@@ -1230,11 +1187,9 @@ void main() {
       expect(find.text('RECEITAS'), findsOneWidget);
     });
 
-    testWidgets('sin plan en inglés: el mes y hasta cuándo alcanza', (tester) async {
+    testWidgets('sin plan en inglés: el mes', (tester) async {
       await _pump(tester, _Server()..repo.onPlan = () async => const MoneyPlan.notReady(), language: 'en');
       expect(find.text('MY MONEY · NOVEMBER'), findsOneWidget);
-      expect(find.text('It lasts 17 days more'), findsOneWidget);
-      expect(find.text('until Nov 29'), findsOneWidget);
     });
   });
 

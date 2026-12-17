@@ -10,7 +10,6 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../application/home_providers.dart';
 import '../../domain/home_dates.dart';
@@ -198,37 +197,14 @@ class HeroCard extends ConsumerWidget {
           ],
         );
 
-      case HeroMoney(money: final balance, :final runway, :final note):
+      case HeroMoney(money: final balance):
         final title = myMoney();
         final amount = money(balance);
-        final String? lasts;
-        final String? until;
-        if (runway != null) {
-          lasts = runway.lasts
-              ? t('Te alcanza para todo el mes')
-              : t('Te alcanza {days} más', {
-                  'days': runway.days == 1 ? t('1 día') : t('{days} días', {'days': runway.days}),
-                });
-          until = runway.lasts
-              ? t('pasa el fin de mes')
-              : t('hasta el {getDate} {v2}', {
-                  'getDate': runway.until.day,
-                  'v2': shortMonthName(runway.until.month, region),
-                });
-        } else {
-          lasts = switch (note) {
-            RunwayNote.calculating => t('Calculando hasta cuándo te alcanza…'),
-            RunwayNote.needsData => t('Anota tu primer ingreso para saber hasta cuándo te alcanza.'),
-            null => null,
-          };
-          until = null;
-        }
-        final details = [?lasts, ?until].join(', ');
         return HeroFrame(
           skin: HeroSkin.violet,
           gap: RindeSpace.s3,
           onTap: open,
-          label: money.spoken('$title: $amount${details.isEmpty ? '' : '. $details'}$seeMore'),
+          label: money.spoken('$title: $amount$seeMore'),
           children: [
             HeroEyebrow(title, color: RindeBrand.white, chevron: RindeBrand.white),
             MoneyText(
@@ -237,27 +213,6 @@ class HeroCard extends ConsumerWidget {
               fit: true,
               style: RindeType.amount.copyWith(color: RindeBrand.white),
             ),
-            if (runway != null) ...[
-              RindeLine(value: runway.coverage, tone: RindeLineTone.brand),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: RindeSpace.s3,
-                  children: [
-                    Text(lasts!, style: RindeType.meta.w(FontWeight.w600).copyWith(color: RindeBrand.white)),
-                    muted(until!),
-                  ],
-                ),
-              ),
-            ] else if (lasts != null) ...[
-              // Aún no se sabe el avance: riel a la mitad, sin moneda, en vez de una línea en cero.
-              if (note == RunwayNote.calculating)
-                const SizedBox(height: 10, child: Center(child: _HalfRail()))
-              else
-                const RindeLine(value: 0, tone: RindeLineTone.brand),
-              muted(lasts),
-            ],
           ],
         );
 
@@ -314,30 +269,6 @@ class _Bone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RindeSkeleton(width: width, height: height);
-}
-
-/// Riel de «calculando» (MoneyCard): blanco al 30 % con la mitad llena.
-class _HalfRail extends StatelessWidget {
-  const _HalfRail();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 4,
-    alignment: AlignmentDirectional.centerStart,
-    decoration: BoxDecoration(
-      color: RindeBrand.white.withValues(alpha: 0.3),
-      borderRadius: BorderRadius.circular(RindeRadius.pill),
-    ),
-    child: FractionallySizedBox(
-      widthFactor: 0.5,
-      child: Container(
-        decoration: BoxDecoration(
-          color: RindeBrand.white.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(RindeRadius.pill),
-        ),
-      ),
-    ),
-  );
 }
 
 /// Rótulo en mayúsculas de la tarjeta, con la flecha que dice que se puede tocar. También lo usa la

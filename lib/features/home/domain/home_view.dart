@@ -3,7 +3,6 @@ import '../../onboarding/data/onboarding_repository.dart' show WelcomeStatus;
 import '../data/home_models.dart';
 import 'home_dates.dart';
 import 'home_notice.dart';
-import 'runway.dart';
 
 /// Qué mostrar en el Inicio según lo que llegó, lo que falta y lo que falló. Es una función pura
 /// (sin widgets ni red) para poder probar todas las combinaciones. Parte de `Dashboard.jsx` y
@@ -85,22 +84,10 @@ class HeroMissing extends HomeHero {
   final String? what;
 }
 
-enum RunwayNote {
-  /// Aún no llegan los gastos del mes.
-  calculating,
-
-  /// Llegaron y no hay gastos con qué medir el ritmo.
-  needsData,
-}
-
-/// Sin plan: el saldo («Mi plata») y, si hay con qué, hasta cuándo alcanza al ritmo del mes.
+/// Sin plan: solo el saldo («Mi plata»). Hasta cuándo alcanza se ve en Mi plata.
 class HeroMoney extends HomeHero {
-  const HeroMoney({required this.money, this.runway, this.note});
+  const HeroMoney(this.money);
   final num money;
-  final Runway? runway;
-
-  /// Qué decir cuando no hay [runway]; null si los gastos del mes no se pudieron traer.
-  final RunwayNote? note;
 }
 
 enum UnknownReason {
@@ -242,19 +229,7 @@ HomeView buildHomeView({
           : UnknownReason.error,
     );
   } else {
-    final expense = monthTotals.failed ? null : monthTotals.value?.expense;
-    final r = runway(balance: profile.money, monthExpense: expense, today: today);
-    hero = HeroMoney(
-      money: profile.money!,
-      runway: r,
-      note: r != null
-          ? null
-          : monthTotals.failed
-          ? null
-          : monthTotals.value == null
-          ? RunwayNote.calculating
-          : RunwayNote.needsData,
-    );
+    hero = HeroMoney(profile.money!);
   }
 
   final notice = pickHomeNotice(

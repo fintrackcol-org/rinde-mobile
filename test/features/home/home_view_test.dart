@@ -18,8 +18,7 @@ const _timeout = ApiException(code: ApiCodes.timeout);
 String _hero(HomeHero hero) => switch (hero) {
   HeroLoading() => 'cargando',
   HeroPlan(:final tone) => 'plan:${tone.name}',
-  HeroMoney(:final runway, :final note) =>
-    runway != null ? 'plata:alcanza' : 'plata:${note?.name ?? 'sinNota'}',
+  HeroMoney() => 'plata',
   HeroFree(:final negative) => negative ? 'libre:negativo' : 'libre:ok',
   HeroMissing(:final what) => 'falta:$what',
   HeroUnknown(:final reason) => 'nada:${reason.name}',
@@ -118,24 +117,15 @@ void main() {
     'con gastos, recargando': Block(value: totalsOf(), loading: true),
     'sin gastos': Block.data(totalsOf(expense: 0)),
   };
-  // Sin plan que mostrar manda el saldo; cada columna es un estado de «Este mes», en el orden de arriba.
-  const noPlan = [
-    'plata:calculating',
-    'plata:sinNota',
-    'plata:calculating',
-    'plata:alcanza',
-    'plata:alcanza',
-    'plata:needsData',
-  ];
-  // Fila = plan. Una sola palabra = igual sin importar «Este mes».
-  const expected = <String, Object>{
+  // Por plan, sin importar «Este mes». Sin plan que mostrar manda el saldo.
+  const expected = <String, String>{
     'cargando': 'cargando',
-    'falló': noPlan,
-    'falló sin red': noPlan,
-    'falló y quedó uno viejo': noPlan,
-    'reintentando tras fallar': noPlan,
-    'sin configurar': noPlan,
-    'sin configurar, recargando': noPlan,
+    'falló': 'plata',
+    'falló sin red': 'plata',
+    'falló y quedó uno viejo': 'plata',
+    'reintentando tras fallar': 'plata',
+    'sin configurar': 'plata',
+    'sin configurar, recargando': 'plata',
     'listo, alcanza': 'plan:free',
     'listo, recargando': 'plan:free',
     'listo, justo en cero': 'plan:free',
@@ -147,12 +137,11 @@ void main() {
   void table(Block<WelcomeStatus> status, String Function(String cell) expectedCell) {
     for (final MapEntry(key: planName, value: plan) in plans.entries) {
       final row = expected[planName]!;
-      var column = 0;
       for (final MapEntry(key: totalsName, value: monthTotals) in totals.entries) {
         final where = 'plan $planName, este mes $totalsName';
         final view = buildHomeView(status: status, plan: plan, totals: monthTotals, today: _today);
         final hero = view.hero;
-        expect(_hero(hero), expectedCell(row is List<String> ? row[column] : row as String), reason: where);
+        expect(_hero(hero), expectedCell(row), reason: where);
 
         // Lo que no cambia en ninguna celda: solo cifras que llegaron, y de un intento que salió bien.
         final money = status.value?.money;
@@ -164,10 +153,6 @@ void main() {
           expect(plan.failed, isFalse, reason: where);
           expect(identical(hero.plan, plan.value), isTrue, reason: where);
         }
-        if (hero is HeroMoney && hero.runway != null) {
-          expect(monthTotals.failed, isFalse, reason: where);
-          expect(monthTotals.value!.month, '2026-11', reason: where);
-        }
         // Plan fallido (aunque quede uno viejo) no cuenta como «plan sin configurar».
         expect(view.planPending, !plan.failed && plan.value != null && !plan.value!.ready, reason: where);
         expect(view.nextPayments.length, hero is HeroPlan ? maxNextPayments : 0, reason: where);
@@ -178,7 +163,6 @@ void main() {
               (hero is HeroPlan || hero is HeroMoney || _hero(hero) == 'nada:noBalance'),
           reason: where,
         );
-        column++;
       }
     }
   }
@@ -188,7 +172,7 @@ void main() {
     final noMoney = statusOf(money: null, balanceSet: false);
     String same(String cell) => cell;
     // Sin saldo en el servidor no hay «Mi plata» que mostrar: se dice que falta, sea cual sea el resto.
-    String neverMoney(String cell) => cell.startsWith('plata:') ? 'nada:noBalance' : cell;
+    String neverMoney(String cell) => cell == 'plata' ? 'nada:noBalance' : cell;
 
     test('cuenta fresca con saldo', () => table(Block.data(withMoney), same));
     test('cuenta recargando (se conserva lo último, sin parpadear)', () {
@@ -208,8 +192,8 @@ void main() {
     test('cuenta sin saldo, recargando o vieja: tampoco', () {
       table(Block(value: noMoney, loading: true), neverMoney);
       // Vieja no puede afirmar «no sabemos cuánta plata tienes»: solo que no se pudo traer.
-      table(Block(value: noMoney, error: offlineError), (c) => c.startsWith('plata:') ? 'nada:offline' : c);
-      table(Block(value: noMoney, error: serverError), (c) => c.startsWith('plata:') ? 'nada:error' : c);
+      table(Block(value: noMoney, error: offlineError), (c) => c == 'plata' ? 'nada:offline' : c);
+      table(Block(value: noMoney, error: serverError), (c) => c == 'plata' ? 'nada:error' : c);
     });
 
     test('cuenta cargando por primera vez: un solo esqueleto', () {
@@ -284,7 +268,6 @@ void main() {
       );
       final hero = view.hero as HeroMoney;
       expect(hero.money, 0);
-      expect(hero.runway!.days, 0);
       expect(view.negativeNote, isFalse);
     });
 
@@ -355,34 +338,6 @@ void main() {
     });
   });
 
-  group('hasta cuándo alcanza (sin plan)', () {
-    const notReady = Block.data(MoneyPlan.notReady());
-
-    test('con gastos del mes: los días al ritmo del mes', () {
-      // Día 21 con 287.700 gastados: 13.700 al día. 412.300 alcanzan 30 días y quedan 9 de noviembre.
-      final hero = _view(plan: notReady).hero as HeroMoney;
-      expect(hero.note, isNull);
-      expect((hero.runway!.days, hero.runway!.lasts), (30, true));
-    });
-
-    test('mientras llegan los gastos dice que está calculando, no que falta anotar', () {
-      final hero = _view(plan: notReady, totals: const Block.loading()).hero as HeroMoney;
-      expect((hero.runway, hero.note), (null, RunwayNote.calculating));
-    });
-
-    test('con el mes sin gastos pide datos', () {
-      final hero = _view(plan: notReady, totals: Block.data(totalsOf(expense: 0))).hero as HeroMoney;
-      expect((hero.runway, hero.note), (null, RunwayNote.needsData));
-    });
-
-    test('si los gastos del mes fallaron y quedaron unos viejos, no calcula con ellos ni dice nada', () {
-      final stale = Block(value: totalsOf(), error: offlineError);
-      final hero = _view(plan: notReady, totals: stale).hero as HeroMoney;
-      expect((hero.runway, hero.note), (null, null));
-      expect(hero.money, 412300);
-    });
-  });
-
   group('lo próximo', () {
     test('como mucho $maxNextPayments pagos, en el orden del servidor', () {
       final view = _view();
@@ -434,12 +389,12 @@ void main() {
 
     // DEFECTO ABIERTO en buildHomeView (home_view.dart): hoy falla. Un resumen fallido sin valor se
     // trata como «de otro mes» y se cambia por Block(loading: true), con lo que se pierde el error.
-    test('si falla sin un valor anterior llega como fallo: ni «cargando» para siempre ni «calculando»', () {
+    test('si falla sin un valor anterior llega como fallo: no «cargando» para siempre', () {
       for (final error in [serverError, offlineError]) {
         final view = _view(plan: const Block.data(MoneyPlan.notReady()), totals: Block.failed(error));
         expect((view.totals.failed, view.totals.loading, view.totals.value), (true, false, null));
         final hero = view.hero as HeroMoney;
-        expect((hero.money, hero.runway, hero.note), (412300, null, null));
+        expect(hero.money, 412300);
       }
     });
 
@@ -451,9 +406,6 @@ void main() {
         today: DateTime(2026, 11, 1),
       );
       expect((view.totals.value, view.totals.loading), (null, true));
-      // Ni el ritmo se mide con lo gastado en octubre dividido por el día 1.
-      final hero = view.hero as HeroMoney;
-      expect((hero.runway, hero.note), (null, RunwayNote.calculating));
     });
 
     test('el mismo resumen deja de valer a medianoche del último día', () {
