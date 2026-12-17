@@ -42,9 +42,7 @@
  "Con este abono la deuda queda saldada. Después no podrás borrar sus abonos.": "This payment settles the debt. After that you won't be able to delete its payments.",
  "Con los montos ocultos, el texto del archivo no se muestra.": "With amounts hidden, the file's text isn't shown.",
  "Confirmar con Google": "Confirm with Google",
- "Crea tu cuenta en menos de un minuto. Sin tarjeta, sin letra pequeña.": "Create your account in under a minute. No card, no fine print.",
  "Crea uno para ver cuánto llevas gastado en esa categoría.": "Create one to see how much you've spent in that category.",
- "Crear cuenta gratis": "Create free account",
  "Créditos, préstamos y lo que te deben": "Credit, loans and what you're owed",
  "Cuidar mis gastos": "Watch my spending",
  "Cumplidas": "Completed",
@@ -329,7 +327,6 @@
  "Con un solo aporte aún no hay ritmo. Faltan {remaining}.": "With a single contribution there is no pace yet. {remaining} to go.",
  "Configurar avisos": "Set up alerts",
  "Contamos también tus cuotas.": "We count your installments too.",
- "Empezar sin cuenta": "Start without an account",
  "Escribe un límite mayor que $ 0": "Enter a limit greater than $ 0",
  "Los avisos del celular están apagados: actívalos en los ajustes del teléfono.": "Phone notifications are off: turn them on in your phone settings.",
  "Los dos se cambian cuando quieras en Yo.": "You can change both anytime in Me.",
@@ -357,5 +354,7 @@
  "Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.": "Rinde doesn't hold the money: it only keeps track of what each person puts in.",
  "Así vas de plata": "How your money is doing",
  "Esta tarjeta te dice cómo vas hoy. Tócala para ver el detalle.": "This card shows how you're doing today. Tap it to see the details.",
- "Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si te pasas de uno, se pone rojo.": "Tap Expenses to see where each peso went; your limits are in Plan › Budgets. If you go over one, it turns red."
+ "Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si te pasas de uno, se pone rojo.": "Tap Expenses to see where each peso went; your limits are in Plan › Budgets. If you go over one, it turns red.",
+ "Gratis para empezar": "Free to start",
+ "Sin conectar tu banco": "No bank connection"
 }

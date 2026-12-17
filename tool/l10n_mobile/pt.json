@@ -43,9 +43,7 @@
  "Con este abono la deuda queda saldada. Después no podrás borrar sus abonos.": "Com este pagamento a dívida fica quitada. Depois você não poderá apagar os pagamentos dela.",
  "Con los montos ocultos, el texto del archivo no se muestra.": "Com os valores ocultos, o texto do arquivo não é exibido.",
  "Confirmar con Google": "Confirmar com o Google",
- "Crea tu cuenta en menos de un minuto. Sin tarjeta, sin letra pequeña.": "Crie sua conta em menos de um minuto. Sem cartão, sem letras miúdas.",
  "Crea uno para ver cuánto llevas gastado en esa categoría.": "Crie um para ver quanto já gastou nessa categoria.",
- "Crear cuenta gratis": "Criar conta grátis",
  "Créditos, préstamos y lo que te deben": "Créditos, empréstimos e o que te devem",
  "Cuidar mis gastos": "Cuidar dos meus gastos",
  "Cumplidas": "Cumpridas",
@@ -330,7 +328,6 @@
  "Con un solo aporte aún no hay ritmo. Faltan {remaining}.": "Com um único aporte ainda não há ritmo. Faltam {remaining}.",
  "Configurar avisos": "Configurar avisos",
  "Contamos también tus cuotas.": "Contamos também suas parcelas.",
- "Empezar sin cuenta": "Começar sem conta",
  "Escribe un límite mayor que $ 0": "Digite um limite maior que $ 0",
  "Los avisos del celular están apagados: actívalos en los ajustes del teléfono.": "Os avisos do celular estão desligados: ative-os nos ajustes do telefone.",
  "Los dos se cambian cuando quieras en Yo.": "Você pode mudar os dois quando quiser em Eu.",
@@ -358,5 +355,7 @@
  "Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.": "O Rinde não guarda o dinheiro: só registra o que cada pessoa coloca.",
  "Así vas de plata": "Como está o seu dinheiro",
  "Esta tarjeta te dice cómo vas hoy. Tócala para ver el detalle.": "Este cartão mostra como você está hoje. Toque nele para ver os detalhes.",
- "Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si te pasas de uno, se pone rojo.": "Toque em Gastos para ver para onde foi cada peso; seus limites estão em Planejar › Orçamentos. Se você passar de um, fica vermelho."
+ "Toca Gastos para ver en qué se fue cada peso; tus topes están en Planear › Presupuestos. Si te pasas de uno, se pone rojo.": "Toque em Gastos para ver para onde foi cada peso; seus limites estão em Planejar › Orçamentos. Se você passar de um, fica vermelho.",
+ "Gratis para empezar": "Grátis para começar",
+ "Sin conectar tu banco": "Sem conectar seu banco"
 }

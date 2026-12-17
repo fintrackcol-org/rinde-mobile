@@ -27,7 +27,7 @@ enum RindeButtonVariant {
   /// oscuro («Cerrar sesión» de la web).
   dark,
 
-  /// Sobre fondo violeta: blanco con texto violeta ("Crear cuenta gratis").
+  /// Sobre fondo violeta: blanco con texto violeta («Empezar» en la bienvenida).
   onBrand,
 
   /// Sobre fondo violeta: borde blanco/40 ("Ya tengo cuenta").

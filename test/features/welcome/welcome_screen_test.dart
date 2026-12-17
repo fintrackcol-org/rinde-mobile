@@ -50,7 +50,7 @@ void _phone(WidgetTester tester, Size size) {
 }
 
 void main() {
-  testWidgets('muestra título, texto, botones y a Rin con su semántica', (tester) async {
+  testWidgets('muestra a Rin, el título, las dos promesas, «Empezar» y el enlace de login', (tester) async {
     _phone(tester, const Size(390, 844));
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(_app());
@@ -58,27 +58,46 @@ void main() {
 
     expect(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'), findsOneWidget);
     expect(find.text('Contamos también tus cuotas.'), findsOneWidget);
+    expect(find.text('Gratis para empezar'), findsOneWidget);
+    expect(find.text('Sin conectar tu banco'), findsOneWidget);
+    // B01-2: ya no se pide crear la cuenta en esta pantalla.
+    expect(find.text('Empezar sin cuenta'), findsNothing);
+    expect(find.textContaining('Crea tu cuenta'), findsNothing);
     expect(find.bySemanticsLabel('Rin, la mascota de Rinde, te saluda'), findsOneWidget);
     expect(find.bySemanticsLabel('Rinde'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?')),
       isSemantics(isHeader: true, label: '¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'),
     );
-    for (final label in ['Empezar sin cuenta', 'Ya tengo cuenta']) {
-      expect(
-        tester.getSemantics(find.text(label)),
-        isSemantics(label: label, isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
-      );
+    expect(
+      tester.getSemantics(find.text('Empezar')),
+      isSemantics(
+        label: 'Empezar',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    // «Ya tengo cuenta» es un enlace discreto, no un segundo botón, pero se toca igual de fácil.
+    expect(
+      tester.getSemantics(find.text('Ya tengo cuenta')),
+      isSemantics(
+        label: 'Ya tengo cuenta',
+        isLink: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    for (final label in ['Empezar', 'Ya tengo cuenta']) {
       expect(tester.getSize(find.widgetWithText(InkWell, label)).height, greaterThanOrEqualTo(48));
     }
     semantics.dispose();
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final (label, destination) in [
-    ('Empezar sin cuenta', 'preguntas falsas'),
-    ('Ya tengo cuenta', 'login falso'),
-  ]) {
+  for (final (label, destination) in [('Empezar', 'preguntas falsas'), ('Ya tengo cuenta', 'login falso')]) {
     testWidgets('«$label» abre su pantalla', (tester) async {
       _phone(tester, const Size(390, 844));
       await tester.pumpWidget(_app());
@@ -99,6 +118,8 @@ void main() {
     await tester.pumpWidget(_app(textScale: 1.3));
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull);
+    expect(find.text('Gratis para empezar'), findsOneWidget);
+    expect(find.text('Sin conectar tu banco'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Ya tengo cuenta'));
     await tester.pump();
@@ -113,11 +134,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'), findsOneWidget);
+    expect(find.text('Gratis para empezar'), findsOneWidget);
+    expect(find.text('Sin conectar tu banco'), findsOneWidget);
   });
 
-  for (final (language, title, login) in [
-    ('en', 'How much can you spend until money comes in again?', 'I already have an account'),
-    ('pt', 'Quanto você pode gastar até entrar dinheiro de novo?', 'Já tenho conta'),
+  testWidgets('con movimiento reducido, a 320 y letra 1,3x tampoco se desborda', (tester) async {
+    _phone(tester, const Size(320, 568));
+    await tester.pumpWidget(_app(textScale: 1.3, still: true));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.ensureVisible(find.text('Ya tengo cuenta'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final (language, title, start, promises, login) in [
+    (
+      'en',
+      'How much can you spend until money comes in again?',
+      'Start',
+      ['Free to start', 'No bank connection'],
+      'I already have an account',
+    ),
+    (
+      'pt',
+      'Quanto você pode gastar até entrar dinheiro de novo?',
+      'Começar',
+      ['Grátis para começar', 'Sem conectar seu banco'],
+      'Já tenho conta',
+    ),
   ]) {
     testWidgets('en $language no queda texto en español ni se desborda a 320 con texto 1,3x', (tester) async {
       _phone(tester, const Size(320, 568));
@@ -125,10 +172,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(tester.takeException(), isNull);
       expect(find.text(title), findsOneWidget);
+      expect(find.text(start), findsOneWidget);
+      for (final promise in promises) {
+        expect(find.text(promise), findsOneWidget);
+      }
       expect(find.text(login), findsOneWidget);
       for (final spanish in [
         '¿Cuánto puedes gastar hasta que te vuelva a entrar plata?',
-        'Empezar sin cuenta',
+        'Gratis para empezar',
+        'Sin conectar tu banco',
+        'Empezar',
         'Ya tengo cuenta',
       ]) {
         expect(find.text(spanish), findsNothing);

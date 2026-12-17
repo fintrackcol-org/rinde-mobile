@@ -18,7 +18,7 @@ import '../../onboarding/presentation/demo_panel.dart';
 import '../../rin/rin.dart';
 
 /// Primera pantalla sin sesión. Porte del cierre violeta de la landing
-/// (`components/home/CallToAction.jsx`): Rin saluda e invita a crear la cuenta.
+/// (`components/home/CallToAction.jsx`): Rin saluda, promete «Gratis para empezar» y «Sin conectar tu banco» y lleva a las preguntas sin pedir cuenta (B01-2).
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
@@ -111,26 +111,43 @@ class WelcomeScreen extends ConsumerWidget {
                               style: RindeType.body.copyWith(color: RindeBrand.onVioletMuted),
                             ),
                           ),
+                          const SizedBox(height: RindeSpace.s3),
+                          // Las dos promesas antes de preguntar (B01-2): quitan el miedo al precio y al banco.
+                          _Rise(
+                            index: 2,
+                            child: Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: RindeSpace.s4,
+                              runSpacing: RindeSpace.s1,
+                              children: [
+                                _Promise(t('Gratis para empezar')),
+                                _Promise(t('Sin conectar tu banco')),
+                              ],
+                            ),
+                          ),
                           const SizedBox(height: RindeSpace.s8),
                           const Spacer(),
                           _Rise(
-                            index: 2,
+                            index: 3,
                             child: RindeButton(
-                              label: t('Empezar sin cuenta'),
+                              label: t('Empezar'),
                               variant: RindeButtonVariant.onBrand,
                               pill: true,
                               trailing: const RindeIcon(RindeIcons.arrowRight, size: 16),
                               onPressed: () => context.push(Routes.welcomeQuestions),
                             ),
                           ),
-                          const SizedBox(height: RindeSpace.s3),
+                          const SizedBox(height: RindeSpace.s2),
+                          // Enlace discreto: quien ya tiene cuenta lo encuentra sin competir con «Empezar».
                           _Rise(
-                            index: 3,
-                            child: RindeButton(
-                              label: t('Ya tengo cuenta'),
-                              variant: RindeButtonVariant.onBrandOutline,
-                              pill: true,
-                              onPressed: () => context.push(Routes.login),
+                            index: 4,
+                            child: Center(
+                              child: RindeTextLink(
+                                label: t('Ya tengo cuenta'),
+                                color: RindeBrand.white,
+                                style: RindeType.body.w(FontWeight.w500),
+                                onPressed: () => context.push(Routes.login),
+                              ),
                             ),
                           ),
                           const _DemoEntry(),
@@ -175,6 +192,25 @@ class _DemoEntry extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Una promesa corta con su check («Gratis para empezar»).
+class _Promise extends StatelessWidget {
+  const _Promise(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: RindeSpace.s1,
+    children: [
+      const ExcludeSemantics(child: RindeIcon(RindeIcons.check, size: 16, color: RindeBrand.onVioletMuted)),
+      Flexible(
+        child: Text(label, style: RindeType.body.copyWith(color: RindeBrand.onVioletMuted)),
+      ),
+    ],
+  );
 }
 
 /// Entrada escalonada `animate-rise` de la web: `animationDelay n*50ms`.
