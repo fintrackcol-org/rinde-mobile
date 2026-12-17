@@ -1,0 +1,1094 @@
+{
+  "meta": {
+    "casos_sha256": "40daa2586fcd2e78ea9750633d89bd48bfc03963628207d5cb4d8eee5f10ef9a",
+    "casos": 213,
+    "casos_commit": "6c95e00c91ef16e38203deb04d986349233761a8",
+    "casos_congelado": true,
+    "borrador": false,
+    "fintrack_commit": "7aff502bd116f3cba17d3668827a1b1dfe718205",
+    "fintrack_cambios_locales": false,
+    "node": "v20.20.2",
+    "fecha": "2026-12-17T17:20:53.452Z"
+  },
+  "total": {
+    "casos": 213,
+    "aciertos": 46,
+    "sin_respuesta": 166,
+    "errores": 1,
+    "pct_aciertos": 21.6,
+    "pct_sin_respuesta": 77.9,
+    "pct_precision_cuando_responde": 97.9
+  },
+  "por_categoria": {
+    "ahorro_inversion": {
+      "casos": 15,
+      "aciertos": 0,
+      "sin_respuesta": 15,
+      "errores": 0,
+      "pct_aciertos": 0,
+      "pct_sin_respuesta": 100,
+      "pct_precision_cuando_responde": null
+    },
+    "alimentacion": {
+      "casos": 15,
+      "aciertos": 6,
+      "sin_respuesta": 9,
+      "errores": 0,
+      "pct_aciertos": 40,
+      "pct_sin_respuesta": 60,
+      "pct_precision_cuando_responde": 100
+    },
+    "educacion": {
+      "casos": 15,
+      "aciertos": 6,
+      "sin_respuesta": 9,
+      "errores": 0,
+      "pct_aciertos": 40,
+      "pct_sin_respuesta": 60,
+      "pct_precision_cuando_responde": 100
+    },
+    "entretenimiento": {
+      "casos": 15,
+      "aciertos": 5,
+      "sin_respuesta": 10,
+      "errores": 0,
+      "pct_aciertos": 33.3,
+      "pct_sin_respuesta": 66.7,
+      "pct_precision_cuando_responde": 100
+    },
+    "freelance": {
+      "casos": 12,
+      "aciertos": 1,
+      "sin_respuesta": 11,
+      "errores": 0,
+      "pct_aciertos": 8.3,
+      "pct_sin_respuesta": 91.7,
+      "pct_precision_cuando_responde": 100
+    },
+    "inversion_rendimientos": {
+      "casos": 12,
+      "aciertos": 0,
+      "sin_respuesta": 12,
+      "errores": 0,
+      "pct_aciertos": 0,
+      "pct_sin_respuesta": 100,
+      "pct_precision_cuando_responde": null
+    },
+    "otros": {
+      "casos": 15,
+      "aciertos": 0,
+      "sin_respuesta": 15,
+      "errores": 0,
+      "pct_aciertos": 0,
+      "pct_sin_respuesta": 100,
+      "pct_precision_cuando_responde": null
+    },
+    "otros_ingresos": {
+      "casos": 12,
+      "aciertos": 0,
+      "sin_respuesta": 12,
+      "errores": 0,
+      "pct_aciertos": 0,
+      "pct_sin_respuesta": 100,
+      "pct_precision_cuando_responde": null
+    },
+    "ropa_accesorios": {
+      "casos": 15,
+      "aciertos": 5,
+      "sin_respuesta": 9,
+      "errores": 1,
+      "pct_aciertos": 33.3,
+      "pct_sin_respuesta": 60,
+      "pct_precision_cuando_responde": 83.3
+    },
+    "salario": {
+      "casos": 12,
+      "aciertos": 3,
+      "sin_respuesta": 9,
+      "errores": 0,
+      "pct_aciertos": 25,
+      "pct_sin_respuesta": 75,
+      "pct_precision_cuando_responde": 100
+    },
+    "salud": {
+      "casos": 15,
+      "aciertos": 4,
+      "sin_respuesta": 11,
+      "errores": 0,
+      "pct_aciertos": 26.7,
+      "pct_sin_respuesta": 73.3,
+      "pct_precision_cuando_responde": 100
+    },
+    "servicios_publicos": {
+      "casos": 15,
+      "aciertos": 5,
+      "sin_respuesta": 10,
+      "errores": 0,
+      "pct_aciertos": 33.3,
+      "pct_sin_respuesta": 66.7,
+      "pct_precision_cuando_responde": 100
+    },
+    "tecnologia": {
+      "casos": 15,
+      "aciertos": 0,
+      "sin_respuesta": 15,
+      "errores": 0,
+      "pct_aciertos": 0,
+      "pct_sin_respuesta": 100,
+      "pct_precision_cuando_responde": null
+    },
+    "transporte": {
+      "casos": 15,
+      "aciertos": 9,
+      "sin_respuesta": 6,
+      "errores": 0,
+      "pct_aciertos": 60,
+      "pct_sin_respuesta": 40,
+      "pct_precision_cuando_responde": 100
+    },
+    "vivienda": {
+      "casos": 15,
+      "aciertos": 2,
+      "sin_respuesta": 13,
+      "errores": 0,
+      "pct_aciertos": 13.3,
+      "pct_sin_respuesta": 86.7,
+      "pct_precision_cuando_responde": 100
+    }
+  },
+  "por_tipo": {
+    "gasto": {
+      "casos": 165,
+      "aciertos": 42,
+      "sin_respuesta": 122,
+      "errores": 1,
+      "pct_aciertos": 25.5,
+      "pct_sin_respuesta": 73.9,
+      "pct_precision_cuando_responde": 97.7
+    },
+    "ingreso": {
+      "casos": 48,
+      "aciertos": 4,
+      "sin_respuesta": 44,
+      "errores": 0,
+      "pct_aciertos": 8.3,
+      "pct_sin_respuesta": 91.7,
+      "pct_precision_cuando_responde": 100
+    }
+  },
+  "por_estilo": {
+    "contexto": {
+      "casos": 31,
+      "aciertos": 5,
+      "sin_respuesta": 26,
+      "errores": 0,
+      "pct_aciertos": 16.1,
+      "pct_sin_respuesta": 83.9,
+      "pct_precision_cuando_responde": 100
+    },
+    "directa": {
+      "casos": 56,
+      "aciertos": 29,
+      "sin_respuesta": 27,
+      "errores": 0,
+      "pct_aciertos": 51.8,
+      "pct_sin_respuesta": 48.2,
+      "pct_precision_cuando_responde": 100
+    },
+    "error": {
+      "casos": 30,
+      "aciertos": 5,
+      "sin_respuesta": 25,
+      "errores": 0,
+      "pct_aciertos": 16.7,
+      "pct_sin_respuesta": 83.3,
+      "pct_precision_cuando_responde": 100
+    },
+    "jerga": {
+      "casos": 60,
+      "aciertos": 3,
+      "sin_respuesta": 56,
+      "errores": 1,
+      "pct_aciertos": 5,
+      "pct_sin_respuesta": 93.3,
+      "pct_precision_cuando_responde": 75
+    },
+    "marca": {
+      "casos": 36,
+      "aciertos": 4,
+      "sin_respuesta": 32,
+      "errores": 0,
+      "pct_aciertos": 11.1,
+      "pct_sin_respuesta": 88.9,
+      "pct_precision_cuando_responde": 100
+    }
+  },
+  "con_palabra_del_diccionario": 51,
+  "fallos": {
+    "alimentacion": [
+      {
+        "id": "G-ALI-05",
+        "descripcion": "corrientazo donde doña Gloria",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-06",
+        "descripcion": "tinto con pandebono",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-07",
+        "descripcion": "mecato para la clase",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-08",
+        "descripcion": "fritanga del viernes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-09",
+        "descripcion": "Frisby",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-10",
+        "descripcion": "mercadito en el D1",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-11",
+        "descripcion": "Juan Valdez",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-12",
+        "descripcion": "almzo 12k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ALI-15",
+        "descripcion": "pedí algo de comer por la app",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "transporte": [
+      {
+        "id": "G-TRA-05",
+        "descripcion": "transmi ida y vuelta",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TRA-08",
+        "descripcion": "le pagué la carrera al de la moto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TRA-10",
+        "descripcion": "recarga tarjeta TuLlave",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TRA-11",
+        "descripcion": "Picap",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TRA-13",
+        "descripcion": "gsolina 20mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TRA-14",
+        "descripcion": "tanqueada para el paseo",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "vivienda": [
+      {
+        "id": "G-VIV-02",
+        "descripcion": "administración del conjunto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-03",
+        "descripcion": "pago a la inmobiliaria del apartamento",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-04",
+        "descripcion": "reparación de la ducha del apartamento",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-05",
+        "descripcion": "lo de la pieza este mes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-06",
+        "descripcion": "le pagué a la casera",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-07",
+        "descripcion": "residencia universitaria del mes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-08",
+        "descripcion": "mi parte del apto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-09",
+        "descripcion": "la mensualidad del cuarto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-10",
+        "descripcion": "el canon de diciembre",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-11",
+        "descripcion": "arriend0 dic 650k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-12",
+        "descripcion": "admon dic 90mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-13",
+        "descripcion": "cuota que le pago a mi tía por vivir con ella",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-VIV-15",
+        "descripcion": "cerrajero para la puerta del apto",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "servicios_publicos": [
+      {
+        "id": "G-SER-05",
+        "descripcion": "los servicios del apto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-06",
+        "descripcion": "mi parte de los recibos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-07",
+        "descripcion": "recarga de datos del cel",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-08",
+        "descripcion": "el plan del celular",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-09",
+        "descripcion": "factura Codensa",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-10",
+        "descripcion": "Vanti",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-11",
+        "descripcion": "plan Claro",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-13",
+        "descripcion": "intrnet dic",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-14",
+        "descripcion": "lo del wifi que compartimos con el roomie",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SER-15",
+        "descripcion": "pago a la empresa de aseo",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "salud": [
+      {
+        "id": "G-SLD-02",
+        "descripcion": "cita médica",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-05",
+        "descripcion": "pastillas para la gripa",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-06",
+        "descripcion": "cuota moderadora",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-07",
+        "descripcion": "gotas para los ojos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-08",
+        "descripcion": "el gym del mes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-09",
+        "descripcion": "fórmula reclamada en Cruz Verde",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-10",
+        "descripcion": "mensualidad de Bodytech",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-12",
+        "descripcion": "ibuprofeno x10 6k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-13",
+        "descripcion": "consulta psico 60mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-14",
+        "descripcion": "examen de sangre en el laboratorio",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-SLD-15",
+        "descripcion": "lentes formulados por el optómetra",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "educacion": [
+      {
+        "id": "G-EDU-05",
+        "descripcion": "copias para el parcial",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-06",
+        "descripcion": "impresión del trabajo final",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-07",
+        "descripcion": "materiales de la maqueta",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-08",
+        "descripcion": "derechos de grado",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-09",
+        "descripcion": "Platzi",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-10",
+        "descripcion": "Coursera",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-11",
+        "descripcion": "cuadernos en Panamericana",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-12",
+        "descripcion": "fotocop 3k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-EDU-14",
+        "descripcion": "clase particular de cálculo",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "entretenimiento": [
+      {
+        "id": "G-ENT-03",
+        "descripcion": "boleta del concierto",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-04",
+        "descripcion": "un videojuego",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-05",
+        "descripcion": "polas con los parceros",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-06",
+        "descripcion": "rumba del viernes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-07",
+        "descripcion": "aguardiente para la farra",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-08",
+        "descripcion": "cover de la disco",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-11",
+        "descripcion": "juego en Steam",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-13",
+        "descripcion": "conciert0 entrada",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-14",
+        "descripcion": "boleta para el partido de Millos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ENT-15",
+        "descripcion": "plan de bolos con los del salón",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "ropa_accesorios": [
+      {
+        "id": "G-ROP-04",
+        "descripcion": "chaqueta para el frío",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-06",
+        "descripcion": "la pinta para el grado",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-07",
+        "descripcion": "un buso",
+        "obtenida": "transporte"
+      },
+      {
+        "id": "G-ROP-08",
+        "descripcion": "unas chanclas",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-09",
+        "descripcion": "Koaj",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-10",
+        "descripcion": "Arturo Calle",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-11",
+        "descripcion": "Adidas",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-12",
+        "descripcion": "jean 80mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-13",
+        "descripcion": "tnis nuevos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-ROP-15",
+        "descripcion": "gorra que compré en el centro",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "tecnologia": [
+      {
+        "id": "G-TEC-01",
+        "descripcion": "audífonos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-02",
+        "descripcion": "cargador del celular",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-03",
+        "descripcion": "mouse para el portátil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-04",
+        "descripcion": "memoria USB",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-05",
+        "descripcion": "pantalla del cel que se me rompió",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-06",
+        "descripcion": "forro pal cel",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-07",
+        "descripcion": "formatear el pc",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-08",
+        "descripcion": "una memoria de 64 gigas",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-09",
+        "descripcion": "teclado en Ktronix",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-10",
+        "descripcion": "iCloud 50 GB",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-11",
+        "descripcion": "licencia de Office",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-12",
+        "descripcion": "audifonos bt 45k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-13",
+        "descripcion": "cargadr laptop",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-14",
+        "descripcion": "batería nueva para el portátil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-TEC-15",
+        "descripcion": "soporte para el portátil",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "ahorro_inversion": [
+      {
+        "id": "G-AHO-01",
+        "descripcion": "ahorro del mes",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-02",
+        "descripcion": "abrir un CDT",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-03",
+        "descripcion": "aporte a mi meta de ahorro",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-04",
+        "descripcion": "inversión en acciones",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-05",
+        "descripcion": "plata para la alcancía",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-06",
+        "descripcion": "aporte a la natillera",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-07",
+        "descripcion": "cadena de ahorro del salón",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-08",
+        "descripcion": "lo que guardé para el viaje de fin de año",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-09",
+        "descripcion": "cajita Nu",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-10",
+        "descripcion": "compra de acciones en Trii",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-11",
+        "descripcion": "bolsillo Nequi",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-12",
+        "descripcion": "ahorro 50k dic",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-13",
+        "descripcion": "cdt 3 meses",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-14",
+        "descripcion": "pasé plata a la cuenta de ahorros",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-AHO-15",
+        "descripcion": "aporte a la meta del portátil",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "otros": [
+      {
+        "id": "G-OTR-01",
+        "descripcion": "regalo de cumpleaños para mi mamá",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-02",
+        "descripcion": "corte en la peluquería",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-03",
+        "descripcion": "donación a la fundación",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-04",
+        "descripcion": "comisión del banco",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-05",
+        "descripcion": "vaca para el regalo de la profe",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-06",
+        "descripcion": "motilada donde el barbero",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-07",
+        "descripcion": "concentrado para la perra",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-08",
+        "descripcion": "limosna en la misa",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-09",
+        "descripcion": "la vuelta de la notaría",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-10",
+        "descripcion": "lo del trámite del pasaporte",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-11",
+        "descripcion": "envío por Servientrega",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-12",
+        "descripcion": "regalo cumple 40k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-13",
+        "descripcion": "veterinria del gato 80mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-14",
+        "descripcion": "multa de la biblioteca por entregar tarde",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "G-OTR-15",
+        "descripcion": "flores para el día de la madre",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "salario": [
+      {
+        "id": "I-SAL-04",
+        "descripcion": "me pagaron en el trabajo",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-05",
+        "descripcion": "lo de los turnos en el restaurante",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-06",
+        "descripcion": "pago del medio tiempo",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-07",
+        "descripcion": "pago de mi trabajo de mesera en Crepes & Waffles",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-08",
+        "descripcion": "Teleperformance pago mensual",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-09",
+        "descripcion": "salrio dic 1.4M",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-10",
+        "descripcion": "qncena 650k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-11",
+        "descripcion": "prima de diciembre",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-SAL-12",
+        "descripcion": "pago de las horas extra",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "freelance": [
+      {
+        "id": "I-FRE-02",
+        "descripcion": "diseño de un logo para un cliente",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-03",
+        "descripcion": "clases particulares que di",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-04",
+        "descripcion": "me pagaron el camello del video",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-05",
+        "descripcion": "lo del trabajito de la página web",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-06",
+        "descripcion": "la vuelta de las fotos del matrimonio",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-07",
+        "descripcion": "pago de Fiverr",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-08",
+        "descripcion": "proyecto en Workana",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-09",
+        "descripcion": "logo cliente 150k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-10",
+        "descripcion": "frelance web 300mil",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-11",
+        "descripcion": "me pagaron por arreglar el computador de la vecina",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-FRE-12",
+        "descripcion": "le di formato al trabajo de grado de una compañera",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "inversion_rendimientos": [
+      {
+        "id": "I-INV-01",
+        "descripcion": "intereses de la cuenta de ahorros",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-02",
+        "descripcion": "rendimientos del CDT",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-03",
+        "descripcion": "dividendos",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-04",
+        "descripcion": "lo que me dio la cajita",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-05",
+        "descripcion": "ganancia de las acciones",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-06",
+        "descripcion": "lo que rentó la plata guardada",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-07",
+        "descripcion": "intereses Nu",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-08",
+        "descripcion": "ganancia en Trii",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-09",
+        "descripcion": "rend cdt 12k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-10",
+        "descripcion": "interes ahorros dic",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-11",
+        "descripcion": "me llegó la rentabilidad del fondo",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-INV-12",
+        "descripcion": "la plata que generó el fondo de inversión",
+        "obtenida": "sin_respuesta"
+      }
+    ],
+    "otros_ingresos": [
+      {
+        "id": "I-OIN-01",
+        "descripcion": "mesada",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-02",
+        "descripcion": "regalo de cumpleaños en plata",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-03",
+        "descripcion": "regalo de navidad en plata",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-04",
+        "descripcion": "lo que me giró mi papá",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-05",
+        "descripcion": "la platica que me dio la abuela",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-06",
+        "descripcion": "lo que me pagaron por la ropa que vendí",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-07",
+        "descripcion": "Nequi que me mandó mi mamá para la semana",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-08",
+        "descripcion": "Daviplata que me regaló mi tío",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-09",
+        "descripcion": "mesad dic 300k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-10",
+        "descripcion": "vendi mis libro viejos 40k",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-11",
+        "descripcion": "vendí el celular viejo",
+        "obtenida": "sin_respuesta"
+      },
+      {
+        "id": "I-OIN-12",
+        "descripcion": "premio de la rifa del salón",
+        "obtenida": "sin_respuesta"
+      }
+    ]
+  }
+}
