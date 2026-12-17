@@ -83,6 +83,15 @@ void main() {
         currency: 'COP',
       );
       expect(poquito.every((c) => c.amount > 0), isTrue);
+      // B20-2b: en dólares, 414 en 360 son cuotas de 1,15 exactas, igual que en el servidor.
+      final dolares = schedule(
+        amount: 414,
+        installments: 360,
+        frequency: DebtFrequency.monthly,
+        firstDueDate: '2027-01-15',
+        currency: 'USD',
+      );
+      expect(dolares.every((c) => c.amount == 1.15), isTrue);
       // progress usa la misma regla: el primer abono de 6.666.666 cubre la cuota 1 entera.
       final p = progress(
         amount: 20000000,
@@ -393,5 +402,15 @@ void main() {
       final list = debtsOf([debtJson(), onceJson()]);
       expect((list.total(DebtKind.payable), list.total(DebtKind.receivable)), (200000, 60000));
     });
+  });
+
+  test('última cuota: solo con fechas; sin ellas, null', () {
+    final monthly = debtOf(debtJson(installments: 3, frequency: 'monthly', firstDueDate: '2026-11-30'));
+    expect(debtLastInstallmentDate(monthly), '2027-01-30');
+    expect(debtLastInstallmentDate(debtOf(onceJson())), isNull);
+    expect(
+      debtLastInstallmentDate(debtOf(debtJson(installments: 3, frequency: 'monthly', firstDueDate: null))),
+      isNull,
+    );
   });
 }

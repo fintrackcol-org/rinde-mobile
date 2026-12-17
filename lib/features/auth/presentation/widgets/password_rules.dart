@@ -41,7 +41,18 @@ class PasswordRules extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Sin color propio: toma el del texto, así el check cambia junto con la etiqueta.
-                    const RindeIcon(RindeIcons.checkBold, size: 14),
+                    // Círculo vacío mientras falta; el visto solo al cumplirse.
+                    if (rule.met)
+                      const RindeIcon(RindeIcons.checkBold, size: 14)
+                    else
+                      Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: RindeBrand.white.withValues(alpha: 0.55), width: 1.5),
+                        ),
+                      ),
                     const SizedBox(width: RindeSpace.s1),
                     Flexible(child: Text(t(rule.label))),
                   ],

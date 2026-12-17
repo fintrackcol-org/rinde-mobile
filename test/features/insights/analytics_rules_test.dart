@@ -112,6 +112,16 @@ void main() {
       );
     });
 
+    test('barras de gastos hormiga: contra el mayor total, sin importar el orden', () {
+      ({String description, int count, num total}) i(num v) => (description: 'x', count: 1, total: v);
+      final bars = smallExpenseBars([i(15000), i(28500), i(15500)]);
+      expect(bars[1], 1.0);
+      expect(bars[2], closeTo(0.544, 0.001));
+      expect(bars[0], closeTo(0.526, 0.001));
+      expect(smallExpenseBars([i(0), i(0)]), [0.0, 0.0]);
+      expect(smallExpenseBars([]), isEmpty);
+    });
+
     test('gastos hormiga: sin alarma con pocos; con 5 o más, total, porcentaje y año', () {
       expect(smallExpensesMessage(_small(0, false), t, f), contains('no tienes gastos'));
       expect(smallExpensesMessage(_small(2, false), t, f), contains('vas bien'));

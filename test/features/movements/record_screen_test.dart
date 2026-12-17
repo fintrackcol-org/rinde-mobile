@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,10 @@ import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/data/money_repository.dart';
 import 'package:rinde_mobile/features/movements/application/movement_saver.dart';
+import 'package:rinde_mobile/features/movements/presentation/record/saved_view.dart'
+    show reflectionTurnProvider;
+import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart'
+    show WelcomeStatus, welcomeStatusProvider;
 import 'package:rinde_mobile/features/movements/application/recent_categories.dart';
 import 'package:rinde_mobile/features/movements/application/voice_capture.dart';
 import 'package:rinde_mobile/features/movements/data/voice_repository.dart';
@@ -37,6 +42,7 @@ import 'package:rinde_mobile/features/movements/presentation/widgets/attachments
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/data/movements_repository.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
+import 'package:rinde_mobile/features/movements/presentation/widgets/category_grid.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/movement_form.dart' show ChoiceChipButton;
 import 'package:rinde_mobile/features/movements/presentation/record/record_screen.dart';
 import 'package:rinde_mobile/features/movements/presentation/record/voice_sheet.dart';
@@ -78,6 +84,9 @@ const _categories = CategoryLists(
     CategoryOption(key: 'vivienda', name: 'Vivienda'),
     CategoryOption(key: 'salud', name: 'Salud'),
     CategoryOption(key: 'ocio', name: 'Ocio'),
+    // Siete a la vista en Anotar: «Educación» queda detrás de «Ver todas».
+    CategoryOption(key: 'ropa_accesorios', name: 'Ropa'),
+    CategoryOption(key: 'tecnologia', name: 'Tecnología'),
     CategoryOption(key: 'educacion', name: 'Educación'),
     CategoryOption(key: 'otros', name: 'Otros'),
   ],
@@ -141,6 +150,7 @@ Future<ProviderContainer> _pump(
   ExchangeRatesRepository? rates,
   FakeMoneyRepository? money,
   DateTime Function()? clock,
+  List<Override> extraOverrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -191,6 +201,7 @@ Future<ProviderContainer> _pump(
         if (region != null) initialRegionProvider.overrideWithValue(region),
         if (rates != null) exchangeRatesRepositoryProvider.overrideWithValue(rates),
         moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
+        ...extraOverrides,
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -1201,38 +1212,75 @@ void main() {
     },
   );
 
-  testWidgets('el tipo de gasto es el segundo paso: sale después de la cara y queda en el mismo gasto', (
+  testWidgets('el tipo de gasto (Kakeibo) es su propia pregunta: sin cara, en el mismo gasto', (
     tester,
   ) async {
-    final updated = <String>[];
     final bodies = <Map<String, dynamic>>[];
     repo.onUpdate = (id, input) async {
-      updated.add(id);
       bodies.add(input.changesFrom(repo.froms.last!));
       return _reflected(id, input);
     };
-    await _pump(tester);
+    final container = await _pump(tester);
+    // Le toca el turno del Kakeibo.
+    container.read(reflectionTurnProvider).taken = 2;
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
-    expect(find.text('Deseo'), findsNothing);
-    await _tap(tester, find.text('Pudo esperar'));
-    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsOneWidget);
+    expect(find.text('¿Qué representó esta compra para ti?'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
     await _tap(tester, find.text('Deseo'));
-    expect(updated, ['srv-1', 'srv-1']);
     expect(bodies, [
-      {'emotion': 'no_lo_necesitaba'},
       {'kakeibo': 'deseo'},
     ]);
     expect(inputs, hasLength(1));
-    // Quitar la cara no esconde el segundo paso (la pantalla no salta).
-    await _tap(tester, find.text('Pudo esperar'));
-    expect(bodies.last, {'emotion': null});
-    expect(find.text('Deseo'), findsOneWidget);
     // Omitirlo no borra nada: el gasto sigue guardado.
     await _tap(tester, find.text('Ahora no'));
-    expect(find.textContaining('¿Qué tipo de gasto fue?', findRichText: true), findsNothing);
+    expect(find.text('¿Qué representó esta compra para ti?'), findsNothing);
     expect(find.text('Gasto guardado'), findsOneWidget);
+  });
+
+  testWidgets('seis gastos seguidos: una sola pregunta por gasto y nunca en dos gastos consecutivos', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final asked = <String>[];
+    for (var i = 0; i < 6; i++) {
+      await _fill(tester);
+      await _tap(tester, _save());
+      final feeling = find.text('¿Cómo te sentiste?').evaluate().isNotEmpty;
+      final kakeibo = find.text('¿Qué representó esta compra para ti?').evaluate().isNotEmpty;
+      expect(feeling && kakeibo, isFalse, reason: 'nunca las dos en el mismo gasto');
+      asked.add(feeling ? 'cara' : (kakeibo ? 'kakeibo' : 'ninguna'));
+      await _tap(tester, find.text('Anotar otro'));
+    }
+    expect(asked, ['cara', 'ninguna', 'kakeibo', 'ninguna', 'cara', 'ninguna']);
+  });
+
+  testWidgets('el rechazo no abre otra pregunta en el siguiente gasto y un ingreso nunca pregunta', (
+    tester,
+  ) async {
+    await _pump(tester, initial: '/app/anotar?tipo=ingreso');
+    await _fill(tester, description: 'Mesada');
+    await _tap(tester, _save('Guardar ingreso'));
+    expect(find.text('Ingreso guardado'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    expect(find.text('¿Qué representó esta compra para ti?'), findsNothing);
+  });
+
+  testWidgets('el primer gasto de la persona no lleva pregunta', (tester) async {
+    final container = await _pump(
+      tester,
+      extraOverrides: [
+        welcomeStatusProvider.overrideWith(
+          (ref, _) => const WelcomeStatus(welcomeDone: true, tutorialDone: true, hasTransactions: false),
+        ),
+      ],
+    );
+    await container.read(welcomeStatusProvider(container.read(accountProvider)).future);
+    await _fill(tester);
+    await _tap(tester, _save());
+    expect(find.text('Gasto guardado'), findsOneWidget);
+    expect(find.text('¿Cómo te sentiste?'), findsNothing);
+    expect(find.text('¿Qué representó esta compra para ti?'), findsNothing);
   });
 
   testWidgets('«Ahora no» no vuelve a preguntar en los gastos de hoy; al otro día, sí', (tester) async {
@@ -1250,24 +1298,33 @@ void main() {
     await _tap(tester, find.text('Anotar otro'));
     await _fill(tester);
     await _tap(tester, _save());
-    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
+    // El segundo gasto no preguntó (turno de «ninguna»): este es el del Kakeibo.
+    expect(find.text('¿Qué representó esta compra para ti?'), findsOneWidget);
     expect(inputs, hasLength(3));
   });
 
-  testWidgets('«Ahora no» con la cara ya elegida cierra solo ese gasto: el siguiente vuelve a preguntar', (
-    tester,
-  ) async {
-    await _pump(tester);
-    await _fill(tester);
-    await _tap(tester, _save());
-    await _tap(tester, find.text('Normal'));
-    await _tap(tester, find.text('Ahora no'));
-    expect(find.text('¿Cómo te sentiste?'), findsNothing);
-    await _tap(tester, find.text('Anotar otro'));
-    await _fill(tester);
-    await _tap(tester, _save());
-    expect(find.text('¿Cómo te sentiste?'), findsOneWidget);
-  });
+  testWidgets(
+    '«Ahora no» con la cara ya elegida cierra solo ese gasto: el siguiente no pregunta y luego sí',
+    (tester) async {
+      await _pump(tester);
+      await _fill(tester);
+      await _tap(tester, _save());
+      await _tap(tester, find.text('Normal'));
+      await _tap(tester, find.text('Ahora no'));
+      expect(find.text('¿Cómo te sentiste?'), findsNothing);
+      // Nunca en dos gastos seguidos: el siguiente no pregunta, el que sigue sí.
+      await _tap(tester, find.text('Anotar otro'));
+      await _fill(tester);
+      await _tap(tester, _save());
+      expect(find.text('Gasto guardado'), findsOneWidget);
+      expect(find.text('¿Cómo te sentiste?'), findsNothing);
+      expect(find.text('¿Qué representó esta compra para ti?'), findsNothing);
+      await _tap(tester, find.text('Anotar otro'));
+      await _fill(tester);
+      await _tap(tester, _save());
+      expect(find.text('¿Qué representó esta compra para ti?'), findsOneWidget);
+    },
+  );
 
   testWidgets('«Ahora no» es de cada cuenta: si entra otra el mismo día, a ella sí se le pregunta', (
     tester,
@@ -1626,12 +1683,12 @@ void main() {
     expect(find.text('Anotar un gasto'), findsOneWidget);
     expect(find.text('Almuerzo'), findsOneWidget);
     expect(find.text('12.500'), findsOneWidget);
-    for (final chip in ['Ayer', 'Transporte']) {
-      expect(
-        find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == chip && w.selected),
-        findsOneWidget,
-      );
-    }
+    expect(
+      find.byWidgetPredicate((w) => w is ChoiceChipButton && w.label == 'Ayer' && w.selected),
+      findsOneWidget,
+    );
+    // La categoría ya no es una pastilla: es la casilla elegida de la cuadrícula.
+    expect(find.byWidgetPredicate((w) => w is CategoryGrid && w.value == 'transporte'), findsOneWidget);
     // Lo vuelto a llenar cuenta como escrito: salir pregunta.
     await _tap(tester, find.byTooltip('Cerrar sin anotar'));
     await _tap(tester, find.text('Seguir editando'));

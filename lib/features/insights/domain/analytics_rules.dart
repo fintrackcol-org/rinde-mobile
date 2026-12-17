@@ -203,6 +203,12 @@ String projectionMessage(AnalyticsProjection p, Tr t, MoneyFormat f) {
   );
 }
 
+/// Largo de la barra de cada gasto hormiga: contra el mayor total (el servidor ordena por frecuencia).
+List<double> smallExpenseBars(List<({String description, int count, num total})> top) {
+  final max = top.fold<num>(0, (m, i) => i.total > m ? i.total : m);
+  return [for (final i in top) max <= 0 ? 0.0 : (i.total / max).toDouble()];
+}
+
 /// Frase de los gastos hormiga.
 String smallExpensesMessage(SmallExpenses s, Tr t, MoneyFormat f) {
   final limit = f.money(s.threshold);

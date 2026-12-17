@@ -35,7 +35,7 @@ class HomeEmpty extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              t('Todavía no has anotado nada este mes'),
+              t('Anota tu primer gasto'),
               textAlign: TextAlign.center,
               style: RindeType.title.copyWith(color: p.ink),
             ),
@@ -58,10 +58,6 @@ class HomeEmpty extends ConsumerWidget {
           ),
           const SizedBox(height: RindeSpace.s2),
           HomeLink(label: t('O anota lo que te entró'), onTap: () => context.push(Routes.recordIncome)),
-          HomeLink(
-            label: t('O conecta WhatsApp y anota desde el chat'),
-            onTap: () => context.go(Routes.accountWhatsapp),
-          ),
         ],
       ),
     );

@@ -10,6 +10,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_art.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../shell/presentation/pushed_frame.dart';
 
@@ -83,7 +84,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                       height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(color: p.brandSoft, borderRadius: RindeRadius.brXl),
-                      child: RindeIcon(RindeIcons.users, color: p.brand),
+                      child: const RindeArtImage(RindeArt.group, size: 32),
                     ),
                     const SizedBox(width: RindeSpace.s3),
                     Expanded(

@@ -30,7 +30,6 @@ import '../../data/exchange_rates_repository.dart';
 import '../list/movement_dates.dart' show parseIsoDay, shortDate;
 import '../../domain/movement.dart';
 import '../../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
-import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/spoken_entry.dart';
 import 'voice_sheet.dart';
 import '../widgets/attachments_panel.dart';
@@ -41,7 +40,7 @@ import '../widgets/linked_origin.dart';
 const kBigAmount = 5000000;
 
 /// Las que se ven sin abrir «Ver todas» (Anotar.jsx): primero las que se usaron hace poco.
-const _visibleCategories = 5;
+const _visibleCategories = 7;
 
 /// Campos del formulario que el servidor puede marcar en un 422.
 const _formFields = {'type', 'amount', 'description', 'date', 'category', 'card', 'installments'};
@@ -206,10 +205,10 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   late MovementType _type = _saved?.type ?? _draft?.type ?? widget.initialType;
   // De viaje, lo deshecho vuelve en la moneda en que se pagó.
   late String _amount = _saved != null
-      ? _raw(_saved.amount)
+      ? moneyRaw(_saved.amount)
       : _draft == null
       ? ''
-      : _raw(_draft.original?.amount ?? _draft.amount);
+      : moneyRaw(_draft.original?.amount ?? _draft.amount);
   late String _date = _saved?.date ?? _draft?.date ?? widget.initialDate ?? _today();
   // null: la elige la IA del servidor.
   late String? _category = _saved != null
@@ -271,11 +270,6 @@ class _MovementFormState extends ConsumerState<MovementForm> {
 
   bool get _editing => _saved != null;
   bool get _expense => _type == MovementType.expense;
-
-  static String _raw(num amount) {
-    final fixed = amount.toStringAsFixed(2);
-    return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
-  }
 
   String _today() => isoDay(ref.read(clockProvider)());
 
@@ -579,7 +573,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     _edit('description', () {
       _options = read.options.length > 1 ? read.options : const [];
       if (read.date case final date?) _setDate(date);
-      if (!_manualAmount) _amount = read.amount == null ? '' : _raw(read.amount!);
+      if (!_manualAmount) _amount = read.amount == null ? '' : moneyRaw(read.amount!);
     });
     if (_typeTouched) return;
     _incomeCue = read.incomeCue;
@@ -598,7 +592,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
   void _pickOption(double value) => _edit('amount', () {
     _description.text = _read(_description.text).description;
     _manualAmount = true;
-    _amount = _raw(value);
+    _amount = moneyRaw(value);
   });
 
   /// applyDraft de Anotar.jsx: lo dictado ya viene separado; el monto va a su casilla y el resto a
@@ -617,7 +611,7 @@ class _MovementFormState extends ConsumerState<MovementForm> {
     _edit('description', () {
       _manualAmount = _manualAmount || draft.amount != null;
       _options = const [];
-      if (draft.amount case final amount?) _amount = _raw(amount);
+      if (draft.amount case final amount?) _amount = moneyRaw(amount);
       _description.text = draft.description;
       if (draft.date case final date?) _setDate(date);
     });
@@ -1180,25 +1174,13 @@ class MovementCategoryPicker extends ConsumerWidget {
     final visible = list.take(_visibleCategories).toList();
     // La elegida en «Ver todas» se ve aunque no esté entre las primeras.
     if (!visible.any((c) => c.key == value)) visible.addAll(list.where((c) => c.key == value));
-    String name(CategoryOption c) => c.custom ? c.name : t(c.name);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Legend(t('Categoría')),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        Row(
           children: [
-            ChoiceChipButton(
-              leading: RindeIcons.sparkles,
-              label: t('Que la elija la IA'),
-              selected: value == null,
-              onTap: () => onChanged(null),
-            ),
-            if (missing) ChoiceChipButton(label: value!, selected: true, onTap: () {}),
-            for (final c in visible)
-              ChoiceChipButton(label: name(c), selected: c.key == value, onTap: () => onChanged(c.key)),
+            Expanded(child: _Legend(t('Categoría'))),
             if (list.length > _visibleCategories)
               RindeTextLink(
                 button: true,
@@ -1206,21 +1188,26 @@ class MovementCategoryPicker extends ConsumerWidget {
                 style: RindeType.meta.w(FontWeight.w600),
                 onPressed: () => _showAll(context, t, catalog),
               ),
-            // Crear una propia sin salir; queda elegida (NewCategoryDialog de Anotar.jsx).
-            RindeTextLink(
-              button: true,
-              label: t('Nueva'),
-              leading: RindeIcons.plus,
-              style: RindeType.meta.w(FontWeight.w600),
-              onPressed: () async {
-                final key = await showNewCategorySheet(
-                  context,
-                  type: type == MovementType.income ? 'ingreso' : 'gasto',
-                );
-                if (key != null) onChanged(key);
-              },
-            ),
           ],
+        ),
+        if (missing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ChoiceChipButton(label: value!, selected: true, onTap: () {}),
+            ),
+          ),
+        // Las mismas casillas con dibujo de «Ver todas»: «Nueva» crea una propia sin salir y queda
+        // elegida (NewCategoryDialog de Anotar.jsx).
+        CategoryGrid(
+          options: visible,
+          value: missing ? '' : value,
+          allowAuto: true,
+          autoLabel: t('Que la elija la IA'),
+          createType: type == MovementType.income ? 'ingreso' : 'gasto',
+          hasError: error != null,
+          onChanged: onChanged,
         ),
         if (categories.isLoading)
           // Del alto de una fila de categorías: al llegar, el formulario no salta.

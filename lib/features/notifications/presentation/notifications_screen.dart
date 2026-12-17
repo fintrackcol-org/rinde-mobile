@@ -19,8 +19,11 @@ import '../../home/presentation/widgets/home_tap.dart' show HomeSurface, HomeTap
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
 import '../../movements/presentation/list/movement_dates.dart' show shortDate;
 import '../../shell/presentation/pushed_frame.dart';
+import '../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
+import '../../account/presentation/widgets/reminders_sheet.dart' show RemindersSheet;
 import '../application/notifications_writer.dart';
 import '../data/notifications_repository.dart';
+import '../data/push_messaging.dart';
 
 /// timeAgo de la web: «ahora», «hace 5 min», «hace 3 h», «ayer», «hace 4 días» o «12 oct».
 String timeAgo(DateTime when, DateTime now, Region region, Tr t) {
@@ -52,6 +55,20 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   /// Los sin leer que ya se mandaron a marcar (al recargar, solo los nuevos vuelven a enviar).
   final _sent = <String>{};
+
+  /// Si este celular puede mostrar avisos (null: se está leyendo o esta compilación no tiene avisos).
+  bool? _pushAllowed;
+
+  @override
+  void initState() {
+    super.initState();
+    final messaging = ref.read(pushMessagingProvider);
+    if (messaging.available) {
+      messaging.hasPermission().then((ok) {
+        if (mounted) setState(() => _pushAllowed = ok);
+      }, onError: (_) {});
+    }
+  }
 
   void _markRead(List<AppNotification> items) {
     var pending = false;
@@ -95,7 +112,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         RindeEmptyState(
           icon: RindeIcons.bell,
           title: t('No tienes notificaciones'),
-          message: t('Aquí verás tus pagos, tarjetas y presupuestos.'),
+          message: _pushAllowed == false
+              ? '${t('Aquí verás tus pagos, tarjetas y presupuestos.')} ${t('Los avisos del celular están apagados: actívalos en los ajustes del teléfono.')}'
+              : t('Aquí verás tus pagos, tarjetas y presupuestos.'),
+          // Lleva al ajuste existente; el permiso solo se pide ahí si nunca se preguntó.
+          action: RindeButton(
+            label: t('Configurar avisos'),
+            variant: RindeButtonVariant.outline,
+            onPressed: () => showAccountSheet<void>(
+              context,
+              title: t('Avisos y recordatorios'),
+              child: const RemindersSheet(),
+            ),
+          ),
         ),
       ];
     } else {

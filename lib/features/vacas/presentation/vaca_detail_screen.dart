@@ -494,6 +494,8 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
                     value: vaca.total > 0 ? pesos(money, pr.averagePerDay) : '—',
                     hint: vaca.total == 0
                         ? t('Aparece con el primer aporte')
+                        : vaca.contributions.length == 1
+                        ? t('Con más aportes afinamos el ritmo')
                         : pr.estimatedDate == null
                         ? null
                         : t('{v1} hacia el {estimatedDate}', {

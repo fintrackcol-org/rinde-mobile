@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/region/money_text.dart' show moneyRaw;
+
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/region/region.dart';
@@ -40,7 +42,7 @@ import '../../../movements/presentation/record/movement_form.dart' show ChoiceCh
 Future<(String, RindeBannerTone)?> showDebtSheet(
   BuildContext context, {
   Debt? initial,
-  DebtKind kind = DebtKind.receivable,
+  DebtKind kind = DebtKind.payable,
   ValueChanged<DebtKind>? onCreated,
   String? dueDate,
   String? back,
@@ -64,7 +66,7 @@ class DebtSheet extends ConsumerStatefulWidget {
   const DebtSheet({
     super.key,
     this.initial,
-    this.kind = DebtKind.receivable,
+    this.kind = DebtKind.payable,
     this.onCreated,
     this.dueDate,
     this.back,
@@ -92,7 +94,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   late DebtKind _kind = widget.initial?.kind ?? widget.kind;
   int _step = 0;
   late final _person = TextEditingController(text: widget.initial?.person ?? '');
-  late String _amount = widget.initial == null ? '' : _raw(widget.initial!.amount);
+  late String _amount = widget.initial == null ? '' : moneyRaw(widget.initial!.amount);
   late String? _loanDate = widget.initial?.loanDate;
   late final _note = TextEditingController(text: widget.initial?.note ?? '');
   late bool _inInstallments = widget.initial?.installments != null;
@@ -133,11 +135,6 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   void initState() {
     super.initState();
     _opened = _snapshot;
-  }
-
-  static String _raw(num amount) {
-    final fixed = amount.toStringAsFixed(2);
-    return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
   }
 
   DebtFormValues get _values => DebtFormValues(
@@ -579,6 +576,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               if (_error case final error?) ...[
                 const SizedBox(height: RindeSpace.s4),
                 RindeBanner(message: error),
+              ],
+              if (_step == 1 && !_editing) ...[
+                const SizedBox(height: RindeSpace.s4),
+                Text(
+                  t('Se guardará en «{side}».', {'side': debtWords(t, _kind).tab}),
+                  textAlign: TextAlign.center,
+                  style: RindeType.small.copyWith(color: p.inkSoft),
+                ),
               ],
               const SizedBox(height: RindeSpace.s5),
               // «Atrás» con borde a la izquierda y el principal al lado (DebtForm.jsx).

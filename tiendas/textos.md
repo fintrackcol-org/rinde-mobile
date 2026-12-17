@@ -18,7 +18,7 @@ Descripción completa:
 
 Registra ingresos y gastos con texto o voz. Lleva el control de tus deudas, cuotas y tarjetas. Revisa tus presupuestos, tus próximos pagos y el avance de tus metas de ahorro.
 
-Consulta tus movimientos y conoce cómo va tu plata. Puedes usar Rinde sin conectar tu banco.
+Consulta tus movimientos y conoce cómo va tu plata. Rinde no se conecta a tu banco: tú anotas lo que entra y sale.
 
 Rinde no presta ni guarda tu plata. Es una herramienta para organizar tus finanzas personales.
 
@@ -36,7 +36,7 @@ Descripción completa:
 
 Registra ingresos y gastos con texto o voz. Lleva el control de tus deudas, cuotas y tarjetas. Revisa tus presupuestos, tus próximos pagos y el avance de tus metas de ahorro.
 
-Consulta tus movimientos y conoce cómo va tu plata. Puedes usar Rinde sin conectar tu banco.
+Consulta tus movimientos y conoce cómo va tu plata. Rinde no se conecta a tu banco: tú anotas lo que entra y sale.
 
 Rinde no presta ni guarda tu plata. Es una herramienta para organizar tus finanzas personales.
 
@@ -59,10 +59,10 @@ Palabras clave: gastos,ahorro,deudas,tarjetas,presupuesto,ingresos,metas,pagos,f
 |---|---:|---:|
 | Nombre (ambas) | 5 | 30 |
 | Descripción breve Play | 65 | 80 |
-| Descripción completa Play | 548 | 4000 |
+| Descripción completa Play | 570 | 4000 |
 | Subtítulo Apple | 21 | 30 |
 | Promocional Apple | 117 | 170 |
-| Descripción Apple con enlaces | 666 | 4000 |
+| Descripción Apple con enlaces | 688 | 4000 |
 | Keywords Apple (ASCII bytes) | 71 | 100 |
 
 Conteo de caracteres del texto, incluyendo enlaces en Apple; palabras clave ASCII (bytes = caracteres). No se probó consola ni build; repetir al editar. No se promete ahorro, no hay precios, competidores o fotos por WhatsApp.

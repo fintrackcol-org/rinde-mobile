@@ -211,6 +211,15 @@ Map<String, dynamic> debtBody(DebtFormValues v, {DebtKind? kind}) {
   };
 }
 
+/// Fecha de la última cuota (AAAA-MM-DD), solo con fechas: primera cuota + (cuotas - 1) periodos. null si
+/// falta la cantidad, la frecuencia o la primera cuota.
+String? debtLastInstallmentDate(Debt debt) {
+  final n = debt.installments, frequency = debt.frequency, first = debt.firstDueDate;
+  return n == null || n < 1 || frequency == null || first == null
+      ? null
+      : addPeriods(first, frequency, n - 1);
+}
+
 /// «4 cuotas de $50.000 · la última el 12 feb» antes de guardar (planPreview de DebtForm.jsx). null si
 /// falta algo para calcularla.
 String? debtPlanPreview(

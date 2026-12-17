@@ -13,6 +13,8 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_art.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_line.dart';
 import '../../../design/widgets/rinde_segmented.dart';
@@ -280,9 +282,7 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
         const SizedBox(height: RindeSpace.s3),
         Text(
           _group
-              ? t(
-                  'Junten plata en grupo para una meta. Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.',
-                )
+              ? '${t('Una vaca es una meta entre varias personas.')} ${t('Rinde no guarda la plata: solo lleva la cuenta de lo que pone cada uno.')}'
               : t('Cada peso que apartas sale de tu plata disponible.'),
           style: RindeType.body.copyWith(color: p.ink.withValues(alpha: 0.7)),
         ),
@@ -354,14 +354,6 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
     // Sin Mi plata leída no se sabe si hay pagos fijos: mejor no pedirlos a quien ya los tiene.
     final profileRead = ref.watch(moneyProfileProvider(ref.watch(accountProvider))).hasValue;
     return [
-      if (profileRead) ...[
-        _CushionCard(
-          fixed: plata.fixed,
-          meta: cushionMeta,
-          onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
-        ),
-        const SizedBox(height: RindeSpace.s4),
-      ],
       if (others.isEmpty)
         HomeSurface(
           radius: RindeRadius.brX3,
@@ -388,6 +380,15 @@ class _MetasScreenState extends ConsumerState<MetasScreen> with _VacasList {
             ],
           ),
         ),
+      // Opción secundaria: va después de las metas propias.
+      if (profileRead) ...[
+        const SizedBox(height: RindeSpace.s4),
+        _CushionCard(
+          fixed: plata.fixed,
+          meta: cushionMeta,
+          onCreate: () => _create(name: t('Fondo de emergencia'), goal: plata.fixed * 3),
+        ),
+      ],
       ..._done([for (final meta in completed) _MetaCard(meta: meta, onSave: () => _save(meta))]),
     ];
   }
@@ -503,6 +504,7 @@ class _CushionCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (!largeText(context)) const RindeArtImage(RindeArt.shield, size: 48),
         ],
       ),
       const SizedBox(height: RindeSpace.s2),
@@ -586,6 +588,16 @@ class _MetaCard extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // shortcut: la meta no guarda un objeto elegido; se deduce del nombre. Añadir el
+                      // campo al servidor cuando se quiera elegir a mano.
+                      if (!stacked) ...[
+                        CategoryBadge(
+                          art: suggestCategoryArt(meta.name) ?? RindeArt.star,
+                          colorKey: 'emerald',
+                          size: 44,
+                        ),
+                        const SizedBox(width: RindeSpace.s3),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,6 +689,10 @@ class _VacaCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!largeText(context)) ...[
+                  const CategoryBadge(art: RindeArt.group, colorKey: 'fuchsia', size: 40),
+                  const SizedBox(width: RindeSpace.s3),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

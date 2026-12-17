@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../../../app/routes.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/i18n/tr.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
@@ -16,6 +18,7 @@ import '../../../design/widgets/rinde_spinner.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../home/presentation/home_screen.dart';
+import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 
 /// Entrada a la app con sesión. Primero trae el perfil (GET /users/me), porque el login no dice
@@ -30,7 +33,15 @@ class EntryScreen extends ConsumerWidget {
     final profile = ref.watch(profileProvider(ref.watch(accountProvider)));
     // Lo último que se supo manda: ni una recarga ni su fallo levantan el bloqueo de los términos.
     if (profile.value?.termsAccepted == false) {
-      return const Scaffold(body: SafeArea(child: _TermsGate()));
+      // Superficie clara: iconos oscuros en la barra de estado (con fondo oscuro, claros).
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            (context.palette.brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
+        child: const Scaffold(body: SafeArea(child: _TermsGate())),
+      );
     }
     return switch (profile) {
       // Solo espera la primera vez: un fallo deja pasar, y una recarga (o su reintento) no tapa el Inicio.
@@ -155,6 +166,7 @@ class _WelcomeGate extends ConsumerStatefulWidget {
 class _WelcomeGateState extends ConsumerState<_WelcomeGate> {
   /// Destino al que ya se mandó: cada decisión navega una sola vez, no en cada redibujado.
   String? _sent;
+  bool _anonCleared = false;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +186,11 @@ class _WelcomeGateState extends ConsumerState<_WelcomeGate> {
         : fresh.welcomeDone && pending.value == true && !deferred
         ? Routes.onboardingQuestions
         : null;
+    if (fresh != null && target != Routes.onboarding && !_anonCleared) {
+      // Cuenta que no pasa por la bienvenida completa: el borrador de quien respondió sin cuenta sobra.
+      _anonCleared = true;
+      unawaited(ref.read(draftStoreProvider).clear('anon'));
+    }
     if (target == null) {
       _sent = null;
     } else if (_sent != target) {

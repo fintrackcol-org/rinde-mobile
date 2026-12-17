@@ -30,7 +30,10 @@ class WelcomeScreen extends ConsumerWidget {
     final rinHeight = (size.height * 0.26).clamp(144.0, 224.0);
     final discSize = rinHeight * 96 / 112;
     // Título: text-[clamp(2.5rem,12vw,3rem)] con leading 0.98 y tracking -0.04em.
-    final titleSize = (size.width * 0.12).clamp(40.0, 48.0);
+    final titleSize = (size.width * 0.09).clamp(
+      30.0,
+      38.0,
+    ); // título largo (pregunta): más chico que el lema anterior
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -85,7 +88,7 @@ class WelcomeScreen extends ConsumerWidget {
                             child: Semantics(
                               header: true,
                               child: Text(
-                                t('Empieza a controlar tus gastos hoy.'),
+                                t('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'),
                                 textAlign: TextAlign.center,
                                 // El título ya es enorme: con texto grande del sistema crece hasta 1,3x
                                 // para que las palabras no se partan a 320 de ancho.
@@ -103,7 +106,7 @@ class WelcomeScreen extends ConsumerWidget {
                           _Rise(
                             index: 1,
                             child: Text(
-                              t('Crea tu cuenta en menos de un minuto. Sin tarjeta, sin letra pequeña.'),
+                              t('Contamos también tus cuotas.'),
                               textAlign: TextAlign.center,
                               style: RindeType.body.copyWith(color: RindeBrand.onVioletMuted),
                             ),
@@ -113,7 +116,7 @@ class WelcomeScreen extends ConsumerWidget {
                           _Rise(
                             index: 2,
                             child: RindeButton(
-                              label: t('Crear cuenta gratis'),
+                              label: t('Empezar sin cuenta'),
                               variant: RindeButtonVariant.onBrand,
                               pill: true,
                               trailing: const RindeIcon(RindeIcons.arrowRight, size: 16),

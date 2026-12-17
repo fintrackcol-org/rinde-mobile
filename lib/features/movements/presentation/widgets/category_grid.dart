@@ -5,6 +5,7 @@ import '../../../../core/i18n/tr.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_art.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../account/presentation/widgets/categories_sheet.dart' show showNewCategorySheet;
 import '../../domain/movement.dart';
@@ -50,6 +51,7 @@ class CategoryGrid extends ConsumerWidget {
       required bool selected,
       VoidCallback? onTap,
       bool dashed = false,
+      Color? fill,
     }) => Semantics(
       button: true,
       selected: selected,
@@ -60,7 +62,7 @@ class CategoryGrid extends ConsumerWidget {
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: Material(
-          color: selected ? p.brandSoft.withValues(alpha: 0.6) : Colors.transparent,
+          color: fill ?? (selected ? p.brandSoft.withValues(alpha: 0.6) : p.surface),
           shape: RoundedRectangleBorder(
             borderRadius: RindeRadius.brXl,
             side: BorderSide(
@@ -68,6 +70,8 @@ class CategoryGrid extends ConsumerWidget {
                   ? p.brand
                   : hasError
                   ? p.negative.withValues(alpha: 0.5)
+                  : fill != null
+                  ? Colors.transparent
                   : p.ink.withValues(alpha: dashed ? 0.25 : 0.1),
               width: selected ? 2 : 1,
             ),
@@ -83,7 +87,25 @@ class CategoryGrid extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 6,
                   children: [
-                    icon,
+                    // El chulo además del borde: la elegida no depende solo del color.
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        icon,
+                        if (selected)
+                          PositionedDirectional(
+                            top: -6,
+                            end: -18,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: p.brand, shape: BoxShape.circle),
+                              child: RindeIcon(RindeIcons.check, size: 12, color: p.surface),
+                            ),
+                          ),
+                      ],
+                    ),
                     Text(
                       label,
                       maxLines: 2,
@@ -91,7 +113,7 @@ class CategoryGrid extends ConsumerWidget {
                       textAlign: TextAlign.center,
                       style: RindeType.caption
                           .w(FontWeight.w500)
-                          .copyWith(color: selected ? p.ink : p.ink.withValues(alpha: 0.75), height: 1.25),
+                          .copyWith(color: selected ? p.ink : p.ink.withValues(alpha: 0.85), height: 1.25),
                     ),
                   ],
                 ),
@@ -121,7 +143,15 @@ class CategoryGrid extends ConsumerWidget {
           label: c.custom ? c.name : t(c.name),
           selected: c.key == value,
           onTap: () => onChanged(c.key),
-          icon: CategoryIcon(category: c.key, size: 36),
+          // Con dibujo, el cuadro entero toma el fondo de la categoría; sin él, el cuadro pequeño.
+          fill: switch (categoryLook(c)) {
+            (art: _?, icon: _, colorKey: final color?) => categoryTileColor(context, color),
+            _ => null,
+          },
+          icon: switch (categoryLook(c)) {
+            (art: final art?, icon: _, colorKey: _?) => RindeArtImage(art, size: 40),
+            final look => CategoryBadge(icon: look.icon, colorKey: look.colorKey, size: 36),
+          },
         ),
       if (createType case final type? when options.isNotEmpty)
         tile(

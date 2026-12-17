@@ -41,6 +41,13 @@ class Block<T> {
 
 sealed class HomeHero {
   const HomeHero();
+
+  /// El tutorial resalta esta tarjeta y pide tocarla: espera mientras carga o si no se pudo traer.
+  bool get tourReady => switch (this) {
+    HeroLoading() => false,
+    HeroUnknown(:final reason) => reason == UnknownReason.noBalance,
+    _ => true,
+  };
 }
 
 /// Aún no se sabe qué tarjeta va: un solo esqueleto hasta que lleguen el saldo y el plan.
@@ -111,6 +118,7 @@ class HomeView {
     required this.stale,
     required this.loadError,
     required this.tourEligible,
+    required this.planPending,
   });
 
   final HomeHero hero;
@@ -147,6 +155,9 @@ class HomeView {
 
   /// Bienvenida hecha y tutorial sin ver, con el Inicio ya cargado.
   final bool tourEligible;
+
+  /// El plan llegó pero aún no se puede calcular (faltan las preguntas de plata). Con el plan fallido es falso.
+  final bool planPending;
 
   bool get reviewExpenses => hero is HeroPlan && (hero as HeroPlan).tone == PlanTone.negative;
 }
@@ -244,6 +255,7 @@ HomeView buildHomeView({
     offline: main.any((b) => b.offline),
     stale: (status.failed && profile != null) || (monthTotals.failed && monthTotals.value != null),
     loadError: main.any((b) => b.failed && !b.offline && !b.expired),
-    tourEligible: settled && profile.welcomeDone && !profile.tutorialDone && hero is! HeroLoading,
+    planPending: freshPlan != null && !freshPlan.ready,
+    tourEligible: settled && profile.welcomeDone && !profile.tutorialDone && hero.tourReady,
   );
 }

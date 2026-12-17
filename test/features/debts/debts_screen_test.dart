@@ -94,6 +94,8 @@ Future<GoRouter> _pump(
   Region region = kDefaultRegion,
   bool animate = false,
   FakeMoneyRepository? money,
+  // Las pruebas de siempre recorren «Me deben»; la pestaña inicial tiene su prueba aparte.
+  DebtKind? side = DebtKind.receivable,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -105,7 +107,10 @@ Future<GoRouter> _pump(
         path: Routes.app,
         builder: (_, _) => const Scaffold(body: Text('INICIO')),
       ),
-      GoRoute(path: Routes.debts, builder: (_, _) => const DebtsScreen()),
+      GoRoute(
+        path: Routes.debts,
+        builder: (_, _) => DebtsScreen(side: side),
+      ),
       GoRoute(path: Routes.debtPayments, builder: (_, _) => const DebtPaymentsScreen()),
       GoRoute(
         path: '${Routes.debts}/:id',
@@ -209,10 +214,10 @@ void main() {
       expect(find.text('le presté para el bus'), findsNothing);
       expect(find.text('Ya me pagó todo'), findsNothing);
       expect(find.byTooltip('Editar la cuenta de Laura Gómez'), findsNothing);
-      // El resumen del lado: la próxima cuota y el historial de abonos.
+      // El resumen del lado: con una sola deuda no repite la próxima cuota de su tarjeta; sí el historial.
       expect(find.text('Resumen'), findsOneWidget);
-      expect(find.text('Próxima cuota'), findsOneWidget);
-      expect(find.text('Laura Gómez · vence en 7 días'), findsOneWidget);
+      expect(find.text('Próxima cuota'), findsNothing);
+      expect(find.text('Laura Gómez · vence en 7 días'), findsNothing);
       expect(find.text('Historial de abonos'), findsOneWidget);
       // Las saldadas de este lado; el movimiento se ve en su detalle.
       expect(find.text('Saldadas'), findsOneWidget);
@@ -302,14 +307,62 @@ void main() {
       expect(find.text('Esta cuenta ya está saldada'), findsNothing);
     });
 
-    testWidgets('sin lado en la ruta abre el que tiene pendientes: «Debo» si nadie te debe', (tester) async {
+    testWidgets('sin lado en la ruta abre en «Debo»; «Me deben» solo si es lo único pendiente', (
+      tester,
+    ) async {
       repo.onList = () async => debtsOf([_qa, _mama]);
-      await _pump(tester);
+      await _pump(tester, side: null);
       expect(find.text('Prueba QA'), findsOneWidget);
       expect(find.text('Mamá'), findsNothing);
       // Al agregar, la hoja nace en ese lado.
       await _tap(tester, find.text('Agregar'));
       expect(find.text('¿A quién le debes?'), findsOneWidget);
+
+      // Con pendientes de los dos lados, primero lo que debes.
+      repo.onList = () async => debtsOf([_qa, _laura]);
+      await _pump(tester, side: null);
+      expect(find.text('Prueba QA'), findsOneWidget);
+      expect(find.text('Laura Gómez'), findsNothing);
+
+      repo.onList = () async => debtsOf([_laura]);
+      await _pump(tester, side: null);
+      expect(find.text('Laura Gómez'), findsOneWidget);
+
+      repo.onList = () async => debtsOf([]);
+      await _pump(tester, side: null);
+      expect(
+        find.text('No le debes a nadie. Anota aquí lo que te prestan para no olvidarlo.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin lado en la ruta: saldar en el detalle y volver no cambia de pestaña', (tester) async {
+      repo.onList = () async => debtsOf([_laura]);
+      final router = await _pump(tester, side: null);
+      await _openDebt(tester, 'Laura Gómez');
+      // Mientras tanto aparece una deuda propia y Laura paga: «Me deben» ya no es lo único pendiente.
+      repo.onList = () async => debtsOf([_qa, _mama]);
+      await _tap(tester, find.text('Ya me pagó todo'));
+      await _tap(tester, find.text('Ya me pagó todo').last);
+      await _tap(tester, find.text('Volver a la deuda'));
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(DebtsScreen), findsOneWidget);
+      expect(find.text('Prueba QA'), findsNothing, reason: 'sigue en «Me deben»');
+      expect(find.text('Todo está saldado.'), findsOneWidget);
+    });
+
+    testWidgets('sin lado en la ruta: «Agregar» antes de que llegue la lista no fija la pestaña', (
+      tester,
+    ) async {
+      final list = Completer<DebtsList>();
+      repo.onList = () => list.future;
+      await _pump(tester, side: null);
+      await _tap(tester, find.text('Agregar'));
+      await _tap(tester, find.byTooltip('Cerrar'));
+      list.complete(debtsOf([_laura]));
+      await tester.pumpAndSettle();
+      expect(find.text('Laura Gómez'), findsOneWidget, reason: '«Me deben» es lo único pendiente');
     });
 
     testWidgets('vacío por lado: la invitación y «Agregar»; «Todo está saldado.» si solo hay saldadas', (
@@ -436,7 +489,7 @@ void main() {
         expect(find.textContaining(digits), findsNothing, reason: digits);
       }
       expect(find.text('Laura Gómez'), findsOneWidget);
-      expect(find.textContaining('vence en 7 días'), findsWidgets, reason: 'las fechas siguen a la vista');
+      expect(find.textContaining('ence en 7 días'), findsWidgets, reason: 'las fechas siguen a la vista');
       expect(find.bySemanticsLabel(RegExp('Me deben · 1, Monto oculto')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Pagado Monto oculto de Monto oculto')), findsOneWidget);
       expect(
@@ -467,7 +520,8 @@ void main() {
         await _pump(tester, region: region);
         expect(find.text(owed), findsOneWidget);
         expect(find.text(owe), findsOneWidget);
-        expect(find.text(left), findsOneWidget);
+        // Con una sola deuda pendiente el resumen no repite su próxima cuota.
+        expect(find.text(left), findsNothing);
         expect(find.text(formatFor(region).money(200000)), findsOneWidget);
         await _tap(tester, find.text(region.language == 'en' ? 'Add' : 'Adicionar'));
         expect(find.text(region.language == 'en' ? 'How much? (USD)' : 'Quanto? (BRL)'), findsOneWidget);
@@ -521,7 +575,7 @@ void main() {
       expect(find.text('Borrar deuda'), findsOneWidget);
       // «Abonar» desde el detalle vuelve a la deuda, no a la lista.
       await _tap(tester, find.text('Abonar'));
-      await _tap(tester, find.text('Registrar abono').last);
+      await _tap(tester, find.textContaining('Registrar abono de'));
       expect(find.text('Volver a la deuda'), findsOneWidget);
     });
 
@@ -698,6 +752,7 @@ void main() {
         await _tap(tester, find.text('Siguiente'));
         expect(find.text('PASO 2 DE 2 · CÓMO SE PAGA'), findsOneWidget);
         expect(find.text('¿Para cuándo? (opcional)'), findsOneWidget);
+        expect(find.text('Se guardará en «Debo».'), findsOneWidget);
         expect(
           find.text('Esto no cambia lo que tienes en Mi plata hasta que registres un abono.'),
           findsOneWidget,
@@ -1146,7 +1201,12 @@ void main() {
       await _pump(tester);
       await _openDebt(tester, 'Laura Gómez');
       await _tap(tester, find.text('Borrar deuda'));
-      expect(find.text('¿Borrar la deuda de Laura Gómez? No se puede deshacer.'), findsOneWidget);
+      expect(
+        find.text(
+          '¿Borrar la deuda de Laura Gómez? Se borra la deuda y sus abonos. Los movimientos que ya anotaste se conservan. No se puede deshacer.',
+        ),
+        findsOneWidget,
+      );
       await _tap(tester, find.text('Cancelar'));
       expect(repo.calls.where((c) => c.startsWith('delete ')), isEmpty);
       await _tap(tester, find.text('Borrar deuda'));
@@ -1190,7 +1250,8 @@ void main() {
       expect(find.text('¿Cuándo?'), findsOneWidget);
       expect(find.text('23 nov'), findsOneWidget, reason: 'hoy por defecto');
       expect(find.text('Anotar el gasto en Movimientos'), findsOneWidget);
-      expect(find.text('Así tu saldo de hoy queda bien.'), findsOneWidget);
+      expect(find.textContaining('Si ya lo anotaste, desmárcala para no duplicarlo.'), findsOneWidget);
+      expect(find.text('Registrar abono de ${_m(100000)}'), findsOneWidget);
       expect(find.textContaining('queda saldada'), findsNothing, reason: 'una cuota no la salda');
       await _tap(tester, find.text('Todo lo que falta (${_m(200000)})'));
       expect(tester.widget<TextField>(_money('¿Cuánto pagaste?')).controller!.text, '200.000');
@@ -1238,7 +1299,7 @@ void main() {
       await tester.enterText(_money('¿Cuánto te pagó?'), '60001');
       await tester.pump();
       final save = find
-          .descendant(of: find.byType(DebtPaymentSheet), matching: find.text('Registrar abono'))
+          .descendant(of: find.byType(DebtPaymentSheet), matching: find.textContaining('Registrar abono de'))
           .last;
       await _tap(tester, save);
       expect(find.text('No puede pasar de lo que falta (${_m(60000)})'), findsOneWidget);
@@ -1449,7 +1510,12 @@ void main() {
       await tester.enterText(_money('¿Cuánto pagaste?'), '300000');
       await _tap(
         tester,
-        find.descendant(of: find.byType(DebtPaymentSheet), matching: find.text('Registrar abono')).last,
+        find
+            .descendant(
+              of: find.byType(DebtPaymentSheet),
+              matching: find.textContaining('Registrar abono de'),
+            )
+            .last,
       );
       expect(find.text('No puede pasar de lo que falta (Monto oculto)'), findsOneWidget);
       handle.dispose();
