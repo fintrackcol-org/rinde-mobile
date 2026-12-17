@@ -41,12 +41,14 @@ de la lección (B11-8a) todavía no están programadas: sus imágenes son **maqu
 
 ### La cuenta vacía
 
-- Con los datos al día, Rin saluda una vez por sesión, con cara feliz, y queda quieto.
+- **La regla vigente es B10-2: Rin saluda feliz.** Lo hace una vez por sesión, con los datos al día, y queda
+  quieto.
 - Con un pago en riesgo, datos viejos, un error o el Inicio cargando, está quieto y no saluda.
 
-**La app todavía no hace esto.** El cambio es de B10-3:
+**La cara tranquila que se ve hoy al saludar no es una regla: es un pendiente.** La app todavía no sigue
+B10-2, y lo corrige César en B10-3:
 
-| | Cómo debe ser (B10-2) | Cómo está hoy (`home_empty.dart`) |
+| | Regla vigente (B10-2) | Pendiente: así está hoy `home_empty.dart` |
 |---|---|---|
 | Cara al saludar | Feliz | Tranquilo |
 | Cuándo saluda | Solo con los datos al día y sin un pago en riesgo | La primera vez que se ve la cuenta vacía en la sesión, sin mirar nada más |
@@ -116,8 +118,8 @@ Hay dos clases de imágenes:
 | Captura de la app | Captura de la app | Captura de la app |
 | <img src="rin-inicio-lecciones/cuenta-vacia-saluda-hoy.png" alt="Cuenta vacía: Rin tranquilo saluda" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-quieto.png" alt="Cuenta vacía: Rin quieto" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-letra-1-3.png" alt="Cuenta vacía con letra 1,3: el botón no se corta" width="220"> |
 
-En la 3, B10-2 pide la cara **C** (feliz). Hoy la app usa la **D** (tranquilo). La captura se cambia con
-B10-3.
+La 3 muestra el pendiente, no la regla: Rin debe saludar con la cara **C** (feliz), y hoy la app usa la **D**
+(tranquilo). La captura se cambia cuando César termine B10-3.
 
 #### La lección
 
