@@ -186,10 +186,8 @@ class FreeMoney {
     this.money,
     this.free = 0,
     this.shortfall = 0,
-    this.perDay = 0,
-    this.days = 0,
-    this.monthEnd = false,
     this.horizonEnd = '',
+    this.nextIncomeDate,
     this.missing = const [],
     this.warnings = const [],
   });
@@ -199,10 +197,6 @@ class FreeMoney {
     String date(String key) => switch (json[key]) {
       final String value when _isoDate.hasMatch(value) => value,
       _ => throw ContractException('Falta "$key" o no es una fecha'),
-    };
-    int whole(String key, int min) => switch (json[key]) {
-      final int value when value >= min => value,
-      _ => throw ContractException('Falta "$key" o no es un entero válido'),
     };
     List<String> codes(String key) => [
       if (json[key] case final List<dynamic> list)
@@ -229,14 +223,8 @@ class FreeMoney {
       money: _money(json, 'money'),
       free: _money(json, 'free'),
       shortfall: _money(json, 'shortfall'),
-      perDay: whole('perDay', 0),
-      days: whole('days', 1),
-      monthEnd: switch (json['horizonKind']) {
-        'next_income' => false,
-        'month_end' => true,
-        _ => throw const ContractException('"horizonKind" desconocido'),
-      },
       horizonEnd: date('horizonEnd'),
+      nextIncomeDate: json['nextIncomeDate'] == null ? null : date('nextIncomeDate'),
       warnings: codes('warnings'),
     );
   }
@@ -252,14 +240,12 @@ class FreeMoney {
   /// Las cifras y el horizonte solo valen si [status] no es [FreeStatus.missing].
   final num free;
   final num shortfall;
-  final int perDay;
-  final int days;
 
-  /// Sin fecha de ingreso: el horizonte es un fin de mes, no un pago.
-  final bool monthEnd;
-
-  /// AAAA-MM-DD.
+  /// AAAA-MM-DD: hasta cuándo alcanza la cifra.
   final String horizonEnd;
+
+  /// AAAA-MM-DD; null si no hay una fecha de ingreso (el horizonte es un fin de mes).
+  final String? nextIncomeDate;
 
   /// Qué falta, en el orden en que hay que pedirlo.
   final List<String> missing;

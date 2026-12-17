@@ -100,25 +100,12 @@ class HeroCard extends ConsumerWidget {
           ),
         };
         final free = tone == PlanTone.free;
-        // Con 0 libre (o menos) no hay «al día» que prometer.
-        final perDay =
-            free &&
-                plan.free > 0 &&
-                plan.mode == 'daily' &&
-                plan.perDay != null &&
-                plan.perDay! > 0 &&
-                plan.nextPay != null
-            ? t('Más o menos {amount} al día hasta el {date}', {
-                'amount': money(plan.perDay!),
-                'date': dayAndMonth(plan.nextPay!, region),
-              })
-            : null;
         final fg = free ? RindeBrand.white : p.ink;
         final basis = t('Según lo que anotas');
         return HeroFrame(
           skin: free ? HeroSkin.violet : HeroSkin.negative,
           onTap: open,
-          label: money.spoken('$title: $amount. ${perDay == null ? '' : '$perDay. '}$detail. $basis$seeMore'),
+          label: money.spoken('$title: $amount. $detail. $basis$seeMore'),
           children: [
             HeroEyebrow(title, color: free ? RindeBrand.white : p.ink.withValues(alpha: 0.85), chevron: fg),
             MoneyText(
@@ -127,12 +114,6 @@ class HeroCard extends ConsumerWidget {
               fit: true,
               style: RindeType.amount.copyWith(color: free ? RindeBrand.white : p.negative),
             ),
-            if (perDay != null)
-              MoneyText(
-                perDay,
-                money: money,
-                style: RindeType.lead.w(FontWeight.w600).copyWith(color: fg),
-              ),
             MoneyText(
               detail,
               money: money,
@@ -169,33 +150,17 @@ class HeroCard extends ConsumerWidget {
         );
 
       case HeroFree(money: final free, :final negative):
-        final title = negative
-            ? t('Te faltan · estimado')
-            : free.monthEnd
-            ? t('Libre para gastar · estimado')
-            : t('Libre hasta tu próximo ingreso');
+        final title = negative ? t('Te faltan · estimado') : t('Libre para gastar');
         final amount = money(negative ? free.shownShortfall : free.shownFree);
         final date = {'date': dayAndMonth(free.horizonEnd, region)};
-        final until = !free.monthEnd
-            ? t('hasta tu ingreso del {date}', date)
-            // Cerca de fin de mes el servidor llega al mes siguiente: se dice cuál.
-            : free.horizonEnd.substring(0, 7) == free.today.substring(0, 7)
-            ? t('hasta fin de mes ({date})', date)
-            : t('hasta el {date}', date);
-        final perDay = negative
-            ? null
-            : t('{amount} al día por {days}, contando hoy', {
-                'amount': money(free.perDay),
-                'days': free.days == 1 ? t('1 día') : t('{days} días', {'days': free.days}),
-              });
-        final detail = negative ? t('para tus pagos {until}', {'until': until}) : until;
+        final detail = negative ? t('para tus pagos hasta el {date}', date) : t('Hasta el {date}', date);
         final basis = t('Según lo que anotas');
         final fg = negative ? p.ink : RindeBrand.white;
         final soft = negative ? p.ink.withValues(alpha: 0.85) : RindeBrand.onVioletMuted;
         return HeroFrame(
           skin: negative ? HeroSkin.negative : HeroSkin.violet,
           onTap: open,
-          label: money.spoken('$title: $amount. ${perDay == null ? '' : '$perDay, '}$detail. $basis$seeMore'),
+          label: money.spoken('$title: $amount. $detail. $basis$seeMore'),
           children: [
             HeroEyebrow(title, color: negative ? soft : fg, chevron: fg),
             MoneyText(
@@ -204,22 +169,16 @@ class HeroCard extends ConsumerWidget {
               fit: true,
               style: RindeType.amount.copyWith(color: negative ? p.negative : fg),
             ),
-            if (perDay != null)
-              MoneyText(
-                perDay,
-                money: money,
-                style: RindeType.lead.w(FontWeight.w600).copyWith(color: fg),
-              ),
             Text(detail, style: RindeType.meta.copyWith(color: soft)),
             Text(basis, style: RindeType.meta.copyWith(color: soft)),
           ],
         );
 
       case HeroMissing(:final what):
-        final title = t('Libre hasta tu próximo ingreso');
+        final title = t('Libre para gastar');
         final (why, route) = switch (what) {
           'income_type' => (t('Cuéntanos cómo te entra la plata para calcularlo.'), Routes.myMoney),
-          'balance' => (t('Dinos cuánta plata tienes hoy para calcularlo.'), Routes.fixBalance),
+          'balance' => (t('Agrega tu saldo para empezar'), Routes.fixBalance),
           'next_income_date' => (t('Dinos qué día te entra plata para calcularlo.'), Routes.myMoney),
           'currency_unsupported' => (
             t('Tienes una vaca en otra moneda y todavía no podemos calcularlo.'),
@@ -307,7 +266,7 @@ class HeroCard extends ConsumerWidget {
         // La raya dice «no hay cifra»; el porqué va escrito al lado. Nunca un cero.
         final dash = ExcludeSemantics(child: Text('—', style: RindeType.amount));
         if (reason == UnknownReason.noBalance) {
-          final why = t('Todavía no sabemos cuánta plata tienes.');
+          final why = t('Agrega tu saldo para empezar');
           return HeroFrame(
             skin: HeroSkin.violet,
             gap: RindeSpace.s3,

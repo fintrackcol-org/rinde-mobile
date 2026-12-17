@@ -58,6 +58,16 @@ void main() {
       expect(_hero(_view(free: Block.data(FreeMoney.fromJson(freeNegativeJson))).hero), 'libre:negativo');
     });
 
+    test('sin saldo se pide el saldo aunque también falte otro dato', () {
+      final both = {
+        ...freeMissingJson,
+        'money': null,
+        'missing': ['income_type', 'balance'],
+      };
+      final hero = _view(free: Block.data(FreeMoney.fromJson(both))).hero;
+      expect((hero as HeroMissing).what, 'balance');
+    });
+
     test('si falla no cae al plan ni a la cifra de antes', () {
       expect(_hero(_view(free: const Block.failed(serverError)).hero), 'nada:error');
       expect(_hero(_view(free: const Block.failed(offlineError)).hero), 'nada:offline');

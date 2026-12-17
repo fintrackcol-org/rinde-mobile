@@ -266,7 +266,7 @@ void main() {
           }
 
           expect(view.hero, switch (scenario) {
-            DemoScenario.nuevo ||
+            DemoScenario.nuevo => isA<HeroMissing>().having((h) => h.what, 'qué falta', 'balance'),
             DemoScenario.movimientos ||
             DemoScenario.sinPlan => isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'),
             DemoScenario.planListo => _free(190000 / scale),
@@ -395,26 +395,29 @@ void main() {
       final c = await open(scenario: 'nuevo');
       await c.read(onboardingRepositoryProvider).finishWelcome(const {});
       final view = await home(c);
-      expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'));
+      expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'balance'));
       expect(view.footer, HomeFooter.none);
     });
 
-    test('«Sin plan»: guardar las fuentes (MoneyWriter) fija el tipo y el Inicio pasa a «Libre hasta tu próximo ingreso»', () async {
-      final c = await open(scenario: 'sinPlan');
-      var view = await home(c);
-      expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'));
+    test(
+      '«Sin plan»: guardar las fuentes (MoneyWriter) fija el tipo y el Inicio pasa a «Libre para gastar»',
+      () async {
+        final c = await open(scenario: 'sinPlan');
+        var view = await home(c);
+        expect(view.hero, isA<HeroMissing>().having((h) => h.what, 'qué falta', 'income_type'));
 
-      await c.read(moneyWriterProvider).saveSources([
-        const IncomeSourceForm(kind: IncomeKind.sueldo, amount: '700000', payDays: [30]).toApi(),
-      ]);
-      view = await home(c);
-      // Como el servidor: con tipo de ingreso, la plata que dan los movimientos (700.000 − 287.700) y
-      // sin pagos, todo queda libre. No se inventa ninguna cifra.
-      expect(view.hero, _free(412300));
-      expect((planOf(c).money, planOf(c).pendingTotal, planOf(c).free), (412300, 0, 412300));
-      expect(view.footer, HomeFooter.none);
-      expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
-    });
+        await c.read(moneyWriterProvider).saveSources([
+          const IncomeSourceForm(kind: IncomeKind.sueldo, amount: '700000', payDays: [30]).toApi(),
+        ]);
+        view = await home(c);
+        // Como el servidor: con tipo de ingreso, la plata que dan los movimientos (700.000 − 287.700) y
+        // sin pagos, todo queda libre. No se inventa ninguna cifra.
+        expect(view.hero, _free(412300));
+        expect((planOf(c).money, planOf(c).pendingTotal, planOf(c).free), (412300, 0, 412300));
+        expect(view.footer, HomeFooter.none);
+        expect((await store.read('demo-sinPlan')).incomeType, 'fecha_fija');
+      },
+    );
 
     test('el estado expone los nombres de los pagos guardados, no los del escenario', () async {
       final c = await open(scenario: 'planListo');

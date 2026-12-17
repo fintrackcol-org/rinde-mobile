@@ -373,21 +373,19 @@ class DemoHomeRepository implements HomeRepository {
   /// hoy. Sus cifras no son las de [_plan]: Mi plata pasa a la misma cifra en B03-5.
   Map<String, dynamic> _free(DemoState state, List<Object?> debts) {
     final m = state.fixed;
-    Map<String, dynamic> fixed(num money, num free, {num perDay = 0, int days = 16}) => {
+    Map<String, dynamic> fixed(num money, num free, {int days = 16}) => {
       'status': free < 0 ? 'negative' : 'ok',
       'today': _day(0),
       'money': m(money),
       'free': m(free),
       'shortfall': m(math.max(0, -free)),
-      'perDay': m(perDay).floor(),
-      'days': days,
-      'horizonKind': 'next_income',
       'horizonEnd': _day(days),
+      'nextIncomeDate': _day(days),
       'missing': const <String>[],
       'warnings': const <String>[],
     };
     return switch (scenario) {
-      DemoScenario.planListo => fixed(850000, 190000, perDay: 11875),
+      DemoScenario.planListo => fixed(850000, 190000),
       DemoScenario.teFaltan => fixed(300000, -300000),
       DemoScenario.negativo => fixed(-35000, -80000, days: 6),
       _ => _journeyFree(state, debts),
@@ -415,7 +413,6 @@ class DemoHomeRepository implements HomeRepository {
     var end = monthEnd ? clamped(now.month, 31) : paydays.first;
     // Piso de 14 días, contando hoy.
     if (monthEnd && end.difference(today).inDays + 1 < 14) end = clamped(now.month + 1, 31);
-    final days = end.difference(today).inDays + (monthEnd ? 1 : 0);
     int cents(num value) => (value * 100).round();
     final free =
         cents(money!) -
@@ -429,10 +426,8 @@ class DemoHomeRepository implements HomeRepository {
       'money': money,
       'free': free / 100,
       'shortfall': math.max(0, -free) / 100,
-      'perDay': math.max(0, free) ~/ 100 ~/ days,
-      'days': days,
-      'horizonKind': monthEnd ? 'month_end' : 'next_income',
       'horizonEnd': isoDay(end),
+      'nextIncomeDate': monthEnd ? null : isoDay(end),
       'missing': const <String>[],
       'warnings': const <String>[],
     };

@@ -31,7 +31,7 @@ class AppConfig {
   );
 
   /// El Inicio pide «libre hasta tu próximo ingreso» (GET /liquidity/free, contrato B03-1) en vez del
-  /// plan. Apagado hasta que B03-2 esté en QA; para usuarios reales espera también a B12-2 (D3).
+  /// plan. Apagado hasta comprobar B03-2 en QA; para usuarios reales espera también a B12-2 (D3).
   final bool freeMoney;
 
   /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.

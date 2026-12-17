@@ -381,17 +381,14 @@
  "Almuerzo": "Lunch",
  "Agrega el extracto de tu tarjeta para afinar": "Add your card statement to fine-tune this",
  "Cuéntanos cómo te entra la plata para calcularlo.": "Tell us how you get paid so we can work it out.",
- "Dinos cuánta plata tienes hoy para calcularlo.": "Tell us how much money you have today so we can work it out.",
  "Dinos qué día te entra plata para calcularlo.": "Tell us what day you get paid so we can work it out.",
- "Libre hasta tu próximo ingreso": "Free until your next income",
  "Nos falta un dato para calcularlo.": "We're missing something to work it out.",
  "Pon la fecha de tu deuda para afinar": "Add your debt's due date to fine-tune this",
  "Puede faltar algún pago anterior al 1 de {month}. Revisa tus atrasos": "A payment from before {month} 1 may be missing. Check what's overdue",
  "Tienes un pago vencido": "You have an overdue payment",
  "Tienes una vaca en otra moneda y todavía no podemos calcularlo.": "You have a pool in another currency and we can't work it out yet.",
- "hasta el {date}": "until {date}",
- "hasta fin de mes ({date})": "until the end of the month ({date})",
- "hasta tu ingreso del {date}": "until your income on {date}",
- "para tus pagos {until}": "for your payments {until}",
- "{amount} al día por {days}, contando hoy": "{amount} a day for {days}, counting today"
+ "Agrega tu saldo para empezar": "Add your balance to get started",
+ "Hasta el {date}": "Until {date}",
+ "Libre para gastar": "Free to spend",
+ "para tus pagos hasta el {date}": "for your payments until {date}"
 }

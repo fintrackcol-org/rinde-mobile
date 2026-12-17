@@ -28,8 +28,9 @@ void main() {
   group('FreeMoney (GET /liquidity/free)', () {
     test('lee los ejemplos del contrato B03-1', () {
       final ok = FreeMoney.fromJson(freeNormalJson);
-      expect((ok.status, ok.free, ok.perDay, ok.days), (FreeStatus.ok, 190000, 11875, 16));
-      expect((ok.monthEnd, ok.horizonEnd), (false, '2026-12-30'));
+      expect((ok.status, ok.free), (FreeStatus.ok, 190000));
+      expect((ok.horizonEnd, ok.nextIncomeDate), ('2026-12-30', '2026-12-30'));
+      expect(FreeMoney.fromJson({...freeNormalJson, 'nextIncomeDate': null}).nextIncomeDate, isNull);
       final missing = FreeMoney.fromJson(freeMissingJson);
       expect((missing.status, missing.missing.single), (FreeStatus.missing, 'next_income_date'));
       final negative = FreeMoney.fromJson(freeNegativeJson);
@@ -40,10 +41,7 @@ void main() {
       for (final broken in <Map<String, dynamic>>[
         {...freeNormalJson, 'status': 'otro'},
         {...freeNormalJson, 'free': null},
-        {...freeNormalJson, 'perDay': null},
-        {...freeNormalJson, 'perDay': -1},
-        {...freeNormalJson, 'days': 0},
-        {...freeNormalJson, 'horizonKind': null},
+        {...freeNegativeJson, 'shortfall': null},
         {...freeNormalJson, 'horizonEnd': 'mañana'},
         {...freeMissingJson, 'today': null},
       ]) {

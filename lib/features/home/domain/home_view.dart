@@ -69,7 +69,7 @@ class HeroPlan extends HomeHero {
       : PlanTone.free;
 }
 
-/// «Libre hasta tu próximo ingreso»: la cifra del servidor, o cuánto falta.
+/// «Libre para gastar» hasta el próximo ingreso: la cifra del servidor, o cuánto falta.
 class HeroFree extends HomeHero {
   const HeroFree(this.money);
   final FreeMoney money;
@@ -81,7 +81,7 @@ class HeroFree extends HomeHero {
 class HeroMissing extends HomeHero {
   const HeroMissing(this.what);
 
-  /// `missing[0]` del contrato; null si no llegó.
+  /// El saldo si falta; si no, `missing[0]` del contrato. null si no llegó.
   final String? what;
 }
 
@@ -190,7 +190,10 @@ HomeHero _freeHero(Block<FreeMoney> free) {
   if (free.failed) return HeroUnknown(free.offline ? UnknownReason.offline : UnknownReason.error);
   return switch (free.value) {
     null => const HeroLoading(),
-    FreeMoney(status: FreeStatus.missing, :final missing) => HeroMissing(missing.firstOrNull),
+    // El saldo va primero: es lo que pide la tarjeta vacía del diseño (P11A).
+    FreeMoney(status: FreeStatus.missing, :final missing) => HeroMissing(
+      missing.contains('balance') ? 'balance' : missing.firstOrNull,
+    ),
     final money => HeroFree(money),
   };
 }
