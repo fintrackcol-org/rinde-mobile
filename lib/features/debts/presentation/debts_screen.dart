@@ -62,9 +62,10 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   DebtKind _side(DebtsList? data) {
     if (_chosen case final chosen?) return chosen;
     bool pending(DebtKind kind) => data?.items.any((d) => d.kind == kind && !d.settled) ?? false;
-    return !pending(DebtKind.receivable) && pending(DebtKind.payable)
-        ? DebtKind.payable
-        : DebtKind.receivable;
+    // Abre en «Debo» (L7-01); «Me deben» solo cuando es lo único pendiente.
+    return pending(DebtKind.receivable) && !pending(DebtKind.payable)
+        ? DebtKind.receivable
+        : DebtKind.payable;
   }
 
   /// La copia en memoria de una visita anterior: no se muestra hasta volver a pedirla.
@@ -91,24 +92,30 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   /// Abre una hoja y, al cerrarse, deja su aviso (o ninguno).
   Future<void> _open(Future<(String, RindeBannerTone)?> Function() sheet) async {
     // El lado queda fijo: saldar la última de «Debo» no debe saltar solo a «Me deben».
+    final data = ref.read(debtsProvider(ref.read(accountProvider))).value;
     setState(() {
       _notice = null;
-      _chosen = _side(ref.read(debtsProvider(ref.read(accountProvider))).value);
+      // Sin la lista aún no se sabe qué lado toca: no se fija.
+      if (data != null) _chosen = _side(data);
     });
     final notice = await sheet();
     if (mounted) setState(() => _notice = notice);
   }
 
-  void _add() => _open(
-    () => showDebtSheet(
-      context,
-      kind: _chosen!,
-      // Como la web: tras crear, la pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
-      onCreated: (kind) {
-        if (mounted) setState(() => _chosen = kind);
-      },
-    ),
-  );
+  void _add() {
+    // Una cuenta nueva empieza en el lado visible.
+    final kind = _side(ref.read(debtsProvider(ref.read(accountProvider))).value);
+    _open(
+      () => showDebtSheet(
+        context,
+        kind: kind,
+        // Como la web: tras crear, la pestaña salta al lado de la cuenta nueva (Debts.jsx:326-330).
+        onCreated: (kind) {
+          if (mounted) setState(() => _chosen = kind);
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,8 +182,12 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
         ]);
       }
       void open(String route) {
-        // El aviso de la acción anterior no debe seguir ahí al volver.
-        setState(() => _notice = null);
+        // El aviso de la acción anterior no debe seguir ahí al volver, y la pestaña no debe saltar
+        // sola si en el detalle se salda la última de este lado.
+        setState(() {
+          _notice = null;
+          _chosen = tab;
+        });
         context.push(route);
       }
 
@@ -401,7 +412,8 @@ class _Overview extends ConsumerWidget {
         if (debtNextText(t, debt, money, today, region) case final next?) (debt, next),
     ]..sort((a, b) => a.$1.nextInstallment!.date.compareTo(b.$1.nextInstallment!.date));
     final late = dated.where((e) => e.$2.late).toList();
-    final upcoming = dated.where((e) => !e.$2.late).firstOrNull;
+    // Con una sola deuda su tarjeta ya muestra la próxima cuota: no se repite aquí.
+    final upcoming = pending.length > 1 ? dated.where((e) => !e.$2.late).firstOrNull : null;
     String line(Debt debt, String text) => '${debt.person} · ${text.substring(3)}';
     final rows = <Widget>[
       if (late case [(final debt, final next), ...])

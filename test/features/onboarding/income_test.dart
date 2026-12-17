@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/core/region/region.dart' show kDefaultRegion;
+import 'package:rinde_mobile/features/home/domain/home_dates.dart' show monthName;
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
@@ -129,6 +131,16 @@ void _testIncome(String description, Future<void> Function(WidgetTester tester) 
     });
 
 void main() {
+  _testIncome('con el teclado abierto Rin se oculta, aun dentro del Scaffold del marco', (tester) async {
+    await _pump(tester);
+    const note = 'Con esto sé cuándo te entra plata';
+    expect(find.textContaining(note), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(note), findsNothing);
+  });
+
   _testIncome('dibuja las 5 fuentes como casillas sin marcar', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
@@ -245,9 +257,18 @@ void main() {
     await _pump(tester);
     await _tapText(tester, 'Por proyectos u honorarios');
     expect(find.text('¿Cuánto te entró los últimos 3 meses? Más o menos.'), findsOneWidget);
-    for (final label in ['Este mes', 'Hace 1 mes', 'Hace 2']) {
+    // Los meses van por su nombre real, uno por fila (no «Hace 1 mes»).
+    final now = DateTime.now();
+    String name(int back) {
+      final n = monthName(DateTime(now.year, now.month - back).month, kDefaultRegion);
+      return n[0].toUpperCase() + n.substring(1);
+    }
+
+    for (final label in ['${name(0)} (este mes)', name(1), name(2)]) {
       expect(find.text(label), findsOneWidget);
     }
+    final tops = [for (var i = 0; i < 3; i++) tester.getTopLeft(_field('proyectos-month-$i')).dy];
+    expect(tops[0] < tops[1] && tops[1] < tops[2], isTrue, reason: 'uno por fila');
     expect(find.byType(RindeMoneyField), findsNWidgets(3));
     await tester.enterText(_field('proyectos-month-0'), '3000000');
     await tester.enterText(_field('proyectos-month-2'), '2500000');

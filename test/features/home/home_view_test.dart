@@ -117,6 +117,8 @@ void main() {
           expect(monthTotals.failed, isFalse, reason: where);
           expect(monthTotals.value!.month, '2026-11', reason: where);
         }
+        // Plan fallido (aunque quede uno viejo) no cuenta como «plan sin configurar».
+        expect(view.planPending, !plan.failed && plan.value != null && !plan.value!.ready, reason: where);
         expect(view.nextPayments.length, hero is HeroPlan ? maxNextPayments : 0, reason: where);
         expect(
           view.showLinks,

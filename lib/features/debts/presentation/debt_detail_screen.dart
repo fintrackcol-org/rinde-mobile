@@ -12,12 +12,14 @@ import '../../../design/widgets/confirm_inline.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_circle_actions.dart';
 import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_art.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_line.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../home/application/home_providers.dart' show todayProvider;
 import '../../home/domain/home_dates.dart';
+import '../../home/presentation/widgets/hero_card.dart' show HeroFrame, HeroSkin;
 import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart' show HomeLink, HomeSectionTitle, HomeSurface;
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
@@ -240,18 +242,42 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
     final settledOn = debt.settledAt == null ? null : DateTime.tryParse(debt.settledAt!)?.toLocal();
     final installments = debt.installments;
     return [
-      Text(
-        (debt.settled ? t('Saldada') : words.left).toUpperCase(),
-        semanticsLabel: debt.settled ? t('Saldada') : words.left,
-        style: RindeType.eyebrow.copyWith(color: p.inkMuted),
+      // La cifra que guía la decisión va en la tarjeta violeta (una sola por pantalla); saldada, sobria.
+      HeroFrame(
+        skin: debt.settled ? HeroSkin.neutral : HeroSkin.violet,
+        gap: RindeSpace.s1,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: RindeSpace.s1,
+                  children: [
+                    Text(
+                      (debt.settled ? t('Saldada') : words.left).toUpperCase(),
+                      semanticsLabel: debt.settled ? t('Saldada') : words.left,
+                      style: RindeType.eyebrow.copyWith(color: debt.settled ? p.inkMuted : RindeBrand.white),
+                    ),
+                    MoneyText(
+                      money(debt.settled ? debt.amount : debt.pending),
+                      money: money,
+                      fit: true,
+                      style: RindeType.display.copyWith(color: debt.settled ? p.ink : RindeBrand.white),
+                    ),
+                  ],
+                ),
+              ),
+              // Con la letra agrandada el ancho es para el monto: el dibujo se quita primero.
+              if (!largeText(context)) ...[
+                const SizedBox(width: RindeSpace.s3),
+                const RindeArtImage(RindeArt.debt, size: 64),
+              ],
+            ],
+          ),
+        ],
       ),
-      const SizedBox(height: RindeSpace.s1),
-      MoneyText(
-        money(debt.settled ? debt.amount : debt.pending),
-        money: money,
-        fit: true,
-        style: RindeType.display.copyWith(color: p.ink),
-      ),
+      const SizedBox(height: RindeSpace.s2),
       if (settledOn != null)
         Text(
           t('Saldada el {date}', {'date': debtShortDate(isoDay(settledOn), today, region)}),
@@ -336,6 +362,15 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
                     '${debt.frequency == null ? '' : ' · ${frequencyLabel(t, debt.frequency!).toLowerCase()}'}',
                 money: money,
               ),
+            if (installments != null)
+              _Fact(
+                label: t('Última cuota'),
+                value: switch (debtLastInstallmentDate(debt)) {
+                  final last? => debtShortDate(last, today, region),
+                  null => t('Sin fecha final confirmada'),
+                },
+                money: money,
+              ),
             if (debt.loanDate case final loan?)
               _Fact(label: t('Fecha del préstamo'), value: debtShortDate(loan, today, region), money: money),
             if (debt.note case final note? when note.isNotEmpty)
@@ -369,7 +404,10 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
         const SizedBox(height: RindeSpace.s6),
         ConfirmInline(
           label: t('Borrar deuda'),
-          question: t('¿Borrar la deuda de {person}? No se puede deshacer.', {'person': debt.person}),
+          question: t(
+            '¿Borrar la deuda de {person}? Se borra la deuda y sus abonos. Los movimientos que ya anotaste se conservan. No se puede deshacer.',
+            {'person': debt.person},
+          ),
           confirmLabel: t('Sí, borrar'),
           cancelLabel: t('Cancelar'),
           onConfirm: () => _deleteDebt(debt),

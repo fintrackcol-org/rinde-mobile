@@ -15,6 +15,7 @@ import '../../../home/application/home_providers.dart';
 import '../../../home/data/home_models.dart';
 import '../../../home/domain/home_dates.dart';
 import '../../../home/presentation/widgets/home_money.dart';
+import '../../../onboarding/data/onboarding_repository.dart' show welcomeStatusProvider;
 import '../../../../core/region/region_provider.dart';
 import '../../../money/application/money_providers.dart' show moneyProfileProvider;
 import '../../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
@@ -73,8 +74,25 @@ class _SavedViewState extends ConsumerState<SavedView> {
   bool _undoing = false;
   String? _undoError;
 
-  /// Ya respondió «¿Cómo te sentiste?»: deshacer también lo borra, y se avisa antes.
+  /// Ya respondió la pregunta del cierre: deshacer también lo borra, y se avisa antes.
   bool _reflected = false;
+
+  /// La única pregunta opcional de este gasto (o ninguna), decidida una vez al abrir el cierre.
+  late final ReflectionAsk _ask = _decideAsk();
+
+  ReflectionAsk _decideAsk() {
+    final saved = widget.saved;
+    // Sin id del servidor no hay dónde guardarla; un ingreso nunca la lleva.
+    if (saved.isIncome || saved.pending) return ReflectionAsk.none;
+    // El primer gasto de la persona no se interroga. Sin saber si lo es (el estado aún no llegó), se
+    // pregunta por turno: en la app el Inicio ya lo trajo.
+    final account = ref.read(accountProvider);
+    final status = ref.read(welcomeStatusProvider(account).exists)
+        ? ref.read(welcomeStatusProvider(account)).value
+        : null;
+    if (status != null && !status.hasTransactions) return ReflectionAsk.none;
+    return ref.read(reflectionTurnProvider).take();
+  }
 
   Future<void> _undo(Future<void> Function() undo) async {
     if (_undoing) return;
@@ -228,8 +246,9 @@ class _SavedViewState extends ConsumerState<SavedView> {
           if (budget != null && budget.level != BudgetLevel.none)
             BudgetAlertNote(budget: budget, categoryName: categoryName),
           // Solo con el gasto ya en el servidor (sin conexión aún no tiene id) y si hoy no dijo «Ahora no».
-          if (expense && !saved.pending && !snoozed)
+          if (_ask != ReflectionAsk.none && !snoozed)
             _FeelingPrompt(
+              kind: _ask,
               movement: saved,
               locked: _undoing,
               onSaved: (m) => setState(() => _reflected = m.emotion != null || m.kakeibo != null),
@@ -392,12 +411,42 @@ class _FeelingSnooze extends Notifier<DateTime?> {
 
 final _feelingSnoozeProvider = NotifierProvider<_FeelingSnooze, DateTime?>(_FeelingSnooze.new);
 
-/// «¿Cómo te sentiste?» del cierre (FeelingPrompt.jsx): opcional, «Ahora no» la quita por hoy. Elegir
-/// una cara la guarda de una vez; tocarla otra vez la quita. Si falla, vuelve a como estaba. El tipo de
-/// gasto (Kakeibo) es el segundo paso: aparece cuando ya se guardó una cara.
-class _FeelingPrompt extends ConsumerStatefulWidget {
-  const _FeelingPrompt({required this.movement, required this.onSaved, this.locked = false});
+/// Qué pregunta opcional lleva el cierre de un gasto.
+enum ReflectionAsk { none, feeling, kakeibo }
 
+/// El turno de las preguntas del cierre: como máximo UNA por gasto, y nunca en dos gastos seguidos
+/// (pregunta de cara, nada, Kakeibo, nada…). Vive en memoria (cerrar la app lo reinicia) y se borra
+/// al cambiar de cuenta.
+class ReflectionTurn {
+  /// Cuántos gastos con id ya tomaron turno. Mutable a propósito: se toma al abrir el cierre, en pleno
+  /// dibujo, donde un proveedor con estado no se puede cambiar.
+  int taken = 0;
+
+  /// La pregunta que toca en este gasto; el siguiente gasto ya no pregunta.
+  ReflectionAsk take() => switch (taken++ % 4) {
+    0 => ReflectionAsk.feeling,
+    2 => ReflectionAsk.kakeibo,
+    _ => ReflectionAsk.none,
+  };
+}
+
+final reflectionTurnProvider = Provider<ReflectionTurn>((ref) {
+  ref.watch(accountProvider.select((s) => s?.user.id));
+  return ReflectionTurn();
+});
+
+/// «¿Cómo te sentiste?» o «¿Qué representó esta compra para ti?» del cierre (FeelingPrompt.jsx): opcional, «Ahora no» la quita por hoy. Elegir
+/// una opción la guarda de una vez; tocarla otra vez la quita. Si falla, vuelve a como estaba.
+class _FeelingPrompt extends ConsumerStatefulWidget {
+  const _FeelingPrompt({
+    required this.kind,
+    required this.movement,
+    required this.onSaved,
+    this.locked = false,
+  });
+
+  /// Cuál de las dos preguntas es (nunca [ReflectionAsk.none]).
+  final ReflectionAsk kind;
   final Movement movement;
 
   /// Lo guardado tras elegir o quitar una cara o el tipo de gasto.
@@ -414,8 +463,6 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
   late Movement _current = widget.movement;
   late String? _emotion = widget.movement.emotion;
   late String? _kakeibo = widget.movement.kakeibo;
-  // Una vez a la vista, el segundo paso se queda aunque se quite la cara (no salta la pantalla).
-  late bool _second = widget.movement.emotion != null || widget.movement.kakeibo != null;
   bool _closed = false;
   bool _saving = false;
   String? _error;
@@ -442,7 +489,6 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
       if (mounted) {
         setState(() {
           _current = saved;
-          if (emotion != null) _second = true;
         });
         widget.onSaved(saved);
       }
@@ -463,7 +509,17 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
   Widget build(BuildContext context) {
     if (_closed) return const SizedBox.shrink();
     final t = ref.watch(trProvider);
+    final feeling = widget.kind == ReflectionAsk.feeling;
     final chosen = kEmotions.where((e) => e.$1 == _emotion).firstOrNull;
+    final enabled = !_saving && !widget.locked;
+    final hint = feeling
+        ? (chosen == null
+              ? ''
+              : t('Anotado como «{label}». Lo verás en tu reflexión de la semana.', {'label': t(chosen.$2)}))
+        : t(
+            kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
+                'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
+          );
     return RindeDoneBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -474,7 +530,7 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    t('¿Cómo te sentiste?'),
+                    feeling ? t('¿Cómo te sentiste?') : t('¿Qué representó esta compra para ti?'),
                     style: RindeType.lead.w(FontWeight.w600).copyWith(color: _onViolet),
                   ),
                 ),
@@ -485,22 +541,30 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                 leading: RindeIcons.x,
                 color: RindeBrand.onVioletMuted,
                 style: RindeType.control,
-                // Silencia el día solo a quien no quiso responder; si ya eligió cara, cierra solo este.
+                // Silencia el día solo a quien no quiso responder; si ya eligió, cierra solo este.
                 onPressed: widget.locked
                     ? null
-                    : _emotion == null
+                    : (feeling ? _emotion : _kakeibo) == null
                     ? ref.read(_feelingSnoozeProvider.notifier).snooze
                     : () => setState(() => _closed = true),
               ),
             ],
           ),
           const SizedBox(height: RindeSpace.s3),
-          EmotionPicker(
-            value: _emotion,
-            onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
-            enabled: !_saving && !widget.locked,
-            light: true,
-          ),
+          if (feeling)
+            EmotionPicker(
+              value: _emotion,
+              onChanged: (e) => _pick(emotion: e, kakeibo: _kakeibo),
+              enabled: enabled,
+              light: true,
+            )
+          else
+            KakeiboChips(
+              value: _kakeibo,
+              onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
+              enabled: enabled,
+              light: true,
+            ),
           const SizedBox(height: RindeSpace.s3),
           Semantics(
             liveRegion: true,
@@ -509,52 +573,10 @@ class _FeelingPromptState extends ConsumerState<_FeelingPrompt> {
                   // Si se cayó la red al tocar, la respuesta quedó en la cola: decirlo, no «Anotado».
                   (_current.pending
                       ? t('Guardado sin conexión. Se sincronizará cuando vuelva internet.')
-                      : chosen == null
-                      ? ''
-                      : t('Anotado como «{label}». Lo verás en tu reflexión de la semana.', {
-                          'label': t(chosen.$2),
-                        })),
-              style: RindeType.meta.copyWith(color: RindeBrand.onVioletMuted),
+                      : hint),
+              style: RindeType.meta.copyWith(color: feeling ? RindeBrand.onVioletMuted : _onViolet),
             ),
           ),
-          // El Kakeibo salió del formulario: segundo paso, opcional, después de la cara.
-          if (_second) ...[
-            const SizedBox(height: RindeSpace.s4),
-            Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
-                  text: t('¿Qué tipo de gasto fue?'),
-                  children: [
-                    TextSpan(
-                      text: ' ${t('(opcional)')}',
-                      style: RindeType.meta.copyWith(color: _onViolet),
-                    ),
-                  ],
-                ),
-                style: RindeType.control.w(FontWeight.w600).copyWith(color: _onViolet),
-              ),
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            KakeiboChips(
-              value: _kakeibo,
-              onChanged: (k) => _pick(emotion: _emotion, kakeibo: k),
-              enabled: !_saving && !widget.locked,
-              light: true,
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            // La pista del grupo elegido, como la tenía el formulario.
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                t(
-                  kKakeibo.where((k) => k.$1 == _kakeibo).firstOrNull?.$3 ??
-                      'Necesidad, deseo, cultura o imprevisto: te ayuda a ver en qué podrías ahorrar.',
-                ),
-                style: RindeType.meta.copyWith(color: _onViolet),
-              ),
-            ),
-          ],
         ],
       ),
     );

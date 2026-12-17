@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../core/i18n/tr.dart';
 import '../../../core/region/region.dart';
 import '../../../core/region/region_provider.dart';
@@ -119,7 +121,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     if (covered) return;
     final start = view.tourEligible && !_wasEligible;
     _wasEligible = view.tourEligible;
-    final requested = ref.watch(tourRequestedProvider) && view.hero is! HeroLoading;
+    final requested = ref.watch(tourRequestedProvider) && view.hero.tourReady;
     if (!start && !requested) return;
     // Después del cuadro: un proveedor no se cambia mientras se dibuja.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -160,6 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       HeroUnknown(reason: UnknownReason.offline || UnknownReason.error) => true,
       _ => false,
     };
+    final showTotals = !view.empty || view.toConfirm > 0;
     final blocks = <Widget>[
       const HomeHeader(),
       if (view.loadError && !pinnedError) LoadErrorNotice(onRetry: _refresh),
@@ -205,29 +208,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
             child: HeroCard(hero: view.hero, money: money, onRetry: _refresh),
           ),
           if (view.negativeNote) ...[const SizedBox(height: 6), const NegativeBalanceNote()],
+          // Sin plan, la cifra es el saldo y no lo que se puede gastar: se dice y se lleva a completarlo.
+          if (view.hero is HeroMoney && view.planPending) ...[
+            const SizedBox(height: RindeSpace.s1),
+            HomeLink(
+              label: t('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+              style: RindeType.small.w(FontWeight.w500).copyWith(color: p.ink.withValues(alpha: 0.7)),
+              underline: true,
+              onTap: () => context.push(Routes.myMoney),
+            ),
+          ],
           if (view.showLinks) BalanceLinks(reviewExpenses: view.reviewExpenses, balanceSet: view.balanceSet),
         ],
       ),
       if (view.nextPayments.isNotEmpty) NextPayments(payments: view.nextPayments, money: money),
-      KeyedSubtree(
-        key: _anchors.key(TourTarget.totales),
-        child: MonthSection(totals: view.totals, toConfirm: view.toConfirm, money: money),
-      ),
-      // Uno solo: el aviso gana y, sin aviso, la invitación o el acceso a Mi plata.
+      // Uno solo: el aviso gana y, sin aviso, la invitación o el acceso a Mi plata (que con el saldo
+      // solo ya lo dice la línea bajo la tarjeta).
       if (view.notice case final notice?)
         HomeNoticeCard(notice: notice, money: money)
       else if (view.footer == HomeFooter.invite)
         const MoneyInviteCard()
-      else if (view.footer == HomeFooter.setup)
+      else if (view.footer == HomeFooter.setup && !(view.hero is HeroMoney && view.planPending))
         const MoneySetupLink(),
+      // Sin nada anotado, la acción va antes que un mes en ceros, que no se dibuja: el tutorial se
+      // salta los pasos que lo nombran.
       if (view.empty) const HomeEmpty(),
+      if (showTotals)
+        KeyedSubtree(
+          key: _anchors.key(TourTarget.totales),
+          child: MonthSection(totals: view.totals, toConfirm: view.toConfirm, money: money),
+        ),
     ];
 
     return RindeTabScaffold(
       current: RindeTab.home,
       anchors: _anchors,
       overlay: tourOpen
-          ? CoachTour(anchors: _anchors, onClose: (_) => ref.read(tourControllerProvider.notifier).close())
+          ? CoachTour(
+              anchors: _anchors,
+              missing: {if (!showTotals) TourTarget.totales},
+              onClose: (_) => ref.read(tourControllerProvider.notifier).close(),
+            )
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

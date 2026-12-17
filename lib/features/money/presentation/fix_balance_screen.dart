@@ -172,12 +172,14 @@ class _FixBalanceScreenState extends ConsumerState<FixBalanceScreen> {
       ),
       const SizedBox(height: RindeSpace.s1),
       Text(
-        t('Suma banco, Nequi y efectivo. Desde ahí sumamos y restamos lo que anotes.'),
+        t('Suma Nequi, bancos y efectivo. Esto no cuenta como ingreso.'),
         style: RindeType.lead.copyWith(color: p.ink.withValues(alpha: 0.7)),
       ),
       const SizedBox(height: RindeSpace.s1),
       Text(
-        t('No la anotes como ingreso: si no, tus reportes dirán que ese mes te entró esa plata.'),
+        t(
+          'Desde ahí sumamos y restamos lo que anotes. Si la anotas como ingreso, tus reportes dirán que ese mes te entró esa plata.',
+        ),
         style: RindeType.small.copyWith(color: p.inkMuted),
       ),
       const SizedBox(height: RindeSpace.s5),

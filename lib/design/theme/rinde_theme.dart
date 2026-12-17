@@ -91,7 +91,7 @@ abstract final class RindeTheme {
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: RindeRadius.brXl,
-          borderSide: BorderSide(color: RindeBrand.violet, width: 1.5),
+          borderSide: BorderSide(color: RindeBrand.violet, width: 2),
         ),
         errorBorder: const OutlineInputBorder(
           borderRadius: RindeRadius.brXl,
@@ -99,7 +99,7 @@ abstract final class RindeTheme {
         ),
         focusedErrorBorder: const OutlineInputBorder(
           borderRadius: RindeRadius.brXl,
-          borderSide: BorderSide(color: RindeBrand.destructive, width: 1.5),
+          borderSide: BorderSide(color: RindeBrand.destructive, width: 2),
         ),
       ),
     );

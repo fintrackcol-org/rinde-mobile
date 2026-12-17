@@ -8,6 +8,7 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
+import '../../../design/widgets/rinde_art.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_row_group.dart';
 import '../../money/presentation/widgets/money_shortcuts.dart' show ShortcutGrid;
@@ -79,7 +80,7 @@ class PlanScreen extends ConsumerWidget {
             ),
           ].indexed) ...[
             if (i > 0) const SizedBox(height: RindeSpace.s6),
-            ShortcutGrid(title: title, items: items),
+            ShortcutGrid(title: title, items: items, art: _art),
           ],
           const SizedBox(height: RindeSpace.s6),
           RindeRowGroup(
@@ -101,3 +102,15 @@ class PlanScreen extends ConsumerWidget {
     );
   }
 }
+
+/// El dibujo de cada destino de Planear: el mismo objeto que lo identifica dentro de su pantalla.
+const _art = {
+  Routes.debts: RindeArt.debt,
+  Routes.cards: RindeArt.card,
+  Routes.payments: RindeArt.receipt,
+  Routes.calendar: RindeArt.calendar,
+  Routes.goals: RindeArt.save,
+  Routes.vacas: RindeArt.group,
+  Routes.budgets: RindeArt.chart,
+  Routes.liquidity: RindeArt.forecast,
+};

@@ -166,7 +166,7 @@ void main() {
   ///
   /// Estricto por defecto: cualquier error al desechar el contenedor hace fallar la prueba.
   Future<ProviderContainer> boot({
-    Session session = _session,
+    Session? session = _session,
     List<Override> overrides = const [],
     bool strict = true,
     List<Locale> locales = const [Locale('es', 'CO')],
@@ -225,6 +225,79 @@ void main() {
 
   Map<String, dynamic>? saved(String userId) =>
       store.data[userId] == null ? null : jsonDecode(store.data[userId]!) as Map<String, dynamic>;
+
+  group('sin cuenta', () {
+    Future<ProviderContainer> anon() async {
+      final c = await boot(
+        session: null,
+        strict: false,
+        overrides: [onboardingRepositoryProvider.overrideWithValue(repo)],
+      );
+      return c;
+    }
+
+    test('avanza de país y termina sin llamar al servidor; el borrador queda como anon', () async {
+      final c = await anon();
+      final controller = await open(c);
+      controller.start();
+      await _settle();
+      controller.pickCountry('MX');
+      await controller.saveRegion();
+      expect(stateOf(c).position, OnboardingSteps.tour);
+      expect(stateOf(c).error, isNull);
+      expect(regions.saved?.country, 'MX');
+
+      controller.go(OnboardingSteps.payments);
+      await controller.finish();
+      expect(stateOf(c).outcome, OnboardingOutcome.savedLocally);
+      expect(repo.calls, isEmpty);
+      expect(repo.statusCalls, 0);
+      expect(saved('anon')?['position'], OnboardingSteps.payments);
+    });
+
+    test('«Ahora no» sin cuenta tampoco llama al servidor', () async {
+      final c = await anon();
+      final controller = await open(c);
+      await controller.later();
+      expect(stateOf(c).outcome, OnboardingOutcome.savedLocally);
+      expect(repo.calls, isEmpty);
+    });
+
+    test('el borrador anon pasa al usuario al entrar; con otra región se retoma en País', () async {
+      await store.write('anon', _draftJson(position: 9, country: 'MX', balance: '5000'));
+      final c = await bootFake();
+      await open(c);
+      final s = stateOf(c);
+      expect(s.position, OnboardingSteps.country);
+      expect(s.draft.balance, '5000');
+      expect(saved('u1')?['balance'], '5000');
+      expect(store.data.containsKey('anon'), isFalse);
+    });
+
+    test('con la misma región que la cuenta se retoma en el saldo, no en Pagos', () async {
+      await store.write('anon', _draftJson(position: 9, balance: '5000'));
+      final c = await bootFake();
+      await open(c);
+      expect(stateOf(c).position, OnboardingSteps.balance);
+      expect(stateOf(c).draft.balance, '5000');
+    });
+
+    test('en «solo las preguntas» el borrador anon no se adopta', () async {
+      await store.write('anon', _draftJson(position: 9, balance: '5000'));
+      final c = await bootFake();
+      await open(c, OnboardingMode.questions);
+      expect(stateOf(c, OnboardingMode.questions).draft.balance, '');
+      expect(store.data.containsKey('anon'), isTrue);
+    });
+
+    test('si el usuario ya tenía borrador, el anon no lo pisa', () async {
+      await store.write('u1', _draftJson(position: 8, balance: '1'));
+      await store.write('anon', _draftJson(position: 9, balance: '2'));
+      final c = await bootFake();
+      await open(c);
+      expect(stateOf(c).draft.balance, '1');
+    });
+  });
 
   group('carga', () {
     test('lee el borrador del usuario y el primer nombre para el saludo', () async {

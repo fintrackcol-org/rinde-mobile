@@ -6,17 +6,27 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_art.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 
 /// Una cuadrícula de accesos (common/ShortcutGrid.jsx): los grupos de Planear y «En grupo» de Metas.
 class ShortcutGrid extends StatelessWidget {
-  const ShortcutGrid({super.key, required this.title, required this.items, this.stretchLone = false});
+  const ShortcutGrid({
+    super.key,
+    required this.title,
+    required this.items,
+    this.art = const {},
+    this.stretchLone = false,
+  });
 
   final String title;
 
   /// (ruta, nombre, para qué sirve, ícono), en el orden de la web.
   final List<(String, String, String, RindeIcons)> items;
+
+  /// El dibujo de cada destino, por su ruta; el que no tenga sigue con su ícono de trazo.
+  final Map<String, RindeArt> art;
 
   /// true: si hay uno solo, ocupa todo el ancho (en Metas, «En grupo» sin Negocios no queda a medias).
   final bool stretchLone;
@@ -56,7 +66,12 @@ class ShortcutGrid extends StatelessWidget {
                       if (j > i) const SizedBox(width: 10),
                       Expanded(
                         child: j < items.length
-                            ? _Shortcut(item: items[j], labelFit: labelFit, hintFit: hintFit)
+                            ? _Shortcut(
+                                item: items[j],
+                                art: art[items[j].$1],
+                                labelFit: labelFit,
+                                hintFit: hintFit,
+                              )
                             : const SizedBox(),
                       ),
                     ],
@@ -92,7 +107,9 @@ double _widestWord(BuildContext context, TextStyle base, Iterable<String> labels
 }
 
 class _Shortcut extends StatelessWidget {
-  const _Shortcut({required this.item, required this.labelFit, required this.hintFit});
+  const _Shortcut({required this.item, required this.art, required this.labelFit, required this.hintFit});
+
+  final RindeArt? art;
 
   final (String route, String label, String hint, RindeIcons icon) item;
 
@@ -122,7 +139,10 @@ class _Shortcut extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    RindeIcon(icon, color: p.brand),
+                    if (art case final art?)
+                      RindeArtImage(art, size: 44)
+                    else
+                      RindeIcon(icon, color: p.brand),
                     const SizedBox(height: RindeSpace.s2),
                     Text(
                       label,

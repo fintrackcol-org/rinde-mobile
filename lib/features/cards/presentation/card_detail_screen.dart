@@ -275,6 +275,12 @@ class _CardDetailScreenState extends ConsumerState<CardDetailScreen> {
             RindeCircleAction(label: t('Editar'), icon: RindeIcons.pencil, onTap: () => _edit(card)),
           ],
         ),
+        const SizedBox(height: RindeSpace.s2),
+        Text(
+          t('Actualizar el saldo no registra una compra.'),
+          textAlign: TextAlign.center,
+          style: RindeType.small.copyWith(color: context.palette.inkSoft),
+        ),
         const SizedBox(height: RindeSpace.s5),
         HomeSectionTitle(t('Compras y pagos')),
         const SizedBox(height: RindeSpace.s2),

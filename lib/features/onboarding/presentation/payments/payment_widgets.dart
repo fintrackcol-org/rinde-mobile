@@ -15,6 +15,7 @@ import '../../domain/commitments.dart';
 import '../../../debts/presentation/widgets/debt_date_field.dart';
 import '../../../money/data/money_models.dart' show CommitmentFrequency;
 import '../../../money/domain/commitment_rules.dart' show commitmentFrequencyLabel;
+import '../../../movements/presentation/widgets/category_icon.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 
 /// Pastilla de «¿Qué pagos fijos tienes?» (Welcome.jsx:284-306): 44 de alto, radio completo, texto 15
@@ -246,6 +247,10 @@ class PaymentCardState extends ConsumerState<PaymentCard> {
           children: [
             Row(
               children: [
+                if (!largeText(context)) ...[
+                  CommitmentBadge(kind: 'compromiso', name: item.name, size: 36),
+                  const SizedBox(width: RindeSpace.s3),
+                ],
                 Expanded(
                   child: item.custom
                       ? Semantics(

@@ -87,7 +87,7 @@ class _CountryStepState extends ConsumerState<CountryStep> {
         ),
         const SizedBox(height: RindeSpace.s2),
         Text(
-          t('Los dos se cambian cuando quieras en Cuenta.'),
+          t('Los dos se cambian cuando quieras en Yo.'),
           style: RindeType.small.copyWith(color: p.inkMuted),
         ),
       ],

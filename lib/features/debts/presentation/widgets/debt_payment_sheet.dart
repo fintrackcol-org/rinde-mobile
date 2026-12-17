@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/region/money_text.dart' show moneyValue;
+import '../../../../core/region/money_text.dart' show moneyRaw, moneyValue;
 import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -52,7 +52,7 @@ class DebtPaymentSheet extends ConsumerStatefulWidget {
 
 class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
   late final num _suggested = widget.debt.nextInstallment?.amount ?? widget.debt.pending;
-  late String _amount = _raw(_suggested);
+  late String _amount = moneyRaw(_suggested);
   late String _date = isoDay(ref.read(clockProvider)());
   bool _record = true;
   Map<String, String> _errors = const {};
@@ -64,11 +64,6 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
   void dispose() {
     _amountFocus.dispose();
     super.dispose();
-  }
-
-  static String _raw(num amount) {
-    final fixed = amount.toStringAsFixed(2);
-    return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
   }
 
   Future<void> _save() async {
@@ -217,7 +212,7 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
                     onPressed: _saving
                         ? null
                         : () => setState(() {
-                            _amount = _raw(debt.pending);
+                            _amount = moneyRaw(debt.pending);
                             _errors = {..._errors}..remove('amount');
                           }),
                   ),
@@ -249,7 +244,13 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
                 title: receivable
                     ? t('Anotar el ingreso en Movimientos')
                     : t('Anotar el gasto en Movimientos'),
-                detail: t('Así tu saldo de hoy queda bien.'),
+                detail: receivable
+                    ? t(
+                        'Entra como ingreso y sube tu saldo de hoy. Si ya lo anotaste, desmárcala para no duplicarlo.',
+                      )
+                    : t(
+                        'Entra como gasto y baja tu saldo de hoy. Si ya lo anotaste, desmárcala para no duplicarlo.',
+                      ),
                 enabled: !_saving,
                 onChanged: (value) => _record = value,
               ),
@@ -259,7 +260,14 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
               ],
               const SizedBox(height: RindeSpace.s5),
               RindeButton(
-                label: settles ? t('Registrar y saldar') : t('Registrar abono'),
+                label: settles
+                    ? t('Registrar y saldar')
+                    : switch (moneyValue(_amount)) {
+                        final amount? when amount > 0 => t('Registrar abono de {amount}', {
+                          'amount': money(amount),
+                        }),
+                        _ => t('Registrar abono'),
+                      },
                 loading: _saving,
                 loadingLabel: t('Guardando…'),
                 onPressed: _save,

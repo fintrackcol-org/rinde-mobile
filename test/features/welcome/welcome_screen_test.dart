@@ -56,18 +56,15 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('Empieza a controlar tus gastos hoy.'), findsOneWidget);
-    expect(
-      find.text('Crea tu cuenta en menos de un minuto. Sin tarjeta, sin letra pequeña.'),
-      findsOneWidget,
-    );
+    expect(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'), findsOneWidget);
+    expect(find.text('Contamos también tus cuotas.'), findsOneWidget);
     expect(find.bySemanticsLabel('Rin, la mascota de Rinde, te saluda'), findsOneWidget);
     expect(find.bySemanticsLabel('Rinde'), findsOneWidget);
     expect(
-      tester.getSemantics(find.text('Empieza a controlar tus gastos hoy.')),
-      isSemantics(isHeader: true, label: 'Empieza a controlar tus gastos hoy.'),
+      tester.getSemantics(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?')),
+      isSemantics(isHeader: true, label: '¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'),
     );
-    for (final label in ['Crear cuenta gratis', 'Ya tengo cuenta']) {
+    for (final label in ['Empezar sin cuenta', 'Ya tengo cuenta']) {
       expect(
         tester.getSemantics(find.text(label)),
         isSemantics(label: label, isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
@@ -79,7 +76,7 @@ void main() {
   });
 
   for (final (label, destination) in [
-    ('Crear cuenta gratis', 'preguntas falsas'),
+    ('Empezar sin cuenta', 'preguntas falsas'),
     ('Ya tengo cuenta', 'login falso'),
   ]) {
     testWidgets('«$label» abre su pantalla', (tester) async {
@@ -115,12 +112,12 @@ void main() {
     await tester.pumpWidget(_app(still: true));
     await tester.pumpAndSettle();
     expect(tester.hasRunningAnimations, isFalse);
-    expect(find.text('Empieza a controlar tus gastos hoy.'), findsOneWidget);
+    expect(find.text('¿Cuánto puedes gastar hasta que te vuelva a entrar plata?'), findsOneWidget);
   });
 
   for (final (language, title, login) in [
-    ('en', 'Start taking control of your spending today.', 'I already have an account'),
-    ('pt', 'Comece a controlar seus gastos hoje.', 'Já tenho conta'),
+    ('en', 'How much can you spend until money comes in again?', 'I already have an account'),
+    ('pt', 'Quanto você pode gastar até entrar dinheiro de novo?', 'Já tenho conta'),
   ]) {
     testWidgets('en $language no queda texto en español ni se desborda a 320 con texto 1,3x', (tester) async {
       _phone(tester, const Size(320, 568));
@@ -130,8 +127,8 @@ void main() {
       expect(find.text(title), findsOneWidget);
       expect(find.text(login), findsOneWidget);
       for (final spanish in [
-        'Empieza a controlar tus gastos hoy.',
-        'Crear cuenta gratis',
+        '¿Cuánto puedes gastar hasta que te vuelva a entrar plata?',
+        'Empezar sin cuenta',
         'Ya tengo cuenta',
       ]) {
         expect(find.text(spanish), findsNothing);

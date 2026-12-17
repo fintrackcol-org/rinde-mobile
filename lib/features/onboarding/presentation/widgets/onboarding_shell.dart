@@ -13,6 +13,10 @@ import '../../../../design/widgets/rinde_line.dart';
 /// centro, Omitir a la derecha, el contenido que entra deslizándose y un único botón abajo.
 /// El botón y el error suben con el teclado; el contenido se desplaza.
 class OnboardingShell extends StatelessWidget {
+  /// El teclado está abierto (medido por el marco, fuera de su Scaffold).
+  static bool keyboardOpenOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_StepScope>()?.keyboardOpen ?? false;
+
   const OnboardingShell({
     super.key,
     required this.step,
@@ -52,6 +56,8 @@ class OnboardingShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final reduce = MediaQuery.disableAnimationsOf(context);
+    // Se lee aquí, fuera del Scaffold: dentro, el cuerpo ya recibe el teclado descontado.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: p.canvas,
       body: SafeArea(
@@ -123,7 +129,11 @@ class OnboardingShell extends StatelessWidget {
                             excluding: busy,
                             child: IgnorePointer(
                               ignoring: busy,
-                              child: _StepScope(label: labels.stepOf(step, total), child: child),
+                              child: _StepScope(
+                                label: labels.stepOf(step, total),
+                                keyboardOpen: keyboardOpen,
+                                child: child,
+                              ),
                             ),
                           ),
                         ),
@@ -183,11 +193,12 @@ class OnboardingShellLabels {
 
 /// «Paso n de m» del marco, para que el título del paso lo anuncie junto con su texto.
 class _StepScope extends InheritedWidget {
-  const _StepScope({required this.label, required super.child});
+  const _StepScope({required this.label, required this.keyboardOpen, required super.child});
   final String label;
+  final bool keyboardOpen;
 
   @override
-  bool updateShouldNotify(_StepScope old) => false;
+  bool updateShouldNotify(_StepScope old) => old.keyboardOpen != keyboardOpen;
 }
 
 /// Título de paso (StepTitle): 28, semibold, tracking -0.025em. Es un encabezado y, al entrar al

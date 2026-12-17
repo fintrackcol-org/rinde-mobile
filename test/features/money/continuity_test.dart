@@ -409,7 +409,10 @@ void main() {
       final c = await openApp(tester, 'sinPlan');
       expect(path(c), Routes.app);
       expect(c.read(homeViewProvider).hero, isA<HeroMoney>());
-      await tap(tester, find.text('¿Cuánta plata tienes hoy?'));
+      await tap(
+        tester,
+        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+      );
       expect(path(c), Routes.myMoney);
 
       // La hoja de fuentes de Mi plata, como en la web: sueldo de 700.000 el 30.
@@ -436,7 +439,10 @@ void main() {
       // La plata sale de los movimientos (700.000 − 287.700) y sin pagos todo queda libre.
       final hero = c.read(homeViewProvider).hero as HeroPlan;
       expect((hero.tone, hero.plan.free), (PlanTone.free, 412300));
-      expect(find.text('¿Cuánta plata tienes hoy?'), findsNothing);
+      expect(
+        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+        findsNothing,
+      );
     });
 
     testWidgets('bienvenida a medias: el aviso de Mi plata la retoma y, al terminarla, se va', (
@@ -467,7 +473,10 @@ void main() {
         await settle(tester);
       }
       expect(path(c), Routes.app);
-      await tap(tester, find.text('¿Cuánta plata tienes hoy?'));
+      await tap(
+        tester,
+        find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
+      );
       expect(path(c), Routes.myMoney);
       expect(_banner, findsOneWidget);
 

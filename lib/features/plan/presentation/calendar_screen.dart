@@ -12,6 +12,8 @@ import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../../design/widgets/rinde_art.dart';
+import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_segmented.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
@@ -262,7 +264,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 const SizedBox(height: RindeSpace.s4),
                 if (events.isEmpty)
                   RindeEmptyState(
-                    icon: RindeIcons.calendarDays,
+                    art: RindeArt.calendar,
                     title: t('No hay pagos este mes.'),
                     message: t(
                       'Toca un día para agregar un pago o una cuenta, o agrega tus pagos de cada mes.',
@@ -507,34 +509,41 @@ class _MonthGrid extends ConsumerWidget {
             const SizedBox(height: RindeSpace.s3),
             Divider(height: 1, color: p.ink.withValues(alpha: 0.1)),
             const SizedBox(height: RindeSpace.s3),
-            Semantics(
-              container: true,
-              label: t('Qué significa cada color'),
-              child: Wrap(
-                spacing: RindeSpace.s4,
-                runSpacing: 6,
-                children: [
-                  for (final (color, label) in legend)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            label,
-                            style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.7)),
+            if (events.isEmpty)
+              Text(
+                t('Aún no hay pagos este mes'),
+                textAlign: TextAlign.center,
+                style: RindeType.caption.copyWith(color: p.inkSoft),
+              )
+            else
+              Semantics(
+                container: true,
+                label: t('Qué significa cada color'),
+                child: Wrap(
+                  spacing: RindeSpace.s4,
+                  runSpacing: 6,
+                  children: [
+                    for (final (color, label) in legend)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                           ),
-                        ),
-                      ],
-                    ),
-                ],
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: RindeType.caption.copyWith(color: p.ink.withValues(alpha: 0.7)),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -628,22 +637,8 @@ class _EventRow extends ConsumerWidget {
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: [
-              ExcludeSemantics(
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: p.ink.withValues(alpha: 0.05), shape: BoxShape.circle),
-                  child: Text(
-                    income ? r'$' : (e.name.isEmpty ? '·' : e.name[0].toUpperCase()),
-                    style: RindeType.bodyMedium
-                        .w(FontWeight.w700)
-                        .copyWith(
-                          color: income || receivable ? p.positive : (e.kind == 'vaca' ? p.caution : p.brand),
-                        ),
-                  ),
-                ),
-              ),
+              // El objeto dice de qué es el compromiso; el estado va en texto, no solo en color.
+              CommitmentBadge(kind: e.kind, name: e.name),
               const SizedBox(width: RindeSpace.s3),
               Expanded(
                 child: Column(

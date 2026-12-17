@@ -992,6 +992,15 @@ void main() {
         expect(text, isNot(contains(money(96250))));
       },
     );
+
+    test('con un solo aporte no promete fecha de cierre: dice cuánto falta', () {
+      const t = Tr('es', {});
+      final money = HomeMoney(format: formatFor(kDefaultRegion), hidden: false, hiddenLabel: 'Monto oculto');
+      final one = Vaca.fromJson(_vaca(personal: true));
+      final text = projectionText(t, one, money, today, kDefaultRegion).text;
+      expect(text, contains('Faltan ${money(550000)}'));
+      expect(text, isNot(contains('hacia el')));
+    });
   });
 
   group('pestaña Calendario (vacaCalendarData.js)', () {
