@@ -18,7 +18,7 @@ Mide cuántas descripciones clasifica bien **hoy** el servidor de fintrack, sin 
 | `casos.csv` congelado en | `6c95e00c91ef16e38203deb04d986349233761a8` |
 | SHA-256 de `casos.csv` (LF) | `40daa2586fcd2e78ea9750633d89bd48bfc03963628207d5cb4d8eee5f10ef9a` |
 
-La capa de IA se corre con **ese mismo commit de fintrack**, para que las tres cifras midan el mismo servidor.
+La capa de IA se corrió con **ese mismo commit de fintrack**, para que las tres cifras midan el mismo servidor. La corrió David el 17-dic con `gemini-flash-lite-latest`, el modelo de producción: 213 de 213 casos, sin fallos técnicos ni reintento. **No se repite:** es la línea base contra la que se compara B06-2.
 
 ## Antes de medir
 1. Copia de fintrack en el commit que se va a medir, con `npm ci` en `backend/`.

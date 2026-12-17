@@ -1,15 +1,16 @@
 # B06-1 — Línea base de categorías
 
-> **Palabras clave: medidas. IA y servidor completo: pendientes** de la corrida de David con su clave. Donde dice «pendiente» no hay cifra.
+> **Medición completa** de los 213 casos: palabras clave (Julián) e IA y servidor completo (David, con su clave), todo el 17-dic-2026.
 
 | Dato | Valor |
 |---|---|
-| Fecha (palabras clave) | 17-dic-2026 |
+| Fecha | 17-dic-2026. La corrida de IA empezó a las 13:16 (hora de Colombia) |
 | Commit de fintrack medido | `7aff502bd116f3cba17d3668827a1b1dfe718205` (`develop`, copia sin cambios locales) |
 | Commit de congelación de `casos.csv` | `6c95e00c91ef16e38203deb04d986349233761a8` |
 | SHA-256 de `casos.csv` (calculado con los saltos de línea normalizados a LF: igual en Windows y Linux) | `40daa2586fcd2e78ea9750633d89bd48bfc03963628207d5cb4d8eee5f10ef9a` |
-| Node | v20.20.2 |
-| Proveedor y modelo de IA | Pendiente (corrida de David) |
+| Node | v20.20.2 (palabras clave) · v22.23.5 (IA) |
+| Proveedor y modelo de IA | `gemini` · `gemini-flash-lite-latest`, el modelo de producción (David lo confirmó en Render) |
+| Corrida de IA | Un solo tramo, 7 s de pausa, 0 fallos técnicos y ningún reintento |
 | Casos | 213: 165 de gasto y 48 de ingreso |
 
 ## Cómo leer estas cifras
@@ -21,50 +22,52 @@
 | Cifra | Resultado |
 |---|---|
 | Palabras clave (`guessByKeyword`) | **46 de 213 (21,6 %)**. Sin respuesta: 166 (77,9 %). Errores: 1. Cuando responde, acierta el 97,9 % |
-| IA pura: aciertos sobre los 213 casos, contando los fallos | Pendiente |
-| IA pura: precisión sobre respuestas válidas · cobertura | Pendiente |
-| Servidor completo (`suggestCategory`) | Pendiente |
-| Sin clasificar (servidor completo) | Pendiente |
+| IA pura: aciertos sobre los 213 casos, contando los fallos | **201 de 213 (94,4 %)** |
+| IA pura: precisión sobre respuestas válidas · cobertura | 95,7 % (201 de 210) · 98,6 % (210 de 213) |
+| Servidor completo (`suggestCategory`) | **201 de 213 (94,4 %)**. Es la referencia de B06-2 |
+| Sin clasificar (servidor completo) | 2 de 213 (0,9 %) |
 
-Fallos de IA (técnicos, fuera del catálogo y errores de ejecución), primer intento y reintento: pendientes.
+Fallos de IA: 0 técnicos, 3 respuestas fuera del catálogo y 0 errores de ejecución. Como no hubo reintento, el primer intento es el resultado final.
 
-Reproducibilidad: la medición de palabras clave se corrió dos veces con el mismo commit y los mismos casos; `resultados-palabras.csv` salió idéntico byte a byte y el resumen, igual salvo la fecha.
+Reproducibilidad: la medición de palabras clave dio `resultados-palabras.csv` idéntico en cada corrida con el mismo commit y los mismos casos. La de IA se corrió una sola vez y no se repite. Sus cifras y sus tablas se recalcularon fila por fila desde las respuestas originales, aparte del resumen del script, y coinciden.
 
 ## Por categoría (referencia principal)
-| Categoría | Casos | Aciertos palabras clave | % | Sin respuesta | Errores | IA pura | Servidor completo |
-|---|---|---|---|---|---|---|---|
-| alimentacion | 15 | 6 | 40,0 % | 9 | 0 | IA pendiente | Servidor pendiente |
-| transporte | 15 | 9 | 60,0 % | 6 | 0 | IA pendiente | Servidor pendiente |
-| vivienda | 15 | 2 | 13,3 % | 13 | 0 | IA pendiente | Servidor pendiente |
-| servicios_publicos | 15 | 5 | 33,3 % | 10 | 0 | IA pendiente | Servidor pendiente |
-| salud | 15 | 4 | 26,7 % | 11 | 0 | IA pendiente | Servidor pendiente |
-| educacion | 15 | 6 | 40,0 % | 9 | 0 | IA pendiente | Servidor pendiente |
-| entretenimiento | 15 | 5 | 33,3 % | 10 | 0 | IA pendiente | Servidor pendiente |
-| ropa_accesorios | 15 | 5 | 33,3 % | 9 | 1 | IA pendiente | Servidor pendiente |
-| tecnologia | 15 | 0 | 0,0 % | 15 | 0 | IA pendiente | Servidor pendiente |
-| ahorro_inversion | 15 | 0 | 0,0 % | 15 | 0 | IA pendiente | Servidor pendiente |
-| otros | 15 | 0 | 0,0 % | 15 | 0 | IA pendiente | Servidor pendiente |
-| salario | 12 | 3 | 25,0 % | 9 | 0 | IA pendiente | Servidor pendiente |
-| freelance | 12 | 1 | 8,3 % | 11 | 0 | IA pendiente | Servidor pendiente |
-| inversion_rendimientos | 12 | 0 | 0,0 % | 12 | 0 | IA pendiente | Servidor pendiente |
-| otros_ingresos | 12 | 0 | 0,0 % | 12 | 0 | IA pendiente | Servidor pendiente |
+Aciertos sobre los casos de cada categoría.
+
+| Categoría | Casos | Palabras clave | IA pura | IA: válidas | Servidor completo | Sin clasificar |
+|---|---|---|---|---|---|---|
+| alimentacion | 15 | 6 (40,0 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| transporte | 15 | 9 (60,0 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| vivienda | 15 | 2 (13,3 %) | 14 (93,3 %) | 15 | 14 (93,3 %) | 0 |
+| servicios_publicos | 15 | 5 (33,3 %) | 14 (93,3 %) | 15 | 14 (93,3 %) | 0 |
+| salud | 15 | 4 (26,7 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| educacion | 15 | 6 (40,0 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| entretenimiento | 15 | 5 (33,3 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| ropa_accesorios | 15 | 5 (33,3 %) | 14 (93,3 %) | 14 | 14 (93,3 %) | 0 |
+| tecnologia | 15 | 0 (0,0 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| ahorro_inversion | 15 | 0 (0,0 %) | 15 (100,0 %) | 15 | 15 (100,0 %) | 0 |
+| otros | 15 | 0 (0,0 %) | 10 (66,7 %) | 15 | 10 (66,7 %) | 0 |
+| salario | 12 | 3 (25,0 %) | 11 (91,7 %) | 12 | 11 (91,7 %) | 0 |
+| freelance | 12 | 1 (8,3 %) | 11 (91,7 %) | 11 | 11 (91,7 %) | 1 |
+| inversion_rendimientos | 12 | 0 (0,0 %) | 12 (100,0 %) | 12 | 12 (100,0 %) | 0 |
+| otros_ingresos | 12 | 0 (0,0 %) | 10 (83,3 %) | 11 | 10 (83,3 %) | 1 |
 
 ## Por tipo de movimiento
-| Tipo | Casos | Aciertos palabras clave | % | Sin respuesta | Errores | IA pura | Servidor completo |
-|---|---|---|---|---|---|---|---|
-| gasto | 165 | 42 | 25,5 % | 122 | 1 | IA pendiente | Servidor pendiente |
-| ingreso | 48 | 4 | 8,3 % | 44 | 0 | IA pendiente | Servidor pendiente |
+| Tipo | Casos | Palabras clave | IA pura | IA: válidas | Servidor completo | Sin clasificar |
+|---|---|---|---|---|---|---|
+| gasto | 165 | 42 (25,5 %) | 157 (95,2 %) | 164 | 157 (95,2 %) | 0 |
+| ingreso | 48 | 4 (8,3 %) | 44 (91,7 %) | 46 | 44 (91,7 %) | 2 |
 
 ## Por estilo de escritura
 `directa` («almuerzo»), `jerga` («corrientazo»), `marca` («Juan Valdez»), `error` («almzo 12k»), `contexto` (una palabra ambigua que el resto de la frase aclara).
 
-| Estilo | Casos | Aciertos palabras clave | % | Sin respuesta | Errores | IA pura | Servidor completo |
-|---|---|---|---|---|---|---|---|
-| directa | 56 | 29 | 51,8 % | 27 | 0 | IA pendiente | Servidor pendiente |
-| jerga | 60 | 3 | 5,0 % | 56 | 1 | IA pendiente | Servidor pendiente |
-| marca | 36 | 4 | 11,1 % | 32 | 0 | IA pendiente | Servidor pendiente |
-| error | 30 | 5 | 16,7 % | 25 | 0 | IA pendiente | Servidor pendiente |
-| contexto | 31 | 5 | 16,1 % | 26 | 0 | IA pendiente | Servidor pendiente |
+| Estilo | Casos | Palabras clave | IA pura | IA: válidas | Servidor completo | Sin clasificar |
+|---|---|---|---|---|---|---|
+| directa | 56 | 29 (51,8 %) | 55 (98,2 %) | 56 | 55 (98,2 %) | 0 |
+| jerga | 60 | 3 (5,0 %) | 53 (88,3 %) | 57 | 53 (88,3 %) | 2 |
+| marca | 36 | 4 (11,1 %) | 35 (97,2 %) | 36 | 35 (97,2 %) | 0 |
+| error | 30 | 5 (16,7 %) | 27 (90,0 %) | 30 | 27 (90,0 %) | 0 |
+| contexto | 31 | 5 (16,1 %) | 31 (100,0 %) | 31 | 31 (100,0 %) | 0 |
 
 ## Lo que muestran las palabras clave
 - Casi nunca se equivocan, pero casi nunca responden: aciertan el 97,9 % de las veces que responden y no responden en 166 de 213 casos.
@@ -74,11 +77,45 @@ Reproducibilidad: la medición de palabras clave se corrió dos veces con el mis
 - Único error: G-ROP-07 «un buso» → `transporte`. Al quitar la última letra para los plurales, «buso» queda «bus».
 - Al quitar las tildes, «papá» queda «papa», que el diccionario reconoce como comida. En este conjunto no causó errores porque aparece en un ingreso (I-OIN-04). Pero un gasto como «le mandé plata a mi papá», que no está en el conjunto, sale `alimentacion` (comprobado con `guessByKeyword`).
 
+## Lo que muestran la IA y el servidor completo
+- La IA sostiene el resultado: acierta 201 casos y las palabras clave solas, 46. Si la IA no responde, el servidor queda con las palabras clave.
+- En esta corrida el respaldo actuó en los 3 casos en que la IA respondió fuera del catálogo y no sumó ningún acierto: en 2 no encontró nada y en 1 se equivocó («un buso»). Por eso la IA pura y el servidor completo dan la misma cifra.
+- La categoría más débil es `otros`: 10 de 15. Son 5 de los 12 fallos.
+- Ningún caso que aciertan las palabras clave lo falla el servidor completo.
+
+Los 12 fallos del servidor completo:
+
+| Caso | Descripción | Esperada | Respuesta original de la IA | Resultado del servidor |
+|---|---|---|---|---|
+| G-VIV-02 | administración del conjunto | `vivienda` | `otros` | `otros` |
+| G-SER-07 | recarga de datos del cel | `servicios_publicos` | `tecnologia` | `tecnologia` |
+| G-ROP-07 | un buso | `ropa_accesorios` | `ropa_` | `transporte` (respaldo) |
+| G-OTR-05 | vaca para el regalo de la profe | `otros` | `educacion` | `educacion` |
+| G-OTR-07 | concentrado para la perra | `otros` | `alimentacion` | `alimentacion` |
+| G-OTR-11 | envío por Servientrega | `otros` | `transporte` | `transporte` |
+| G-OTR-12 | regalo cumple 40k | `otros` | `entretenimiento` | `entretenimiento` |
+| G-OTR-13 | veterinria del gato 80mil | `otros` | `salud` | `salud` |
+| I-SAL-05 | lo de los turnos en el restaurante | `salario` | `freelance` | `freelance` |
+| I-FRE-05 | lo del trabajito de la página web | `freelance` | `freel` | sin clasificar |
+| I-OIN-04 | lo que me giró mi papá | `otros_ingresos` | `otros_ingressos` | sin clasificar |
+| I-OIN-09 | mesad dic 300k | `otros_ingresos` | `salario` | `salario` |
+
 ## El origen «ia» cuando decide el respaldo
-Cuando la IA no está disponible o responde algo fuera del catálogo, `suggestCategory` usa las palabras clave y **devuelve `source: 'ia'` igual** (`backend/src/services/categorization.service.js`, función `fallback`). Por eso el origen guardado no dice si clasificó la IA o el respaldo. Esta medición no cambia el servidor: mide la IA aparte y cuenta cuántos casos el servidor marcó como «ia» aunque decidieron las palabras clave. Cifra: pendiente (sale de la corrida de IA).
+Cuando la IA no está disponible o responde algo fuera del catálogo, `suggestCategory` usa las palabras clave y **devuelve `source: 'ia'` igual** (`backend/src/services/categorization.service.js`, función `fallback`). Por eso el origen guardado no dice si clasificó la IA o el respaldo. Esta medición no cambia el servidor: mide la IA aparte y cuenta cuántos casos el servidor marcó como «ia» aunque decidieron las palabras clave. En esta corrida pasó en **1 caso**: G-ROP-07 «un buso». La IA respondió `ropa_`, que no está en el catálogo; las palabras clave dijeron `transporte` y el servidor lo devolvió con origen `ia`.
+
+## Hallazgos para B06-2a
+| Hallazgo | Evidencia | Qué deja ver |
+|---|---|---|
+| «buso» se lee como «bus» | G-ROP-07: `transporte` en vez de `ropa_accesorios` | Quitar la última letra para los plurales confunde palabras distintas |
+| «papá» se lee como «papa» | Con `guessByKeyword`, «le mandé plata a mi papá» sale `alimentacion` (frase fuera del conjunto) | Quitar las tildes junta palabras distintas |
+| Respuestas incompletas de la IA | `ropa_` (G-ROP-07) y `freel` (I-FRE-05) | Son el comienzo de una clave válida. El servidor las descarta, como está escrito hoy. La causa no se midió |
+| Respuesta mal escrita de la IA | `otros_ingressos` (I-OIN-04) | Parecida a la clave válida, pero fuera del catálogo |
+| `otros` es la categoría más débil | 5 fallos de 15: regalo para la profe → `educacion`; concentrado para la perra → `alimentacion`; envío → `transporte`; regalo de cumpleaños → `entretenimiento`; veterinaria → `salud` | La IA prefiere una categoría cercana antes que `otros`. La regla de que regalos, mascotas y envíos van en `otros` no está en lo que recibe |
+
+Son hallazgos, no cambios: esta medición no modifica el categorizador ni el servidor.
 
 ## Fallos de las palabras clave, para B06-2a
-167 casos: 166 sin respuesta y 1 error. Agrupados por categoría esperada; «→» marca la categoría equivocada. Los fallos de la IA se agregan cuando llegue su corrida.
+167 casos: 166 sin respuesta y 1 error. Agrupados por categoría esperada; «→» marca la categoría equivocada. Los 12 fallos del servidor completo están arriba, en «Lo que muestran la IA y el servidor completo».
 
 - **alimentacion** (9): G-ALI-05 «corrientazo donde doña Gloria»; G-ALI-06 «tinto con pandebono»; G-ALI-07 «mecato para la clase»; G-ALI-08 «fritanga del viernes»; G-ALI-09 «Frisby»; G-ALI-10 «mercadito en el D1»; G-ALI-11 «Juan Valdez»; G-ALI-12 «almzo 12k»; G-ALI-15 «pedí algo de comer por la app».
 - **transporte** (6): G-TRA-05 «transmi ida y vuelta»; G-TRA-08 «le pagué la carrera al de la moto»; G-TRA-10 «recarga tarjeta TuLlave»; G-TRA-11 «Picap»; G-TRA-13 «gsolina 20mil»; G-TRA-14 «tanqueada para el paseo».
@@ -98,11 +135,16 @@ Cuando la IA no está disponible o responde algo fuera del catálogo, `suggestCa
 
 ## Límites
 - Casos sintéticos y balanceados (ver arriba).
-- La IA puede variar algo entre corridas aunque se llame con temperatura 0.
+- La IA puede variar algo entre corridas aunque se llame con temperatura 0. Se midió una sola corrida.
+- **La versión exacta del modelo no quedó registrada.** `gemini-flash-lite-latest` es un alias que el proveedor puede mover a otra versión. La respuesta de Gemini trae `modelVersion`, pero el cliente del servidor no lo entrega y el script no lo guarda.
+- **`fecha_ultima_llamada` del resumen no es la hora de la última llamada:** es la hora en que empezó el último tramo. Como hubo un solo tramo, es igual a `fecha_primera_llamada` (18:16:49 UTC). La hora en que terminó la corrida no quedó guardada; la unión se hizo a las 18:53:58 UTC.
 - Correcciones de etiquetas después de medir: ninguna. Si las hay, se anotan aquí y se vuelve a medir todo.
 
 ## Cómo se midió
-Ver [README.md](README.md). Palabras clave:
+Ver [README.md](README.md). Todo con fintrack en `7aff502`:
 ```
-node medir.mjs --modo palabras --fintrack <copia de fintrack en 7aff502>
+node medir.mjs --modo palabras --fintrack <copia de fintrack>
+node --env-file=<copia de fintrack>/backend/.env medir.mjs --modo ia --fintrack <copia de fintrack>
+node medir.mjs --modo unir --fintrack <copia de fintrack>
 ```
+Las respuestas originales de la IA, una por caso, están en `resultados/ia/`.
