@@ -239,10 +239,14 @@ class OnboardingController extends Notifier<OnboardingState> {
         : OnboardingDraft.fromJson(raw, suggestedCountry: suggested);
     if (adopted) {
       // No se retoma en Pagos: si la región elegida sin cuenta difiere de la de la cuenta, «Seguir» en
-      // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo.
+      // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo. Sin cuenta los montos
+      // van en pesos colombianos (B04-1 §4.4): con una cuenta en otra moneda también se pasa por País.
       final region = ref.read(appRegionProvider);
       draft = draft.copyWith(
-        position: draft.country != region.country || draft.language != region.language
+        position:
+            draft.country != region.country ||
+                draft.language != region.language ||
+                region.currency != kDefaultRegion.currency
             ? OnboardingSteps.country
             : OnboardingSteps.balance,
       );

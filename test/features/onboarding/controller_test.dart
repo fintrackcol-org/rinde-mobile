@@ -366,6 +366,26 @@ void main() {
       expect(store.data.containsKey('anon'), isFalse);
     });
 
+    test('sin cuenta los montos van en pesos: con una cuenta en otra moneda se retoma en País', () async {
+      // El borrador sin cuenta lleva el país del celular, pero sus montos se escribieron en COP.
+      await store.write('anon', _draftJson(position: 9, country: 'MX', balance: '5000'));
+      final c = await boot(
+        strict: false,
+        locales: const [Locale('es', 'MX')],
+        overrides: [
+          onboardingRepositoryProvider.overrideWithValue(repo),
+          initialRegionProvider.overrideWithValue(regionForCountry('MX')),
+        ],
+      );
+      await open(c);
+      expect(c.read(appRegionProvider).currency, isNot('COP'));
+      expect(
+        stateOf(c).position,
+        OnboardingSteps.country,
+        reason: 'no envía pesos como si fueran otra moneda',
+      );
+    });
+
     test('con la misma región que la cuenta se retoma en el saldo, no en Pagos', () async {
       await store.write('anon', _draftJson(position: 9, balance: '5000'));
       final c = await bootFake();
