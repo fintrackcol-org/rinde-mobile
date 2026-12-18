@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rinde_mobile/core/analytics/analytics.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/network/session_holder.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
@@ -34,17 +35,37 @@ class _FakeAuthRepository implements AuthRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
+/// Anota cada shutdown y si en ese momento la sesión seguía viva: así se ve que va antes de todo.
+class _RecordingAnalytics extends OffAnalytics {
+  _RecordingAnalytics(this.seen);
+  final List<String> Function() seen;
+  final shutdowns = <List<String>>[];
+  @override
+  void shutdown() => shutdowns.add(seen());
+}
+
 void main() {
   late MemorySessionStorage storage;
   late _FakeAuthRepository repo;
+  late _RecordingAnalytics analytics;
 
   ProviderContainer container({Session? stored}) {
     storage = MemorySessionStorage(stored);
     repo = _FakeAuthRepository();
-    final c = ProviderContainer.test(
+    late final ProviderContainer c;
+    // Lo que ya pasó cuando se llama a shutdown: logout en el servidor y si la sesión sigue guardada.
+    analytics = _RecordingAnalytics(
+      () => [
+        'logout:${repo.logoutCalls.length}',
+        'sesion:${c.read(sessionHolderProvider).current != null}',
+        'expired:${c.read(sessionControllerProvider).value?.expired ?? false}',
+      ],
+    );
+    c = ProviderContainer.test(
       overrides: [
         sessionStorageProvider.overrideWithValue(storage),
         authRepositoryProvider.overrideWithValue(repo),
+        analyticsProvider.overrideWithValue(analytics),
       ],
     );
     // Mantiene vivo el controlador como lo haría el router.
@@ -139,5 +160,38 @@ void main() {
     expect(state?.expired, isTrue);
     expect(state?.signedIn, isFalse);
     expect(await storage.read(), isNull);
+  });
+
+  group('analítica: shutdown va primero en las tres salidas (catálogo de eventos §4.2)', () {
+    const antesDeTodo = ['logout:0', 'sesion:true', 'expired:false'];
+
+    test('cerrar sesión: antes del primer await, sin esperar al servidor', () async {
+      final c = container(stored: _saved);
+      await c.read(sessionControllerProvider.future);
+
+      final leaving = c.read(sessionControllerProvider.notifier).signOut();
+      expect(analytics.shutdowns, [antesDeTodo]); // ya ocurrió, sin dejar correr nada
+      await leaving;
+      expect(analytics.shutdowns, hasLength(1));
+    });
+
+    test('cuenta eliminada: antes de borrar la sesión', () async {
+      final c = container(stored: _saved);
+      await c.read(sessionControllerProvider.future);
+
+      final leaving = c.read(sessionControllerProvider.notifier).leaveDeleted();
+      expect(analytics.shutdowns, [antesDeTodo]);
+      await leaving;
+    });
+
+    test('sesión vencida: antes de cambiar el estado', () async {
+      final c = container(stored: _saved);
+      await c.read(sessionControllerProvider.future);
+
+      await c.read(sessionHolderProvider).expire();
+      await Future<void>.delayed(Duration.zero);
+      expect(analytics.shutdowns, hasLength(1));
+      expect(analytics.shutdowns.single.last, 'expired:false');
+    });
   });
 }
