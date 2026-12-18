@@ -8,7 +8,7 @@ import '../tokens/rinde_typography.dart';
 /// Temas de Rinde construidos desde los tokens. Material aporta la mecánica (foco, teclado,
 /// accesibilidad), no la apariencia: sin ondas ni colores por defecto.
 abstract final class RindeTheme {
-  /// Acceso (bienvenida, login, registro): siempre oscuro, como Rinde Web.
+  /// Acceso (login, registro): siempre oscuro, como Rinde Web. La bienvenida P01A va en [light] (diseño B01-2).
   static final public = _build(RindePalette.public);
   static final light = _build(RindePalette.light);
   static final dark = _build(RindePalette.dark);
