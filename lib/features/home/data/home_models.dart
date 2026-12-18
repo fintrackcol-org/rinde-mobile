@@ -23,6 +23,13 @@ List<Object?> readList(Object? data) =>
 
 final _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
+/// AAAA-MM-DD y además un día que existe: «2026-13-40» rompería el Inicio al dibujar la fecha.
+bool _isRealDate(String value) {
+  if (!_isoDate.hasMatch(value)) return false;
+  final parsed = DateTime.tryParse(value);
+  return parsed != null && parsed.toIso8601String().startsWith(value);
+}
+
 /// Un pago fijo que falta (`pending[]` de GET /money-profile/plan) o la cuota de una cuenta por pagar
 /// (`pendingDebts[]`, con [debtId]). Puede estar vencido.
 class PendingPayment {
@@ -195,7 +202,7 @@ class FreeMoney {
   factory FreeMoney.fromJson(Object? data) {
     final json = readMap(data);
     String date(String key) => switch (json[key]) {
-      final String value when _isoDate.hasMatch(value) => value,
+      final String value when _isRealDate(value) => value,
       _ => throw ContractException('Falta "$key" o no es una fecha'),
     };
     List<String> codes(String key) => [
@@ -217,12 +224,19 @@ class FreeMoney {
         missing: codes('missing'),
       );
     }
+    final free = _money(json, 'free');
+    final shortfall = _money(json, 'shortfall');
+    // Como free-number.logic.js: «ok» es libre ≥ 0 sin faltante y «negative» es libre < 0 con faltante.
+    // Si no cuadran, no se muestra nada: ni «Libre −$1» ni «Te faltan $0».
+    if (status == FreeStatus.ok ? free < 0 || shortfall != 0 : free >= 0 || shortfall <= 0) {
+      throw const ContractException('"status" no cuadra con "free" y "shortfall"');
+    }
     return FreeMoney(
       status: status,
       today: date('today'),
       money: _money(json, 'money'),
-      free: _money(json, 'free'),
-      shortfall: _money(json, 'shortfall'),
+      free: free,
+      shortfall: shortfall,
       horizonEnd: date('horizonEnd'),
       nextIncomeDate: json['nextIncomeDate'] == null ? null : date('nextIncomeDate'),
       warnings: codes('warnings'),

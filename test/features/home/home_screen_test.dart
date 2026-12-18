@@ -238,6 +238,9 @@ void main() {
         expect(_inside(_hero, find.text('—')), findsOneWidget);
         expect(_inside(_hero, find.text(text)), findsOneWidget);
         expect(_written(tester, _hero).where((s) => s.contains(RegExp(r'\d'))), isEmpty, reason: what);
+        final handle = tester.ensureSemantics();
+        expect(tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label, 'Libre para gastar. $text');
+        handle.dispose();
         await _tapAndExpectRoute(tester, _hero, route);
         await tester.pumpWidget(const SizedBox());
       }
@@ -252,6 +255,13 @@ void main() {
       expect(tester.widget<HeroFrame>(_inside(_hero, find.byType(HeroFrame))).skin, HeroSkin.negative);
       expect(find.text('para tus pagos hasta el 30 de diciembre'), findsOneWidget);
       expect(find.textContaining('al día'), findsNothing);
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label,
+        'Te faltan · estimado: ${_m(300000)}. para tus pagos hasta el 30 de diciembre. '
+        'Según lo que anotas, ver Mi plata',
+      );
+      handle.dispose();
     });
 
     testWidgets('las advertencias van debajo y llevan a completar su dato', (tester) async {

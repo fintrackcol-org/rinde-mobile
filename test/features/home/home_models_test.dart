@@ -44,13 +44,19 @@ void main() {
         {...freeNegativeJson, 'shortfall': null},
         {...freeNormalJson, 'horizonEnd': 'mañana'},
         {...freeMissingJson, 'today': null},
+        {...freeNormalJson, 'horizonEnd': '2026-13-40'},
+        {...freeNormalJson, 'today': '2026-02-30'},
+        {...freeNormalJson, 'free': -0.4},
+        {...freeNormalJson, 'shortfall': 1000},
+        {...freeNegativeJson, 'shortfall': 0},
+        {...freeNegativeJson, 'free': 0},
       ]) {
         expect(() => FreeMoney.fromJson(broken), throwsA(isA<ContractException>()), reason: '$broken');
       }
     });
 
     test('redondea hacia lo prudente: lo libre baja, lo que falta sube', () {
-      expect(FreeMoney.fromJson({...freeNormalJson, 'free': 0.34}).shownFree, 0);
+      expect(FreeMoney.fromJson({...freeNormalJson, 'free': 0.6}).shownFree, 0);
       expect(FreeMoney.fromJson({...freeNegativeJson, 'free': -0.01, 'shortfall': 0.01}).shownShortfall, 1);
     });
   });
