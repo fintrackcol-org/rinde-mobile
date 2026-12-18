@@ -10,7 +10,6 @@ import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
-import '../../../../design/widgets/rinde_line.dart';
 import '../../../../design/widgets/rinde_skeleton.dart';
 import '../../application/home_providers.dart';
 import '../../domain/home_dates.dart';
@@ -100,25 +99,12 @@ class HeroCard extends ConsumerWidget {
           ),
         };
         final free = tone == PlanTone.free;
-        // Con 0 libre (o menos) no hay «al día» que prometer.
-        final perDay =
-            free &&
-                plan.free > 0 &&
-                plan.mode == 'daily' &&
-                plan.perDay != null &&
-                plan.perDay! > 0 &&
-                plan.nextPay != null
-            ? t('Más o menos {amount} al día hasta el {date}', {
-                'amount': money(plan.perDay!),
-                'date': dayAndMonth(plan.nextPay!, region),
-              })
-            : null;
         final fg = free ? RindeBrand.white : p.ink;
         final basis = t('Según lo que anotas');
         return HeroFrame(
           skin: free ? HeroSkin.violet : HeroSkin.negative,
           onTap: open,
-          label: money.spoken('$title: $amount. ${perDay == null ? '' : '$perDay. '}$detail. $basis$seeMore'),
+          label: money.spoken('$title: $amount. $detail. $basis$seeMore'),
           children: [
             HeroEyebrow(title, color: free ? RindeBrand.white : p.ink.withValues(alpha: 0.85), chevron: fg),
             MoneyText(
@@ -127,12 +113,6 @@ class HeroCard extends ConsumerWidget {
               fit: true,
               style: RindeType.amount.copyWith(color: free ? RindeBrand.white : p.negative),
             ),
-            if (perDay != null)
-              MoneyText(
-                perDay,
-                money: money,
-                style: RindeType.lead.w(FontWeight.w600).copyWith(color: fg),
-              ),
             MoneyText(
               detail,
               money: money,
@@ -168,37 +148,63 @@ class HeroCard extends ConsumerWidget {
           ],
         );
 
-      case HeroMoney(money: final balance, :final runway, :final note):
+      case HeroFree(money: final free, :final negative):
+        final title = negative ? t('Te faltan · estimado') : t('Libre para gastar');
+        final amount = money(negative ? free.shownShortfall : free.shownFree);
+        final date = {'date': dayAndMonth(free.horizonEnd, region)};
+        final detail = negative ? t('para tus pagos hasta el {date}', date) : t('Hasta el {date}', date);
+        final basis = t('Según lo que anotas');
+        final fg = negative ? p.ink : RindeBrand.white;
+        final soft = negative ? p.ink.withValues(alpha: 0.85) : RindeBrand.onVioletMuted;
+        return HeroFrame(
+          skin: negative ? HeroSkin.negative : HeroSkin.violet,
+          onTap: open,
+          label: money.spoken('$title: $amount. $detail. $basis$seeMore'),
+          children: [
+            HeroEyebrow(title, color: negative ? soft : fg, chevron: fg),
+            MoneyText(
+              amount,
+              money: money,
+              fit: true,
+              style: RindeType.amount.copyWith(color: negative ? p.negative : fg),
+            ),
+            Text(detail, style: RindeType.meta.copyWith(color: soft)),
+            Text(basis, style: RindeType.meta.copyWith(color: soft)),
+          ],
+        );
+
+      case HeroMissing(:final what):
+        final title = t('Libre para gastar');
+        final (why, route) = switch (what) {
+          'income_type' => (t('Cuéntanos cómo te entra la plata para calcularlo.'), Routes.myMoney),
+          'balance' => (t('Agrega tu saldo para empezar'), Routes.fixBalance),
+          'next_income_date' => (t('Dinos qué día te entra plata para calcularlo.'), Routes.myMoney),
+          'currency_unsupported' => (
+            t('Tienes una vaca en otra moneda y todavía no podemos calcularlo.'),
+            Routes.vacas,
+          ),
+          _ => (t('Nos falta un dato para calcularlo.'), Routes.myMoney),
+        };
+        return HeroFrame(
+          skin: HeroSkin.violet,
+          gap: RindeSpace.s3,
+          onTap: () => context.push(route),
+          label: '$title. $why',
+          children: [
+            HeroEyebrow(title, color: RindeBrand.white, chevron: RindeBrand.white),
+            ExcludeSemantics(child: Text('—', style: RindeType.amount)),
+            muted(why),
+          ],
+        );
+
+      case HeroMoney(money: final balance):
         final title = myMoney();
         final amount = money(balance);
-        final String? lasts;
-        final String? until;
-        if (runway != null) {
-          lasts = runway.lasts
-              ? t('Te alcanza para todo el mes')
-              : t('Te alcanza {days} más', {
-                  'days': runway.days == 1 ? t('1 día') : t('{days} días', {'days': runway.days}),
-                });
-          until = runway.lasts
-              ? t('pasa el fin de mes')
-              : t('hasta el {getDate} {v2}', {
-                  'getDate': runway.until.day,
-                  'v2': shortMonthName(runway.until.month, region),
-                });
-        } else {
-          lasts = switch (note) {
-            RunwayNote.calculating => t('Calculando hasta cuándo te alcanza…'),
-            RunwayNote.needsData => t('Anota tu primer ingreso para saber hasta cuándo te alcanza.'),
-            null => null,
-          };
-          until = null;
-        }
-        final details = [?lasts, ?until].join(', ');
         return HeroFrame(
           skin: HeroSkin.violet,
           gap: RindeSpace.s3,
           onTap: open,
-          label: money.spoken('$title: $amount${details.isEmpty ? '' : '. $details'}$seeMore'),
+          label: money.spoken('$title: $amount$seeMore'),
           children: [
             HeroEyebrow(title, color: RindeBrand.white, chevron: RindeBrand.white),
             MoneyText(
@@ -207,27 +213,6 @@ class HeroCard extends ConsumerWidget {
               fit: true,
               style: RindeType.amount.copyWith(color: RindeBrand.white),
             ),
-            if (runway != null) ...[
-              RindeLine(value: runway.coverage, tone: RindeLineTone.brand),
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: RindeSpace.s3,
-                  children: [
-                    Text(lasts!, style: RindeType.meta.w(FontWeight.w600).copyWith(color: RindeBrand.white)),
-                    muted(until!),
-                  ],
-                ),
-              ),
-            ] else if (lasts != null) ...[
-              // Aún no se sabe el avance: riel a la mitad, sin moneda, en vez de una línea en cero.
-              if (note == RunwayNote.calculating)
-                const SizedBox(height: 10, child: Center(child: _HalfRail()))
-              else
-                const RindeLine(value: 0, tone: RindeLineTone.brand),
-              muted(lasts),
-            ],
           ],
         );
 
@@ -236,7 +221,7 @@ class HeroCard extends ConsumerWidget {
         // La raya dice «no hay cifra»; el porqué va escrito al lado. Nunca un cero.
         final dash = ExcludeSemantics(child: Text('—', style: RindeType.amount));
         if (reason == UnknownReason.noBalance) {
-          final why = t('Todavía no sabemos cuánta plata tienes.');
+          final why = t('Agrega tu saldo para empezar');
           return HeroFrame(
             skin: HeroSkin.violet,
             gap: RindeSpace.s3,
@@ -284,30 +269,6 @@ class _Bone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RindeSkeleton(width: width, height: height);
-}
-
-/// Riel de «calculando» (MoneyCard): blanco al 30 % con la mitad llena.
-class _HalfRail extends StatelessWidget {
-  const _HalfRail();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 4,
-    alignment: AlignmentDirectional.centerStart,
-    decoration: BoxDecoration(
-      color: RindeBrand.white.withValues(alpha: 0.3),
-      borderRadius: BorderRadius.circular(RindeRadius.pill),
-    ),
-    child: FractionallySizedBox(
-      widthFactor: 0.5,
-      child: Container(
-        decoration: BoxDecoration(
-          color: RindeBrand.white.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(RindeRadius.pill),
-        ),
-      ),
-    ),
-  );
 }
 
 /// Rótulo en mayúsculas de la tarjeta, con la flecha que dice que se puede tocar. También lo usa la

@@ -15,6 +15,7 @@ class AppConfig {
     this.googleServerClientId = '',
     this.googleIosClientId = '',
     this.revenueCatApiKey = '',
+    this.freeMoney = false,
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -26,7 +27,12 @@ class AppConfig {
     googleServerClientId: String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
     googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
     revenueCatApiKey: String.fromEnvironment('REVENUECAT_API_KEY'),
+    freeMoney: bool.fromEnvironment('FREE_MONEY'),
   );
+
+  /// El Inicio pide «libre hasta tu próximo ingreso» (GET /liquidity/free, contrato B03-1) en vez del
+  /// plan. Apagado hasta comprobar B03-2 en QA; para usuarios reales espera también a B12-2 (D3).
+  final bool freeMoney;
 
   /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.
   final String revenueCatApiKey;

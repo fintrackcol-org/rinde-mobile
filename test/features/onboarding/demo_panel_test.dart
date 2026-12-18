@@ -161,7 +161,7 @@ void main() {
   group('región', () {
     testWidgets('mientras llega la otra moneda no muestra las cifras en pesos', (tester) async {
       final c = await openApp(tester, 'planListo');
-      expect((c.read(homeViewProvider).hero as HeroPlan).plan.money, 412300);
+      expect((c.read(homeViewProvider).hero as HeroFree).money.free, 190000);
       await openPanel(tester);
       c.read(demoControlsProvider.notifier).setLatency(const Duration(seconds: 1));
 
@@ -173,7 +173,7 @@ void main() {
 
       await settle(tester);
       view = c.read(homeViewProvider);
-      expect((view.hero as HeroPlan).plan.money, 412.3);
+      expect((view.hero as HeroFree).money.free, 190);
       expect(view.totals.value!.income, 700);
       expect(regions.writes, 0);
       await close(tester);
@@ -184,7 +184,7 @@ void main() {
       await openPanel(tester);
       await tapInPanel(tester, find.text('Apagada'));
       expect(c.read(demoControlsProvider).offline, isTrue);
-      expect((c.read(homeViewProvider).hero as HeroMoney).money, 412300, reason: 'el último dato, sin red');
+      expect(c.read(homeViewProvider).hero, isA<HeroUnknown>(), reason: 'sin red no hay cifra vigente');
       c.read(demoControlsProvider.notifier).failNext(DemoHomeOperation.summary, DemoFailure.server);
 
       await tapInPanel(tester, find.text('US'));
@@ -192,7 +192,7 @@ void main() {
       expect(c.read(demoControlsProvider).offline, isFalse);
       expect(c.read(demoControlsProvider).failures, isEmpty);
       final view = c.read(homeViewProvider);
-      expect((view.hero as HeroPlan).plan.money, 412.3);
+      expect((view.hero as HeroFree).money.free, 190);
       expect(view.totals.value!.income, 700);
       expect(view.offline || view.loadError, isFalse);
       await close(tester);
@@ -258,10 +258,10 @@ void main() {
         (state) => state.withWelcome(const {'incomeType': 'sin_fecha', 'balance': 800000}),
       );
       final c = await openApp(tester, 'nuevo');
-      expect((c.read(homeViewProvider).hero as HeroPlan).plan.money, 800000);
+      expect((c.read(homeViewProvider).hero as HeroFree).money.money, 800000);
       await openPanel(tester);
       await tapInPanel(tester, find.text('Apagada'));
-      expect((c.read(homeViewProvider).hero as HeroMoney).money, 800000);
+      expect(c.read(homeViewProvider).hero, isA<HeroUnknown>());
 
       await tapInPanel(tester, find.text(_restart));
 
@@ -312,7 +312,7 @@ void main() {
       await tapInPanel(tester, find.text(_restart));
 
       expect(path(c), Routes.app);
-      expect(c.read(homeViewProvider).hero, isA<HeroMoney>());
+      expect(c.read(homeViewProvider).hero, isA<HeroMissing>());
       await close(tester);
     });
 
@@ -363,7 +363,7 @@ void main() {
       expect(c.read(homeViewProvider).offline, isTrue);
       await tapInPanel(tester, find.text('Encendida'));
       expect(c.read(homeViewProvider).offline, isFalse);
-      expect((c.read(homeViewProvider).hero as HeroPlan).plan.shortfall, 93000);
+      expect((c.read(homeViewProvider).hero as HeroFree).money.shortfall, 300000);
       await close(tester);
     });
 

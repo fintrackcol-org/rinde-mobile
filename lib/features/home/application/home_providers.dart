@@ -49,6 +49,11 @@ final homePlanProvider = _block<MoneyPlan>((ref, repo) {
   return repo.plan();
 });
 
+final homeFreeProvider = _block<FreeMoney>((ref, repo) {
+  ref.watch(todayProvider);
+  return repo.freeMoney();
+});
+
 final homeTotalsProvider = _block<MonthTotals>(
   (ref, repo) => repo.monthTotals(isoDay(ref.watch(todayProvider))),
 );
@@ -102,6 +107,9 @@ final homeViewProvider = Provider<HomeView>((ref) {
   return buildHomeView(
     status: blockOf(ref.watch(welcomeStatusProvider(account))),
     plan: blockOf(ref.watch(homePlanProvider(account))),
+    free: ref.watch(homeRepositoryProvider).hasFreeMoney
+        ? blockOf(ref.watch(homeFreeProvider(account)))
+        : null,
     totals: blockOf(ref.watch(homeTotalsProvider(account))),
     budgets: blockOf(ref.watch(homeBudgetsProvider(account))),
     cards: blockOf(ref.watch(homeCardsProvider(account))),
@@ -131,6 +139,7 @@ Future<void> refreshHome(WidgetRef ref) {
     again(profileProvider),
     again(welcomeStatusProvider),
     again(homePlanProvider),
+    if (ref.read(homeRepositoryProvider).hasFreeMoney) again(homeFreeProvider),
     again(homeTotalsProvider),
     again(homeBudgetsProvider),
     again(homeCardsProvider),
@@ -145,6 +154,7 @@ void invalidateHome(void Function(ProviderOrFamily provider) invalidate) {
   for (final provider in <ProviderOrFamily>[
     welcomeStatusProvider,
     homePlanProvider,
+    homeFreeProvider,
     homeTotalsProvider,
     homeBudgetsProvider,
     homeCardsProvider,

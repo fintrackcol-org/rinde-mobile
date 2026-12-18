@@ -379,5 +379,17 @@
  "Viaje": "Viagem",
  "Ropa": "Roupa",
  "Portátil": "Notebook",
- "Almuerzo": "Almoço"
+ "Almuerzo": "Almoço",
+ "Agrega el extracto de tu tarjeta para afinar": "Adicione a fatura do seu cartão para ajustar",
+ "Cuéntanos cómo te entra la plata para calcularlo.": "Conte como você recebe seu dinheiro para calcularmos.",
+ "Dinos qué día te entra plata para calcularlo.": "Diga em que dia você recebe para calcularmos.",
+ "Nos falta un dato para calcularlo.": "Falta um dado para calcularmos.",
+ "Pon la fecha de tu deuda para afinar": "Coloque a data da sua dívida para ajustar",
+ "Puede faltar algún pago anterior al 1 de {month}. Revisa tus atrasos": "Pode faltar algum pagamento anterior a 1 de {month}. Confira seus atrasos",
+ "Tienes un pago vencido": "Você tem um pagamento vencido",
+ "Tienes una vaca en otra moneda y todavía no podemos calcularlo.": "Você tem uma vaquinha em outra moeda e ainda não conseguimos calcular.",
+ "Agrega tu saldo para empezar": "Adicione seu saldo para começar",
+ "Hasta el {date}": "Até {date}",
+ "Libre para gastar": "Livre para gastar",
+ "para tus pagos hasta el {date}": "para seus pagamentos até {date}"
 }
