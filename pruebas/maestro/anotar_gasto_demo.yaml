@@ -34,7 +34,7 @@ tags:
 #    el tour del Inicio se abre solo y tapa la barra de abajo. Se cierra con «Omitir» (coach_tour.dart).
 - extendedWaitUntil:
     visible: 'Omitir'
-    timeout: 20000
+    timeout: 30000
     optional: true
 - takeScreenshot: capturas/anotar_gasto_demo/03_tour
 - tapOn:

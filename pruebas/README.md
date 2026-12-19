@@ -46,7 +46,7 @@ con una comprobación. No pases al siguiente hasta que la comprobación salga co
 | PC | Windows 10 u 11, con permisos para instalar programas |
 | Espacio en disco | Unos 15 GB libres (Android Studio, SDK, NDK, Flutter y la primera compilación) |
 | Internet | Las descargas suman varios GB. La primera compilación descarga además las dependencias de Gradle |
-| Celular | Android de prueba (el de referencia del equipo es el **Galaxy A21s**) |
+| Celular | Android **de prueba, sin la app de Rinde de la tienda** (el de referencia del equipo es el **Galaxy A21s**). El APK de prueba usa el mismo paquete que la app real: no se instala encima de ella y el recorrido borra los datos de la app (`clearState`) |
 | Cable USB | **De datos**, no solo de carga. Si `adb devices` no ve el celular, prueba con otro cable |
 | GitHub | Acceso al repo `fintrackcol-org/rinde-mobile` (para clonar basta con lectura) |
 
@@ -268,6 +268,9 @@ en el PATH: vuelve a su paso.
      recorrido falla.
    - Recomendado: baja a **0,5x** la *escala de animación de ventana*, la de *transición* y la de
      *duración del animador*. Los recorridos quedan más estables.
+3. **Idioma del celular: Español** (Ajustes → Administración general o Sistema → Idioma). Los
+   recorridos buscan los textos en español; con el celular en inglés o portugués la app cambia de
+   idioma y el recorrido falla desde el paso 1.
 
 ### 7.2 Conectar
 
@@ -374,7 +377,7 @@ la demo y anota el gasto solo. Tarda alrededor de un minuto.
 Running on 0123456789ABCDEF
  > Flow Anotar un gasto (demo)
 Launch app "online.rindecol.app" with clear state...COMPLETED
-Assert that "Probar sin servidor \(demo\)" is visible...COMPLETED
+Scrolling DOWN until "Probar sin servidor \(demo\)" is visible...COMPLETED
 Take screenshot capturas/anotar_gasto_demo/01_bienvenida...COMPLETED
 Tap on "Probar sin servidor \(demo\)"...COMPLETED
 ...
@@ -429,11 +432,13 @@ foreach ($i in 1..3) {
   $fin = Get-Date
   $titulo = "# Corrida $i de 3 - inicio $($inicio.ToString('yyyy-MM-dd HH:mm:ss')) - fin $($fin.ToString('HH:mm:ss')) - $([int]($fin-$inicio).TotalSeconds) s - codigo de salida $codigo"
   @("> maestro test pruebas/maestro/anotar_gasto_demo.yaml", $titulo, "") + $salida | Out-File -Encoding utf8 "$ev\corrida_${i}_terminal.txt"
-  $nueva = Get-ChildItem "$env:USERPROFILE\.maestro\tests" -Directory | Where-Object { $antes -notcontains $_.Name } | Select-Object -First 1
+  $nueva = Get-ChildItem "$env:USERPROFILE\.maestro\tests" -Directory -ErrorAction SilentlyContinue | Where-Object { $antes -notcontains $_.Name } | Select-Object -First 1
   if ($nueva) {
     $capturas = Join-Path $nueva.FullName 'Anotar un gasto (demo)\takeScreenshot\capturas\anotar_gasto_demo'
     New-Item -ItemType Directory -Force "$ev\corrida_${i}_capturas" | Out-Null
     if (Test-Path $capturas) { Copy-Item "$capturas\*.png" "$ev\corrida_${i}_capturas" }
+    $n = @(Get-ChildItem "$ev\corrida_${i}_capturas\*.png" -ErrorAction SilentlyContinue).Count
+    if ($n -lt 8) { "FALTAN CAPTURAS en la corrida ${i}: $n de 8 (¿cambió el name: del YAML?)" }
   }
   "Corrida $i -> codigo $codigo ($([int]($fin-$inicio).TotalSeconds) s)"
   if ($codigo -ne 0) { "FALLO: revisa $ev\corrida_${i}_terminal.txt y $($nueva.FullName)"; break }
@@ -476,7 +481,8 @@ Además de la copia anterior, cada corrida deja todo en la carpeta de Maestro:
 
 ### Antes de compartir la evidencia
 
-- Las capturas solo deben mostrar datos de la demo. La franja roja «DEMO · SIN BACKEND» lo confirma.
+- Las capturas solo deben mostrar datos de la demo. Desde la captura 03, la franja roja «DEMO · SIN BACKEND» lo confirma
+  (la 01 y la 02 son la bienvenida y la hoja de escenarios, que no la tienen).
 - Revisa que la **barra de notificaciones** del celular no muestre nada personal (mensajes,
   nombres). Si lo muestra, silencia las notificaciones y vuelve a correr.
 - Anota en el reporte el **modelo del celular**, la **fecha** y el **commit** del repo
@@ -495,7 +501,9 @@ Además de la copia anterior, cada corrida deja todo en la carpeta de Maestro:
 | La compilación falla con un error de Java o JAVA_HOME | `JAVA_HOME` apunta a una carpeta que no existe | Paso 2: `Test-Path "$env:JAVA_HOME\bin\java.exe"` debe dar `True` |
 | `adb devices` no muestra nada, o muestra `unauthorized` | Cable, driver o permiso | Tabla del paso 7.2 |
 | `adb install` falla con `INSTALL_FAILED_USER_RESTRICTED` | El celular bloquea las instalaciones por USB | Activa **Instalar vía USB** en Opciones de desarrollador |
-| El primer paso falla («Probar sin servidor \(demo\)» not visible) y la captura sale **negra** | La pantalla estaba apagada o bloqueada | `adb shell input keyevent KEYCODE_WAKEUP`, desbloquea y deja **Pantalla activa** (paso 7.3) |
+| El primer paso falla (no encuentra «Probar sin servidor \(demo\)» al bajar) y la captura sale **negra** | La pantalla estaba apagada o bloqueada | `adb shell input keyevent KEYCODE_WAKEUP`, desbloquea y deja **Pantalla activa** (paso 7.1 o 7.3) |
+| «Element not found» desde el paso 1 y la app se ve en inglés o portugués | El celular no está en español | Paso 7.1, punto 3 |
+| `adb install` falla con `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | En el celular está la app de Rinde de la tienda (mismo paquete, otra firma) | Usa un celular de prueba. **No desinstales la app real de un celular personal**: perderías la sesión y sus datos |
 | El primer paso falla y la captura muestra la bienvenida **sin** «Probar sin servidor (demo)» | El APK instalado no es el de modo demo | Recompila con `--dart-define=DEMO_MODE=true` y reinstala (paso 8) |
 | Falla «Element not found» en un paso | El texto o nombre accesible cambió en la app, o la pantalla tardó más de lo esperado | Abre `screen-hierarchy\` en la carpeta del fallo y busca el nombre real del elemento. Si es por tiempos, sube el `timeout` de su `extendedWaitUntil` |
 | Termina con «Gasto guardado en tu celular» en vez de «Gasto guardado» | El gasto quedó pendiente de envío | En demo no debería pasar: repórtalo como hallazgo de la app |
@@ -540,7 +548,9 @@ Además de la copia anterior, cada corrida deja todo en la carpeta de Maestro:
 
 ## Versiones con que se probó
 
-Probado el 13-dic-2026 en un ZTE Blade V50 Vita: 3 de 3 corridas seguidas en verde.
+Probado el 13-dic-2026 en un ZTE Blade V50 Vita: 3 de 3 corridas seguidas en verde, con la bienvenida
+anterior. **Pendiente:** volver a correr las 3 seguidas con la bienvenida P01A (el paso 1 ahora baja
+hasta el enlace con `scrollUntilVisible`) y hacerlo en el Galaxy A21s de referencia.
 
 | Herramienta | Versión |
 |---|---|
