@@ -155,6 +155,11 @@ void main() {
       hasLength(2),
       reason: 'bienvenida + preguntas',
     );
+    // Al volver, «Continuar» sirve de nuevo.
+    router.pop();
+    await tester.pump(const Duration(seconds: 1));
+    await _tap(tester, 'Continuar');
+    expect(find.text('preguntas falsas llegar'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

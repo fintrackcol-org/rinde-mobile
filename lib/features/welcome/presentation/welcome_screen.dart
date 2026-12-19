@@ -42,8 +42,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   Future<void> _continue() async {
     if (_leaving) return;
     _leaving = true;
-    await context.push(Uri(path: Routes.welcomeQuestions, queryParameters: {'objetivo': _goal}).toString());
-    _leaving = false;
+    try {
+      await context.push(Uri(path: Routes.welcomeQuestions, queryParameters: {'objetivo': _goal}).toString());
+    } finally {
+      _leaving = false;
+    }
   }
 
   @override
