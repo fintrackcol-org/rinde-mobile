@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart' show ContractException;
 import 'package:rinde_mobile/features/home/data/home_models.dart';
 
+import '../../support/home_fixtures.dart';
+
 final _contract = throwsA(isA<ContractException>());
 
 /// Como llega de la red: los enteros son `int` y los decimales `double`.
@@ -23,6 +25,42 @@ Map<String, dynamic> _plan([Map<String, dynamic> changes = const {}]) => {
 };
 
 void main() {
+  group('FreeMoney (GET /liquidity/free)', () {
+    test('lee los ejemplos del contrato B03-1', () {
+      final ok = FreeMoney.fromJson(freeNormalJson);
+      expect((ok.status, ok.free), (FreeStatus.ok, 190000));
+      expect((ok.horizonEnd, ok.nextIncomeDate), ('2026-12-30', '2026-12-30'));
+      expect(FreeMoney.fromJson({...freeNormalJson, 'nextIncomeDate': null}).nextIncomeDate, isNull);
+      final missing = FreeMoney.fromJson(freeMissingJson);
+      expect((missing.status, missing.missing.single), (FreeStatus.missing, 'next_income_date'));
+      final negative = FreeMoney.fromJson(freeNegativeJson);
+      expect((negative.status, negative.shortfall), (FreeStatus.negative, 300000));
+    });
+
+    test('una cifra que no llegó o no es válida es un error, nunca un cero', () {
+      for (final broken in <Map<String, dynamic>>[
+        {...freeNormalJson, 'status': 'otro'},
+        {...freeNormalJson, 'free': null},
+        {...freeNegativeJson, 'shortfall': null},
+        {...freeNormalJson, 'horizonEnd': 'mañana'},
+        {...freeMissingJson, 'today': null},
+        {...freeNormalJson, 'horizonEnd': '2026-13-40'},
+        {...freeNormalJson, 'today': '2026-02-30'},
+        {...freeNormalJson, 'free': -0.4},
+        {...freeNormalJson, 'shortfall': 1000},
+        {...freeNegativeJson, 'shortfall': 0},
+        {...freeNegativeJson, 'free': 0},
+      ]) {
+        expect(() => FreeMoney.fromJson(broken), throwsA(isA<ContractException>()), reason: '$broken');
+      }
+    });
+
+    test('redondea hacia lo prudente: lo libre baja, lo que falta sube', () {
+      expect(FreeMoney.fromJson({...freeNormalJson, 'free': 0.6}).shownFree, 0);
+      expect(FreeMoney.fromJson({...freeNegativeJson, 'free': -0.01, 'shortfall': 0.01}).shownShortfall, 1);
+    });
+  });
+
   group('readMoney', () {
     test('quita los residuos de coma flotante: nunca «-\$ 0,00»', () {
       final residue = 100000.26 + 0.2 - 100000.46;

@@ -79,10 +79,56 @@ void main() {
     });
   });
 
+  group('versiones', () {
+    test('un borrador v1 se lee con sus marcas de envío y sin objetivo; se escribe como v2', () {
+      final old = _read(
+        _valid({
+          'v': 1,
+          'balance': '5000',
+          'sentWelcome': '{"balance":5000}',
+          'welcomeConfirmed': true,
+          'welcomeKey': 'k h',
+          'sourcesSent': true,
+          'confirmedBalance': 5000,
+        }),
+      );
+      expect((old.position, old.country, old.balance), (8, 'MX', '5000'));
+      expect((old.sentWelcome, old.welcomeConfirmed), ('{"balance":5000}', true));
+      expect((old.welcomeKey, old.sourcesSent, old.confirmedBalance), ('k h', true, 5000));
+      expect(old.improveFirst, isNull);
+      expect(old.toJson()['v'], 2);
+    });
+
+    test('isNewer: solo una versión mayor que la de esta app', () {
+      expect(OnboardingDraft.isNewer(_valid({'v': 3})), isTrue);
+      for (final other in <Object?>[
+        _valid(),
+        _valid({'v': 1}),
+        _valid({'v': '3'}),
+        null,
+        'texto',
+      ]) {
+        expect(OnboardingDraft.isNewer(other), isFalse, reason: '$other');
+      }
+    });
+
+    test('el objetivo va y vuelve; uno que no está en la lista se descarta', () {
+      for (final goal in ['llegar', 'deudas', 'ahorro', 'gastos']) {
+        expect(_read(_read(_valid({'improveFirst': goal})).toJson()).improveFirst, goal);
+      }
+      for (final bad in <Object?>['otro', '', 3, null]) {
+        expect(_read(_valid({'improveFirst': bad})).improveFirst, isNull, reason: '$bad');
+      }
+      expect(OnboardingDraft.fresh('CO').toJson().containsKey('improveFirst'), isFalse);
+    });
+  });
+
   group('datos dañados (campo por campo)', () {
     test('versión distinta, sin versión o que no es un objeto → borrador nuevo', () {
       for (final bad in <Object?>[
-        _valid({'v': 2}),
+        _valid({'v': 0}),
+        _valid({'v': 3}),
+        _valid({'v': '2'}),
         _valid()..remove('v'),
         [1, 2],
         'texto',

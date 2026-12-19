@@ -1,17 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/app/app.dart';
+import 'package:rinde_mobile/app/router.dart';
+import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/auth/presentation/login_screen.dart';
 import 'package:rinde_mobile/features/auth/presentation/register_screen.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
-import 'package:rinde_mobile/features/onboarding/presentation/steps/hello_step.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/steps/income_step.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
 /// Recorrido real con el router de la app: bienvenida → login → registro (selector) → atrás.
 void main() {
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {DraftStore? drafts}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -19,7 +23,7 @@ void main() {
       ProviderScope(
         overrides: [
           sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
-          draftStoreProvider.overrideWithValue(MemoryDraftStore()),
+          draftStoreProvider.overrideWithValue(drafts ?? MemoryDraftStore()),
         ],
         child: MediaQuery(
           // Del teléfono (la letra que se prueba), sin animaciones.
@@ -45,16 +49,48 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
   });
 
-  testWidgets('el botón principal abre las preguntas sin pedir cuenta y atrás vuelve', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.text('Empezar sin cuenta'));
+  testWidgets('elegir objetivo y «Continuar» abre las preguntas sin pedir cuenta y atrás vuelve', (
+    tester,
+  ) async {
+    final drafts = MemoryDraftStore();
+    await pumpApp(tester, drafts: drafts);
+    await tester.tap(find.text('Organizar mis cuotas'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.byType(HelloStep), findsOneWidget);
+    expect(find.byType(IncomeStep), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(
+      (await drafts.read('anon') as Map)['improveFirst'],
+      'deudas',
+      reason: 'B02-1 guarda lo que eligió',
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(find.byType(RegisterScreen), findsNothing);
 
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
+  });
+
+  testWidgets('el objetivo que llega en la ruta queda guardado al pasar a segundo plano', (tester) async {
+    final drafts = MemoryDraftStore();
+    await pumpApp(tester, drafts: drafts);
+    final router = ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen))).read(routerProvider);
+    unawaited(router.push('${Routes.welcomeQuestions}?objetivo=deudas'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IncomeStep), findsOneWidget);
+    // Antes de que venza la espera de escritura no se ha guardado nada: lo guarda el cambio de estado.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect((await drafts.read('anon') as Map)['improveFirst'], 'deudas');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
 
   testWidgets('el selector cambia de login a registro y atrás vuelve a la bienvenida', (tester) async {

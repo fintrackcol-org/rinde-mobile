@@ -236,31 +236,123 @@ void main() {
       return c;
     }
 
-    test('avanza de país y termina sin llamar al servidor; el borrador queda como anon', () async {
-      final c = await anon();
-      final controller = await open(c);
-      controller.start();
-      await _settle();
-      controller.pickCountry('MX');
-      await controller.saveRegion();
-      expect(stateOf(c).position, OnboardingSteps.tour);
-      expect(stateOf(c).error, isNull);
-      expect(regions.saved?.country, 'MX');
+    const guest = OnboardingMode.guest;
 
+    test('empieza en la primera pregunta: sin saludo, sin País y sin gira, también al volver', () async {
+      final c = await anon();
+      final controller = await open(c, guest);
+      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect((stateOf(c, guest).step, stateOf(c, guest).total), (1, 3));
+      // No hay nada antes: la pantalla vuelve a la bienvenida.
+      expect(controller.back(), isFalse);
+      controller.go(OnboardingSteps.country);
+      expect(stateOf(c, guest).position, OnboardingSteps.income);
+    });
+
+    test('un borrador que iba en País o en la gira se retoma en la primera pregunta', () async {
+      await store.write('anon', _draftJson(position: 3, balance: '5000'));
+      final c = await anon();
+      await open(c, guest);
+      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect(stateOf(c, guest).draft.balance, '5000');
+    });
+
+    test('el país del borrador sale del celular y la moneda queda en pesos colombianos', () async {
+      final c = await boot(
+        session: null,
+        strict: false,
+        locales: const [Locale('es', 'MX')],
+        overrides: [
+          onboardingRepositoryProvider.overrideWithValue(repo),
+          initialRegionProvider.overrideWithValue(regionForCountry('MX')),
+        ],
+      );
+      await open(c, guest);
+      expect(stateOf(c, guest).draft.country, 'MX');
+      expect(c.read(appRegionProvider).currency, 'COP');
+      expect(regions.saved, isNull, reason: 'no cambia la región guardada');
+    });
+
+    test('termina sin llamar al servidor; el borrador queda como anon', () async {
+      final c = await anon();
+      final controller = await open(c, guest);
       controller.go(OnboardingSteps.payments);
       await controller.finish();
-      expect(stateOf(c).outcome, OnboardingOutcome.savedLocally);
+      expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
       expect(repo.calls, isEmpty);
       expect(repo.statusCalls, 0);
       expect(saved('anon')?['position'], OnboardingSteps.payments);
     });
 
-    test('«Ahora no» sin cuenta tampoco llama al servidor', () async {
-      final c = await anon();
-      final controller = await open(c);
-      await controller.later();
-      expect(stateOf(c).outcome, OnboardingOutcome.savedLocally);
+    test('elige objetivo, responde, cierra la app y al abrirla sigue donde iba', () async {
+      final first = await anon();
+      final controller = await open(first, guest);
+      controller.setImproveFirst('deudas');
+      controller.toggleSource(IncomeKind.sueldo);
+      controller.next();
+      controller.setBalance('350000');
+      controller.next();
+      final key = controller.addCustom()!;
+      controller.updateItem(key, name: 'Arriendo', amount: '200000', dayOfMonth: '5');
+      // Lo que hace la pantalla al pasar a segundo plano; después el sistema mata la app.
+      await controller.flush();
+      final before = stateOf(first, guest).draft.toJson();
+      first.dispose();
+
+      final again = await anon();
+      await open(again, guest);
+      final draft = stateOf(again, guest).draft;
+      expect(draft.toJson(), before);
+      expect((draft.position, draft.improveFirst), (OnboardingSteps.payments, 'deudas'));
+      expect((draft.balance, draft.items.single.name), ('350000', 'Arriendo'));
+      expect(store.data.keys, ['anon']);
       expect(repo.calls, isEmpty);
+      expect(repo.statusCalls, 0);
+    });
+
+    test('un saldo omitido sigue pendiente al reabrir: vacío, nunca 0', () async {
+      final first = await anon();
+      final controller = await open(first, guest);
+      controller.go(OnboardingSteps.balance);
+      await controller.skip();
+      await controller.flush();
+      first.dispose();
+      expect(saved('anon')?['balance'], '');
+
+      final again = await anon();
+      await open(again, guest);
+      expect(stateOf(again, guest).draft.balance, '');
+      expect(stateOf(again, guest).position, OnboardingSteps.payments);
+    });
+
+    test(
+      'el objetivo se guarda aunque llegue antes de leer el borrador; uno desconocido no lo cambia',
+      () async {
+        await store.write('anon', _draftJson(position: 8, balance: '5000'));
+        final c = await anon();
+        c.listen(onboardingControllerProvider(guest), (_, _) {});
+        final controller = c.read(onboardingControllerProvider(guest).notifier);
+        controller.setImproveFirst('ahorro');
+        await _settle();
+        controller.setImproveFirst('aprender');
+        controller.setImproveFirst('otro');
+        controller.setImproveFirst(null);
+        await controller.flush();
+        expect(saved('anon')?['improveFirst'], 'ahorro');
+        expect(saved('anon')?['balance'], '5000');
+      },
+    );
+
+    test('un borrador de una versión más nueva no se pisa', () async {
+      final newer = {..._draftJson(balance: '5000'), 'v': 3, 'algoNuevo': true};
+      await store.write('anon', newer);
+      final c = await anon();
+      final controller = await open(c, guest);
+      controller.setImproveFirst('deudas');
+      controller.setBalance('1');
+      await controller.flush();
+      await controller.finish();
+      expect(saved('anon'), newer);
     });
 
     test('el borrador anon pasa al usuario al entrar; con otra región se retoma en País', () async {
@@ -272,6 +364,26 @@ void main() {
       expect(s.draft.balance, '5000');
       expect(saved('u1')?['balance'], '5000');
       expect(store.data.containsKey('anon'), isFalse);
+    });
+
+    test('sin cuenta los montos van en pesos: con una cuenta en otra moneda se retoma en País', () async {
+      // El borrador sin cuenta lleva el país del celular, pero sus montos se escribieron en COP.
+      await store.write('anon', _draftJson(position: 9, country: 'MX', balance: '5000'));
+      final c = await boot(
+        strict: false,
+        locales: const [Locale('es', 'MX')],
+        overrides: [
+          onboardingRepositoryProvider.overrideWithValue(repo),
+          initialRegionProvider.overrideWithValue(regionForCountry('MX')),
+        ],
+      );
+      await open(c);
+      expect(c.read(appRegionProvider).currency, isNot('COP'));
+      expect(
+        stateOf(c).position,
+        OnboardingSteps.country,
+        reason: 'no envía pesos como si fueran otra moneda',
+      );
     });
 
     test('con la misma región que la cuenta se retoma en el saldo, no en Pagos', () async {
@@ -288,6 +400,17 @@ void main() {
       await open(c, OnboardingMode.questions);
       expect(stateOf(c, OnboardingMode.questions).draft.balance, '');
       expect(store.data.containsKey('anon'), isTrue);
+    });
+
+    test('con cuenta, guardar tampoco pisa ni borra un borrador de una versión más nueva', () async {
+      final newer = {..._draftJson(balance: '5000'), 'v': 3};
+      await store.write('u1', newer);
+      final c = await bootFake();
+      final controller = await open(c);
+      controller.go(OnboardingSteps.payments);
+      await controller.finish();
+      expect(stateOf(c).outcome, OnboardingOutcome.saved);
+      expect(saved('u1'), newer);
     });
 
     test('si el usuario ya tenía borrador, el anon no lo pisa', () async {

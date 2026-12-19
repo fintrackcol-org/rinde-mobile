@@ -8,6 +8,7 @@ class FakeHomeRepository implements HomeRepository {
   final calls = <String>[];
 
   Future<MoneyPlan> Function() onPlan = () async => planOf();
+  Future<FreeMoney> Function()? onFree;
   Future<MonthTotals> Function(String date) onTotals = (date) async => totalsOf(month: date.substring(0, 7));
   Future<List<BudgetStatus>> Function() onBudgets = () async => const [];
   Future<List<CardSummary>> Function() onCards = () async => const [];
@@ -25,6 +26,16 @@ class FakeHomeRepository implements HomeRepository {
   Future<MoneyPlan> plan() {
     calls.add('plan');
     return onPlan();
+  }
+
+  /// Apagado salvo en las pruebas que dan [onFree].
+  @override
+  bool get hasFreeMoney => onFree != null;
+
+  @override
+  Future<FreeMoney> freeMoney() {
+    calls.add('freeMoney');
+    return onFree!();
   }
 
   @override

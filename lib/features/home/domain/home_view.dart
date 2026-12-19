@@ -3,7 +3,6 @@ import '../../onboarding/data/onboarding_repository.dart' show WelcomeStatus;
 import '../data/home_models.dart';
 import 'home_dates.dart';
 import 'home_notice.dart';
-import 'runway.dart';
 
 /// Qué mostrar en el Inicio según lo que llegó, lo que falta y lo que falló. Es una función pura
 /// (sin widgets ni red) para poder probar todas las combinaciones. Parte de `Dashboard.jsx` y
@@ -69,22 +68,26 @@ class HeroPlan extends HomeHero {
       : PlanTone.free;
 }
 
-enum RunwayNote {
-  /// Aún no llegan los gastos del mes.
-  calculating,
+/// «Libre para gastar» hasta el próximo ingreso: la cifra del servidor, o cuánto falta.
+class HeroFree extends HomeHero {
+  const HeroFree(this.money);
+  final FreeMoney money;
 
-  /// Llegaron y no hay gastos con qué medir el ritmo.
-  needsData,
+  bool get negative => money.status == FreeStatus.negative;
 }
 
-/// Sin plan: el saldo («Mi plata») y, si hay con qué, hasta cuándo alcanza al ritmo del mes.
-class HeroMoney extends HomeHero {
-  const HeroMoney({required this.money, this.runway, this.note});
-  final num money;
-  final Runway? runway;
+/// Al servidor le falta un dato para dar la cifra: se dice cuál, sin ninguna cifra.
+class HeroMissing extends HomeHero {
+  const HeroMissing(this.what);
 
-  /// Qué decir cuando no hay [runway]; null si los gastos del mes no se pudieron traer.
-  final RunwayNote? note;
+  /// El saldo si falta; si no, `missing[0]` del contrato. null si no llegó.
+  final String? what;
+}
+
+/// Sin plan: solo el saldo («Mi plata»). Hasta cuándo alcanza se ve en Mi plata.
+class HeroMoney extends HomeHero {
+  const HeroMoney(this.money);
+  final num money;
 }
 
 enum UnknownReason {
@@ -159,15 +162,35 @@ class HomeView {
   /// El plan llegó pero aún no se puede calcular (faltan las preguntas de plata). Con el plan fallido es falso.
   final bool planPending;
 
-  bool get reviewExpenses => hero is HeroPlan && (hero as HeroPlan).tone == PlanTone.negative;
+  bool get reviewExpenses => switch (hero) {
+    final HeroPlan h => h.tone == PlanTone.negative,
+    final HeroFree h => h.negative && (h.money.money ?? 0) < 0,
+    _ => false,
+  };
 }
 
 /// `NEXT` de MobileHome.jsx.
 const maxNextPayments = 2;
 
+/// Si falla no hay cifra: ni la anterior ni la del plan (contrato B03-1 §6.6).
+HomeHero _freeHero(Block<FreeMoney> free) {
+  if (free.failed) return HeroUnknown(free.offline ? UnknownReason.offline : UnknownReason.error);
+  return switch (free.value) {
+    null => const HeroLoading(),
+    // El saldo va primero: es lo que pide la tarjeta vacía del diseño (P11A).
+    FreeMoney(status: FreeStatus.missing, :final missing) => HeroMissing(
+      missing.contains('balance') ? 'balance' : missing.firstOrNull,
+    ),
+    final money => HeroFree(money),
+  };
+}
+
 HomeView buildHomeView({
   required Block<WelcomeStatus> status,
   required Block<MoneyPlan> plan,
+
+  /// null: este repositorio todavía no da «libre hasta tu próximo ingreso» y manda el plan.
+  Block<FreeMoney>? free,
   required Block<MonthTotals> totals,
   Block<List<BudgetStatus>> budgets = const Block(),
   Block<List<CardSummary>> cards = const Block(),
@@ -183,7 +206,9 @@ HomeView buildHomeView({
   final freshPlan = plan.failed ? null : plan.value;
 
   final HomeHero hero;
-  if (profile == null) {
+  if (free != null) {
+    hero = _freeHero(free);
+  } else if (profile == null) {
     // El plan sí llegó: un fallo del perfil o de los movimientos no lo esconde, ni al reintentar.
     hero = status.failed && freshPlan != null && freshPlan.ready
         ? HeroPlan(freshPlan)
@@ -204,19 +229,7 @@ HomeView buildHomeView({
           : UnknownReason.error,
     );
   } else {
-    final expense = monthTotals.failed ? null : monthTotals.value?.expense;
-    final r = runway(balance: profile.money, monthExpense: expense, today: today);
-    hero = HeroMoney(
-      money: profile.money!,
-      runway: r,
-      note: r != null
-          ? null
-          : monthTotals.failed
-          ? null
-          : monthTotals.value == null
-          ? RunwayNote.calculating
-          : RunwayNote.needsData,
-    );
+    hero = HeroMoney(profile.money!);
   }
 
   final notice = pickHomeNotice(
@@ -224,7 +237,9 @@ HomeView buildHomeView({
     budgets: budgets.failed ? const [] : budgets.value ?? const [],
   );
   final settled = profile != null && !status.failed && !status.loading;
-  final main = [status, plan, totals];
+  final main = [status, plan, totals, ?free];
+  // Los próximos pagos salen del plan aunque la cifra grande sea la otra.
+  final payments = hero is HeroPlan || (free != null && (freshPlan?.ready ?? false)) ? freshPlan : null;
 
   return HomeView(
     hero: hero,
@@ -233,11 +248,13 @@ HomeView buildHomeView({
         profile != null &&
         (profile.balanceSet || !status.failed) &&
         (hero is HeroPlan ||
+            hero is HeroFree ||
+            hero is HeroMissing ||
             hero is HeroMoney ||
             (hero is HeroUnknown && hero.reason == UnknownReason.noBalance)),
     balanceSet: profile?.balanceSet ?? false,
     negativeNote: hero is HeroMoney && hero.money < 0,
-    nextPayments: hero is HeroPlan ? hero.plan.allPending.take(maxNextPayments).toList() : const [],
+    nextPayments: payments?.allPending.take(maxNextPayments).toList() ?? const [],
     totals: monthTotals,
     toConfirm: toConfirm,
     notice: notice,
@@ -246,7 +263,8 @@ HomeView buildHomeView({
         : !profile.welcomeDone
         // Con un dato viejo no se invita: puede estar pidiendo lo que acaba de responder.
         ? (status.failed ? HomeFooter.none : HomeFooter.invite)
-        : freshPlan != null && !freshPlan.ready
+        // La tarjeta ya dice qué falta.
+        : freshPlan != null && !freshPlan.ready && hero is! HeroMissing
         ? HomeFooter.setup
         : HomeFooter.none,
     // De una petición fallida no se concluye que no hay movimientos. Al refrescar se conserva: si

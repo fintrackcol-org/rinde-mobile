@@ -194,6 +194,138 @@ Future<void> _tapAndExpectRoute(WidgetTester tester, Finder target, String route
 final _hero = find.byType(HeroCard);
 
 void main() {
+  group('libre para gastar (GET /liquidity/free)', () {
+    _Server serving(Map<String, dynamic> json) =>
+        _Server()..repo.onFree = () async => FreeMoney.fromJson(json);
+
+    testWidgets('normal: monto y «Hasta el…», sin valor por día ni días; nada del plan', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, serving(freeNormalJson));
+      expect(find.text('LIBRE PARA GASTAR'), findsOneWidget);
+      expect(_inside(_hero, find.text(_m(190000))), findsOneWidget);
+      expect(_inside(_hero, find.text('Hasta el 30 de diciembre')), findsOneWidget);
+      expect(_written(tester, _hero).where((s) => s.contains(RegExp(r'al día|16 días|11\.875'))), isEmpty);
+      // Ni la cifra del plan ni la plata, que es solo informativa.
+      expect(find.textContaining(_m(139300)), findsNothing);
+      expect(find.textContaining(_m(850000)), findsNothing);
+      expect(
+        tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label,
+        'Libre para gastar: ${_m(190000)}. Hasta el 30 de diciembre. Según lo que anotas, ver Mi plata',
+      );
+      await _tapAndExpectRoute(tester, _hero, Routes.myMoney);
+      handle.dispose();
+    });
+
+    testWidgets('falta un dato: dice cuál, sin ninguna cifra, y lleva a completarlo', (tester) async {
+      for (final (what, text, route) in [
+        ('income_type', 'Cuéntanos cómo te entra la plata para calcularlo.', Routes.myMoney),
+        ('balance', 'Agrega tu saldo para empezar', Routes.fixBalance),
+        ('next_income_date', 'Dinos qué día te entra plata para calcularlo.', Routes.myMoney),
+        (
+          'currency_unsupported',
+          'Tienes una vaca en otra moneda y todavía no podemos calcularlo.',
+          Routes.vacas,
+        ),
+        ('algo_nuevo', 'Nos falta un dato para calcularlo.', Routes.myMoney),
+      ]) {
+        await _pump(
+          tester,
+          serving({
+            ...freeMissingJson,
+            'missing': [what],
+          }),
+        );
+        expect(_inside(_hero, find.text('—')), findsOneWidget);
+        expect(_inside(_hero, find.text(text)), findsOneWidget);
+        expect(_written(tester, _hero).where((s) => s.contains(RegExp(r'\d'))), isEmpty, reason: what);
+        final handle = tester.ensureSemantics();
+        expect(tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label, 'Libre para gastar. $text');
+        handle.dispose();
+        await _tapAndExpectRoute(tester, _hero, route);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('negativo: lo que falta en positivo, con la piel negativa y sin valor por día', (
+      tester,
+    ) async {
+      await _pump(tester, serving(freeNegativeJson));
+      expect(find.text('TE FALTAN · ESTIMADO'), findsOneWidget);
+      expect(_inside(_hero, find.text(_m(300000))), findsOneWidget);
+      expect(tester.widget<HeroFrame>(_inside(_hero, find.byType(HeroFrame))).skin, HeroSkin.negative);
+      expect(find.text('para tus pagos hasta el 30 de diciembre'), findsOneWidget);
+      expect(find.textContaining('al día'), findsNothing);
+      final handle = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label,
+        'Te faltan · estimado: ${_m(300000)}. para tus pagos hasta el 30 de diciembre. '
+        'Según lo que anotas, ver Mi plata',
+      );
+      handle.dispose();
+    });
+
+    testWidgets('las advertencias van debajo y llevan a completar su dato', (tester) async {
+      for (final (code, text, route) in [
+        ('card_without_statement', 'Agrega el extracto de tu tarjeta para afinar', Routes.cards),
+        ('debt_without_due_date', 'Pon la fecha de tu deuda para afinar', Routes.debtsPayable),
+        ('overdue', 'Tienes un pago vencido', Routes.calendar),
+        (
+          'commitments_history_incomplete',
+          'Puede faltar algún pago anterior al 1 de noviembre. Revisa tus atrasos',
+          Routes.payments,
+        ),
+      ]) {
+        await _pump(
+          tester,
+          serving({
+            ...freeNormalJson,
+            'warnings': [code, 'desconocida'],
+          }),
+        );
+        expect(find.textContaining('desconocida'), findsNothing);
+        await _tapAndExpectRoute(tester, find.text(text), route);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('si la ruta falla: error y «Reintentar», sin caer a la cifra del plan', (tester) async {
+      final server = _Server()..repo.onFree = () async => throw serverError;
+      await _pump(tester, server);
+      expect(find.textContaining(_m(139300)), findsNothing);
+      server.repo.onFree = () async => FreeMoney.fromJson(freeNormalJson);
+      await tester.tap(_inside(_hero, find.text('Reintentar')));
+      await _settle(tester);
+      expect(_inside(_hero, find.text(_m(190000))), findsOneWidget);
+    });
+
+    testWidgets('con los montos ocultos no queda ni un peso', (tester) async {
+      await _pump(tester, serving(freeNormalJson), hidden: true);
+      expect(_written(tester, _hero).where((s) => s.contains(RegExp(r'190|11\.875'))), isEmpty);
+    });
+
+    for (final json in [freeNormalJson, freeMissingJson, freeNegativeJson]) {
+      for (final language in const ['es', 'en', 'pt']) {
+        testWidgets('${json['status']} en $language, 320 de ancho con letra ×1,3: nada se desborda', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            serving({
+              ...json,
+              if (json['status'] != 'missing_data')
+                'warnings': ['card_without_statement', 'debt_without_due_date', 'overdue'],
+            }),
+            size: const Size(320, 640),
+            textScale: 1.3,
+            language: language,
+          );
+          expect(tester.takeException(), isNull);
+          expect(_hero, findsOneWidget);
+        });
+      }
+    }
+  });
+
   group('la tarjeta grande', () {
     testWidgets('mientras carga: un solo esqueleto violeta que dice «Cargando…», sin cifras', (tester) async {
       final handle = tester.ensureSemantics();
@@ -215,15 +347,13 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('libre para gastar: la cifra del servidor, por día, el detalle y lleva a Mi plata', (
-      tester,
-    ) async {
+    testWidgets('libre para gastar: la cifra del servidor, el detalle y lleva a Mi plata', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, _Server());
 
       expect(find.text('LIBRE PARA GASTAR · ESTIMADO'), findsOneWidget);
       expect(_inside(_hero, find.text(_m(139300))), findsOneWidget);
-      expect(find.text('Más o menos ${_m(13900)} al día hasta el 30 de noviembre'), findsOneWidget);
+      expect(find.textContaining('al día'), findsNothing);
       expect(
         find.text('De ${_m(412300)} que tienes, ${_m(273000)} ya están apartados para pagos.'),
         findsOneWidget,
@@ -244,29 +374,6 @@ void main() {
     testWidgets('«¿De dónde sale?» no abre otra pantalla: lleva a Mi plata, como la web', (tester) async {
       await _pump(tester, _Server());
       await _tapAndExpectRoute(tester, find.text('¿De dónde sale?'), Routes.myMoney);
-    });
-
-    testWidgets('sin modo diario, o sin la cifra o la fecha, no hay línea «al día»', (tester) async {
-      for (final plan in [
-        const MoneyPlan(
-          money: 412300,
-          pendingTotal: 273000,
-          free: 139300,
-          shortfall: 0,
-          mode: 'goal',
-          perDay: 13900,
-          nextPay: '2026-11-30',
-        ),
-        const MoneyPlan(money: 412300, pendingTotal: 273000, free: 139300, shortfall: 0, mode: 'daily'),
-      ]) {
-        final server = _Server()..repo.onPlan = () async => plan;
-        await _pump(tester, server);
-        expect(_inside(_hero, find.text(_m(139300))), findsOneWidget);
-        expect(find.textContaining('al día'), findsNothing, reason: plan.mode);
-        // Un dato que no llegó no se pinta como cero.
-        expect(_written(tester, _hero).where((text) => text.contains(_m(0))), isEmpty);
-        await tester.pumpWidget(const SizedBox());
-      }
     });
 
     testWidgets('no alcanza: dice cuánto falta, en positivo; ningún número bajo cero', (tester) async {
@@ -305,19 +412,21 @@ void main() {
       await _tapAndExpectRoute(tester, find.text('Revisa tus gastos'), Routes.expenses);
     });
 
-    testWidgets('sin plan: Mi plata con hasta cuándo alcanza y el acceso para configurarla', (tester) async {
+    testWidgets('sin plan: solo el saldo, sin hasta cuándo alcanza, y el acceso para configurarla', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
       final server = _Server()..repo.onPlan = () async => const MoneyPlan.notReady();
       await _pump(tester, server);
 
       expect(find.text('MI PLATA · NOVIEMBRE'), findsOneWidget);
       expect(_inside(_hero, find.text(_m(412300))), findsOneWidget);
-      // 412.300 × 12 ÷ 287.700 = 17 días; quedan 18 del mes.
-      expect(find.text('Te alcanza 17 días más'), findsOneWidget);
-      expect(find.text('hasta el 29 nov'), findsOneWidget);
-      final line = tester.widget<RindeLine>(find.byType(RindeLine));
-      expect(line.tone, RindeLineTone.brand);
-      expect(line.height, 4);
-      expect(line.value, closeTo(17 / 18, 1e-9));
+      expect(_inside(_hero, find.textContaining('alcanza')), findsNothing);
+      expect(_inside(_hero, find.byType(RindeLine)), findsNothing);
+      expect(
+        tester.getSemantics(_inside(_hero, find.byType(HomeTap))).label,
+        'Mi plata · noviembre: ${_m(412300)}, ver Mi plata',
+      );
       expect(find.text('Lo próximo'), findsNothing);
       expect(find.text('¿No es tu plata real? Corrígela'), findsOneWidget);
 
@@ -326,53 +435,8 @@ void main() {
         find.text('Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata'),
         Routes.myMoney,
       );
+      handle.dispose();
     });
-
-    testWidgets(
-      'sin plan: alcanza para todo el mes, un solo día, calculando, sin datos y sin gastos del mes',
-      (tester) async {
-        Future<void> check(
-          _Server server, {
-          List<String> shows = const [],
-          List<String> hides = const [],
-        }) async {
-          server.repo.onPlan = () async => const MoneyPlan.notReady();
-          await _pump(tester, server);
-          expect(_inside(_hero, find.text(_m(412300))), findsOneWidget);
-          for (final text in shows) {
-            expect(find.text(text), findsOneWidget, reason: text);
-          }
-          for (final text in hides) {
-            expect(find.textContaining(text), findsNothing, reason: text);
-          }
-          await tester.pumpWidget(const SizedBox());
-        }
-
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 1000),
-          shows: ['Te alcanza para todo el mes', 'pasa el fin de mes'],
-        );
-        // 412.300 × 12 ÷ 4.000.000 = 1,2.
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 4000000),
-          shows: ['Te alcanza 1 día más', 'hasta el 13 nov'],
-        );
-        await check(
-          _Server()..repo.onTotals = (_) => Completer<MonthTotals>().future,
-          shows: ['Calculando hasta cuándo te alcanza…'],
-          hides: ['Anota tu primer ingreso'],
-        );
-        await check(
-          _Server()..repo.onTotals = (_) async => totalsOf(expense: 0),
-          shows: ['Anota tu primer ingreso para saber hasta cuándo te alcanza.'],
-        );
-        // Los gastos del mes no llegaron: no se dice nada sobre hasta cuándo alcanza.
-        await check(
-          _Server()..repo.onTotals = (_) async => throw serverError,
-          hides: ['Te alcanza', 'Calculando', 'Anota tu primer ingreso'],
-        );
-      },
-    );
 
     testWidgets('saldo bajo cero sin plan: la nota lleva a revisar los gastos', (tester) async {
       final server = _Server()
@@ -395,7 +459,7 @@ void main() {
       await _pump(tester, server);
 
       expect(_inside(_hero, find.text('—')), findsOneWidget);
-      expect(find.text('Todavía no sabemos cuánta plata tienes.'), findsOneWidget);
+      expect(find.text('Agrega tu saldo para empezar'), findsOneWidget);
       expect(_written(tester, _hero).where((text) => text.contains(RegExp(r'\d'))), isEmpty);
       expect(_written(tester).where((text) => text.contains(_m(0))), isEmpty);
 
@@ -1113,7 +1177,6 @@ void main() {
     testWidgets('en inglés', (tester) async {
       await _pump(tester, _Server(), language: 'en');
       expect(find.text('FREE TO SPEND · ESTIMATE'), findsOneWidget);
-      expect(find.text('About ${_m(13900)} a day until November 30'), findsOneWidget);
       expect(
         find.text('Of the ${_m(412300)} you have, ${_m(273000)} is already set aside for payments.'),
         findsOneWidget,
@@ -1128,18 +1191,15 @@ void main() {
     testWidgets('en portugués', (tester) async {
       await _pump(tester, _Server(), language: 'pt');
       expect(find.text('LIVRE PARA GASTAR · ESTIMATIVA'), findsOneWidget);
-      expect(find.text('Mais ou menos ${_m(13900)} por dia até 30 de novembro'), findsOneWidget);
       expect(find.text('O próximo'), findsOneWidget);
       expect(find.text('13 de novembro'), findsOneWidget);
       expect(find.text('Este mês'), findsOneWidget);
       expect(find.text('RECEITAS'), findsOneWidget);
     });
 
-    testWidgets('sin plan en inglés: el mes y hasta cuándo alcanza', (tester) async {
+    testWidgets('sin plan en inglés: el mes', (tester) async {
       await _pump(tester, _Server()..repo.onPlan = () async => const MoneyPlan.notReady(), language: 'en');
       expect(find.text('MY MONEY · NOVEMBER'), findsOneWidget);
-      expect(find.text('It lasts 17 days more'), findsOneWidget);
-      expect(find.text('until Nov 29'), findsOneWidget);
     });
   });
 
@@ -1428,7 +1488,7 @@ void main() {
         ..repo.onPlan = () async => const MoneyPlan.notReady();
       await _pump(tester, server);
       expect(find.byType(CoachTour), findsOneWidget);
-      expect(find.text('Todavía no sabemos cuánta plata tienes.'), findsOneWidget);
+      expect(find.text('Agrega tu saldo para empezar'), findsOneWidget);
       expect(find.text('Así vas de plata'), findsOneWidget);
       expect(find.textContaining('cifra'), findsNothing);
     });
