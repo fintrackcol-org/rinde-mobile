@@ -7,7 +7,8 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado sobre `main` del 19-dic-2026, con la bienvenida P01A de B01-2.
+Tarjeta: B16-2 (absorbe B16-3). Revisado el 19-dic-2026 sobre `main` más la bienvenida P01A de B01-2
+(esta tabla se fusiona después de B01-2). Los números de línea son una ayuda: manda el archivo y el texto.
 
 ## Cómo busca Maestro en Flutter
 
@@ -16,6 +17,8 @@ Tarjeta: B16-2 (absorbe B16-3). Revisado sobre `main` del 19-dic-2026, con la bi
   `Semantics(label: ...)`. Ver https://docs.maestro.dev/platform-support/flutter.
 - El selector `id:` de Maestro lee `Semantics(identifier: ...)`, que pide Flutter 3.19 o superior.
   El proyecto usa Flutter 3.50.3 (ver `pruebas/README.md`).
+- Maestro compara el texto **completo** y sin distinguir mayúsculas («Anotar» también encuentra
+  «anotar»).
 - Maestro lee los textos como **expresiones regulares**: `(`, `)`, `?` y `*` van escapados
   (`'Probar sin servidor \(demo\)'`), y `.*` cubre lo que cambia (`'Guardar gasto.*'`).
 
@@ -102,7 +105,7 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
 | Continuar con Google | `'Continuar con Google'` | `Semantics(label:)` del botón activo | `features/auth/presentation/widgets/google_section.dart:161` | Puede cambiar | No |
-| Continuar con Google. Próximamente | `'Continuar con Google.*'` | `Semantics(label:)` del botón apagado, cuando no hay cliente de Google configurado | `features/auth/presentation/widgets/google_section.dart:153` | Puede cambiar | No |
+| Continuar con Google. Próximamente | `'Continuar con Google.*'` | `Semantics(label:)` del botón apagado, cuando no hay cliente de Google configurado; se arma por partes en el código (busca «Próximamente») | `features/auth/presentation/widgets/google_section.dart:153` | Puede cambiar | No |
 
 > Las dos variantes nunca se ven juntas: depende de si el cliente de Google está configurado. En
 > el APK demo se ve la apagada. `'Continuar con Google.*'` encuentra cualquiera de las dos; para
