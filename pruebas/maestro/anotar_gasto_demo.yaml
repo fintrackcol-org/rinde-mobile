@@ -14,8 +14,11 @@ tags:
     clearState: true
 
 # 1. Bienvenida → entrada de demostración (welcome_screen.dart, _DemoEntry).
-- extendedWaitUntil:
-    visible: 'Probar sin servidor \(demo\)'
+#    Con los cuatro objetivos de P01A el enlace puede quedar debajo del borde: se baja hasta verlo.
+- scrollUntilVisible:
+    element:
+      text: 'Probar sin servidor \(demo\)'
+    direction: DOWN
     timeout: 30000
 - takeScreenshot: capturas/anotar_gasto_demo/01_bienvenida
 - tapOn: 'Probar sin servidor \(demo\)'
