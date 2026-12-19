@@ -7,7 +7,7 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado sobre `main` del 16-dic-2026 (commit `8e6c98d`).
+Tarjeta: B16-2 (absorbe B16-3). Revisado sobre `main` del 19-dic-2026, con la bienvenida P01A de B01-2.
 
 ## Cómo busca Maestro en Flutter
 
@@ -42,16 +42,22 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 ## Pantallas que ya existen
 
-### Bienvenida · `/bienvenida`
+### Bienvenida · `/bienvenida` (P01A, B01-2)
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| Empezar sin cuenta | `'Empezar sin cuenta'` | Texto del botón | `features/welcome/presentation/welcome_screen.dart:119` | Puede cambiar (la PR #62, B01-2, lo cambia a «Empezar») | No |
-| Ya tengo cuenta | `'Ya tengo cuenta'` | Texto del botón | `features/welcome/presentation/welcome_screen.dart:130` | Puede cambiar | No |
-| Probar sin servidor (demo) | `'Probar sin servidor \(demo\)'` | Texto del enlace (fijo, sin `t()`) | `features/welcome/presentation/welcome_screen.dart:171` | **Fija** | Sí |
+| Ya tengo cuenta | `'Ya tengo cuenta'` | Enlace de arriba | `features/welcome/presentation/welcome_screen.dart:105` | Puede cambiar | No |
+| Llegar al próximo pago | `'Llegar al próximo pago'` | Tarjeta de objetivo (`llegar`) | `features/welcome/presentation/welcome_screen.dart:58` | Puede cambiar | No |
+| Organizar mis cuotas | `'Organizar mis cuotas'` | Tarjeta de objetivo (`deudas`) | `features/welcome/presentation/welcome_screen.dart:59` | Puede cambiar | No |
+| Empezar a ahorrar | `'Empezar a ahorrar'` | Tarjeta de objetivo (`ahorro`) | `features/welcome/presentation/welcome_screen.dart:60` | Puede cambiar | No |
+| Entender mis gastos | `'Entender mis gastos'` | Tarjeta de objetivo (`gastos`) | `features/welcome/presentation/welcome_screen.dart:61` | Puede cambiar | No |
+| Continuar | `'Continuar'` | Botón; apagado hasta elegir un objetivo | `features/welcome/presentation/welcome_screen.dart:180` | Puede cambiar | No |
+| Probar sin servidor (demo) | `'Probar sin servidor \(demo\)'` | Texto del enlace (fijo, sin `t()`), al final de la pantalla | `features/welcome/presentation/welcome_screen.dart:318` | **Fija** | Sí |
 
-> La tarjeta mencionaba «Crear cuenta gratis». Ese botón ya no existe: desde B01-1 se llama
-> «Empezar sin cuenta».
+> La tarjeta mencionaba «Crear cuenta gratis». Ese botón ya no existe: B01-1 lo cambió por
+> «Empezar sin cuenta» y B01-2 por los cuatro objetivos y «Continuar».
+> Con los cuatro objetivos, el enlace de demostración puede quedar debajo del borde en un celular
+> pequeño: el recorrido lo busca con `scrollUntilVisible`.
 
 ### Escenarios demo · hoja sobre la bienvenida (sin ruta propia)
 
@@ -63,9 +69,9 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| Seguir | `'Seguir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:182` | Puede cambiar | No |
-| Omitir | `'Omitir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:158` | Puede cambiar | No |
-| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:157` | Puede cambiar | No |
+| Seguir | `'Seguir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:192` | Puede cambiar | No |
+| Omitir | `'Omitir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:168` | Puede cambiar | No |
+| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:167` | Puede cambiar | No |
 
 ### Inicio de sesión · `/login`
 
@@ -152,7 +158,7 @@ puede no ser la buena. No se arreglan editando `lib/` desde esta tarjeta: se le 
 | `/login` | Iniciar sesión | Selector de arriba (`auth_switch.dart:62`) y botón de enviar (`login_screen.dart:245`). Los dos se ven a la vez: `AuthScaffold` muestra el selector cuando recibe `mode` (`auth_scaffold.dart:95`) | `login_enviar` en el botón y `auth_switch_login` en el selector |
 | `/registro` | Crear cuenta | Selector de arriba (`auth_switch.dart:67`) y botón de enviar (`register_screen.dart:311`) | `registro_enviar` en el botón y `auth_switch_registro` en el selector |
 | `/app/tarjetas`, `/app/tarjetas/:id`, detalle de presupuesto | Anotar | Barra de abajo (`rinde_tab_scaffold.dart:250`) y botón propio de la pantalla (ver arriba) | `barra_anotar` en el botón de la barra |
-| Preguntas de bienvenida y tour del Inicio | Omitir | Preguntas (`onboarding_screen.dart:158`) y tour del Inicio (`coach_tour.dart:317`). No se ven juntos, pero un recorrido que pase por los dos debe saber cuál espera | `preguntas_omitir` y `tour_omitir` |
+| Preguntas de bienvenida y tour del Inicio | Omitir | Preguntas (`onboarding_screen.dart:168`) y tour del Inicio (`coach_tour.dart:317`). No se ven juntos, pero un recorrido que pase por los dos debe saber cuál espera | `preguntas_omitir` y `tour_omitir` |
 
 Mientras no haya `identifier`, un recorrido puede usar `index:` o `below:`/`above:` de Maestro, que
 son frágiles. Por eso se pide el `identifier`.
@@ -166,8 +172,8 @@ construya. Lo decide Nicolás (ver «Por confirmar»).
 
 | Pantalla | Tarjeta | Estado hoy | Etiqueta visible propuesta | `identifier` propuesto |
 |---|---|---|---|---|
-| Bienvenida sin cuenta: Rin y «Empezar» | B01-2 | PR #62 abierta: cambia «Empezar sin cuenta» por «Empezar» | «Empezar» | `bienvenida_empezar` (y `bienvenida_ya_tengo_cuenta` para «Ya tengo cuenta») |
-| Preguntas sin cuenta: cerrar y reabrir sigue donde iba | B02 | PR #60 abierta (prueba B02-1). La pantalla `/bienvenida/preguntas` existe | «Seguir» | `preguntas_seguir` (y `preguntas_atras`, `preguntas_omitir`) |
+| Bienvenida sin cuenta (P01A) | B01-2 | Hecha (ver la tabla de Bienvenida) | «Continuar» y los cuatro objetivos | `bienvenida_continuar`, `bienvenida_objetivo_<valor>` (por ejemplo `bienvenida_objetivo_deudas`) y `bienvenida_ya_tengo_cuenta` |
+| Preguntas sin cuenta: cerrar y reabrir sigue donde iba | B02 | B02-1 fusionada (#60). La pantalla `/bienvenida/preguntas` existe | «Seguir» | `preguntas_seguir` (y `preguntas_atras`, `preguntas_omitir`) |
 | Guarda tu plan | B04-2 | No existe | «Guardar mi plan» | `guardar_plan_crear_cuenta` (y `guardar_plan_ahora_no` si hay salida) |
 | Planes | B13-10 | Ruta `/app/planes` existe; la pantalla nueva no | «Elegir plan» en cada plan | `plan_elegir_<id>`, con el id del plan (por ejemplo `plan_elegir_mensual`) |
 | Lección | B11-8a | No existe | «Siguiente» / «Terminar lección» | `leccion_siguiente`, `leccion_terminar` |

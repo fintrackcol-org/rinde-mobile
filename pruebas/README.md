@@ -390,7 +390,7 @@ Ve a [Problemas comunes](#11-problemas-comunes).
 
 | # | Pantalla | Qué hace Maestro | Captura |
 |---|---|---|---|
-| 1 | Bienvenida | Espera «Probar sin servidor (demo)» y lo toca | `01_bienvenida` |
+| 1 | Bienvenida | Baja hasta «Probar sin servidor (demo)» y lo toca | `01_bienvenida` |
 | 2 | Hoja de escenarios | Toca «Plan listo: libre para gastar» | `02_escenarios` |
 | 3 | Inicio con el tour | Si aparece el tour, toca «Omitir» | `03_tour` |
 | 4 | Inicio | Toca «Anotar» en la barra de abajo | `04_inicio` |
