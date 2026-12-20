@@ -390,5 +390,7 @@
  "Agrega tu saldo para empezar": "Add your balance to get started",
  "Hasta el {date}": "Until {date}",
  "Libre para gastar": "Free to spend",
- "para tus pagos hasta el {date}": "for your payments until {date}"
+ "para tus pagos hasta el {date}": "for your payments until {date}",
+ "Faltan {amount} sin asignar": "{amount} left unassigned",
+ "Las cuotas suman {amount} más que la meta": "The shares add up to {amount} more than the goal"
 }

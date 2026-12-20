@@ -573,6 +573,16 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
               : t('Cada miembro tiene una cuota a medida.'),
           style: RindeType.small.copyWith(color: p.inkMuted),
         ),
+        if (vaca.split == 'personalizado' && (vaca.unassigned > 0 || vaca.overAssigned > 0)) ...[
+          const SizedBox(height: RindeSpace.s2),
+          () {
+            // Con las cuotas fijas que no cuadran con la meta: una sola línea, sin cambiar el reparto.
+            final text = vaca.unassigned > 0
+                ? t('Faltan {amount} sin asignar', {'amount': money(vaca.unassigned)})
+                : t('Las cuotas suman {amount} más que la meta', {'amount': money(vaca.overAssigned)});
+            return RindeBanner(tone: RindeBannerTone.neutral, message: text, semanticsLabel: money.spoken(text));
+          }(),
+        ],
         const SizedBox(height: RindeSpace.s2),
         VacaMemberList(vaca: vaca, money: money, onNotice: _setNotice),
       ] else if (tab == 'calendario')
