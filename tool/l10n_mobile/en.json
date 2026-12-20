@@ -392,5 +392,5 @@
  "Libre para gastar": "Free to spend",
  "para tus pagos hasta el {date}": "for your payments until {date}",
  "Faltan {amount} sin asignar": "{amount} left unassigned",
- "Las cuotas suman {amount} más que la meta": "The shares add up to {amount} more than the goal"
+ "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left"
 }

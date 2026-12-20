@@ -636,16 +636,16 @@ void main() {
     testWidgets('cuotas a medida: una línea si faltan pesos, otra si sobran, ninguna si cuadra', (tester) async {
       await tall(tester, custom({'unassigned': 150000, 'overAssigned': 0}));
       expect(find.textContaining(RegExp(r'Faltan \$\s150\.000 sin asignar')), findsOneWidget);
-      expect(find.textContaining('más que la meta'), findsNothing);
+      expect(find.textContaining('más de lo que falta'), findsNothing);
 
       await tall(tester, custom({'unassigned': 0, 'overAssigned': 80000}));
-      expect(find.textContaining(RegExp(r'Las cuotas suman \$\s80\.000 más que la meta')), findsOneWidget);
+      expect(find.textContaining(RegExp(r'Las cuotas piden \$\s80\.000 más de lo que falta')), findsOneWidget);
       expect(find.textContaining('sin asignar'), findsNothing);
 
       for (final d in [custom({'unassigned': 0, 'overAssigned': 0}), custom(), {..._vaca(), 'allocation': {'unassigned': 5}}]) {
         await tall(tester, d);
         expect(find.textContaining('sin asignar'), findsNothing);
-        expect(find.textContaining('más que la meta'), findsNothing);
+        expect(find.textContaining('más de lo que falta'), findsNothing);
       }
     });
 

@@ -579,7 +579,7 @@ class _VacaDetailScreenState extends ConsumerState<VacaDetailScreen> {
             // Con las cuotas fijas que no cuadran con la meta: una sola línea, sin cambiar el reparto.
             final text = vaca.unassigned > 0
                 ? t('Faltan {amount} sin asignar', {'amount': money(vaca.unassigned)})
-                : t('Las cuotas suman {amount} más que la meta', {'amount': money(vaca.overAssigned)});
+                : t('Las cuotas piden {amount} más de lo que falta', {'amount': money(vaca.overAssigned)});
             return RindeBanner(tone: RindeBannerTone.neutral, message: text, semanticsLabel: money.spoken(text));
           }(),
         ],
