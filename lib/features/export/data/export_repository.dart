@@ -26,6 +26,7 @@ class ReportPreviewData {
     required this.count,
     required this.categories,
     required this.findings,
+    this.saving = 0,
     this.granularity = 'day',
     this.points = const [],
     this.hasBudgets = false,
@@ -47,6 +48,8 @@ class ReportPreviewData {
       expense: readMoney(totals['expense']) ?? 0,
       balance: readMoney(totals['balance']) ?? 0,
       count: totals['count'] is int ? totals['count'] as int : 0,
+      // Servidor viejo: sin ahorro, la vista previa queda como antes.
+      saving: readMoney(totals['saving']) ?? 0,
       categories: [
         for (final c in readList(json['expenseByCategory']))
           if (c is Map && c['name'] is String && readMoney(c['amount']) != null)
@@ -65,6 +68,7 @@ class ReportPreviewData {
               label: p['label'] as String,
               income: readMoney(p['income']) ?? 0,
               expense: readMoney(p['expense']) ?? 0,
+              saving: readMoney(p['saving']) ?? 0,
             ),
       ],
       hasBudgets: json['hasBudgets'] == true,
@@ -89,6 +93,9 @@ class ReportPreviewData {
   final num balance;
   final int count;
 
+  /// Ahorro del periodo: va aparte de los gastos, pero ya está restado del balance.
+  final num saving;
+
   /// Gastos por categoría, de mayor a menor.
   final List<({String name, num amount})> categories;
 
@@ -98,8 +105,8 @@ class ReportPreviewData {
   /// Tramo de la serie: `day`, `week` o `month`, según lo largo del periodo.
   final String granularity;
 
-  /// Ingresos y gastos por tramo (la hoja Evolución del Excel).
-  final List<({String label, num income, num expense})> points;
+  /// Ingresos, gastos y ahorro por tramo (la hoja Evolución del Excel).
+  final List<({String label, num income, num expense, num saving})> points;
 
   /// Si el Excel trae la hoja Presupuestos.
   final bool hasBudgets;
