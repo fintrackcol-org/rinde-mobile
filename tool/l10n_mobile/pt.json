@@ -391,5 +391,7 @@
  "Agrega tu saldo para empezar": "Adicione seu saldo para começar",
  "Hasta el {date}": "Até {date}",
  "Libre para gastar": "Livre para gastar",
- "para tus pagos hasta el {date}": "para seus pagamentos até {date}"
+ "para tus pagos hasta el {date}": "para seus pagamentos até {date}",
+ "Faltan {amount} sin asignar": "Faltam {amount} sem atribuir",
+ "Las cuotas piden {amount} más de lo que falta": "As cotas pedem {amount} a mais do que falta"
 }

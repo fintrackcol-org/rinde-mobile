@@ -283,6 +283,19 @@ void main() {
     });
   });
 
+  test('allocation: se lee con y sin el campo (servidor viejo = 0), int o num', () {
+    final sin = Vaca.fromJson(_vaca());
+    expect((sin.unassigned, sin.overAssigned), (0, 0));
+    final con = Vaca.fromJson({..._vaca(), 'allocation': {'unassigned': 150000, 'overAssigned': 0}});
+    expect((con.unassigned, con.overAssigned), (150000, 0));
+    final num_ = Vaca.fromJson({..._vaca(), 'allocation': {'unassigned': 0, 'overAssigned': 80000.0}});
+    expect((num_.unassigned, num_.overAssigned), (0, 80000));
+    expect(Vaca.fromJson({..._vaca(), 'allocation': 'x'}).unassigned, 0);
+    // Monedas con decimales: 0,40 sigue siendo «falta» y 10,40 no se redondea.
+    final dec = Vaca.fromJson({..._vaca(), 'allocation': {'unassigned': 0.4, 'overAssigned': 10.4}});
+    expect((dec.unassigned, dec.overAssigned), (0.4, 10.4));
+  });
+
   group('el aporte no se duplica', () {
     test('dos toques en «Aportar»: un solo POST y los dos reciben el monto', () async {
       final answer = Completer<void>();
@@ -550,6 +563,7 @@ void main() {
       double textScale = 2,
       VacasWriter Function(Ref ref)? writer,
       FakeMoneyRepository? money,
+      Map<String, dynamic>? detail,
     }) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -578,7 +592,7 @@ void main() {
             ),
             vacaDetailProvider.overrideWith((ref, _) async {
               detailReads++;
-              return Vaca.fromJson(_vaca());
+              return Vaca.fromJson(detail ?? _vaca());
             }),
             vacaAdviceProvider.overrideWith((ref, _) => Completer<VacaAdvice>().future),
             moneyRepositoryProvider.overrideWithValue(money ?? FakeMoneyRepository()),
@@ -606,6 +620,34 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
+
+    Map<String, dynamic> custom([Object? allocation]) => {
+      ..._vaca(),
+      'split': 'personalizado',
+      'allocation': ?allocation,
+    };
+
+    Future<void> tall(WidgetTester tester, Map<String, dynamic> detail) async {
+      await pump(tester, Routes.vaca(_id), textScale: 1, detail: detail);
+      tester.view.physicalSize = const Size(320, 3000); // la lista es perezosa: todo a la vista
+      await tester.pump();
+    }
+
+    testWidgets('cuotas a medida: una línea si faltan pesos, otra si sobran, ninguna si cuadra', (tester) async {
+      await tall(tester, custom({'unassigned': 150000, 'overAssigned': 0}));
+      expect(find.textContaining(RegExp(r'Faltan \$\s150\.000 sin asignar')), findsOneWidget);
+      expect(find.textContaining('más de lo que falta'), findsNothing);
+
+      await tall(tester, custom({'unassigned': 0, 'overAssigned': 80000}));
+      expect(find.textContaining(RegExp(r'Las cuotas piden \$\s80\.000 más de lo que falta')), findsOneWidget);
+      expect(find.textContaining('sin asignar'), findsNothing);
+
+      for (final d in [custom({'unassigned': 0, 'overAssigned': 0}), custom(), {..._vaca(), 'allocation': {'unassigned': 5}}]) {
+        await tall(tester, d);
+        expect(find.textContaining('sin asignar'), findsNothing);
+        expect(find.textContaining('más de lo que falta'), findsNothing);
+      }
+    });
 
     testWidgets('al volver a la app el detalle se pide otra vez (los demás pudieron aportar)', (
       tester,
