@@ -191,22 +191,30 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// Borrador nuevo, en el idioma en que ya se ve la app: el país sugerido no lo cambia hasta que la
   /// persona elija un país. En «solo las preguntas» no hay paso de País: se queda la región de la cuenta.
+  /// Sin cuenta tampoco lo hay: el país es el sugerido.
   OnboardingDraft _freshDraft(String suggested) {
     final region = ref.read(appRegionProvider);
-    final full = mode == OnboardingMode.full;
-    return OnboardingDraft.fresh(full ? suggested : region.country)
-        .copyWith(language: region.language, position: full ? null : OnboardingSteps.income);
+    return OnboardingDraft.fresh(mode == OnboardingMode.questions ? region.country : suggested).copyWith(
+      language: region.language,
+      position: mode == OnboardingMode.full ? null : OnboardingSteps.income,
+    );
   }
 
   void _previewLanguage(OnboardingDraft draft) => ref
       .read(displayLanguageProvider.notifier)
-      .preview(mode == OnboardingMode.full ? draft.language : ref.read(appRegionProvider).language);
+      .preview(mode == OnboardingMode.questions ? ref.read(appRegionProvider).language : draft.language);
 
   /// Al abrir se pudo leer un borrador. Sin eso no se borra nada: pudo fallar el llavero.
   bool _hadDraft = false;
 
   /// No se pudo leer el borrador: no se escribe encima solo. Un envío sí anota su marca.
   bool _unreadable = false;
+
+  /// El borrador es de una app más nueva: no se escribe encima ni se borra, tampoco al enviar.
+  bool _newer = false;
+
+  /// El objetivo que llegó antes de terminar de leer el borrador.
+  String? _improveFirst;
 
   Future<void> _load(String suggested) async {
     var raw = await _store.read(_userId);
@@ -223,24 +231,38 @@ class OnboardingController extends Notifier<OnboardingState> {
         await _store.clear(_anonId);
       }
     }
-    _unreadable = raw == draftUnreadable;
+    _newer = OnboardingDraft.isNewer(raw);
+    _unreadable = raw == draftUnreadable || _newer;
     _hadDraft = raw != null && !_unreadable;
     var draft = !_hadDraft
         ? _freshDraft(suggested)
         : OnboardingDraft.fromJson(raw, suggestedCountry: suggested);
     if (adopted) {
       // No se retoma en Pagos: si la región elegida sin cuenta difiere de la de la cuenta, «Seguir» en
-      // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo.
+      // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo. Sin cuenta los montos
+      // van en pesos colombianos (B04-1 §4.4): con una cuenta en otra moneda también se pasa por País.
       final region = ref.read(appRegionProvider);
       draft = draft.copyWith(
-        position: draft.country != region.country || draft.language != region.language
+        position:
+            draft.country != region.country ||
+                draft.language != region.language ||
+                region.currency != kDefaultRegion.currency
             ? OnboardingSteps.country
             : OnboardingSteps.balance,
       );
     }
+    // Sin cuenta y en el recorrido abreviado se empieza en «¿Cómo te entra la plata?».
+    if (mode != OnboardingMode.full && draft.position < OnboardingSteps.income) {
+      draft = draft.copyWith(position: OnboardingSteps.income);
+    }
+    if (mode == OnboardingMode.guest) {
+      // Sin cuenta no se pregunta el país: todo va en pesos colombianos (contrato B04-1 §4.4, R-M1). No se
+      // guarda: es solo para esta vez.
+      final region = kDefaultRegion.copyLanguage(ref.read(appRegionProvider).language);
+      await ref.read(appRegionProvider.notifier).set(region, persist: false);
+      if (_disposed) return;
+    }
     if (mode == OnboardingMode.questions) {
-      // El recorrido abreviado siempre empieza en «¿Cómo te entra la plata?».
-      if (draft.position < OnboardingSteps.income) draft = draft.copyWith(position: OnboardingSteps.income);
       // Aquí se ve el idioma de la cuenta: un borrador escrito en otro se pasa a ese, para que las
       // sugerencias sigan marcadas y no se dupliquen.
       final language = ref.read(appRegionProvider).language;
@@ -250,6 +272,7 @@ class OnboardingController extends Notifier<OnboardingState> {
     }
     state = state.copyWith(draft: draft, ready: true);
     _previewLanguage(draft);
+    setImproveFirst(_improveFirst);
     unawaited(_loadStatus());
   }
 
@@ -334,7 +357,10 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   void go(int to) {
     if (_blocked) return;
-    final clamped = to.clamp(OnboardingSteps.hello, OnboardingSteps.payments);
+    final clamped = to.clamp(
+      mode == OnboardingMode.guest ? OnboardingSteps.income : OnboardingSteps.hello,
+      OnboardingSteps.payments,
+    );
     state = state.copyWith(
       direction: clamped > state.position ? 1 : -1,
       error: () => null,
@@ -379,6 +405,13 @@ class OnboardingController extends Notifier<OnboardingState> {
     if (p == OnboardingSteps.payments) return _save(withCommitments: false);
   }
 
+  /// El objetivo elegido en la pantalla de entrada. Uno desconocido se descarta, sin borrar el guardado.
+  void setImproveFirst(String? value) {
+    if (!improveFirstOptions.contains(value)) return;
+    _improveFirst = value;
+    if (state.ready) _setDraft(state.draft.copyWith(improveFirst: value));
+  }
+
   // ── País e idioma ─────────────────────────────────────────────────────────
 
   void pickCountry(String code) {
@@ -405,20 +438,10 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// «Seguir» en País: PATCH /users/me y, si el servidor lo confirma, la región queda en el dispositivo.
   Future<void> saveRegion() async {
-    if (_blocked) return;
+    // Sin cuenta no hay paso de País.
+    if (_blocked || _anon) return;
     state = state.copyWith(busy: () => OnboardingBusy.region, error: () => null);
     try {
-      if (_anon) {
-        // Sin cuenta la región vive solo en el dispositivo; al iniciar sesión, «Seguir» en País la guarda en la cuenta.
-        final draft = state.draft;
-        final base = regionForCountry(draft.country);
-        await ref
-            .read(appRegionProvider.notifier)
-            .set(Region(country: base.country, currency: base.currency, language: draft.language));
-        if (_disposed) return;
-        state = state.copyWith(busy: () => null);
-        return go(OnboardingSteps.tour);
-      }
       final saved = await _repo.saveRegion(country: state.draft.country, language: state.draft.language);
       if (_disposed) return;
       // En la demostración la región vive solo en memoria: la próxima cuenta real no la hereda.
@@ -741,7 +764,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// Deja el borrador en el dispositivo ya (sin esperar el temporizador) y en pantalla si sigue abierta.
   Future<OnboardingDraft> _keep(OnboardingDraft draft) async {
-    await _store.write(_userId, draft.toJson());
+    if (!_newer) await _store.write(_userId, draft.toJson());
     // La marca de la etapa 1 cambió: la entrada y el Inicio ya no pueden responder con lo de antes.
     _refreshEntry();
     if (!_disposed) state = state.copyWith(draft: draft);
@@ -776,8 +799,10 @@ class OnboardingController extends Notifier<OnboardingState> {
     _pending = null;
     // Solo ahora, con la confirmación, se borra el borrador. Primero se vacía: si el llavero no deja
     // borrar, lo que quede no tiene marca y no se retoma una bienvenida terminada.
-    await _store.write(_userId, const {'v': 0});
-    await _store.clear(_userId);
+    if (!_newer) {
+      await _store.write(_userId, const {'v': 0});
+      await _store.clear(_userId);
+    }
     _refreshEntry();
     if (_disposed) return;
     state = state.copyWith(busy: () => null, outcome: () => outcome);

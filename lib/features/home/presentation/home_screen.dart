@@ -20,6 +20,7 @@ import '../domain/home_view.dart';
 import 'tour/coach_tour.dart';
 import 'tour_anchors.dart';
 import 'widgets/balance_links.dart';
+import 'widgets/free_warnings.dart';
 import 'widgets/hero_card.dart';
 import 'widgets/home_empty.dart';
 import 'widgets/home_header.dart';
@@ -218,6 +219,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
               onTap: () => context.push(Routes.myMoney),
             ),
           ],
+          if (view.hero case HeroFree(money: final free)) FreeWarnings(free: free),
           if (view.showLinks) BalanceLinks(reviewExpenses: view.reviewExpenses, balanceSet: view.balanceSet),
         ],
       ),

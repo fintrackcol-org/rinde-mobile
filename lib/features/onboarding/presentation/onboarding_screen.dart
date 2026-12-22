@@ -24,11 +24,14 @@ import 'steps/tour_step.dart';
 import 'widgets/onboarding_shell.dart';
 import '../../home/application/home_providers.dart' show invalidateHome;
 
-/// Bienvenida con sesión (pages/app/Welcome.jsx). Dos modos de entrada explícitos (rutas propias):
-/// completa y solo las tres preguntas de plata.
+/// Bienvenida (pages/app/Welcome.jsx). Tres modos de entrada explícitos (rutas propias): completa, sin
+/// cuenta y solo las tres preguntas de plata.
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({super.key, required this.mode});
+  const OnboardingScreen({super.key, required this.mode, this.improveFirst});
   final OnboardingMode mode;
+
+  /// El objetivo que se eligió en la pantalla de entrada, tal como llegó en la ruta.
+  final String? improveFirst;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -45,6 +48,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.initState();
     // Llamada, otra app, cierre: el borrador se escribe en el acto (no solo al terminar la espera).
     _lifecycle = AppLifecycleListener(onHide: () => _controller.flush(), onPause: () => _controller.flush());
+    // Después de dibujar: aquí todavía no se puede cambiar un proveedor.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.setImproveFirst(widget.improveFirst);
+    });
   }
 
   @override
@@ -61,6 +68,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _onBack() {
     if (_controller.back()) return;
+    if (widget.mode == OnboardingMode.guest) {
+      return context.canPop() ? context.pop() : context.go(Routes.welcome);
+    }
     if (widget.mode != OnboardingMode.questions) return;
     // Salió sin terminar: en esta sesión la entrada ya no la devuelve aquí (si no, con las fuentes
     // pendientes no podría llegar al Inicio).

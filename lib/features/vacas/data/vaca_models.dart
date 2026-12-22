@@ -172,6 +172,11 @@ class VacaInvitation {
 
 /// Una vaca (o meta) de la lista o del detalle. [members], [contributions] e [invitations] solo
 /// llegan en el detalle; las invitaciones, solo a los administradores.
+num _pesos(Object? raw) {
+  final v = readMoney(raw);
+  return v != null && v > 0 ? v : 0;
+}
+
 class Vaca {
   const Vaca({
     required this.id,
@@ -195,11 +200,17 @@ class Vaca {
     this.members = const [],
     this.contributions = const [],
     this.invitations = const [],
+    this.unassigned = 0,
+    this.overAssigned = 0,
   });
 
   factory Vaca.fromJson(Object? data) {
     final json = readMap(data);
+    // `allocation` es aditivo: un servidor viejo no lo manda y vale 0 (no se avisa nada).
+    final allocation = json['allocation'] is Map ? readMap(json['allocation']) : const <String, dynamic>{};
     return Vaca(
+      unassigned: _pesos(allocation['unassigned']),
+      overAssigned: _pesos(allocation['overAssigned']),
       id: _string(json, 'id'),
       name: _string(json, 'name'),
       description: _text(json['description']),
@@ -231,6 +242,10 @@ class Vaca {
       ],
     );
   }
+
+  /// Cuotas a medida: lo que falta para la meta / lo que las cuotas fijas pasan de ella (sin redondear: hay monedas con decimales).
+  final num unassigned;
+  final num overAssigned;
 
   final String id;
   final String name;
