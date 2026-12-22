@@ -126,6 +126,7 @@ class _Kpis extends ConsumerWidget {
     final kpis = [
       (t('Ingresos'), money(data.income), p.positive.withValues(alpha: 0.1), p.positive),
       (t('Gastos'), money(data.expense), p.brandSoft, p.brand),
+      if (data.saving > 0) (t('Ahorro'), money(data.saving), p.surfaceMuted, p.ink),
       (t('Balance neto'), money(data.balance), p.surfaceMuted, data.balance < 0 ? p.negative : p.ink),
       (t('Movimientos'), '${data.count}', p.surfaceMuted, p.ink),
     ];
@@ -260,7 +261,8 @@ class _SeriesColumns extends ConsumerWidget {
     final points = data.points;
     final small = RindeType.caption.copyWith(color: p.inkMuted, fontSize: 11);
     if (points.isEmpty) return Text(t('El periodo todavía no empieza.'), style: small);
-    final top = points.fold<num>(1, (m, e) => math.max(m, math.max(e.income, e.expense)));
+    final hasSaving = data.saving > 0;
+    final top = points.fold<num>(1, (m, e) => math.max(m, math.max(e.income, math.max(e.expense, e.saving))));
     double share(num value) => value > 0 ? math.max(0.03, value / top).toDouble() : 0;
     Widget bar(num value, Color color) => Flexible(
       child: ConstrainedBox(
@@ -317,7 +319,11 @@ class _SeriesColumns extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         spacing: 1,
-                        children: [bar(point.income, p.positive), bar(point.expense, p.brand)],
+                        children: [
+                          bar(point.income, p.positive),
+                          bar(point.expense, p.brand),
+                          if (hasSaving) bar(point.saving, p.ink),
+                        ],
                       ),
                     ),
                 ],
@@ -334,7 +340,11 @@ class _SeriesColumns extends ConsumerWidget {
                 child: Wrap(
                   alignment: WrapAlignment.center,
                   spacing: RindeSpace.s3,
-                  children: [legend(p.positive, t('Ingresos')), legend(p.brand, t('Gastos'))],
+                  children: [
+                    legend(p.positive, t('Ingresos')),
+                    legend(p.brand, t('Gastos')),
+                    if (hasSaving) legend(p.ink, t('Ahorro')),
+                  ],
                 ),
               ),
               Text(points.last.label, style: small),

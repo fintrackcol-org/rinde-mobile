@@ -1,0 +1,214 @@
+id,descripcion,tipo,categoria_esperada,estilo,palabras_clave,acierto_palabras,palabras_reconocidas
+G-ALI-01,almuerzo en la cafetería de la u,gasto,alimentacion,directa,alimentacion,si,almuerzo
+G-ALI-02,mercado de la semana,gasto,alimentacion,directa,alimentacion,si,mercado
+G-ALI-03,desayuno antes de clase,gasto,alimentacion,directa,alimentacion,si,desayuno
+G-ALI-04,cena,gasto,alimentacion,directa,alimentacion,si,cena
+G-ALI-05,corrientazo donde doña Gloria,gasto,alimentacion,jerga,,no,
+G-ALI-06,tinto con pandebono,gasto,alimentacion,jerga,,no,
+G-ALI-07,mecato para la clase,gasto,alimentacion,jerga,,no,
+G-ALI-08,fritanga del viernes,gasto,alimentacion,jerga,,no,
+G-ALI-09,Frisby,gasto,alimentacion,marca,,no,
+G-ALI-10,mercadito en el D1,gasto,alimentacion,marca,,no,
+G-ALI-11,Juan Valdez,gasto,alimentacion,marca,,no,
+G-ALI-12,almzo 12k,gasto,alimentacion,error,,no,
+G-ALI-13,desayuno+jugo $8.000,gasto,alimentacion,error,alimentacion,si,desayuno+jugo
+G-ALI-14,domicilio de comida china,gasto,alimentacion,contexto,alimentacion,si,comida
+G-ALI-15,pedí algo de comer por la app,gasto,alimentacion,contexto,,no,
+G-TRA-01,pasaje del bus,gasto,transporte,directa,transporte,si,pasaje bus
+G-TRA-02,taxi a la casa,gasto,transporte,directa,transporte,si,taxi
+G-TRA-03,gasolina de la moto,gasto,transporte,directa,transporte,si,gasolina
+G-TRA-04,parqueadero de la u,gasto,transporte,directa,transporte,si,parqueadero
+G-TRA-05,transmi ida y vuelta,gasto,transporte,jerga,,no,
+G-TRA-06,buseta al centro,gasto,transporte,jerga,transporte,si,buseta
+G-TRA-07,mototaxi hasta la casa,gasto,transporte,jerga,transporte,si,mototaxi
+G-TRA-08,le pagué la carrera al de la moto,gasto,transporte,jerga,,no,
+G-TRA-09,Uber a la u,gasto,transporte,marca,transporte,si,Uber
+G-TRA-10,recarga tarjeta TuLlave,gasto,transporte,marca,,no,
+G-TRA-11,Picap,gasto,transporte,marca,,no,
+G-TRA-12,taxi 18k nocturno,gasto,transporte,error,transporte,si,taxi
+G-TRA-13,gsolina 20mil,gasto,transporte,error,,no,
+G-TRA-14,tanqueada para el paseo,gasto,transporte,contexto,,no,
+G-TRA-15,peaje camino a Melgar,gasto,transporte,contexto,transporte,si,peaje
+G-VIV-01,arriendo de diciembre,gasto,vivienda,directa,vivienda,si,arriendo
+G-VIV-02,administración del conjunto,gasto,vivienda,directa,,no,
+G-VIV-03,pago a la inmobiliaria del apartamento,gasto,vivienda,directa,,no,
+G-VIV-04,reparación de la ducha del apartamento,gasto,vivienda,directa,,no,
+G-VIV-05,lo de la pieza este mes,gasto,vivienda,jerga,,no,
+G-VIV-06,le pagué a la casera,gasto,vivienda,jerga,,no,
+G-VIV-07,residencia universitaria del mes,gasto,vivienda,jerga,,no,
+G-VIV-08,mi parte del apto,gasto,vivienda,jerga,,no,
+G-VIV-09,la mensualidad del cuarto,gasto,vivienda,jerga,,no,
+G-VIV-10,el canon de diciembre,gasto,vivienda,jerga,,no,
+G-VIV-11,arriend0 dic 650k,gasto,vivienda,error,,no,
+G-VIV-12,admon dic 90mil,gasto,vivienda,error,,no,
+G-VIV-13,cuota que le pago a mi tía por vivir con ella,gasto,vivienda,contexto,,no,
+G-VIV-14,pintura para el cuarto que arriendo,gasto,vivienda,contexto,vivienda,si,arriendo
+G-VIV-15,cerrajero para la puerta del apto,gasto,vivienda,contexto,,no,
+G-SER-01,recibo de la luz,gasto,servicios_publicos,directa,servicios_publicos,si,luz
+G-SER-02,factura del agua,gasto,servicios_publicos,directa,servicios_publicos,si,agua
+G-SER-03,recibo del gas,gasto,servicios_publicos,directa,servicios_publicos,si,gas
+G-SER-04,internet de la casa,gasto,servicios_publicos,directa,servicios_publicos,si,internet
+G-SER-05,los servicios del apto,gasto,servicios_publicos,jerga,,no,
+G-SER-06,mi parte de los recibos,gasto,servicios_publicos,jerga,,no,
+G-SER-07,recarga de datos del cel,gasto,servicios_publicos,jerga,,no,
+G-SER-08,el plan del celular,gasto,servicios_publicos,jerga,,no,
+G-SER-09,factura Codensa,gasto,servicios_publicos,marca,,no,
+G-SER-10,Vanti,gasto,servicios_publicos,marca,,no,
+G-SER-11,plan Claro,gasto,servicios_publicos,marca,,no,
+G-SER-12,luz+agua 120k,gasto,servicios_publicos,error,servicios_publicos,si,luz+agua
+G-SER-13,intrnet dic,gasto,servicios_publicos,error,,no,
+G-SER-14,lo del wifi que compartimos con el roomie,gasto,servicios_publicos,contexto,,no,
+G-SER-15,pago a la empresa de aseo,gasto,servicios_publicos,contexto,,no,
+G-SLD-01,compra en la farmacia,gasto,salud,directa,salud,si,farmacia
+G-SLD-02,cita médica,gasto,salud,directa,,no,
+G-SLD-03,medicamentos,gasto,salud,directa,salud,si,medicamentos
+G-SLD-04,odontólogo,gasto,salud,directa,salud,si,odontólogo
+G-SLD-05,pastillas para la gripa,gasto,salud,jerga,,no,
+G-SLD-06,cuota moderadora,gasto,salud,jerga,,no,
+G-SLD-07,gotas para los ojos,gasto,salud,jerga,,no,
+G-SLD-08,el gym del mes,gasto,salud,jerga,,no,
+G-SLD-09,fórmula reclamada en Cruz Verde,gasto,salud,marca,,no,
+G-SLD-10,mensualidad de Bodytech,gasto,salud,marca,,no,
+G-SLD-11,droguería La Rebaja,gasto,salud,marca,salud,si,droguería
+G-SLD-12,ibuprofeno x10 6k,gasto,salud,error,,no,
+G-SLD-13,consulta psico 60mil,gasto,salud,error,,no,
+G-SLD-14,examen de sangre en el laboratorio,gasto,salud,contexto,,no,
+G-SLD-15,lentes formulados por el optómetra,gasto,salud,contexto,,no,
+G-EDU-01,matrícula del semestre,gasto,educacion,directa,educacion,si,matrícula semestre
+G-EDU-02,fotocopias,gasto,educacion,directa,educacion,si,fotocopias
+G-EDU-03,libro de cálculo,gasto,educacion,directa,educacion,si,libro
+G-EDU-04,curso de inglés,gasto,educacion,directa,educacion,si,curso
+G-EDU-05,copias para el parcial,gasto,educacion,jerga,,no,
+G-EDU-06,impresión del trabajo final,gasto,educacion,jerga,,no,
+G-EDU-07,materiales de la maqueta,gasto,educacion,jerga,,no,
+G-EDU-08,derechos de grado,gasto,educacion,jerga,,no,
+G-EDU-09,Platzi,gasto,educacion,marca,,no,
+G-EDU-10,Coursera,gasto,educacion,marca,,no,
+G-EDU-11,cuadernos en Panamericana,gasto,educacion,marca,,no,
+G-EDU-12,fotocop 3k,gasto,educacion,error,,no,
+G-EDU-13,matricula 2027-1 cuota 2,gasto,educacion,error,educacion,si,matricula
+G-EDU-14,clase particular de cálculo,gasto,educacion,contexto,,no,
+G-EDU-15,cuaderno y lapiceros para el semestre,gasto,educacion,contexto,educacion,si,semestre
+G-ENT-01,cine el sábado,gasto,entretenimiento,directa,entretenimiento,si,cine
+G-ENT-02,fiesta del sábado,gasto,entretenimiento,directa,entretenimiento,si,fiesta
+G-ENT-03,boleta del concierto,gasto,entretenimiento,directa,,no,
+G-ENT-04,un videojuego,gasto,entretenimiento,directa,,no,
+G-ENT-05,polas con los parceros,gasto,entretenimiento,jerga,,no,
+G-ENT-06,rumba del viernes,gasto,entretenimiento,jerga,,no,
+G-ENT-07,aguardiente para la farra,gasto,entretenimiento,jerga,,no,
+G-ENT-08,cover de la disco,gasto,entretenimiento,jerga,,no,
+G-ENT-09,Spotify premium,gasto,entretenimiento,marca,entretenimiento,si,Spotify
+G-ENT-10,Cine Colombia,gasto,entretenimiento,marca,entretenimiento,si,Cine
+G-ENT-11,juego en Steam,gasto,entretenimiento,marca,,no,
+G-ENT-12,cine+crispetas 30k,gasto,entretenimiento,error,entretenimiento,si,cine+crispetas
+G-ENT-13,conciert0 entrada,gasto,entretenimiento,error,,no,
+G-ENT-14,boleta para el partido de Millos,gasto,entretenimiento,contexto,,no,
+G-ENT-15,plan de bolos con los del salón,gasto,entretenimiento,contexto,,no,
+G-ROP-01,ropa nueva,gasto,ropa_accesorios,directa,ropa_accesorios,si,ropa
+G-ROP-02,zapatos,gasto,ropa_accesorios,directa,ropa_accesorios,si,zapatos
+G-ROP-03,una camiseta,gasto,ropa_accesorios,directa,ropa_accesorios,si,camiseta
+G-ROP-04,chaqueta para el frío,gasto,ropa_accesorios,directa,,no,
+G-ROP-05,unos tenis,gasto,ropa_accesorios,jerga,ropa_accesorios,si,tenis
+G-ROP-06,la pinta para el grado,gasto,ropa_accesorios,jerga,,no,
+G-ROP-07,un buso,gasto,ropa_accesorios,jerga,transporte,no,buso
+G-ROP-08,unas chanclas,gasto,ropa_accesorios,jerga,,no,
+G-ROP-09,Koaj,gasto,ropa_accesorios,marca,,no,
+G-ROP-10,Arturo Calle,gasto,ropa_accesorios,marca,,no,
+G-ROP-11,Adidas,gasto,ropa_accesorios,marca,,no,
+G-ROP-12,jean 80mil,gasto,ropa_accesorios,error,,no,
+G-ROP-13,tnis nuevos,gasto,ropa_accesorios,error,,no,
+G-ROP-14,arreglo del pantalón en la modistería,gasto,ropa_accesorios,contexto,ropa_accesorios,si,pantalón
+G-ROP-15,gorra que compré en el centro,gasto,ropa_accesorios,contexto,,no,
+G-TEC-01,audífonos,gasto,tecnologia,directa,,no,
+G-TEC-02,cargador del celular,gasto,tecnologia,directa,,no,
+G-TEC-03,mouse para el portátil,gasto,tecnologia,directa,,no,
+G-TEC-04,memoria USB,gasto,tecnologia,directa,,no,
+G-TEC-05,pantalla del cel que se me rompió,gasto,tecnologia,jerga,,no,
+G-TEC-06,forro pal cel,gasto,tecnologia,jerga,,no,
+G-TEC-07,formatear el pc,gasto,tecnologia,jerga,,no,
+G-TEC-08,una memoria de 64 gigas,gasto,tecnologia,jerga,,no,
+G-TEC-09,teclado en Ktronix,gasto,tecnologia,marca,,no,
+G-TEC-10,iCloud 50 GB,gasto,tecnologia,marca,,no,
+G-TEC-11,licencia de Office,gasto,tecnologia,marca,,no,
+G-TEC-12,audifonos bt 45k,gasto,tecnologia,error,,no,
+G-TEC-13,cargadr laptop,gasto,tecnologia,error,,no,
+G-TEC-14,batería nueva para el portátil,gasto,tecnologia,contexto,,no,
+G-TEC-15,soporte para el portátil,gasto,tecnologia,contexto,,no,
+G-AHO-01,ahorro del mes,gasto,ahorro_inversion,directa,,no,
+G-AHO-02,abrir un CDT,gasto,ahorro_inversion,directa,,no,
+G-AHO-03,aporte a mi meta de ahorro,gasto,ahorro_inversion,directa,,no,
+G-AHO-04,inversión en acciones,gasto,ahorro_inversion,directa,,no,
+G-AHO-05,plata para la alcancía,gasto,ahorro_inversion,jerga,,no,
+G-AHO-06,aporte a la natillera,gasto,ahorro_inversion,jerga,,no,
+G-AHO-07,cadena de ahorro del salón,gasto,ahorro_inversion,jerga,,no,
+G-AHO-08,lo que guardé para el viaje de fin de año,gasto,ahorro_inversion,jerga,,no,
+G-AHO-09,cajita Nu,gasto,ahorro_inversion,marca,,no,
+G-AHO-10,compra de acciones en Trii,gasto,ahorro_inversion,marca,,no,
+G-AHO-11,bolsillo Nequi,gasto,ahorro_inversion,marca,,no,
+G-AHO-12,ahorro 50k dic,gasto,ahorro_inversion,error,,no,
+G-AHO-13,cdt 3 meses,gasto,ahorro_inversion,error,,no,
+G-AHO-14,pasé plata a la cuenta de ahorros,gasto,ahorro_inversion,contexto,,no,
+G-AHO-15,aporte a la meta del portátil,gasto,ahorro_inversion,contexto,,no,
+G-OTR-01,regalo de cumpleaños para mi mamá,gasto,otros,directa,,no,
+G-OTR-02,corte en la peluquería,gasto,otros,directa,,no,
+G-OTR-03,donación a la fundación,gasto,otros,directa,,no,
+G-OTR-04,comisión del banco,gasto,otros,directa,,no,
+G-OTR-05,vaca para el regalo de la profe,gasto,otros,jerga,,no,
+G-OTR-06,motilada donde el barbero,gasto,otros,jerga,,no,
+G-OTR-07,concentrado para la perra,gasto,otros,jerga,,no,
+G-OTR-08,limosna en la misa,gasto,otros,jerga,,no,
+G-OTR-09,la vuelta de la notaría,gasto,otros,jerga,,no,
+G-OTR-10,lo del trámite del pasaporte,gasto,otros,jerga,,no,
+G-OTR-11,envío por Servientrega,gasto,otros,marca,,no,
+G-OTR-12,regalo cumple 40k,gasto,otros,error,,no,
+G-OTR-13,veterinria del gato 80mil,gasto,otros,error,,no,
+G-OTR-14,multa de la biblioteca por entregar tarde,gasto,otros,contexto,,no,
+G-OTR-15,flores para el día de la madre,gasto,otros,contexto,,no,
+I-SAL-01,salario de diciembre,ingreso,salario,directa,salario,si,salario
+I-SAL-02,pago de nómina,ingreso,salario,directa,salario,si,nómina
+I-SAL-03,quincena,ingreso,salario,directa,salario,si,quincena
+I-SAL-04,me pagaron en el trabajo,ingreso,salario,jerga,,no,
+I-SAL-05,lo de los turnos en el restaurante,ingreso,salario,jerga,,no,restaurante
+I-SAL-06,pago del medio tiempo,ingreso,salario,jerga,,no,
+I-SAL-07,pago de mi trabajo de mesera en Crepes & Waffles,ingreso,salario,marca,,no,
+I-SAL-08,Teleperformance pago mensual,ingreso,salario,marca,,no,
+I-SAL-09,salrio dic 1.4M,ingreso,salario,error,,no,
+I-SAL-10,qncena 650k,ingreso,salario,error,,no,
+I-SAL-11,prima de diciembre,ingreso,salario,contexto,,no,
+I-SAL-12,pago de las horas extra,ingreso,salario,contexto,,no,
+I-FRE-01,pago por proyecto freelance,ingreso,freelance,directa,freelance,si,freelance
+I-FRE-02,diseño de un logo para un cliente,ingreso,freelance,directa,,no,
+I-FRE-03,clases particulares que di,ingreso,freelance,directa,,no,
+I-FRE-04,me pagaron el camello del video,ingreso,freelance,jerga,,no,
+I-FRE-05,lo del trabajito de la página web,ingreso,freelance,jerga,,no,
+I-FRE-06,la vuelta de las fotos del matrimonio,ingreso,freelance,jerga,,no,
+I-FRE-07,pago de Fiverr,ingreso,freelance,marca,,no,
+I-FRE-08,proyecto en Workana,ingreso,freelance,marca,,no,
+I-FRE-09,logo cliente 150k,ingreso,freelance,error,,no,
+I-FRE-10,frelance web 300mil,ingreso,freelance,error,,no,
+I-FRE-11,me pagaron por arreglar el computador de la vecina,ingreso,freelance,contexto,,no,
+I-FRE-12,le di formato al trabajo de grado de una compañera,ingreso,freelance,contexto,,no,
+I-INV-01,intereses de la cuenta de ahorros,ingreso,inversion_rendimientos,directa,,no,
+I-INV-02,rendimientos del CDT,ingreso,inversion_rendimientos,directa,,no,
+I-INV-03,dividendos,ingreso,inversion_rendimientos,directa,,no,
+I-INV-04,lo que me dio la cajita,ingreso,inversion_rendimientos,jerga,,no,
+I-INV-05,ganancia de las acciones,ingreso,inversion_rendimientos,jerga,,no,
+I-INV-06,lo que rentó la plata guardada,ingreso,inversion_rendimientos,jerga,,no,
+I-INV-07,intereses Nu,ingreso,inversion_rendimientos,marca,,no,
+I-INV-08,ganancia en Trii,ingreso,inversion_rendimientos,marca,,no,
+I-INV-09,rend cdt 12k,ingreso,inversion_rendimientos,error,,no,
+I-INV-10,interes ahorros dic,ingreso,inversion_rendimientos,error,,no,
+I-INV-11,me llegó la rentabilidad del fondo,ingreso,inversion_rendimientos,contexto,,no,
+I-INV-12,la plata que generó el fondo de inversión,ingreso,inversion_rendimientos,contexto,,no,
+I-OIN-01,mesada,ingreso,otros_ingresos,directa,,no,
+I-OIN-02,regalo de cumpleaños en plata,ingreso,otros_ingresos,directa,,no,
+I-OIN-03,regalo de navidad en plata,ingreso,otros_ingresos,directa,,no,
+I-OIN-04,lo que me giró mi papá,ingreso,otros_ingresos,jerga,,no,papá
+I-OIN-05,la platica que me dio la abuela,ingreso,otros_ingresos,jerga,,no,
+I-OIN-06,lo que me pagaron por la ropa que vendí,ingreso,otros_ingresos,jerga,,no,ropa
+I-OIN-07,Nequi que me mandó mi mamá para la semana,ingreso,otros_ingresos,marca,,no,
+I-OIN-08,Daviplata que me regaló mi tío,ingreso,otros_ingresos,marca,,no,
+I-OIN-09,mesad dic 300k,ingreso,otros_ingresos,error,,no,
+I-OIN-10,vendi mis libro viejos 40k,ingreso,otros_ingresos,error,,no,libro
+I-OIN-11,vendí el celular viejo,ingreso,otros_ingresos,contexto,,no,
+I-OIN-12,premio de la rifa del salón,ingreso,otros_ingresos,contexto,,no,

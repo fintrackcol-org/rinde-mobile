@@ -23,6 +23,13 @@ List<Object?> readList(Object? data) =>
 
 final _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
+/// AAAA-MM-DD y además un día que existe: «2026-13-40» rompería el Inicio al dibujar la fecha.
+bool _isRealDate(String value) {
+  if (!_isoDate.hasMatch(value)) return false;
+  final parsed = DateTime.tryParse(value);
+  return parsed != null && parsed.toIso8601String().startsWith(value);
+}
+
 /// Un pago fijo que falta (`pending[]` de GET /money-profile/plan) o la cuota de una cuenta por pagar
 /// (`pendingDebts[]`, con [debtId]). Puede estar vencido.
 class PendingPayment {
@@ -173,6 +180,94 @@ class MoneyPlan {
 
   /// La plata misma está bajo cero.
   bool get negative => money < 0;
+}
+
+enum FreeStatus { ok, negative, missing }
+
+/// GET /liquidity/free (contrato B03-1, libre-1.2): lo libre hasta el próximo ingreso. Lo calcula SOLO
+/// el servidor; el estado también es el suyo.
+class FreeMoney {
+  const FreeMoney({
+    required this.status,
+    required this.today,
+    this.money,
+    this.free = 0,
+    this.shortfall = 0,
+    this.horizonEnd = '',
+    this.nextIncomeDate,
+    this.missing = const [],
+    this.warnings = const [],
+  });
+
+  factory FreeMoney.fromJson(Object? data) {
+    final json = readMap(data);
+    String date(String key) => switch (json[key]) {
+      final String value when _isRealDate(value) => value,
+      _ => throw ContractException('Falta "$key" o no es una fecha'),
+    };
+    List<String> codes(String key) => [
+      if (json[key] case final List<dynamic> list)
+        for (final code in list)
+          if (code is String) code,
+    ];
+    final status = switch (json['status']) {
+      'ok' => FreeStatus.ok,
+      'negative' => FreeStatus.negative,
+      'missing_data' => FreeStatus.missing,
+      _ => throw const ContractException('"status" desconocido'),
+    };
+    if (status == FreeStatus.missing) {
+      return FreeMoney(
+        status: status,
+        today: date('today'),
+        money: readMoney(json['money']),
+        missing: codes('missing'),
+      );
+    }
+    final free = _money(json, 'free');
+    final shortfall = _money(json, 'shortfall');
+    // Como free-number.logic.js: «ok» es libre ≥ 0 sin faltante y «negative» es libre < 0 con faltante.
+    // Si no cuadran, no se muestra nada: ni «Libre −$1» ni «Te faltan $0».
+    if (status == FreeStatus.ok ? free < 0 || shortfall != 0 : free >= 0 || shortfall <= 0) {
+      throw const ContractException('"status" no cuadra con "free" y "shortfall"');
+    }
+    return FreeMoney(
+      status: status,
+      today: date('today'),
+      money: _money(json, 'money'),
+      free: free,
+      shortfall: shortfall,
+      horizonEnd: date('horizonEnd'),
+      nextIncomeDate: json['nextIncomeDate'] == null ? null : date('nextIncomeDate'),
+      warnings: codes('warnings'),
+    );
+  }
+
+  final FreeStatus status;
+
+  /// AAAA-MM-DD, el «hoy» del servidor.
+  final String today;
+
+  /// Solo informativo: no se muestra.
+  final num? money;
+
+  /// Las cifras y el horizonte solo valen si [status] no es [FreeStatus.missing].
+  final num free;
+  final num shortfall;
+
+  /// AAAA-MM-DD: hasta cuándo alcanza la cifra.
+  final String horizonEnd;
+
+  /// AAAA-MM-DD; null si no hay una fecha de ingreso (el horizonte es un fin de mes).
+  final String? nextIncomeDate;
+
+  /// Qué falta, en el orden en que hay que pedirlo.
+  final List<String> missing;
+  final List<String> warnings;
+
+  /// En pantalla se redondea hacia lo prudente (§6.4): lo libre hacia abajo, lo que falta hacia arriba.
+  int get shownFree => free.floor();
+  int get shownShortfall => shortfall.ceil();
 }
 
 /// Ingresos y gastos del mes (GET /transactions/summary?period=month).

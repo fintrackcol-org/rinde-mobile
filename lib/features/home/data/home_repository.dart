@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/network/api_client.dart';
 import '../../auth/application/session_controller.dart';
 import 'demo_home_repository.dart';
@@ -16,6 +17,12 @@ abstract interface class HomeRepository {
 
   /// GET /money-profile/plan.
   Future<MoneyPlan> plan();
+
+  /// El Inicio muestra [freeMoney] en lugar de `plan.free`. Nunca los dos (contrato B03-1 §6.6).
+  bool get hasFreeMoney;
+
+  /// GET /liquidity/free.
+  Future<FreeMoney> freeMoney();
 
   /// GET /transactions/summary?period=month&date=AAAA-MM-DD (día local del dispositivo, como la web).
   Future<MonthTotals> monthTotals(String date);
@@ -40,14 +47,20 @@ abstract interface class HomeRepository {
 }
 
 class ApiHomeRepository implements HomeRepository {
-  ApiHomeRepository(this._api);
+  ApiHomeRepository(this._api, {this.hasFreeMoney = false});
   final ApiClient _api;
+
+  @override
+  final bool hasFreeMoney;
 
   @override
   bool get isDemo => false;
 
   @override
   Future<MoneyPlan> plan() async => MoneyPlan.fromJson(await _api.get('/money-profile/plan'));
+
+  @override
+  Future<FreeMoney> freeMoney() async => FreeMoney.fromJson(await _api.get('/liquidity/free'));
 
   @override
   Future<MonthTotals> monthTotals(String date) async =>
@@ -93,5 +106,8 @@ class ApiHomeRepository implements HomeRepository {
 final homeRepositoryProvider = Provider<HomeRepository>((ref) {
   final session = ref.watch(sessionControllerProvider.select((s) => s.value?.session));
   if (session != null && session.demo) return ref.watch(demoHomeRepositoryProvider(session.user.id));
-  return ApiHomeRepository(ref.watch(apiClientProvider));
+  return ApiHomeRepository(
+    ref.watch(apiClientProvider),
+    hasFreeMoney: ref.watch(appConfigProvider).freeMoney,
+  );
 });

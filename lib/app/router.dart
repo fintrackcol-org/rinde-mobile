@@ -92,7 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
         path: Routes.welcomeQuestions,
-        builder: (_, _) => const OnboardingScreen(mode: OnboardingMode.full),
+        // `?objetivo=` trae lo que se eligió en la pantalla de entrada (P01A).
+        builder: (_, state) =>
+            OnboardingScreen(mode: OnboardingMode.guest, improveFirst: state.uri.queryParameters['objetivo']),
       ),
       GoRoute(
         path: Routes.login,

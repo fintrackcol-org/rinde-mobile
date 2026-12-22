@@ -6,6 +6,9 @@ import 'commitments.dart';
 import 'income_sources.dart';
 import 'onboarding_flow.dart';
 
+/// Qué quiere resolver primero (P01A, contrato B04-1 §2.5).
+const improveFirstOptions = {'llegar', 'deudas', 'ahorro', 'gastos'};
+
 /// BORRADOR LOCAL de la bienvenida: lo respondido que todavía no confirmó el servidor.
 /// Va por usuario (nunca se mezcla entre cuentas) y se guarda cifrado, porque tiene plata.
 class OnboardingDraft {
@@ -22,6 +25,7 @@ class OnboardingDraft {
     this.sourcesSent = false,
     this.confirmedBalance,
     this.welcomeKey,
+    this.improveFirst,
   });
 
   /// Borrador nuevo: país sugerido y su idioma (el controlador lo cambia por el idioma que ya se ve).
@@ -35,10 +39,10 @@ class OnboardingDraft {
   }
 
   /// Lee sin confiar: lo dañado vuelve al valor inicial en vez de romper la pantalla.
-  /// Una versión distinta se descarta entera.
+  /// Lee v1 y v2 (a un v1 solo le faltan los campos nuevos); otra versión se descarta entera.
   factory OnboardingDraft.fromJson(Object? json, {required String suggestedCountry}) {
     final fresh = OnboardingDraft.fresh(suggestedCountry);
-    if (json is! Map || json['v'] != version) return fresh;
+    if (json is! Map || (json['v'] != 1 && json['v'] != version)) return fresh;
     final country = json['country'] is String && findCountry(json['country'] as String) != null
         ? json['country'] as String
         : fresh.country;
@@ -74,10 +78,21 @@ class OnboardingDraft {
       sourcesSent: json['sourcesSent'] == true,
       confirmedBalance: json['confirmedBalance'] is num ? json['confirmedBalance'] as num : null,
       welcomeKey: json['welcomeKey'] is String ? json['welcomeKey'] as String : null,
+      improveFirst: improveFirstOptions.contains(json['improveFirst'])
+          ? json['improveFirst'] as String
+          : null,
     );
   }
 
-  static const version = 1;
+  static const version = 2;
+
+  /// Lo escribió una app más nueva: no se entiende entero, así que no se pisa ni se borra.
+  static bool isNewer(Object? json) =>
+      json is Map &&
+      switch (json['v']) {
+        final int v => v > version,
+        _ => false,
+      };
 
   final int position;
   final String country;
@@ -114,6 +129,9 @@ class OnboardingDraft {
   /// (`<llave> <huella>`): un reintento idéntico la repite; uno distinto saca otra.
   final String? welcomeKey;
 
+  /// Uno de [improveFirstOptions]; null = no lo ha dicho. Por ahora solo se guarda en el celular.
+  final String? improveFirst;
+
   /// Los pagos que salieron en la etapa 1, o null si no salió ninguno. Desde entonces no se editan y
   /// un reenvío los repite desde aquí, no desde la pantalla: el servidor no pisa ni borra pagos, así
   /// que otra lista los duplicaría. Si se omitieron, no hay nada que bloquear.
@@ -146,6 +164,7 @@ class OnboardingDraft {
     bool? sourcesSent,
     num? Function()? confirmedBalance,
     String? welcomeKey,
+    String? improveFirst,
   }) => OnboardingDraft(
     position: position ?? this.position,
     country: country ?? this.country,
@@ -159,6 +178,7 @@ class OnboardingDraft {
     sourcesSent: sourcesSent ?? this.sourcesSent,
     confirmedBalance: confirmedBalance != null ? confirmedBalance() : this.confirmedBalance,
     welcomeKey: welcomeKey ?? this.welcomeKey,
+    improveFirst: improveFirst ?? this.improveFirst,
   );
 
   Map<String, dynamic> toJson() => {
@@ -175,6 +195,7 @@ class OnboardingDraft {
     if (sourcesSent) 'sourcesSent': true,
     'confirmedBalance': ?confirmedBalance,
     'welcomeKey': ?welcomeKey,
+    'improveFirst': ?improveFirst,
   };
 }
 

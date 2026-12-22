@@ -97,9 +97,10 @@ List<Map<String, dynamic>> demoFixedPending(
 /// Los cobros de un recorrido en el mes de [now], uno por fecha, con las mismas reglas del servidor
 /// ([commitmentOccurrences]: los anuales solo en su mes, un día 31 en un mes de 30 cae el 30, uno semanal
 /// cada semana). El plan y el calendario de la demo salen de aquí (dicen lo mismo).
-List<Map<String, dynamic>> demoJourneyPending(DemoState state, DateTime now) {
+/// [until] (incluido) alarga el plazo más allá del mes.
+List<Map<String, dynamic>> demoJourneyPending(DemoState state, DateTime now, {DateTime? until}) {
   final from = isoDay(DateTime(now.year, now.month));
-  final to = isoDay(DateTime(now.year, now.month + 1, 0));
+  final to = isoDay(until ?? DateTime(now.year, now.month + 1, 0));
   return [
     for (final raw in state.commitmentsWithIds)
       if (Commitment.tryParse(raw) case final c?)
@@ -171,6 +172,16 @@ class DemoHomeRepository implements HomeRepository {
     // Solo lectura: un llavero ilegible se lee como «sin cuentas».
     final debts = await debtsStore?.read(userId) ?? const <Object?>[];
     return MoneyPlan.fromJson(_plan(state, debts));
+  }
+
+  @override
+  bool get hasFreeMoney => true;
+
+  @override
+  Future<FreeMoney> freeMoney() async {
+    final state = await _read(DemoHomeOperation.plan);
+    final debts = await debtsStore?.read(userId) ?? const <Object?>[];
+    return FreeMoney.fromJson(_free(state, debts));
   }
 
   @override
@@ -353,6 +364,72 @@ class DemoHomeRepository implements HomeRepository {
         'saveAdvice': 0,
         ..._daily(days: 6),
       },
+    };
+  }
+
+  // ── GET /liquidity/free (contrato B03-1) ───────────────────────────────────
+
+  /// `planListo` y `teFaltan` son los ejemplos L01 y L03 del contrato (§5.1), con las fechas corridas a
+  /// hoy. Sus cifras no son las de [_plan]: Mi plata pasa a la misma cifra en B03-5.
+  Map<String, dynamic> _free(DemoState state, List<Object?> debts) {
+    final m = state.fixed;
+    Map<String, dynamic> fixed(num money, num free, {int days = 16}) => {
+      'status': free < 0 ? 'negative' : 'ok',
+      'today': _day(0),
+      'money': m(money),
+      'free': m(free),
+      'shortfall': m(math.max(0, -free)),
+      'horizonEnd': _day(days),
+      'nextIncomeDate': _day(days),
+      'missing': const <String>[],
+      'warnings': const <String>[],
+    };
+    return switch (scenario) {
+      DemoScenario.planListo => fixed(850000, 190000),
+      DemoScenario.teFaltan => fixed(300000, -300000),
+      DemoScenario.negativo => fixed(-35000, -80000, days: 6),
+      _ => _journeyFree(state, debts),
+    };
+  }
+
+  /// Los recorridos, con lo que la persona escribió: su saldo menos sus pagos y cuotas hasta el
+  /// horizonte (R6 y R7). Como [_journeyPlan], NO es el algoritmo del servidor: no mira tarjetas, vacas
+  /// ni lo ya pagado.
+  Map<String, dynamic> _journeyFree(DemoState state, List<Object?> debts) {
+    final money = demoWelcomeStatus(scenario, state).money;
+    final missing = [if (state.incomeType == null) 'income_type', if (money == null) 'balance'];
+    if (missing.isNotEmpty) {
+      return {'status': 'missing_data', 'today': _day(0), 'money': money, 'missing': missing};
+    }
+    final now = clock();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    DateTime clamped(int month, int day) =>
+        DateTime.utc(now.year, month, math.min(day, DateTime.utc(now.year, month + 1, 0).day));
+    final paydays = [
+      for (final month in [now.month, now.month + 1])
+        for (final day in state.payDays) clamped(month, day),
+    ].where((date) => date.isAfter(today)).toList()..sort();
+    final monthEnd = paydays.isEmpty;
+    var end = monthEnd ? clamped(now.month, 31) : paydays.first;
+    // Piso de 14 días, contando hoy.
+    if (monthEnd && end.difference(today).inDays + 1 < 14) end = clamped(now.month + 1, 31);
+    int cents(num value) => (value * 100).round();
+    final free =
+        cents(money!) -
+        [
+          ...demoJourneyPending(state, now, until: end),
+          ...demoPendingDebts(debts, isoDay(end.add(const Duration(days: 1)))),
+        ].fold<int>(0, (sum, p) => sum + cents(p['amount'] as num));
+    return {
+      'status': free < 0 ? 'negative' : 'ok',
+      'today': _day(0),
+      'money': money,
+      'free': free / 100,
+      'shortfall': math.max(0, -free) / 100,
+      'horizonEnd': isoDay(end),
+      'nextIncomeDate': monthEnd ? null : isoDay(end),
+      'missing': const <String>[],
+      'warnings': const <String>[],
     };
   }
 
