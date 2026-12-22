@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/routes.dart';
 import '../../../../core/i18n/tr.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
@@ -15,6 +16,7 @@ import '../../../home/domain/home_dates.dart';
 import '../../../home/data/home_models.dart' show MonthTotals;
 import '../../../home/domain/home_view.dart' show HeroPlan, PlanTone, UnknownReason;
 import '../../../home/presentation/widgets/balance_links.dart';
+import '../../../home/presentation/widgets/free_figure.dart';
 import '../../../home/presentation/widgets/hero_card.dart';
 import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/load_error_notice.dart';
@@ -187,6 +189,10 @@ class MoneyLeftSection extends ConsumerWidget {
         ),
         const SizedBox(height: RindeSpace.s4),
         card,
+        if (view.free case final free?) ...[
+          const SizedBox(height: RindeSpace.s3),
+          FreeFigure(hero: free, money: money, here: Routes.myMoney),
+        ],
         if (view.loadError) ...[const SizedBox(height: RindeSpace.s3), LoadErrorNotice(onRetry: onRetry)],
         if (view.stale)
           Padding(

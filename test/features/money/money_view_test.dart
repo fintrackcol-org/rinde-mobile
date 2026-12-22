@@ -15,13 +15,18 @@ final _today = DateTime(2026, 11, 22);
 MoneyProfile _profile({num? money = 400000, List<Commitment> commitments = const []}) =>
     MoneyProfile(welcomeDone: true, money: money, balance: money, commitments: commitments);
 
-MyMoneyView _view({Block<MoneyProfile>? profile, Block<MoneyPlan>? plan, Block<MonthTotals>? totals}) =>
-    buildMyMoneyView(
-      profile: profile ?? Block.data(_profile()),
-      plan: plan ?? const Block.data(MoneyPlan.notReady()),
-      totals: totals ?? Block.data(totalsOf()),
-      today: _today,
-    );
+MyMoneyView _view({
+  Block<MoneyProfile>? profile,
+  Block<MoneyPlan>? plan,
+  Block<MonthTotals>? totals,
+  HomeHero? free,
+}) => buildMyMoneyView(
+  profile: profile ?? Block.data(_profile()),
+  plan: plan ?? const Block.data(MoneyPlan.notReady()),
+  totals: totals ?? Block.data(totalsOf()),
+  free: free,
+  today: _today,
+);
 
 num? _money(MyMoneyView v) => switch (v.left) {
   MoneyLeftValue(:final money) => money,
@@ -33,6 +38,21 @@ Commitment _c(String name, int day, {String frequency = 'monthly', int? month, n
 
 void main() {
   group('buildMyMoneyView', () {
+    test('con «libre hasta tu próximo ingreso» no va el aviso del plan; el saldo sigue igual', () {
+      final plan = Block.data(planOf(free: -50000, shortfall: 50000));
+      expect((_view(plan: plan).left as MoneyLeftValue).alert, isNotNull);
+      for (final (json, runs) in [(freeNormalJson, true), (freeNegativeJson, false)]) {
+        final free = HeroFree(FreeMoney.fromJson(json));
+        final v = _view(plan: plan, free: free);
+        expect(v.free, same(free));
+        expect(_money(v), 412300);
+        expect((v.left as MoneyLeftValue).alert, isNull);
+        // Si falta plata, no se dice hasta cuándo alcanza.
+        expect((v.left as MoneyLeftValue).runway != null, runs);
+      }
+      expect((_view(free: const HeroLoading()).left as MoneyLeftValue).runway, isNull);
+    });
+
     test('plan listo y vigente: la plata del plan, no la del perfil', () {
       final v = _view(plan: Block.data(planOf(money: 412300)));
       expect(_money(v), 412300);

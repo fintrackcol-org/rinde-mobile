@@ -8,6 +8,7 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
 import '../../home/application/home_providers.dart';
+import '../../home/data/home_repository.dart' show homeRepositoryProvider;
 import '../../shell/presentation/pushed_frame.dart';
 import '../application/money_providers.dart';
 import 'widgets/income_overview_card.dart';
@@ -41,6 +42,7 @@ class MyMoneyScreen extends ConsumerWidget {
       return Future.wait([
         again(moneyProfileProvider),
         again(homePlanProvider),
+        if (ref.read(homeRepositoryProvider).hasFreeMoney) again(homeFreeProvider),
         again(homeTotalsProvider),
         again(homeBudgetsProvider),
         again(incomeOverviewProvider),

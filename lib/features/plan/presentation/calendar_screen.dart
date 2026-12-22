@@ -20,8 +20,9 @@ import '../../auth/application/session_controller.dart';
 import '../../cards/domain/card_rules.dart' show shortCardDate;
 import '../../debts/data/debt_models.dart' show DebtKind;
 import '../../debts/presentation/widgets/debt_sheet.dart';
-import '../../home/application/home_providers.dart' show todayProvider;
+import '../../home/application/home_providers.dart' show freeHeroProvider, homeFreeProvider, todayProvider;
 import '../../home/domain/home_dates.dart';
+import '../../home/presentation/widgets/free_figure.dart';
 import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart';
 import '../../money/presentation/widgets/commitment_sheet.dart';
@@ -60,6 +61,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final account = ref.read(accountProvider);
     ref.invalidate(calendarMonthProvider((account, _month)));
     ref.invalidate(liquidityProvider(account));
+    ref.invalidate(homeFreeProvider(account));
   }
 
   Future<void> _openDay(PaymentCalendar data, String day, Shortfall? shortfall) async {
@@ -188,6 +190,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (ref.watch(freeHeroProvider) case final free?) ...[
+                  FreeFigure(hero: free, money: money),
+                  const SizedBox(height: RindeSpace.s3),
+                ],
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

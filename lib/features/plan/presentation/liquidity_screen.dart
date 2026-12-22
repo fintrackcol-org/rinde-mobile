@@ -18,6 +18,9 @@ import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_spinner.dart';
 import '../../auth/application/session_controller.dart';
 import '../../cards/domain/card_rules.dart' show shortCardDate;
+import '../../home/application/home_providers.dart' show freeHeroProvider, homeFreeProvider;
+import '../../home/data/home_models.dart' show FreeStatus;
+import '../../home/domain/home_view.dart' show HeroFree;
 import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart';
 import '../../money/presentation/widgets/income_overview_card.dart' show moneyOf;
@@ -108,7 +111,10 @@ class LiquidityScreen extends ConsumerWidget {
       child: RefreshIndicator(
         color: p.brandSolid,
         backgroundColor: p.surface,
-        onRefresh: () => ref.refresh(liquidityProvider(account).future).then<void>((_) {}, onError: (_) {}),
+        onRefresh: () {
+          ref.invalidate(homeFreeProvider(account));
+          return ref.refresh(liquidityProvider(account).future).then<void>((_) {}, onError: (_) {});
+        },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
@@ -132,12 +138,16 @@ class _Detail extends ConsumerWidget {
     final home = moneyOf(ref);
     // Como la web: los montos de la proyección se muestran redondeados.
     String money(num amount) => home(amount.round());
-    final (icon, color) = switch (data.risk) {
+    final free = switch (ref.watch(freeHeroProvider)) {
+      HeroFree(money: final free) => free,
+      _ => null,
+    };
+    final (icon, color) = switch (free?.status == FreeStatus.negative ? 'falta' : data.risk) {
       'falta' => (RindeIcons.circleAlert, p.negative),
       'riesgo' => (RindeIcons.triangleAlert, p.caution),
       _ => (RindeIcons.circleCheck, p.positive),
     };
-    final message = liquidityMessage(data, t, region, money);
+    final message = liquidityMessage(data, t, region, money, free: free);
     final shortfall = data.firstShortfall;
     final tips = avoidTips(data, t, money);
     final until = shortCardDate(data.until!, region);

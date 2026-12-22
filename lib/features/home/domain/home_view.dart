@@ -172,8 +172,9 @@ class HomeView {
 /// `NEXT` de MobileHome.jsx.
 const maxNextPayments = 2;
 
-/// Si falla no hay cifra: ni la anterior ni la del plan (contrato B03-1 §6.6).
-HomeHero _freeHero(Block<FreeMoney> free) {
+/// Qué mostrar de «libre hasta tu próximo ingreso». Lo usan el Inicio, Mi plata y el calendario: por eso
+/// dicen lo mismo (R21). Si falla no hay cifra: ni la anterior ni la del plan (contrato B03-1 §6.6).
+HomeHero freeHero(Block<FreeMoney> free) {
   if (free.failed) return HeroUnknown(free.offline ? UnknownReason.offline : UnknownReason.error);
   return switch (free.value) {
     null => const HeroLoading(),
@@ -207,7 +208,7 @@ HomeView buildHomeView({
 
   final HomeHero hero;
   if (free != null) {
-    hero = _freeHero(free);
+    hero = freeHero(free);
   } else if (profile == null) {
     // El plan sí llegó: un fallo del perfil o de los movimientos no lo esconde, ni al reintentar.
     hero = status.failed && freshPlan != null && freshPlan.ready

@@ -38,6 +38,7 @@ class MoneyLeftUnknown extends MoneyLeft {
 class MyMoneyView {
   const MyMoneyView({
     required this.left,
+    this.free,
     required this.totals,
     required this.warn,
     required this.stale,
@@ -45,6 +46,9 @@ class MyMoneyView {
   });
 
   final MoneyLeft left;
+
+  /// «Libre hasta tu próximo ingreso», igual que en el Inicio. null: todavía no se da.
+  final HomeHero? free;
 
   /// Ingresos y gastos del mes en curso; null si no llegaron (la línea no sale).
   final MonthTotals? totals;
@@ -68,6 +72,9 @@ MyMoneyView buildMyMoneyView({
   required Block<MoneyProfile> profile,
   required Block<MoneyPlan> plan,
   required Block<MonthTotals> totals,
+
+  /// null: manda el aviso del plan, como antes.
+  HomeHero? free,
   required DateTime today,
 }) {
   final p = profile.value;
@@ -77,7 +84,9 @@ MyMoneyView buildMyMoneyView({
   final freshPlan = plan.failed ? null : plan.value;
   UnknownReason failure() => profile.offline ? UnknownReason.offline : UnknownReason.error;
 
-  final alert = freshPlan != null && freshPlan.ready && (freshPlan.short || freshPlan.negative)
+  // Con «libre hasta tu próximo ingreso», lo que falta lo dice esa cifra: nunca las dos (B03-1 §6.6).
+  final alert =
+      free == null && freshPlan != null && freshPlan.ready && (freshPlan.short || freshPlan.negative)
       ? HeroPlan(freshPlan)
       : null;
   final MoneyLeft left;
@@ -96,12 +105,15 @@ MyMoneyView buildMyMoneyView({
   }
 
   final money = left is MoneyLeftValue ? left.money : null;
-  // Con alerta, sin alcance ni «Ojo con el…»: los pagos ya están en lo que falta.
-  final r = money == null || totals.failed || alert != null
+  // Con alerta, sin alcance ni «Ojo con el…»: los pagos ya están en lo que falta. Mientras carga lo
+  // libre tampoco: podría decir «alcanza» y enseguida «te faltan».
+  final short = alert != null || free is HeroLoading || (free is HeroFree && free.negative);
+  final r = money == null || totals.failed || short
       ? null
       : runway(balance: money, monthExpense: month?.expense, today: today);
   return MyMoneyView(
     left: money == null ? left : MoneyLeftValue(money, runway: r, alert: alert),
+    free: free,
     totals: month,
     warn: firstUncovered(p?.commitments ?? const [], r, today),
     stale: (profile.failed && p != null) || (totals.failed && month != null),

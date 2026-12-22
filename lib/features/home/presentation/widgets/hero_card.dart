@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/routes.dart';
 import '../../../../core/i18n/tr.dart';
+import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
@@ -27,6 +28,36 @@ enum HeroSkin {
   /// Sin cifra por un fallo: superficie neutra.
   neutral,
 }
+
+/// Los textos de «libre hasta tu próximo ingreso»: los mismos en el Inicio, Mi plata y el calendario.
+({String title, String amount, String detail}) freeTexts(
+  HeroFree hero,
+  Tr t,
+  Region region,
+  HomeMoney money,
+) {
+  final free = hero.money;
+  final date = {'date': dayAndMonth(free.horizonEnd, region)};
+  return hero.negative
+      ? (
+          title: t('Te faltan · estimado'),
+          amount: money(free.shownShortfall),
+          detail: t('para tus pagos hasta el {date}', date),
+        )
+      : (title: t('Libre para gastar'), amount: money(free.shownFree), detail: t('Hasta el {date}', date));
+}
+
+/// Qué dato falta para dar la cifra y dónde se completa.
+(String, String) missingTexts(String? what, Tr t) => switch (what) {
+  'income_type' => (t('Cuéntanos cómo te entra la plata para calcularlo.'), Routes.myMoney),
+  'balance' => (t('Agrega tu saldo para empezar'), Routes.fixBalance),
+  'next_income_date' => (t('Dinos qué día te entra plata para calcularlo.'), Routes.myMoney),
+  'currency_unsupported' => (
+    t('Tienes una vaca en otra moneda y todavía no podemos calcularlo.'),
+    Routes.vacas,
+  ),
+  _ => (t('Nos falta un dato para calcularlo.'), Routes.myMoney),
+};
 
 /// La tarjeta grande del Inicio (FreeCard y MoneyCard de MobileHome.jsx). Solo dibuja lo que trae
 /// [hero]: aquí no se calcula ninguna cifra.
@@ -148,11 +179,9 @@ class HeroCard extends ConsumerWidget {
           ],
         );
 
-      case HeroFree(money: final free, :final negative):
-        final title = negative ? t('Te faltan · estimado') : t('Libre para gastar');
-        final amount = money(negative ? free.shownShortfall : free.shownFree);
-        final date = {'date': dayAndMonth(free.horizonEnd, region)};
-        final detail = negative ? t('para tus pagos hasta el {date}', date) : t('Hasta el {date}', date);
+      case final HeroFree free:
+        final negative = free.negative;
+        final (:title, :amount, :detail) = freeTexts(free, t, region, money);
         final basis = t('Según lo que anotas');
         final fg = negative ? p.ink : RindeBrand.white;
         final soft = negative ? p.ink.withValues(alpha: 0.85) : RindeBrand.onVioletMuted;
@@ -175,16 +204,7 @@ class HeroCard extends ConsumerWidget {
 
       case HeroMissing(:final what):
         final title = t('Libre para gastar');
-        final (why, route) = switch (what) {
-          'income_type' => (t('Cuéntanos cómo te entra la plata para calcularlo.'), Routes.myMoney),
-          'balance' => (t('Agrega tu saldo para empezar'), Routes.fixBalance),
-          'next_income_date' => (t('Dinos qué día te entra plata para calcularlo.'), Routes.myMoney),
-          'currency_unsupported' => (
-            t('Tienes una vaca en otra moneda y todavía no podemos calcularlo.'),
-            Routes.vacas,
-          ),
-          _ => (t('Nos falta un dato para calcularlo.'), Routes.myMoney),
-        };
+        final (why, route) = missingTexts(what, t);
         return HeroFrame(
           skin: HeroSkin.violet,
           gap: RindeSpace.s3,

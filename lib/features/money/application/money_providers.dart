@@ -100,6 +100,7 @@ final myMoneyViewProvider = Provider<MyMoneyView>((ref) {
     profile: blockOf(ref.watch(moneyProfileProvider(account))),
     plan: blockOf(ref.watch(homePlanProvider(account))),
     totals: blockOf(ref.watch(homeTotalsProvider(account))),
+    free: ref.watch(freeHeroProvider),
     today: ref.watch(todayProvider),
   );
 });
