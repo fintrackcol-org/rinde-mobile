@@ -49,11 +49,27 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
   });
 
-  testWidgets('el botón principal abre las preguntas sin pedir cuenta y atrás vuelve', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.text('Empezar sin cuenta'));
+  testWidgets('elegir objetivo y «Continuar» abre las preguntas sin pedir cuenta y atrás vuelve', (
+    tester,
+  ) async {
+    final drafts = MemoryDraftStore();
+    await pumpApp(tester, drafts: drafts);
+    await tester.tap(find.text('Organizar mis cuotas'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.byType(IncomeStep), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump();
+    expect(
+      (await drafts.read('anon') as Map)['improveFirst'],
+      'deudas',
+      reason: 'B02-1 guarda lo que eligió',
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(find.byType(RegisterScreen), findsNothing);
 
     expect(await tester.binding.handlePopRoute(), isTrue);
