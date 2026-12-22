@@ -15,6 +15,7 @@ class AppConfig {
     this.googleServerClientId = '',
     this.googleIosClientId = '',
     this.revenueCatApiKey = '',
+    this.appVersion = '',
     this.freeMoney = false,
   });
 
@@ -27,8 +28,12 @@ class AppConfig {
     googleServerClientId: String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID'),
     googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
     revenueCatApiKey: String.fromEnvironment('REVENUECAT_API_KEY'),
+    appVersion: String.fromEnvironment('APP_VERSION'),
     freeMoney: bool.fromEnvironment('FREE_MONEY'),
   );
+
+  /// La versión de la app (p. ej. 1.0.0+12) para la analítica (E0-9). Vacía: no se manda.
+  final String appVersion;
 
   /// El Inicio pide «libre hasta tu próximo ingreso» (GET /liquidity/free, contrato B03-1) en vez del
   /// plan. Apagado hasta comprobar B03-2 en QA; para usuarios reales espera también a B12-2 (D3).
