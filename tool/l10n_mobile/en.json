@@ -396,5 +396,7 @@
  "Llegar al próximo pago": "Make it to my next payday",
  "Organizar mis cuotas": "Organize my installments",
  "¡Hola! Soy Rin.": "Hi! I'm Rin.",
- "¿Qué quieres resolver con tu plata hoy?": "What do you want to sort out with your money today?"
+ "¿Qué quieres resolver con tu plata hoy?": "What do you want to sort out with your money today?",
+ "Faltan {amount} sin asignar": "{amount} left unassigned",
+ "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left"
 }

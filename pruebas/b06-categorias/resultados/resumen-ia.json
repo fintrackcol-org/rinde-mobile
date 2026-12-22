@@ -1,0 +1,922 @@
+{
+  "meta": {
+    "estado": "completa",
+    "casos_sha256": "40daa2586fcd2e78ea9750633d89bd48bfc03963628207d5cb4d8eee5f10ef9a",
+    "casos_commit": "6c95e00c91ef16e38203deb04d986349233761a8",
+    "casos_congelado": true,
+    "casos": 213,
+    "fintrack_commit": "7aff502bd116f3cba17d3668827a1b1dfe718205",
+    "fintrack_cambios_locales": false,
+    "proveedor": "gemini",
+    "modelo": "gemini-flash-lite-latest",
+    "pausa_ms": [
+      7000
+    ],
+    "fecha_primera_llamada": "2026-12-17T18:16:49.571Z",
+    "fecha_ultima_llamada": "2026-12-17T18:16:49.571Z",
+    "fecha_union": "2026-12-17T18:53:58.495Z",
+    "faltantes": [],
+    "tramos": [
+      "tramo-2026-12-17T18-16-49-571Z-original-1-213.json"
+    ],
+    "reintento": {
+      "hecho": false,
+      "casos": 0,
+      "recuperados": 0
+    }
+  },
+  "primer_intento": {
+    "avisos": [],
+    "ia_pura": {
+      "total": {
+        "casos": 213,
+        "validas": 210,
+        "aciertos": 201,
+        "pct_aciertos_sobre_total": 94.4,
+        "pct_precision_sobre_validas": 95.7,
+        "pct_cobertura": 98.6
+      },
+      "por_categoria": {
+        "ahorro_inversion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "alimentacion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "educacion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "entretenimiento": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "freelance": {
+          "casos": 12,
+          "validas": 11,
+          "aciertos": 11,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 91.7
+        },
+        "inversion_rendimientos": {
+          "casos": 12,
+          "validas": 12,
+          "aciertos": 12,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "otros": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 10,
+          "pct_aciertos_sobre_total": 66.7,
+          "pct_precision_sobre_validas": 66.7,
+          "pct_cobertura": 100
+        },
+        "otros_ingresos": {
+          "casos": 12,
+          "validas": 11,
+          "aciertos": 10,
+          "pct_aciertos_sobre_total": 83.3,
+          "pct_precision_sobre_validas": 90.9,
+          "pct_cobertura": 91.7
+        },
+        "ropa_accesorios": {
+          "casos": 15,
+          "validas": 14,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 93.3
+        },
+        "salario": {
+          "casos": 12,
+          "validas": 12,
+          "aciertos": 11,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 91.7,
+          "pct_cobertura": 100
+        },
+        "salud": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "servicios_publicos": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 93.3,
+          "pct_cobertura": 100
+        },
+        "tecnologia": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "transporte": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "vivienda": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 93.3,
+          "pct_cobertura": 100
+        }
+      },
+      "por_tipo": {
+        "gasto": {
+          "casos": 165,
+          "validas": 164,
+          "aciertos": 157,
+          "pct_aciertos_sobre_total": 95.2,
+          "pct_precision_sobre_validas": 95.7,
+          "pct_cobertura": 99.4
+        },
+        "ingreso": {
+          "casos": 48,
+          "validas": 46,
+          "aciertos": 44,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 95.7,
+          "pct_cobertura": 95.8
+        }
+      },
+      "por_estilo": {
+        "contexto": {
+          "casos": 31,
+          "validas": 31,
+          "aciertos": 31,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "directa": {
+          "casos": 56,
+          "validas": 56,
+          "aciertos": 55,
+          "pct_aciertos_sobre_total": 98.2,
+          "pct_precision_sobre_validas": 98.2,
+          "pct_cobertura": 100
+        },
+        "error": {
+          "casos": 30,
+          "validas": 30,
+          "aciertos": 27,
+          "pct_aciertos_sobre_total": 90,
+          "pct_precision_sobre_validas": 90,
+          "pct_cobertura": 100
+        },
+        "jerga": {
+          "casos": 60,
+          "validas": 57,
+          "aciertos": 53,
+          "pct_aciertos_sobre_total": 88.3,
+          "pct_precision_sobre_validas": 93,
+          "pct_cobertura": 95
+        },
+        "marca": {
+          "casos": 36,
+          "validas": 36,
+          "aciertos": 35,
+          "pct_aciertos_sobre_total": 97.2,
+          "pct_precision_sobre_validas": 97.2,
+          "pct_cobertura": 100
+        }
+      }
+    },
+    "servidor_completo": {
+      "total": {
+        "casos": 213,
+        "aciertos": 201,
+        "sin_clasificar": 2,
+        "pct_aciertos": 94.4,
+        "pct_sin_clasificar": 0.9
+      },
+      "por_categoria": {
+        "ahorro_inversion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "alimentacion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "educacion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "entretenimiento": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "freelance": {
+          "casos": 12,
+          "aciertos": 11,
+          "sin_clasificar": 1,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 8.3
+        },
+        "inversion_rendimientos": {
+          "casos": 12,
+          "aciertos": 12,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "otros": {
+          "casos": 15,
+          "aciertos": 10,
+          "sin_clasificar": 0,
+          "pct_aciertos": 66.7,
+          "pct_sin_clasificar": 0
+        },
+        "otros_ingresos": {
+          "casos": 12,
+          "aciertos": 10,
+          "sin_clasificar": 1,
+          "pct_aciertos": 83.3,
+          "pct_sin_clasificar": 8.3
+        },
+        "ropa_accesorios": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        },
+        "salario": {
+          "casos": 12,
+          "aciertos": 11,
+          "sin_clasificar": 0,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 0
+        },
+        "salud": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "servicios_publicos": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        },
+        "tecnologia": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "transporte": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "vivienda": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        }
+      },
+      "por_tipo": {
+        "gasto": {
+          "casos": 165,
+          "aciertos": 157,
+          "sin_clasificar": 0,
+          "pct_aciertos": 95.2,
+          "pct_sin_clasificar": 0
+        },
+        "ingreso": {
+          "casos": 48,
+          "aciertos": 44,
+          "sin_clasificar": 2,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 4.2
+        }
+      },
+      "por_estilo": {
+        "contexto": {
+          "casos": 31,
+          "aciertos": 31,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "directa": {
+          "casos": 56,
+          "aciertos": 55,
+          "sin_clasificar": 0,
+          "pct_aciertos": 98.2,
+          "pct_sin_clasificar": 0
+        },
+        "error": {
+          "casos": 30,
+          "aciertos": 27,
+          "sin_clasificar": 0,
+          "pct_aciertos": 90,
+          "pct_sin_clasificar": 0
+        },
+        "jerga": {
+          "casos": 60,
+          "aciertos": 53,
+          "sin_clasificar": 2,
+          "pct_aciertos": 88.3,
+          "pct_sin_clasificar": 3.3
+        },
+        "marca": {
+          "casos": 36,
+          "aciertos": 35,
+          "sin_clasificar": 0,
+          "pct_aciertos": 97.2,
+          "pct_sin_clasificar": 0
+        }
+      },
+      "origen_real": {
+        "ia": 210,
+        "respaldo": 1,
+        "sin_clasificar": 2,
+        "error_ejecucion": 0
+      },
+      "respaldo_marcado_como_ia": 1
+    },
+    "fallos_ia": {
+      "tecnicos": 0,
+      "fuera_catalogo": 3,
+      "errores_ejecucion": 0,
+      "respuestas_fuera_catalogo": [
+        {
+          "id": "G-ROP-07",
+          "respuesta": "ropa_"
+        },
+        {
+          "id": "I-FRE-05",
+          "respuesta": "freel"
+        },
+        {
+          "id": "I-OIN-04",
+          "respuesta": "otros_ingressos"
+        }
+      ]
+    },
+    "fallos_ia_por_categoria": {
+      "vivienda": [
+        {
+          "id": "G-VIV-02",
+          "descripcion": "administración del conjunto",
+          "obtenida": "otros"
+        }
+      ],
+      "servicios_publicos": [
+        {
+          "id": "G-SER-07",
+          "descripcion": "recarga de datos del cel",
+          "obtenida": "tecnologia"
+        }
+      ],
+      "otros": [
+        {
+          "id": "G-OTR-05",
+          "descripcion": "vaca para el regalo de la profe",
+          "obtenida": "educacion"
+        },
+        {
+          "id": "G-OTR-07",
+          "descripcion": "concentrado para la perra",
+          "obtenida": "alimentacion"
+        },
+        {
+          "id": "G-OTR-11",
+          "descripcion": "envío por Servientrega",
+          "obtenida": "transporte"
+        },
+        {
+          "id": "G-OTR-12",
+          "descripcion": "regalo cumple 40k",
+          "obtenida": "entretenimiento"
+        },
+        {
+          "id": "G-OTR-13",
+          "descripcion": "veterinria del gato 80mil",
+          "obtenida": "salud"
+        }
+      ],
+      "salario": [
+        {
+          "id": "I-SAL-05",
+          "descripcion": "lo de los turnos en el restaurante",
+          "obtenida": "freelance"
+        }
+      ],
+      "otros_ingresos": [
+        {
+          "id": "I-OIN-09",
+          "descripcion": "mesad dic 300k",
+          "obtenida": "salario"
+        }
+      ]
+    }
+  },
+  "con_reintento": {
+    "avisos": [],
+    "ia_pura": {
+      "total": {
+        "casos": 213,
+        "validas": 210,
+        "aciertos": 201,
+        "pct_aciertos_sobre_total": 94.4,
+        "pct_precision_sobre_validas": 95.7,
+        "pct_cobertura": 98.6
+      },
+      "por_categoria": {
+        "ahorro_inversion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "alimentacion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "educacion": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "entretenimiento": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "freelance": {
+          "casos": 12,
+          "validas": 11,
+          "aciertos": 11,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 91.7
+        },
+        "inversion_rendimientos": {
+          "casos": 12,
+          "validas": 12,
+          "aciertos": 12,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "otros": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 10,
+          "pct_aciertos_sobre_total": 66.7,
+          "pct_precision_sobre_validas": 66.7,
+          "pct_cobertura": 100
+        },
+        "otros_ingresos": {
+          "casos": 12,
+          "validas": 11,
+          "aciertos": 10,
+          "pct_aciertos_sobre_total": 83.3,
+          "pct_precision_sobre_validas": 90.9,
+          "pct_cobertura": 91.7
+        },
+        "ropa_accesorios": {
+          "casos": 15,
+          "validas": 14,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 93.3
+        },
+        "salario": {
+          "casos": 12,
+          "validas": 12,
+          "aciertos": 11,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 91.7,
+          "pct_cobertura": 100
+        },
+        "salud": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "servicios_publicos": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 93.3,
+          "pct_cobertura": 100
+        },
+        "tecnologia": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "transporte": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 15,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "vivienda": {
+          "casos": 15,
+          "validas": 15,
+          "aciertos": 14,
+          "pct_aciertos_sobre_total": 93.3,
+          "pct_precision_sobre_validas": 93.3,
+          "pct_cobertura": 100
+        }
+      },
+      "por_tipo": {
+        "gasto": {
+          "casos": 165,
+          "validas": 164,
+          "aciertos": 157,
+          "pct_aciertos_sobre_total": 95.2,
+          "pct_precision_sobre_validas": 95.7,
+          "pct_cobertura": 99.4
+        },
+        "ingreso": {
+          "casos": 48,
+          "validas": 46,
+          "aciertos": 44,
+          "pct_aciertos_sobre_total": 91.7,
+          "pct_precision_sobre_validas": 95.7,
+          "pct_cobertura": 95.8
+        }
+      },
+      "por_estilo": {
+        "contexto": {
+          "casos": 31,
+          "validas": 31,
+          "aciertos": 31,
+          "pct_aciertos_sobre_total": 100,
+          "pct_precision_sobre_validas": 100,
+          "pct_cobertura": 100
+        },
+        "directa": {
+          "casos": 56,
+          "validas": 56,
+          "aciertos": 55,
+          "pct_aciertos_sobre_total": 98.2,
+          "pct_precision_sobre_validas": 98.2,
+          "pct_cobertura": 100
+        },
+        "error": {
+          "casos": 30,
+          "validas": 30,
+          "aciertos": 27,
+          "pct_aciertos_sobre_total": 90,
+          "pct_precision_sobre_validas": 90,
+          "pct_cobertura": 100
+        },
+        "jerga": {
+          "casos": 60,
+          "validas": 57,
+          "aciertos": 53,
+          "pct_aciertos_sobre_total": 88.3,
+          "pct_precision_sobre_validas": 93,
+          "pct_cobertura": 95
+        },
+        "marca": {
+          "casos": 36,
+          "validas": 36,
+          "aciertos": 35,
+          "pct_aciertos_sobre_total": 97.2,
+          "pct_precision_sobre_validas": 97.2,
+          "pct_cobertura": 100
+        }
+      }
+    },
+    "servidor_completo": {
+      "total": {
+        "casos": 213,
+        "aciertos": 201,
+        "sin_clasificar": 2,
+        "pct_aciertos": 94.4,
+        "pct_sin_clasificar": 0.9
+      },
+      "por_categoria": {
+        "ahorro_inversion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "alimentacion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "educacion": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "entretenimiento": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "freelance": {
+          "casos": 12,
+          "aciertos": 11,
+          "sin_clasificar": 1,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 8.3
+        },
+        "inversion_rendimientos": {
+          "casos": 12,
+          "aciertos": 12,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "otros": {
+          "casos": 15,
+          "aciertos": 10,
+          "sin_clasificar": 0,
+          "pct_aciertos": 66.7,
+          "pct_sin_clasificar": 0
+        },
+        "otros_ingresos": {
+          "casos": 12,
+          "aciertos": 10,
+          "sin_clasificar": 1,
+          "pct_aciertos": 83.3,
+          "pct_sin_clasificar": 8.3
+        },
+        "ropa_accesorios": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        },
+        "salario": {
+          "casos": 12,
+          "aciertos": 11,
+          "sin_clasificar": 0,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 0
+        },
+        "salud": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "servicios_publicos": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        },
+        "tecnologia": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "transporte": {
+          "casos": 15,
+          "aciertos": 15,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "vivienda": {
+          "casos": 15,
+          "aciertos": 14,
+          "sin_clasificar": 0,
+          "pct_aciertos": 93.3,
+          "pct_sin_clasificar": 0
+        }
+      },
+      "por_tipo": {
+        "gasto": {
+          "casos": 165,
+          "aciertos": 157,
+          "sin_clasificar": 0,
+          "pct_aciertos": 95.2,
+          "pct_sin_clasificar": 0
+        },
+        "ingreso": {
+          "casos": 48,
+          "aciertos": 44,
+          "sin_clasificar": 2,
+          "pct_aciertos": 91.7,
+          "pct_sin_clasificar": 4.2
+        }
+      },
+      "por_estilo": {
+        "contexto": {
+          "casos": 31,
+          "aciertos": 31,
+          "sin_clasificar": 0,
+          "pct_aciertos": 100,
+          "pct_sin_clasificar": 0
+        },
+        "directa": {
+          "casos": 56,
+          "aciertos": 55,
+          "sin_clasificar": 0,
+          "pct_aciertos": 98.2,
+          "pct_sin_clasificar": 0
+        },
+        "error": {
+          "casos": 30,
+          "aciertos": 27,
+          "sin_clasificar": 0,
+          "pct_aciertos": 90,
+          "pct_sin_clasificar": 0
+        },
+        "jerga": {
+          "casos": 60,
+          "aciertos": 53,
+          "sin_clasificar": 2,
+          "pct_aciertos": 88.3,
+          "pct_sin_clasificar": 3.3
+        },
+        "marca": {
+          "casos": 36,
+          "aciertos": 35,
+          "sin_clasificar": 0,
+          "pct_aciertos": 97.2,
+          "pct_sin_clasificar": 0
+        }
+      },
+      "origen_real": {
+        "ia": 210,
+        "respaldo": 1,
+        "sin_clasificar": 2,
+        "error_ejecucion": 0
+      },
+      "respaldo_marcado_como_ia": 1
+    },
+    "fallos_ia": {
+      "tecnicos": 0,
+      "fuera_catalogo": 3,
+      "errores_ejecucion": 0,
+      "respuestas_fuera_catalogo": [
+        {
+          "id": "G-ROP-07",
+          "respuesta": "ropa_"
+        },
+        {
+          "id": "I-FRE-05",
+          "respuesta": "freel"
+        },
+        {
+          "id": "I-OIN-04",
+          "respuesta": "otros_ingressos"
+        }
+      ]
+    },
+    "fallos_ia_por_categoria": {
+      "vivienda": [
+        {
+          "id": "G-VIV-02",
+          "descripcion": "administración del conjunto",
+          "obtenida": "otros"
+        }
+      ],
+      "servicios_publicos": [
+        {
+          "id": "G-SER-07",
+          "descripcion": "recarga de datos del cel",
+          "obtenida": "tecnologia"
+        }
+      ],
+      "otros": [
+        {
+          "id": "G-OTR-05",
+          "descripcion": "vaca para el regalo de la profe",
+          "obtenida": "educacion"
+        },
+        {
+          "id": "G-OTR-07",
+          "descripcion": "concentrado para la perra",
+          "obtenida": "alimentacion"
+        },
+        {
+          "id": "G-OTR-11",
+          "descripcion": "envío por Servientrega",
+          "obtenida": "transporte"
+        },
+        {
+          "id": "G-OTR-12",
+          "descripcion": "regalo cumple 40k",
+          "obtenida": "entretenimiento"
+        },
+        {
+          "id": "G-OTR-13",
+          "descripcion": "veterinria del gato 80mil",
+          "obtenida": "salud"
+        }
+      ],
+      "salario": [
+        {
+          "id": "I-SAL-05",
+          "descripcion": "lo de los turnos en el restaurante",
+          "obtenida": "freelance"
+        }
+      ],
+      "otros_ingresos": [
+        {
+          "id": "I-OIN-09",
+          "descripcion": "mesad dic 300k",
+          "obtenida": "salario"
+        }
+      ]
+    }
+  }
+}

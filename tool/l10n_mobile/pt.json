@@ -397,5 +397,7 @@
  "Llegar al próximo pago": "Chegar ao próximo pagamento",
  "Organizar mis cuotas": "Organizar minhas parcelas",
  "¡Hola! Soy Rin.": "Olá! Eu sou o Rin.",
- "¿Qué quieres resolver con tu plata hoy?": "O que você quer resolver com seu dinheiro hoje?"
+ "¿Qué quieres resolver con tu plata hoy?": "O que você quer resolver com seu dinheiro hoje?",
+ "Faltan {amount} sin asignar": "Faltam {amount} sem atribuir",
+ "Las cuotas piden {amount} más de lo que falta": "As cotas pedem {amount} a mais do que falta"
 }

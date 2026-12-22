@@ -568,6 +568,58 @@ void main() {
     expect(http.requests.length, 1);
   });
 
+  test('Exportar: el ahorro de la vista previa se lee con y sin los campos nuevos', () {
+    final con = ReportPreviewData.fromJson({
+      'totals': {'income': 0, 'expense': 80000, 'saving': 1000000.0, 'balance': -1080000, 'count': 2},
+      'expenseByCategory': [],
+      'insights': [],
+      'series': {
+        'granularity': 'month',
+        'points': [
+          {'label': 'dic', 'income': 0, 'expense': 80000, 'saving': 1000000},
+        ],
+      },
+    });
+    expect(con.saving, 1000000);
+    expect(con.points.single.saving, 1000000);
+    final sin = ReportPreviewData.fromJson({
+      'totals': {'income': 1, 'expense': 2, 'balance': -1, 'count': 1},
+      'expenseByCategory': [],
+      'insights': [],
+      'series': {
+        'points': [
+          {'label': 'dic', 'income': 1, 'expense': 2},
+        ],
+      },
+    });
+    expect(sin.saving, 0);
+    expect(sin.points.single.saving, 0);
+  });
+
+  for (final saving in [1000000, 0]) {
+    testWidgets('Exportar: la tarjeta Ahorro ${saving > 0 ? 'aparece' : 'no aparece sin ahorro'}', (
+      tester,
+    ) async {
+      final http = FakeHttpAdapter(
+        (_) => jsonBody(200, {
+          'totals': {'income': 0, 'expense': 80000, 'saving': saving, 'balance': -80000 - saving, 'count': 2},
+          'expenseByCategory': [
+            {'name': 'Alimentación', 'amount': 80000, 'count': 2, 'share': 1},
+          ],
+          'insights': [],
+        }),
+      );
+      final api = await _api(http);
+      await _pump(tester, Routes.export, [exportRepositoryProvider.overrideWithValue(ExportRepository(api))]);
+      expect(find.text('Alimentación'), findsOneWidget);
+      expect(find.text('Ahorro'), saving > 0 ? findsOneWidget : findsNothing);
+      if (saving > 0) {
+        expect(find.textContaining('1.000.000'), findsOneWidget);
+        expect(find.textContaining('1.080.000'), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets(
     'Exportar: cada formato con su vista previa (Excel con sus hojas, PDF su página, CSV tabla y texto)',
     (tester) async {
