@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/error_screens.dart';
+import 'core/analytics/analytics.dart';
 import 'core/config/app_config.dart';
 import 'core/i18n/tr.dart';
 import 'core/purchases/purchases_starter.dart';
@@ -48,6 +49,8 @@ Future<void> main() async {
       };
     }
   }
+  // Analítica (E0-9): arranca apagada y solo la enciende el permiso leído del servidor.
+  final analytics = startAnalytics(AppConfig.fromEnvironment());
   final locales = PlatformDispatcher.instance.locales;
   // Sin región guardada (como la web): país sugerido y el idioma del sistema si la app lo tiene.
   final systemLanguage = locales.isEmpty ? 'es' : locales.first.languageCode;
@@ -67,6 +70,7 @@ Future<void> main() async {
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         initialThemeModeProvider.overrideWithValue(theme),
         pushMessagingProvider.overrideWithValue(push),
+        analyticsProvider.overrideWithValue(analytics),
       ],
       child: const RindeApp(),
     ),
