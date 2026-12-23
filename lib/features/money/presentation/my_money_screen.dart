@@ -41,6 +41,7 @@ class MyMoneyScreen extends ConsumerWidget {
       ref.invalidate(homeCategoryNamesProvider(account));
       return Future.wait([
         again(moneyProfileProvider),
+        again(paymentCalendarProvider),
         again(homePlanProvider),
         if (ref.read(homeRepositoryProvider).hasFreeMoney) again(homeFreeProvider),
         again(homeTotalsProvider),

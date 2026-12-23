@@ -17,8 +17,8 @@ import '../../movements/presentation/widgets/category_icon.dart';
 import '../../../design/widgets/rinde_skeleton.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
+import '../../cards/domain/card_rules.dart' show shortCardDate;
 import '../../home/application/home_providers.dart';
-import '../../home/domain/home_dates.dart';
 import '../../home/presentation/widgets/home_money.dart';
 import '../../home/presentation/widgets/home_tap.dart';
 import '../../shell/presentation/pushed_frame.dart';
@@ -266,7 +266,8 @@ class _MonthPayments extends ConsumerWidget {
       key: ValueKey('${e.id}-${e.date}'),
       name: e.name,
       detail: [
-        '${money(e.amount)} · ${dayAndMonth(e.date, region)}',
+        // El mes corto: con el largo, la fecha se partía en tres renglones al lado de «Ya lo pagué».
+        '${money(e.amount)} · ${shortCardDate(e.date, region)}',
         if (e.subscription) t(' · suscripción'),
       ].join(),
       overdue: e.status == 'atrasado' ? ' ${t('· atrasado')}' : null,

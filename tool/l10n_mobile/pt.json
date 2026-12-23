@@ -399,5 +399,9 @@
  "¡Hola! Soy Rin.": "Olá! Eu sou o Rin.",
  "¿Qué quieres resolver con tu plata hoy?": "O que você quer resolver com seu dinheiro hoje?",
  "Faltan {amount} sin asignar": "Faltam {amount} sem atribuir",
- "Las cuotas piden {amount} más de lo que falta": "As cotas pedem {amount} a mais do que falta"
+ "Las cuotas piden {amount} más de lo que falta": "As cotas pedem {amount} a mais do que falta",
+ "No tienes aportes a vacas este mes.": "Você não tem contribuições para vaquinhas este mês.",
+ "Este mes solo tienes aportes a vacas.": "Este mês você só tem contribuições para vaquinhas.",
+ "Tus otros pagos del mes están en «Todo».": "Seus outros pagamentos do mês estão em «Tudo».",
+ "Ver todo": "Ver tudo"
 }

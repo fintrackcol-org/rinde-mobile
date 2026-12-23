@@ -29,6 +29,7 @@ import '../../shell/presentation/pushed_frame.dart';
 import '../application/plan_providers.dart';
 import '../data/plan_models.dart';
 import '../domain/plan_rules.dart';
+import 'widgets/plan_widgets.dart' show StaleNotice;
 
 /// `/app/liquidez` (Liquidity.jsx): la plata día por día que proyecta el SERVIDOR (lo que debo baja
 /// el saldo; lo que me deben no suma), por qué faltaría y cómo evitarlo. La app no recalcula nada:
@@ -102,6 +103,7 @@ class LiquidityScreen extends ConsumerWidget {
         ),
       );
     } else {
+      if (async.hasError) children.add(const StaleNotice());
       children.add(_Detail(data: data));
     }
 
