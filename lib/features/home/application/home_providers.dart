@@ -54,6 +54,14 @@ final homeFreeProvider = _block<FreeMoney>((ref, repo) {
   return repo.freeMoney();
 });
 
+/// «Libre hasta tu próximo ingreso» para Mi plata y el calendario, decidido igual que en el Inicio.
+/// null: este repositorio todavía no lo da y esas pantallas siguen como antes.
+final freeHeroProvider = Provider<HomeHero?>(
+  (ref) => ref.watch(homeRepositoryProvider).hasFreeMoney
+      ? freeHero(blockOf(ref.watch(homeFreeProvider(ref.watch(accountProvider)))))
+      : null,
+);
+
 final homeTotalsProvider = _block<MonthTotals>(
   (ref, repo) => repo.monthTotals(isoDay(ref.watch(todayProvider))),
 );

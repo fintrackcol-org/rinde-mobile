@@ -6,7 +6,7 @@ library;
 
 import '../../../core/i18n/tr.dart';
 import '../../../core/region/region.dart';
-import '../../home/data/home_models.dart' show BudgetLevel, BudgetStatus, readMoney;
+import '../../home/data/home_models.dart' show BudgetLevel, BudgetStatus, FreeMoney, FreeStatus, readMoney;
 import '../../home/domain/home_dates.dart';
 import '../data/plan_models.dart';
 
@@ -196,13 +196,21 @@ String shortMoney(num amount, Tr t) {
 
 // ── Próximos días ────────────────────────────────────────────────────────────
 
-/// liquidityMessage de LiquidityCard.jsx: la frase del resumen según el motor.
+/// liquidityMessage de LiquidityCard.jsx: la frase del resumen según el motor. Si [free] dice que falta
+/// plata y el motor no, manda [free]: «te alcanza» contradiría al Inicio (B03-5).
 ({String title, String? detail}) liquidityMessage(
   Liquidity l,
   Tr t,
   Region region,
-  String Function(num) money,
-) {
+  String Function(num) money, {
+  FreeMoney? free,
+}) {
+  if (l.risk != 'falta' && free != null && free.status == FreeStatus.negative) {
+    return (
+      title: '${t('Te faltan ')}${money(free.shownShortfall)}',
+      detail: t('para tus pagos hasta el {date}', {'date': dayAndMonth(free.horizonEnd, region)}),
+    );
+  }
   if (l.risk == 'falta' && l.firstShortfall != null) {
     // Con 0 al día tampoco llega: decir «gasta máximo 0 y llegas» sería mentirle.
     final reach = l.safeDailySpend > 0 && l.pace != null && l.safeDailySpend < l.pace!
