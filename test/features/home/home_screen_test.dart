@@ -993,7 +993,7 @@ void main() {
       await pumpEmpty(tester);
 
       final rin = tester.widget<Rin>(find.byType(Rin));
-      expect(rin.emotion, RinEmotion.tranquilo);
+      expect(rin.emotion, RinEmotion.feliz);
       expect(rin.gesture, RinGesture.saludar);
       expect(rin.semanticLabel, isNull);
       expect(tester.getSize(find.byType(Rin)).height, 96);
@@ -1028,6 +1028,85 @@ void main() {
       container.invalidate(welcomeStatusProvider);
       await _settle(tester);
       expect(moving(), isFalse);
+    });
+
+    Rin rinOf(WidgetTester tester) => tester.widget<Rin>(find.byType(Rin));
+
+    /// Quieto y sin gesto, con la cara de la fila que gana.
+    void expectStill(WidgetTester tester, RinEmotion emotion) {
+      final rin = rinOf(tester);
+      expect((rin.emotion, rin.gesture, rin.animate), (emotion, null, false));
+    }
+
+    void expectGreeting(WidgetTester tester) {
+      final rin = rinOf(tester);
+      expect((rin.emotion, rin.gesture, rin.animate), (RinEmotion.feliz, RinGesture.saludar, true));
+    }
+
+    _Server emptyServer() => _Server()..status = () async => statusOf(hasTransactions: false);
+
+    testWidgets('H1 · con un pago en riesgo Rin no saluda', (tester) async {
+      final server = emptyServer()..repo.onPlan = () async => planOf(free: -180700, shortfall: 180700);
+      await _pump(tester, server);
+      expectStill(tester, RinEmotion.empatico);
+    });
+
+    testWidgets('H2 · después de saludar queda feliz y quieto', (tester) async {
+      await _pump(tester, emptyServer());
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expectStill(tester, RinEmotion.feliz);
+    });
+
+    testWidgets('H3 · con error de carga no saluda; al recuperarse, sí', (tester) async {
+      final server = emptyServer()..repo.onPlan = () async => throw serverError;
+      final container = await _pump(tester, server);
+      expectStill(tester, RinEmotion.tranquilo);
+
+      server.repo.onPlan = () async => planOf();
+      container.invalidate(homePlanProvider);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expectGreeting(tester);
+      await _settle(tester);
+    });
+
+    testWidgets('H3 · mientras carga no saluda ni gasta el saludo', (tester) async {
+      final plan = Completer<MoneyPlan>();
+      await _pump(tester, emptyServer()..repo.onPlan = () => plan.future);
+      expectStill(tester, RinEmotion.tranquilo);
+
+      plan.complete(planOf());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expectGreeting(tester);
+      await _settle(tester);
+    });
+
+    testWidgets('si el plan llega con un pago en riesgo, Rin nunca saludó', (tester) async {
+      final plan = Completer<MoneyPlan>();
+      await _pump(tester, emptyServer()..repo.onPlan = () => plan.future);
+      plan.complete(planOf(free: -180700, shortfall: 180700));
+      await _settle(tester);
+      expectStill(tester, RinEmotion.empatico);
+    });
+
+    testWidgets('si aparece un pago en riesgo a mitad del saludo, se detiene', (tester) async {
+      final server = emptyServer();
+      final container = await _pump(tester, server);
+      expectGreeting(tester);
+      server.repo.onPlan = () async => planOf(free: -180700, shortfall: 180700);
+      container.invalidate(homePlanProvider);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expectStill(tester, RinEmotion.empatico);
+      await _settle(tester);
+      expectStill(tester, RinEmotion.empatico);
+    });
+
+    testWidgets('con movimiento reducido no saluda', (tester) async {
+      await _pump(tester, emptyServer(), reduceMotion: true);
+      expectStill(tester, RinEmotion.feliz);
     });
 
     testWidgets('411 × 914: sin hueco encima de Rin', (tester) async {
