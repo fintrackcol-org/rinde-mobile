@@ -64,3 +64,8 @@ GoogleService-Info.plist
 
 # Caché local de graphify (no se sube)
 graphify-out/
+
+# Capturas y evidencias de Maestro (pueden mostrar notificaciones personales; no se suben)
+capturas/
+.maestro/
+evidencias_maestro/
