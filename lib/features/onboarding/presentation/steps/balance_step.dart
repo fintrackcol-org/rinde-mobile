@@ -9,6 +9,7 @@ import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
+import '../../../rin/rin.dart';
 import '../../application/onboarding_controller.dart';
 import '../../data/onboarding_repository.dart';
 import '../../domain/onboarding_flow.dart';
@@ -16,7 +17,7 @@ import '../widgets/onboarding_shell.dart';
 import '../../../auth/application/session_controller.dart';
 
 /// Posición 8: saldo (Welcome.jsx, BALANCE). Lo escrito va crudo al borrador del controlador;
-/// vacío = no lo dijo (se envía null, no 0).
+/// vacío = no lo dijo (se envía null, no 0) y $0 es un saldo.
 class BalanceStep extends ConsumerWidget {
   const BalanceStep({super.key, required this.mode});
   final OnboardingMode mode;
@@ -43,7 +44,7 @@ class BalanceStep extends ConsumerWidget {
     final demoValue = proposal != null && balance.isNotEmpty && balance == '$proposal';
     // TEXTO NUEVO (solo demostración, sin traducir como la etiqueta DEMO).
     const demoLabel = 'Dato de demostración';
-    final label = t('Total aproximado');
+    final label = t('¿Cuánta plata tienes hoy?');
     // Al retomar un envío: si el servidor tiene otro saldo, que se vea antes de pisarlo.
     final saved = state.draft.sentWelcome == null
         ? null
@@ -53,10 +54,9 @@ class BalanceStep extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // El subtítulo gris de Welcome.jsx (la caja era de cuando Rin estaba en este paso).
         StepTitle(
-          t('¿Cuánta plata tienes hoy, más o menos?'),
-          subtitle: t('Desde ese número sumamos y restamos lo que anotes: así tu saldo es el de verdad.'),
+          label,
+          subtitle: t('Suma el efectivo y lo que tienes en tus cuentas. No incluyas el próximo pago.'),
         ),
         if (savedOther != null) ...[
           const SizedBox(height: RindeSpace.s3),
@@ -64,7 +64,7 @@ class BalanceStep extends ConsumerWidget {
             liveRegion: true,
             child: Text(
               t(
-                'Rinde tiene guardado {amount}. «Omitir» lo deja así; «Seguir» lo cambia por lo que escribas.',
+                'Rinde tiene guardado {amount}. «Completar después» lo deja así; «Continuar» lo cambia por lo que escribas.',
                 {'amount': format.money(savedOther)},
               ),
               style: RindeType.small.copyWith(color: p.inkMuted),
@@ -78,7 +78,10 @@ class BalanceStep extends ConsumerWidget {
             runSpacing: RindeSpace.s1,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(label, style: RindeType.label.copyWith(color: p.inkLabel)),
+              Text(
+                region.currency == 'COP' ? t('Pesos colombianos · COP') : region.currency,
+                style: RindeType.label.copyWith(color: p.inkLabel),
+              ),
               if (demoValue)
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -106,9 +109,12 @@ class BalanceStep extends ConsumerWidget {
           textInputAction: TextInputAction.done,
           message: hint?.message,
           messageTone: hint?.tone ?? RindeMoneyMessageTone.info,
-          helper: t(
-            'Suma banco, Nequi y efectivo. No tiene que ser exacto y lo puedes corregir cuando quieras.',
-          ),
+          helper: t('Si hoy no tienes saldo, puedes poner \$0.'),
+        ),
+        const SizedBox(height: RindeSpace.s5),
+        RinNote(
+          rin: const Rin(compact: true, emotion: RinEmotion.tranquilo),
+          text: t('Incluye la plata que tienes para la cuota. Yo la descuento después.'),
         ),
       ],
     );

@@ -23,9 +23,9 @@ void main() {
       'Buscar país': ('Search for a country', 'Buscar país'),
       'No encontramos ese país.': ("We couldn't find that country.", 'Não encontramos esse país.'),
       'Hasta {max} días.': ('Up to {max} days.', 'Até {max} dias.'),
-      'Llegaste al tope de {max} pagos. Quita uno para agregar otro.': (
-        "You've reached the limit of {max} payments. Remove one to add another.",
-        'Você chegou ao limite de {max} pagamentos. Remova um para adicionar outro.',
+      'Para agregar otro pago, primero quita uno.': (
+        'To add another payment, remove one first.',
+        'Para adicionar outro pagamento, primeiro remova um.',
       ),
       'Tus pagos ya quedaron guardados. Si quieres cambiarlos, hazlo luego en Mi plata.': (
         'Your payments are already saved. To change them, do it later in My money.',

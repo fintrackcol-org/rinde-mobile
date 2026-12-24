@@ -1,456 +1,339 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
+import '../../../../core/region/money_text.dart';
 import '../../../../core/region/region.dart';
+import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/confirm_inline.dart';
+import '../../../../design/widgets/rinde_button.dart';
+import '../../../../design/widgets/rinde_checkbox.dart';
+import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_money_field.dart';
-import '../../../../design/widgets/rinde_motion.dart';
-import '../../domain/commitments.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
+import '../../../../design/widgets/rinde_text_field.dart';
+import '../../../debts/domain/debt_rules.dart' show debtShortDate;
 import '../../../debts/presentation/widgets/debt_date_field.dart';
+import '../../../home/application/home_providers.dart' show clockProvider;
+import '../../../home/domain/home_dates.dart' show isoDay;
 import '../../../money/data/money_models.dart' show CommitmentFrequency;
 import '../../../money/domain/commitment_rules.dart' show commitmentFrequencyLabel;
-import '../../../movements/presentation/widgets/category_icon.dart';
-import '../../../../design/widgets/rinde_icon.dart';
+import '../../application/onboarding_controller.dart';
+import '../../domain/commitments.dart';
+import '../../domain/onboarding_flow.dart';
 
-/// Pastilla de «¿Qué pagos fijos tienes?» (Welcome.jsx:284-306): 44 de alto, radio completo, texto 15
-/// medium. Elegida: brand-soft, borde brand y check. `dashed`: «Otro», borde punteado y sin estado.
-/// El área táctil es de 48 (2 arriba y 2 abajo, transparentes).
-class PaymentPill extends StatefulWidget {
-  const PaymentPill({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.selected,
-    this.dashed = false,
-    this.leading,
-  });
+RindeIcons paymentIcon(PaymentType type) => switch (type) {
+  PaymentType.cuota => RindeIcons.smartphone,
+  PaymentType.tarjeta => RindeIcons.creditCard,
+  PaymentType.fijo => RindeIcons.house,
+};
 
-  final String label;
-
-  /// null = deshabilitada (tope de pagos).
-  final VoidCallback? onTap;
-
-  /// null = no se marca (aria-pressed solo en las sugerencias).
-  final bool? selected;
-  final bool dashed;
-  final Widget? leading;
-
-  @override
-  State<PaymentPill> createState() => _PaymentPillState();
-}
-
-class _PaymentPillState extends State<PaymentPill> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final selected = widget.selected ?? false;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final fg = selected ? p.brand : p.ink.withValues(alpha: 0.7);
-    final border = selected ? p.brand : p.ink.withValues(alpha: widget.dashed ? 0.25 : 0.15);
-    final duration = reduce ? Duration.zero : RindeMotion.fast;
-
-    final pill = AnimatedContainer(
-      duration: duration,
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4),
-      decoration: BoxDecoration(
-        color: selected ? p.brandSoft : p.brandSoft.withValues(alpha: 0),
-        borderRadius: BorderRadius.circular(RindeRadius.pill),
-        border: widget.dashed ? null : Border.all(color: border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (selected) ...[RindeIcon(RindeIcons.checkBold, size: 16, color: fg), const SizedBox(width: 6)],
-          if (widget.leading != null) ...[widget.leading!, const SizedBox(width: 6)],
-          Flexible(
-            child: Text(widget.label, style: RindeType.control.copyWith(color: fg)),
-          ),
-        ],
-      ),
-    );
-
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      enabled: widget.onTap != null,
-      child: AnimatedOpacity(
-        opacity: widget.onTap == null ? 0.5 : 1,
-        duration: duration,
-        child: InkWell(
-          onTap: widget.onTap,
-          onHighlightChanged: (v) => setState(() => _pressed = v),
-          customBorder: const StadiumBorder(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: AnimatedScale(
-              scale: _pressed && !reduce ? 0.97 : 1,
-              duration: duration,
-              curve: RindeMotion.standard,
-              child: widget.dashed
-                  ? CustomPaint(foregroundPainter: _DashedStadiumPainter(border), child: pill)
-                  : pill,
-            ),
-          ),
-        ),
-      ),
-    );
+/// El próximo día del pago (AAAA-MM-DD). Uno de cada mes sin fecha vigente sale de su día, y en un mes
+/// corto es el último. null si le falta el día.
+String? nextPaymentDate(CommitmentItem item, String today) {
+  final start = item.startDate;
+  if (start != null && (item.cadence == CommitmentFrequency.once || start.compareTo(today) >= 0)) {
+    return start;
   }
-}
-
-/// `border-dashed` de 1 px alrededor de una píldora.
-class _DashedStadiumPainter extends CustomPainter {
-  const _DashedStadiumPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(0.5);
-    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 7) {
-        canvas.drawPath(metric.extractPath(d, d + 4), paint);
-      }
-    }
+  final day = int.tryParse(item.dayOfMonth);
+  if (day == null || day < 1 || day > 31) return start;
+  final now = DateTime.parse(today);
+  for (final month in [now.month, now.month + 1]) {
+    final date = isoDay(DateTime(now.year, month, math.min(day, DateTime(now.year, month + 1, 0).day)));
+    if (date.compareTo(today) >= 0) return date;
   }
-
-  @override
-  bool shouldRepaint(_DashedStadiumPainter old) => old.color != color;
+  return null;
 }
 
-/// Tarjeta de un pago (Welcome.jsx:309-358): nombre (fijo o editable), quitar, «¿Cada cuánto?» (un
-/// desplegable compacto, «Cada mes» por defecto), Monto y los campos de esa frecuencia: Día; Día y
-/// Segundo día; o la fecha del próximo pago (o del único). Lo escrito va directo al borrador por los
-/// callbacks; aquí solo viven los controladores de texto.
-class PaymentCard extends ConsumerStatefulWidget {
-  const PaymentCard({
-    super.key,
-    required this.item,
-    required this.format,
-    required this.highlighted,
-    required this.onChanged,
-    required this.onRemove,
-  });
+/// Un pago de «Tus próximos pagos» (P02A): nombre, fecha, valor y «Editar».
+class PaymentRow extends ConsumerWidget {
+  const PaymentRow({super.key, required this.item, required this.highlighted, required this.onEdit});
 
   final CommitmentItem item;
-  final MoneyFormat format;
 
-  /// Es el pago del error de «Ver mi plata».
+  /// Es el pago con el problema que impidió guardar.
   final bool highlighted;
-  final void Function({
-    String? name,
-    String? amount,
-    String? dayOfMonth,
-    String? frequency,
-    String? startDate,
-    String? secondDay,
-  })
-  onChanged;
-  final VoidCallback onRemove;
 
-  @override
-  ConsumerState<PaymentCard> createState() => PaymentCardState();
-}
-
-class PaymentCardState extends ConsumerState<PaymentCard> {
-  late final _name = TextEditingController(text: widget.item.name);
-  late final _day = TextEditingController(text: widget.item.dayOfMonth);
-  late final _second = TextEditingController(text: widget.item.secondDay);
-  final _nameFocus = FocusNode();
-  final _amountFocus = FocusNode();
-  final _dayFocus = FocusNode();
-  final _secondFocus = FocusNode();
-  final _dateFocus = FocusNode();
-
-  @override
-  void didUpdateWidget(PaymentCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // El borrador manda: si el controlador no aceptó un cambio (o lo recortó), el campo lo refleja.
-    if (_name.text != widget.item.name) _name.text = widget.item.name;
-    if (_day.text != widget.item.dayOfMonth) _day.text = widget.item.dayOfMonth;
-    if (_second.text != widget.item.secondDay) _second.text = widget.item.secondDay;
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _day.dispose();
-    _second.dispose();
-    _nameFocus.dispose();
-    _amountFocus.dispose();
-    _dayFocus.dispose();
-    _secondFocus.dispose();
-    _dateFocus.dispose();
-    super.dispose();
-  }
-
-  void focusName() => _nameFocus.requestFocus();
-
-  /// Lleva la tarjeta a la vista y pone el foco en el campo que falta.
-  void reveal() {
-    if (!mounted) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.15,
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : RindeMotion.page,
-      curve: RindeMotion.screen,
-    );
-    final node = switch (readCommitment(widget.item).problem?.message) {
-      'Escribe cuánto pagas por {cleanName}.' => _amountFocus,
-      'Escribe un día entre 1 y 31 para {cleanName}.' => _dayFocus,
-      'Escribe el segundo día (entre 1 y 31) de {cleanName}.' ||
-      'Los dos días de {cleanName} tienen que ser distintos.' => _secondFocus,
-      'Elige cuándo es el próximo pago de {cleanName}.' || 'Elige qué día pagas {cleanName}.' => _dateFocus,
-      _ => widget.item.custom ? _nameFocus : null,
-    };
-    node?.requestFocus();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ref.watch(trProvider);
-    final p = context.palette;
-    final item = widget.item;
-    final name = item.name.trim();
-    final labelStyle = RindeType.label.copyWith(color: p.inkLabel);
-    final fieldStyle = RindeType.body.copyWith(color: p.ink);
-    // El día crece con el texto grande para que «30» no se corte.
-    final dayWidth = math.max(88.0, MediaQuery.textScalerOf(context).scale(56));
-
-    return RindeFadeUp(
-      offset: 10,
-      duration: RindeMotion.rise,
-      child: Container(
-        padding: const EdgeInsets.all(RindeSpace.s4),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: RindeRadius.brX2,
-          border: Border.all(
-            color: widget.highlighted ? p.negative : p.line,
-            width: widget.highlighted ? 1.5 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                if (!largeText(context)) ...[
-                  CommitmentBadge(kind: 'compromiso', name: item.name, size: 36),
-                  const SizedBox(width: RindeSpace.s3),
-                ],
-                Expanded(
-                  child: item.custom
-                      ? Semantics(
-                          label: t('Nombre del pago'),
-                          child: TextField(
-                            controller: _name,
-                            focusNode: _nameFocus,
-                            maxLength: commitmentNameMax,
-                            maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                            textCapitalization: TextCapitalization.sentences,
-                            textInputAction: TextInputAction.next,
-                            style: fieldStyle,
-                            cursorColor: RindeBrand.violet,
-                            onChanged: (v) => widget.onChanged(name: v),
-                            // «Siguiente» del teclado va al monto (no al botón Quitar).
-                            onEditingComplete: _amountFocus.requestFocus,
-                            decoration: InputDecoration(
-                              hintText: t('Nombre del pago'),
-                              counterText: '',
-                              semanticCounterText: '',
-                            ),
-                          ),
-                        )
-                      : Text(item.name, style: RindeType.bodyMedium.copyWith(color: p.ink)),
-                ),
-                const SizedBox(width: RindeSpace.s1),
-                IconButton(
-                  onPressed: widget.onRemove,
-                  tooltip: t('Quitar {v1}', {'v1': name.isEmpty ? t('este pago') : name}),
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size(RindeSize.tapTarget, RindeSize.tapTarget),
-                  ),
-                  icon: RindeIcon(RindeIcons.x, size: 16, color: p.inkMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: RindeSpace.s2),
-            _FrequencyPicker(
-              value: item.cadence ?? CommitmentFrequency.monthly,
-              onChanged: (f) => widget.onChanged(frequency: f.wire),
-            ),
-            const SizedBox(height: RindeSpace.s3),
-            LayoutBuilder(
-              builder: (context, box) {
-                final amount = RindeMoneyField(
-                  value: item.amount,
-                  onChanged: (v) => widget.onChanged(amount: v),
-                  format: widget.format,
-                  label: t('Monto'),
-                  semanticLabel: t('Monto'),
-                  hint: '',
-                  focusNode: _amountFocus,
-                  textInputAction: TextInputAction.next,
-                );
-                Widget dayField(
-                  String label,
-                  TextEditingController controller,
-                  FocusNode focus,
-                  String key,
-                ) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ExcludeSemantics(child: Text(label, style: labelStyle)),
-                    const SizedBox(height: 6),
-                    Semantics(
-                      label: label,
-                      child: TextField(
-                        controller: controller,
-                        focusNode: focus,
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(2),
-                        ],
-                        style: fieldStyle.tabular,
-                        cursorColor: RindeBrand.violet,
-                        onChanged: (v) => key == 'secondDay'
-                            ? widget.onChanged(secondDay: v)
-                            : widget.onChanged(dayOfMonth: v),
-                        decoration: const InputDecoration(hintText: '30'),
-                      ),
-                    ),
-                  ],
-                );
-                final day = dayField(t('Día'), _day, _dayFocus, 'dayOfMonth');
-                switch (item.cadence) {
-                  case CommitmentFrequency.twiceMonthly:
-                    // Los dos días van juntos debajo del monto: caben a 320 de ancho con la letra al 130 %.
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        amount,
-                        const SizedBox(height: RindeSpace.s3),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: day),
-                            const SizedBox(width: RindeSpace.s3),
-                            Expanded(child: dayField(t('Segundo día'), _second, _secondFocus, 'secondDay')),
-                          ],
-                        ),
-                      ],
-                    );
-                  case CommitmentFrequency.weekly || CommitmentFrequency.biweekly || CommitmentFrequency.once:
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        amount,
-                        const SizedBox(height: RindeSpace.s3),
-                        DebtDateField(
-                          label: item.cadence == CommitmentFrequency.once
-                              ? t('¿Qué día?')
-                              : t('¿Cuándo es el próximo pago?'),
-                          value: item.startDate,
-                          focusNode: _dateFocus,
-                          onChanged: (date) {
-                            if (date != null) widget.onChanged(startDate: date);
-                          },
-                        ),
-                      ],
-                    );
-                  default:
-                    // Con texto grande el monto no cabe al lado del día: van uno debajo del otro.
-                    final stack =
-                        box.maxWidth - dayWidth - RindeSpace.s3 < MediaQuery.textScalerOf(context).scale(108);
-                    if (stack) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          amount,
-                          const SizedBox(height: RindeSpace.s3),
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: SizedBox(width: dayWidth, child: day),
-                          ),
-                        ],
-                      );
-                    }
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: amount),
-                        const SizedBox(width: RindeSpace.s3),
-                        SizedBox(width: dayWidth, child: day),
-                      ],
-                    );
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// «¿Cada cuánto?» de un pago de la bienvenida: un desplegable de una línea, para que la tarjeta no
-/// crezca con cinco píldoras más.
-class _FrequencyPicker extends ConsumerWidget {
-  const _FrequencyPicker({required this.value, required this.onChanged});
-
-  final CommitmentFrequency value;
-  final ValueChanged<CommitmentFrequency> onChanged;
+  /// null: ya salió hacia el servidor y no se edita aquí.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ExcludeSemantics(
-          child: Text(t('¿Cada cuánto?'), style: RindeType.label.copyWith(color: p.inkLabel)),
-        ),
-        const SizedBox(height: 6),
-        Semantics(
-          label: t('¿Cada cuánto?'),
-          child: DropdownButtonFormField<CommitmentFrequency>(
-            initialValue: value,
-            isExpanded: true,
-            style: RindeType.body.copyWith(color: p.ink),
-            dropdownColor: p.surface,
-            decoration: const InputDecoration(
-              constraints: BoxConstraints(minHeight: RindeSize.field),
-              contentPadding: EdgeInsetsDirectional.fromSTEB(RindeSpace.s4, 14, RindeSpace.s3, 14),
+    final region = ref.watch(appRegionProvider);
+    final today = isoDay(ref.watch(clockProvider)());
+    final date = nextPaymentDate(item, today);
+    final cadence = item.cadence;
+    final when = [
+      if (date != null) debtShortDate(date, today, region),
+      if (cadence != null && cadence != CommitmentFrequency.once) commitmentFrequencyLabel(t, cadence),
+    ].join(' · ');
+    // Un borrador de antes puede traer un pago sin nombre o sin monto: se ve que falta, nunca $0.
+    final name = item.name.trim().isEmpty ? t('Nombre del pago') : item.name.trim();
+    final amount = moneyValue(item.amount) ?? 0;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        RindeSpace.s4,
+        RindeSpace.s3,
+        RindeSpace.s2,
+        RindeSpace.s3,
+      ),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: RindeRadius.brX2,
+        border: Border.all(color: highlighted ? p.negative : p.line, width: highlighted ? 1.5 : 1),
+      ),
+      child: Row(
+        children: [
+          RindeIcon(paymentIcon(item.type), size: 22, color: p.brand),
+          const SizedBox(width: RindeSpace.s3),
+          Expanded(
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: RindeType.bodyMedium.copyWith(color: p.ink)),
+                  if (when.isNotEmpty) Text(when, style: RindeType.small.copyWith(color: p.inkMuted)),
+                  Text(
+                    amount > 0 ? formatFor(region).money(amount) : '—',
+                    style: RindeType.body.tabular.copyWith(color: p.ink),
+                  ),
+                ],
+              ),
             ),
-            items: [
-              for (final f in welcomeFrequencies)
-                DropdownMenuItem(
-                  value: f,
-                  child: Text(commitmentFrequencyLabel(t, f), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          if (onEdit != null)
+            RindeTextLink(
+              button: true,
+              label: t('Editar'),
+              semanticsLabel: t('Editar {name}', {'name': name}),
+              color: p.brand,
+              onPressed: onEdit,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Abre el formulario de un pago (P05A): uno nuevo del [type] o, con [item], el que ya existe.
+Future<void> showPaymentSheet(
+  BuildContext context, {
+  required OnboardingMode mode,
+  required PaymentType type,
+  CommitmentItem? item,
+}) => showRindeSheet<void>(
+  context: context,
+  builder: (_) => PaymentSheet(mode: mode, type: type, item: item),
+);
+
+class PaymentSheet extends ConsumerStatefulWidget {
+  const PaymentSheet({super.key, required this.mode, required this.type, this.item});
+
+  final OnboardingMode mode;
+  final PaymentType type;
+  final CommitmentItem? item;
+
+  @override
+  ConsumerState<PaymentSheet> createState() => _PaymentSheetState();
+}
+
+class _PaymentSheetState extends ConsumerState<PaymentSheet> {
+  late final _name = TextEditingController(text: widget.item?.name);
+  final _nameFocus = FocusNode();
+  final _amountFocus = FocusNode();
+  final _dateFocus = FocusNode();
+  late String _amount = widget.item?.amount ?? '';
+  late final String? _openedDate = widget.item == null
+      ? null
+      : nextPaymentDate(widget.item!, isoDay(ref.read(clockProvider)()));
+  late String? _date = _openedDate;
+
+  /// Arriendo, servicios e internet se pagan cada mes; una cuota o la tarjeta, no siempre.
+  late final bool _openedRepeats = widget.item == null
+      ? widget.type == PaymentType.fijo
+      : widget.item!.cadence != CommitmentFrequency.once;
+  late bool _repeats = _openedRepeats;
+
+  String? _nameError;
+  String? _amountError;
+  String? _dateError;
+
+  OnboardingController get _controller => ref.read(onboardingControllerProvider(widget.mode).notifier);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _nameFocus.dispose();
+    _amountFocus.dispose();
+    _dateFocus.dispose();
+    super.dispose();
+  }
+
+  bool get _dirty =>
+      _name.text != (widget.item?.name ?? '') ||
+      _amount != (widget.item?.amount ?? '') ||
+      _date != _openedDate ||
+      _repeats != _openedRepeats;
+
+  void _save() {
+    final t = ref.read(trProvider);
+    final base = widget.item ?? CommitmentItem.create('', custom: true, type: widget.type);
+    final edited = base.copyWith(name: _name.text.trim(), amount: _amount);
+    final dated = edited.copyWith(frequency: CommitmentFrequency.once.wire, startDate: _date);
+
+    // Con la fecha completa a la vista, los mensajes son los del pago de una sola vez.
+    final problem = _date == null && edited.name.isNotEmpty && (moneyValue(_amount) ?? 0) > 0
+        ? CommitmentProblem(base.key, 'Elige qué día pagas {cleanName}.', {'cleanName': edited.name})
+        : readCommitment(dated).problem;
+    // El servidor guarda uno solo por nombre, sin avisar.
+    final repeated = ref
+        .read(onboardingControllerProvider(widget.mode))
+        .draft
+        .items
+        .any((i) => i.key != base.key && i.name.trim().toLowerCase() == edited.name.toLowerCase());
+    if (problem != null || repeated) {
+      final text = problem == null
+          ? t('Ya agregaste {name}. Cambia el nombre o quítalo.', {'name': edited.name})
+          : t(problem.message, problem.vars);
+      final focus = problem == null || edited.name.isEmpty
+          ? _nameFocus
+          : (moneyValue(_amount) ?? 0) > 0
+          ? _dateFocus
+          : _amountFocus;
+      setState(() {
+        _nameError = focus == _nameFocus ? text : null;
+        _amountError = focus == _amountFocus ? text : null;
+        _dateError = focus == _dateFocus ? text : null;
+      });
+      focus.requestFocus();
+      return;
+    }
+
+    // Un borrador de antes puede traer uno de cada semana o de dos veces al mes, que aquí no se ofrecen:
+    // si no se tocó cuándo se paga, sigue igual.
+    final sameSchedule = widget.item != null && _date == _openedDate && _repeats == _openedRepeats;
+    _controller.savePayment(
+      sameSchedule
+          ? edited
+          : _repeats
+          ? dated.copyWith(
+              frequency: CommitmentFrequency.monthly.wire,
+              dayOfMonth: '${int.parse(_date!.substring(8))}',
+            )
+          : dated,
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ref.watch(trProvider);
+    final p = context.palette;
+    final region = ref.watch(appRegionProvider);
+    final item = widget.item;
+    final amountLabel = t(
+      widget.type == PaymentType.cuota
+          ? 'Valor de esta cuota ({currency})'
+          : 'Valor de este pago ({currency})',
+      {'currency': region.currency},
+    );
+    const gap = SizedBox(height: RindeSpace.s4);
+    return RindeSheetGuard(
+      busy: false,
+      dirty: () => _dirty,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s6, RindeSpace.s4, RindeSpace.s6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  item != null
+                      ? t('Editar pago')
+                      : switch (widget.type) {
+                          PaymentType.cuota => t('Agrega una cuota'),
+                          PaymentType.tarjeta => t('Agrega el pago de tu tarjeta'),
+                          PaymentType.fijo => t('Agrega un pago fijo'),
+                        },
+                  style: RindeType.title.copyWith(color: p.ink),
                 ),
+              ),
+              gap,
+              RindeTextField(
+                label: t('¿Qué vas a pagar?'),
+                controller: _name,
+                focusNode: _nameFocus,
+                maxLength: commitmentNameMax,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _amountFocus.requestFocus(),
+                serverError: _nameError,
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
+              ),
+              gap,
+              RindeMoneyField(
+                value: _amount,
+                onChanged: (raw) => setState(() {
+                  _amount = raw;
+                  _amountError = null;
+                }),
+                format: formatFor(region),
+                label: amountLabel,
+                semanticLabel: amountLabel,
+                focusNode: _amountFocus,
+                errorText: _amountError,
+              ),
+              gap,
+              DebtDateField(
+                label: t('Fecha de pago'),
+                value: _date,
+                firstIsToday: true,
+                focusNode: _dateFocus,
+                error: _dateError,
+                onChanged: (date) => setState(() {
+                  _date = date;
+                  _dateError = null;
+                }),
+              ),
+              const SizedBox(height: RindeSpace.s2),
+              RindeCheckboxField(
+                initialValue: _repeats,
+                semanticLabel: t('Se repite cada mes'),
+                label: Text(t('Se repite cada mes')),
+                onChanged: (value) => _repeats = value,
+              ),
+              gap,
+              RindeButton(label: t('Guardar pago'), onPressed: _save),
+              if (item != null) ...[
+                const SizedBox(height: RindeSpace.s2),
+                ConfirmInline(
+                  label: t('Eliminar pago'),
+                  question: t('¿Quitar este pago de tu lista?'),
+                  confirmLabel: t('Sí, eliminar'),
+                  cancelLabel: t('Cancelar'),
+                  errorText: (_) => '',
+                  onConfirm: () async {
+                    _controller.removeItem(item.key);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ],
             ],
-            onChanged: (f) {
-              if (f != null) onChanged(f);
-            },
           ),
         ),
-      ],
+      ),
     );
   }
 }

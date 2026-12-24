@@ -149,7 +149,6 @@ class IncomeSourceForm {
 
     final usesAmount = kind != IncomeKind.proyectos;
     final usesRange = kind == IncomeKind.comisiones;
-    final usesPayDays = kind == IncomeKind.sueldo || kind == IncomeKind.comisiones;
     return {
       'kind': kind.name,
       'frequency': switch (kind) {
@@ -158,7 +157,8 @@ class IncomeSourceForm {
         IncomeKind.proyectos => 'irregular',
         _ => 'mensual',
       },
-      'payDays': usesPayDays ? payDays : <int>[],
+      // Todas: la fecha del próximo ingreso vale para cualquier fuente (contrato B04-1 §2.5, DB10).
+      'payDays': payDays,
       'amount': usesAmount ? n(amount) : null,
       'low': usesRange ? n(low) : null,
       'high': usesRange ? n(high) : null,

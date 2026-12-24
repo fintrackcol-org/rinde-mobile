@@ -31,6 +31,7 @@ import 'package:rinde_mobile/features/onboarding/application/onboarding_controll
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
+import 'package:rinde_mobile/features/onboarding/domain/commitments.dart';
 import 'package:rinde_mobile/features/onboarding/domain/income_sources.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
@@ -207,10 +208,10 @@ void main() {
       await controller.saveRegion();
     }
     controller.toggleSource(IncomeKind.sueldo);
-    controller.updateSource(c.read(provider).draft.sources[IncomeKind.sueldo]!.copyWith(payDays: [15]));
+    controller.setNextIncome('2026-12-15');
     controller.setBalance(balance);
     for (final (name, amount, day) in payments) {
-      controller.updateItem(controller.addCustom()!, name: name, amount: amount, dayOfMonth: day);
+      controller.savePayment(CommitmentItem.create(name).copyWith(amount: amount, dayOfMonth: day));
     }
     await controller.finish();
     expect(c.read(provider).outcome, OnboardingOutcome.demoSaved);

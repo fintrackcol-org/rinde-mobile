@@ -13,10 +13,10 @@ import '../../auth/application/session_controller.dart';
 import '../data/draft_store.dart';
 import '../data/onboarding_repository.dart';
 import '../domain/commitments.dart';
-import '../../money/data/money_models.dart' show CommitmentFrequency;
 import '../domain/income_sources.dart';
 import '../domain/onboarding_draft.dart';
 import '../domain/onboarding_flow.dart';
+import '../../home/application/home_providers.dart' show clockProvider;
 import '../../home/data/home_models.dart' show readMoney;
 import '../../money/application/money_providers.dart' show afterMoneyChange;
 
@@ -387,22 +387,19 @@ class OnboardingController extends Notifier<OnboardingState> {
     return false;
   }
 
-  /// Omitir, como en la web: en País no guarda la región; en el recorrido salta las 5 escenas;
-  /// en Ingresos borra las fuentes; en Saldo borra el saldo; en Pagos guarda SIN los pagos.
+  /// La salida secundaria de cada paso. «Omitir»: en País no guarda la región; en el recorrido salta las
+  /// 5 escenas. «Completar después»: el saldo queda sin decir. «Lo reviso después»: guarda con los pagos
+  /// que ya anotó. Ingresos no tiene.
   Future<void> skip() async {
     if (_blocked) return;
     final p = state.position;
     if (p == OnboardingSteps.country) return go(OnboardingSteps.tour);
     if (OnboardingSteps.isTour(p)) return go(OnboardingSteps.income);
-    if (p == OnboardingSteps.income) {
-      _setDraft(state.draft.copyWith(sources: const {}));
-      return go(OnboardingSteps.balance);
-    }
     if (p == OnboardingSteps.balance) {
-      _setDraft(state.draft.copyWith(balance: ''));
+      _setDraft(state.draft.copyWith(balance: '', balanceSaidAt: () => null));
       return go(OnboardingSteps.payments);
     }
-    if (p == OnboardingSteps.payments) return _save(withCommitments: false);
+    if (p == OnboardingSteps.payments) return _save(reviewed: false);
   }
 
   /// El objetivo elegido en la pantalla de entrada. Uno desconocido se descarta, sin borrar el guardado.
@@ -483,94 +480,67 @@ class OnboardingController extends Notifier<OnboardingState> {
     _setDraft(state.draft.copyWith(sources: toggleKind(state.draft.sources, kind)));
   }
 
-  void updateSource(IncomeSourceForm form) {
-    if (_blocked || !state.draft.sources.containsKey(form.kind)) return;
-    _setDraft(state.draft.copyWith(sources: {...state.draft.sources, form.kind: form}));
+  /// «Otra fuente».
+  void toggleOtherSource() {
+    if (_blocked) return;
+    _setDraft(state.draft.copyWith(otherSource: !state.draft.otherSource));
+  }
+
+  /// Cuándo vuelve a recibir plata (AAAA-MM-DD).
+  void setNextIncome(String date) {
+    if (_blocked) return;
+    _setDraft(state.draft.copyWith(nextIncomeOn: () => date, noFixedIncomeDate: false));
+  }
+
+  /// «No tengo una fecha fija»: la marca (y quita la fecha) o la desmarca.
+  void toggleNoFixedDate() {
+    if (_blocked) return;
+    _setDraft(
+      state.draft.copyWith(nextIncomeOn: () => null, noFixedIncomeDate: !state.draft.noFixedIncomeDate),
+    );
   }
 
   void setBalance(String raw) {
     if (_blocked) return;
-    _setDraft(state.draft.copyWith(balance: raw));
+    _setDraft(state.draft.copyWith(balance: raw, balanceSaidAt: () => raw.isEmpty ? null : _now()));
   }
 
-  /// Sugerencia (con el nombre ya traducido): la agrega o quita la que no es «Otro».
-  /// La web quita también los «Otro» con el mismo nombre; aquí no se borra lo escrito a mano.
-  void toggleSuggestion(String localizedName) {
+  /// «Continuar» en Saldo. Una propuesta (o un borrador de antes) que se deja igual también se dijo hoy.
+  void confirmBalance() {
+    if (_blocked || state.draft.balance.isEmpty) return;
+    if (state.draft.balanceSaidAt == null) _setDraft(state.draft.copyWith(balanceSaidAt: _now));
+    next();
+  }
+
+  DateTime _now() => ref.read(clockProvider)();
+
+  /// Guarda el pago del formulario: reemplaza el de la misma clave o lo agrega al final. El día en que se
+  /// anotó se pone una sola vez. Con otra lista hay que volver a confirmarla.
+  void savePayment(CommitmentItem item) {
     if (_blocked || state.paymentsLocked) return;
-    final items = state.draft.items;
-    final existing = items.where((i) => !i.custom && i.name == localizedName).toList();
-    if (existing.isNotEmpty) {
-      _setDraft(
-        state.draft.copyWith(items: items.where((i) => !existing.contains(i)).toList()),
-        clearError: true,
-      );
-    } else if (items.length < maxCommitments) {
-      _setDraft(
-        state.draft.copyWith(items: [...items, CommitmentItem.create(localizedName)]),
-        clearError: true,
-      );
-    }
-  }
-
-  /// «Otro»: un pago con nombre editable. Devuelve su clave (para enfocar el campo).
-  String? addCustom() {
-    if (_blocked || state.paymentsLocked || state.draft.items.length >= maxCommitments) return null;
-    final item = CommitmentItem.create('', custom: true);
-    _setDraft(state.draft.copyWith(items: [...state.draft.items, item]), clearError: true);
-    return item.key;
-  }
-
-  /// Cambia lo escrito de un pago. Al pasarlo a «Dos veces al mes» sin segundo día, precarga 15 y 30
-  /// (la quincena de un sueldo) solo en lo vacío: el día ya escrito se respeta y el segundo es 30 (o 15
-  /// si el primero es 30), que la persona puede cambiar.
-  void updateItem(
-    String key, {
-    String? name,
-    String? amount,
-    String? dayOfMonth,
-    String? frequency,
-    String? startDate,
-    String? secondDay,
-  }) {
-    if (_blocked || state.paymentsLocked) return;
-    String? digits(String? v) => v?.replaceAll(RegExp(r'\D'), '');
-    final items = [
-      for (final i in state.draft.items)
-        if (i.key != key)
-          i
-        else if (frequency == CommitmentFrequency.twiceMonthly.wire &&
-            i.frequency != frequency &&
-            i.secondDay.isEmpty)
-          i.copyWith(
-            frequency: frequency,
-            dayOfMonth: i.dayOfMonth.isEmpty ? '15' : i.dayOfMonth,
-            secondDay: i.dayOfMonth == '30' ? '15' : '30',
-          )
-        else
-          i.copyWith(
-            name: name == null ? null : clipCommitmentName(name),
-            amount: amount,
-            dayOfMonth: digits(dayOfMonth),
-            frequency: frequency,
-            startDate: startDate,
-            secondDay: digits(secondDay),
-          ),
-    ];
-    _setDraft(state.draft.copyWith(items: items), clearError: true);
+    final items = [...state.draft.items];
+    final at = items.indexWhere((i) => i.key == item.key);
+    if (at < 0 && items.length >= maxCommitments) return;
+    final saved = item.copyWith(createdOn: (at < 0 ? null : items[at].createdOn) ?? bogotaDay(_now()));
+    at < 0 ? items.add(saved) : items[at] = saved;
+    _setDraft(state.draft.copyWith(items: items, paymentsReviewed: () => null), clearError: true);
   }
 
   void removeItem(String key) {
     if (_blocked || state.paymentsLocked) return;
     _setDraft(
-      state.draft.copyWith(items: state.draft.items.where((i) => i.key != key).toList()),
+      state.draft.copyWith(
+        items: state.draft.items.where((i) => i.key != key).toList(),
+        paymentsReviewed: () => null,
+      ),
       clearError: true,
     );
   }
 
   // ── Guardar ───────────────────────────────────────────────────────────────
 
-  /// «Ver mi plata».
-  Future<void> finish() => _save(withCommitments: true);
+  /// «Confirmar mis pagos» o «No tengo pagos pendientes».
+  Future<void> finish() => _save(reviewed: true);
 
   /// «Ahora no» en el saludo: marca la bienvenida sin respuestas (POST {}). Las respuestas del
   /// borrador solo se borran DESPUÉS de que el servidor lo confirma.
@@ -605,12 +575,13 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// 1. POST /money-profile/welcome — se salta si un intento anterior ya guardó exactamente lo mismo.
   /// 2. PUT /money-profile/sources — solo si eligió fuentes.
   /// No hay reintentos automáticos: si algo falla, el borrador queda y la persona decide.
-  Future<void> _save({required bool withCommitments}) async {
+  Future<void> _save({required bool reviewed}) async {
     if (_blocked) return;
     final locked = state.draft.sentCommitments;
-    // Lo que ya salió se repite igual: ni se vuelve a validar ni «Omitir» lo quita.
+    // Lo que ya salió se repite igual: ni se vuelve a validar ni «Lo reviso después» lo quita.
     var commitments = locked;
-    if (locked == null && withCommitments) {
+    // Sin cuenta, «Lo reviso después» no manda nada: tampoco hay nada que corregir ahora.
+    if (locked == null && !(_anon && !reviewed)) {
       final read = readCommitments(state.draft.items);
       if (read.problem != null) {
         state = state.copyWith(
@@ -622,8 +593,13 @@ class OnboardingController extends Notifier<OnboardingState> {
       // Ninguno es lo mismo que omitirlos: con otra huella se reenviaría lo que ya quedó.
       commitments = read.commitments.isEmpty ? null : read.commitments;
     }
+    _setDraft(state.draft.copyWith(paymentsReviewed: () => reviewed));
     if (_anon) return _finishLocally(OnboardingBusy.finishing);
-    final body = welcomeBody(balance: state.draft.balance, commitments: commitments);
+    final body = welcomeBody(
+      balance: state.draft.balance,
+      commitments: commitments,
+      debts: state.draft.debts,
+    );
     final print = fingerprint(body);
     state = state.copyWith(busy: () => OnboardingBusy.finishing, error: () => null, errorItemKey: () => null);
     await flush();
@@ -639,8 +615,8 @@ class OnboardingController extends Notifier<OnboardingState> {
     // Un PUT de fuentes salió en este intento, y si antes ya había salido alguno.
     var sendingSources = false;
     final sentSourcesBefore = draft.sourcesSent;
-    // «Omitir» con los pagos en duda: no se reenvían (pudo haberlos cambiado en la web).
-    final withoutPayments = locked != null && !withCommitments && !wasConfirmed;
+    // «Lo reviso después» con los pagos en duda: no se reenvían (pudo haberlos cambiado en la web).
+    final withoutPayments = locked != null && !reviewed && !wasConfirmed;
     try {
       if (!(wasConfirmed && before == print)) {
         // Con los pagos ya guardados solo viaja el saldo: repetirlos reviviría los que la persona
@@ -704,7 +680,7 @@ class OnboardingController extends Notifier<OnboardingState> {
           ),
         );
       }
-      final sources = [for (final f in draft.sources.values) f.toApi()];
+      final sources = draft.apiSources();
       if (sources.isNotEmpty || draft.sourcesSent) {
         if (!draft.sourcesSent) draft = await _keep(draft.copyWith(sourcesSent: true));
         sendingSources = true;
@@ -720,7 +696,7 @@ class OnboardingController extends Notifier<OnboardingState> {
       if (reused) draft = await _keep(draft.copyWith(welcomeKey: ''));
       final rejected = !reused && (notSent || (status >= 400 && status < 500));
       if (sendingSources && rejected && !sentSourcesBefore) {
-        // Seguro no se aplicó: «Omitir» después no puede borrar fuentes que esta app no escribió.
+        // Seguro no se aplicó: quitarlas después no puede borrar fuentes que esta app no escribió.
         await _keep(draft.copyWith(sourcesSent: false));
       }
       if (inDoubt) {

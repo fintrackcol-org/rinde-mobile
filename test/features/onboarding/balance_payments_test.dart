@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +14,16 @@ import 'package:rinde_mobile/core/network/api_exception.dart';
 import 'package:rinde_mobile/core/region/region.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
+import 'package:rinde_mobile/design/tokens/rinde_typography.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
-import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/widgets/option_card.dart';
 import 'package:rinde_mobile/features/rin/rin.dart';
 import 'package:rinde_mobile/features/onboarding/application/onboarding_controller.dart';
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/home/application/home_providers.dart' show clockProvider;
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_draft.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
@@ -29,7 +32,7 @@ import 'package:rinde_mobile/features/onboarding/presentation/money_invite.dart'
 import 'package:rinde_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/payments/payment_widgets.dart';
 import 'package:rinde_mobile/features/onboarding/domain/commitments.dart';
-import 'package:rinde_mobile/features/money/data/money_models.dart' show CommitmentFrequency;
+import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
 
 /// La demostración sin espera, para no depender de los 700 ms por defecto.
 class _FastDemoControls extends DemoControlsNotifier {
@@ -79,6 +82,7 @@ Future<ProviderContainer> _pump(
   double textScale = 1,
   ThemeData? theme,
   Size size = const Size(390, 844),
+  List<CommitmentItem> items = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -87,7 +91,7 @@ Future<ProviderContainer> _pump(
   final session = Session.demo(scenario);
   final drafts = MemoryDraftStore();
   drafts.data[session.user.id] = jsonEncode(
-    OnboardingDraft(position: position, country: 'CO', language: 'es').toJson(),
+    OnboardingDraft(position: position, country: 'CO', language: 'es', items: items).toJson(),
   );
   final router = GoRouter(
     routes: [
@@ -111,6 +115,7 @@ Future<ProviderContainer> _pump(
         demoStateStoreProvider.overrideWithValue(MemoryDemoStateStore()),
         demoControlsProvider.overrideWith(_FastDemoControls.new),
         systemLocalesProvider.overrideWithValue(const [Locale('es', 'CO')]),
+        clockProvider.overrideWithValue(() => DateTime(2026, 12, 24, 10)),
         if (repo != null) onboardingRepositoryProvider.overrideWithValue(repo),
       ],
       child: _AfterSession(
@@ -147,8 +152,43 @@ Tr _tr(String language, [Map<String, String> messages = const {}]) => Tr(languag
 
 OnboardingState _state(ProviderContainer c) => c.read(onboardingControllerProvider(OnboardingMode.full));
 
-Finder _pill(String label) => find.widgetWithText(PaymentPill, label);
-Finder _cardFields() => find.descendant(of: find.byType(PaymentCard), matching: find.byType(TextField));
+Finder _option(String title) => find.widgetWithText(OptionCard, title);
+
+/// Los campos de texto de la hoja de un pago: nombre y valor.
+Finder _sheetFields() => find.descendant(of: find.byType(PaymentSheet), matching: find.byType(TextField));
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Agrega un pago con el formulario. [day] es el día del calendario que se toca.
+Future<void> _addPayment(
+  WidgetTester tester,
+  String option,
+  String name,
+  String amount, {
+  int day = 28,
+}) async {
+  await _tap(tester, _option(option));
+  await tester.enterText(_sheetFields().at(0), name);
+  await tester.enterText(_sheetFields().at(1), amount);
+  await tester.pump();
+  await _pickDay(tester, day);
+  await _tap(tester, find.text('Guardar pago'));
+}
+
+Future<void> _pickDay(WidgetTester tester, int day) async {
+  await _tap(tester, find.byType(DebtDateField));
+  await tester.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.text('$day')).last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+const _arriendo = CommitmentItem(key: 'k1', name: 'Arriendo', amount: '800000', dayOfMonth: '5');
 
 Future<void> _end(WidgetTester tester) async {
   // Desmonta para que el controlador cancele su temporizador del borrador.
@@ -158,24 +198,21 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('opción B de marca: Rin no está en Saldo ni en Pagos; la frase va como subtítulo gris', (
-    tester,
-  ) async {
-    for (final (position, subtitle) in [
-      (
-        OnboardingSteps.balance,
-        'Desde ese número sumamos y restamos lo que anotes: así tu saldo es el de verdad.',
-      ),
-      (
-        OnboardingSteps.payments,
-        'Apartamos esa plata antes de decirte cuánto puedes gastar. Toca los que tengas.',
-      ),
+  // Con la letra real: la de las pruebas es casi el doble de ancha y los botones de abajo taparían todo.
+  setUpAll(() async {
+    final bytes = await File('assets/fonts/InterTight-Variable.ttf').readAsBytes();
+    await (FontLoader(RindeType.family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  });
+
+  testWidgets('en ingresos, saldo y pagos no hay «Omitir»: cada paso trae su salida abajo', (tester) async {
+    for (final (position, exit) in [
+      (OnboardingSteps.income, null),
+      (OnboardingSteps.balance, 'Completar después'),
+      (OnboardingSteps.payments, 'Lo reviso después'),
     ]) {
       await _pump(tester, position: position);
-      expect(find.byType(Rin), findsNothing, reason: '$position');
-      // Como Welcome.jsx: texto gris bajo el título, sin la caja de la nota.
-      expect(find.byType(RinNote), findsNothing, reason: '$position');
-      expect(find.text(subtitle), findsOneWidget, reason: '$position');
+      expect(find.text('Omitir'), findsNothing, reason: '$position');
+      if (exit != null) expect(find.text(exit), findsOneWidget);
       await _end(tester);
     }
   });
@@ -183,8 +220,16 @@ void main() {
   group('Saldo', () {
     testWidgets('lo escrito llega crudo al borrador y vacío queda vacío', (tester) async {
       final c = await _pump(tester, position: OnboardingSteps.balance);
-      expect(find.text('¿Cuánta plata tienes hoy, más o menos?'), findsOneWidget);
-      expect(find.text('Total aproximado'), findsOneWidget);
+      for (final text in [
+        '¿Cuánta plata tienes hoy?',
+        'Suma el efectivo y lo que tienes en tus cuentas. No incluyas el próximo pago.',
+        'Pesos colombianos · COP',
+        r'Si hoy no tienes saldo, puedes poner $0.',
+        'Incluye la plata que tienes para la cuota. Yo la descuento después.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.byType(Rin), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), '250000');
       await tester.pump();
@@ -197,6 +242,27 @@ void main() {
       // Sin número no se inventa un cero: la bienvenida enviaría null.
       expect(welcomeBody(balance: _state(c).draft.balance)['balance'], isNull);
       expect(find.text('Dato de demostración'), findsNothing);
+      await _end(tester);
+    });
+
+    testWidgets(r'$0 y «Completar después» quedan distintos; vacío no deja continuar', (tester) async {
+      final c = await _pump(tester, position: OnboardingSteps.balance);
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(_state(c).position, OnboardingSteps.balance);
+      await tester.enterText(find.byType(TextField), '0');
+      await tester.pump();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect((_state(c).position, _state(c).draft.balance), (OnboardingSteps.payments, '0'));
+      expect(_state(c).draft.balanceSaidAt, DateTime(2026, 12, 24, 10));
+
+      await tester.tap(find.byTooltip('Atrás'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Completar después'));
+      await tester.pumpAndSettle();
+      expect((_state(c).position, _state(c).draft.balance), (OnboardingSteps.payments, ''));
+      expect(_state(c).draft.balanceSaidAt, isNull);
       await _end(tester);
     });
 
@@ -291,15 +357,11 @@ void main() {
     ) async {
       final said = _announcements(tester);
       await _pump(tester, position: OnboardingSteps.balance);
-      expect(said, ['¿Cuánta plata tienes hoy, más o menos?\nPaso 8 de 9']);
+      expect(said, ['¿Cuánta plata tienes hoy?\nPaso 8 de 9']);
 
-      await tester.tap(find.text('Seguir'));
+      await tester.tap(find.text('Completar después'));
       await tester.pumpAndSettle();
-      expect(said.last, '¿Qué pagos fijos tienes?\nPaso 9 de 9');
-      // Volver a dibujar el mismo paso no lo repite.
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      expect(said, hasLength(2));
+      expect(said, ['¿Cuánta plata tienes hoy?\nPaso 8 de 9', '¿Qué pagos tienes por delante?\nPaso 9 de 9']);
       await _end(tester);
     });
 
@@ -317,224 +379,182 @@ void main() {
   });
 
   group('Pagos', () {
-    testWidgets('tocar Arriendo agrega su tarjeta y volver a tocarlo la quita', (tester) async {
-      final c = await _pump(tester);
-      expect(find.byType(PaymentCard), findsNothing);
-
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PaymentCard), findsOneWidget);
-      expect(_state(c).draft.items.single.name, 'Arriendo');
-      expect(tester.getSemantics(_pill('Arriendo')), isSemantics(isButton: true, isSelected: true));
-
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PaymentCard), findsNothing);
-      expect(_state(c).draft.items, isEmpty);
+    testWidgets('sin pagos: la pregunta, las tres opciones y las dos salidas', (tester) async {
+      await _pump(tester);
+      for (final text in [
+        '¿Qué pagos tienes por delante?',
+        '¿Tienes algún pago pendiente?',
+        'Cuotas',
+        'Moto, celular o préstamo',
+        'Tarjeta de crédito',
+        'El pago que viene',
+        'Pagos fijos',
+        'Arriendo, servicios o internet',
+        'No tengo pagos pendientes',
+        'Lo reviso después',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
       await _end(tester);
     });
 
-    testWidgets('Otro agrega una tarjeta con el nombre editable y enfocado', (tester) async {
+    testWidgets('agregar una cuota vuelve a la lista; editarla no la duplica ni cambia cuándo se anotó', (
+      tester,
+    ) async {
       final c = await _pump(tester);
-      await tester.tap(_pill('Otro'));
-      await tester.pumpAndSettle();
-
-      final name = find.widgetWithText(TextField, 'Nombre del pago');
-      expect(name, findsOneWidget);
-      expect(tester.widget<TextField>(name).focusNode!.hasFocus, isTrue);
-      await tester.enterText(name, 'Gimnasio');
+      await _tap(tester, _option('Cuotas'));
+      for (final text in [
+        'Agrega una cuota',
+        '¿Qué vas a pagar?',
+        'Valor de esta cuota (COP)',
+        'Fecha de pago',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await tester.enterText(_sheetFields().at(0), 'Moto');
+      await tester.enterText(_sheetFields().at(1), '180000');
       await tester.pump();
-      expect(_state(c).draft.items.single.name, 'Gimnasio');
-      expect(_state(c).draft.items.single.custom, isTrue);
+      await _pickDay(tester, 28);
+      await _tap(tester, find.text('Guardar pago'));
+
+      expect(find.byType(PaymentSheet), findsNothing);
+      expect(find.text('Tus próximos pagos'), findsOneWidget);
+      expect(find.text('28 dic'), findsOneWidget);
+      var item = _state(c).draft.items.single;
+      expect((item.type, item.frequency, item.startDate), (PaymentType.cuota, 'once', '2026-12-28'));
+      final (key, created) = (item.key, item.createdOn);
+
+      await _tap(tester, find.text('Editar'));
+      await tester.enterText(_sheetFields().at(1), '200000');
+      await tester.pump();
+      await _tap(tester, find.text('Se repite cada mes'));
+      await _tap(tester, find.text('Guardar pago'));
+      item = _state(c).draft.items.single;
+      expect((item.key, item.createdOn, item.amount), (key, created, '200000'));
+      expect((item.frequency, item.dayOfMonth), ('monthly', '28'));
+      expect(find.text('28 dic · Cada mes'), findsOneWidget);
       await _end(tester);
     });
 
-    testWidgets('quitar elimina el pago', (tester) async {
-      final c = await _pump(tester);
-      await tester.tap(_pill('Internet'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Quitar Internet'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PaymentCard), findsNothing);
+    testWidgets('lo que falta se marca en el formulario, uno repetido también, y no se guarda', (
+      tester,
+    ) async {
+      final c = await _pump(tester, items: const [_arriendo]);
+      await _tap(tester, _option('Pago fijo'));
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text('Escribe el nombre del pago.'), findsOneWidget);
+      await tester.enterText(_sheetFields().at(0), 'arriendo ');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text('Escribe cuánto pagas por arriendo.'), findsOneWidget);
+      await tester.enterText(_sheetFields().at(1), '5000');
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text('Elige qué día pagas arriendo.'), findsOneWidget);
+      await _pickDay(tester, 30);
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text('Ya agregaste arriendo. Cambia el nombre o quítalo.'), findsOneWidget);
+      expect(_state(c).draft.items, hasLength(1));
+      await _end(tester);
+    });
+
+    testWidgets('eliminar pide confirmación', (tester) async {
+      final c = await _pump(tester, items: const [_arriendo]);
+      await _tap(tester, find.text('Editar'));
+      await _tap(tester, find.text('Eliminar pago'));
+      expect(_state(c).draft.items, hasLength(1));
+      await _tap(tester, find.text('Sí, eliminar'));
+      expect(find.byType(PaymentSheet), findsNothing);
       expect(_state(c).draft.items, isEmpty);
+      expect(find.text('¿Qué pagos tienes por delante?'), findsOneWidget);
       await _end(tester);
     });
 
-    testWidgets('sin monto no envía y lleva el foco al monto que falta', (tester) async {
+    testWidgets('un pago de antes que se repite de otra forma la conserva si no se toca la fecha', (
+      tester,
+    ) async {
+      const old = CommitmentItem(
+        key: 'k1',
+        name: 'Arriendo',
+        amount: '800000',
+        frequency: 'twice_monthly',
+        dayOfMonth: '15',
+        secondDay: '30',
+      );
+      final c = await _pump(tester, items: const [old]);
+      expect(find.text('15 ene 2027 · Dos veces al mes'), findsOneWidget);
+      await _tap(tester, find.text('Editar'));
+      await tester.enterText(_sheetFields().at(1), '900000');
+      await _tap(tester, find.text('Guardar pago'));
+      final item = _state(c).draft.items.single;
+      expect(
+        (item.amount, item.frequency, item.dayOfMonth, item.secondDay),
+        ('900000', 'twice_monthly', '15', '30'),
+      );
+      await _end(tester);
+    });
+
+    testWidgets('confirmar manda los pagos y sus deudas, y muestra lo que se habría enviado', (tester) async {
       final c = await _pump(tester);
       final repo = c.read(onboardingRepositoryProvider) as DemoOnboardingRepository;
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Ver mi plata'));
-      await tester.pumpAndSettle();
-      expect(find.text('Escribe cuánto pagas por Arriendo.'), findsOneWidget);
-      expect(repo.calls.where((call) => call.operation == DemoOperation.welcome), isEmpty);
-      expect(_state(c).errorItemKey, _state(c).draft.items.single.key);
-      final amount = find.descendant(of: _cardFields().first, matching: find.byType(EditableText));
-      expect(tester.widget<EditableText>(amount).focusNode.hasFocus, isTrue);
-      await _end(tester);
-    });
-
-    testWidgets('con todo lleno termina la demostración y muestra lo que se habría enviado', (tester) async {
-      final c = await _pump(tester);
-      final repo = c.read(onboardingRepositoryProvider) as DemoOnboardingRepository;
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      await tester.enterText(_cardFields().at(0), '800000');
-      await tester.enterText(_cardFields().at(1), '5');
-      await tester.pump();
-
-      await tester.tap(find.text('Ver mi plata'));
-      await tester.pumpAndSettle();
+      await _addPayment(tester, 'Cuotas', 'Moto', '180000');
+      await _addPayment(tester, 'Tarjeta', 'Visa', '90000', day: 29);
+      await _tap(tester, find.text('Confirmar mis pagos'));
 
       expect(_state(c).outcome, OnboardingOutcome.demoSaved);
       final welcome = repo.calls.singleWhere((call) => call.operation == DemoOperation.welcome);
       final body = welcome.body! as Map<String, dynamic>;
       expect(body['balance'], isNull);
-      expect(body['commitments'], [
-        {
-          'name': 'Arriendo',
-          'amount': 800000,
-          'dayOfMonth': 5,
-          'kind': 'fixed',
-          'frequency': 'monthly',
-          'month': null,
-          'startDate': null,
-          'secondDay': null,
-        },
-      ]);
+      expect(body['debts'], ['cuotas', 'tarjeta']);
+      expect((body['commitments'] as List).first, {
+        'name': 'Moto',
+        'amount': 180000,
+        'dayOfMonth': 28,
+        'kind': 'fixed',
+        'frequency': 'once',
+        'month': null,
+        'startDate': '2026-12-28',
+        'secondDay': null,
+      });
       expect(find.text('Demostración terminada'), findsOneWidget);
-      expect(
-        find.text('No se envió nada a ningún servidor. Esto es lo que se habría enviado:'),
-        findsOneWidget,
-      );
       expect(find.text('POST /money-profile/welcome'), findsOneWidget);
       await _end(tester);
     });
-  });
 
-  testWidgets(
-    'cada pago elige cada cuánto: a 320 y letra al 130 %, el borrador la guarda y va en el cuerpo',
-    (tester) async {
-      final c = await _pump(tester, size: const Size(320, 568), textScale: 1.3);
-      final repo = c.read(onboardingRepositoryProvider) as DemoOnboardingRepository;
-      await tester.ensureVisible(_pill('Arriendo'));
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cada mes'), findsOneWidget);
-      final picker = find.byType(DropdownButtonFormField<CommitmentFrequency>);
-      await tester.ensureVisible(picker);
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      for (final label in ['Dos veces al mes', 'Cada 15 días', 'Cada semana', 'Una sola vez']) {
-        expect(find.text(label), findsWidgets, reason: label);
-      }
-      expect(find.text('Una vez al año'), findsNothing);
-      await tester.tap(find.text('Dos veces al mes').last);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      // Precarga 15 y 30 (la quincena de un sueldo).
-      final item = _state(c).draft.items.single;
-      expect((item.frequency, item.dayOfMonth, item.secondDay), ('twice_monthly', '15', '30'));
-      expect(find.text('Segundo día'), findsOneWidget);
-      final saved = (_state(c).draft.toJson()['items'] as List).single as Map;
-      expect((saved['frequency'], saved['secondDay']), ('twice_monthly', '30'));
-      expect(CommitmentItem.fromJson(saved)!.frequency, 'twice_monthly');
-
-      await tester.enterText(_cardFields().at(0), '800000');
-      await tester.pump();
-      await tester.ensureVisible(find.text('Ver mi plata'));
-      await tester.tap(find.text('Ver mi plata'));
-      await tester.pumpAndSettle();
-      final welcome = repo.calls.singleWhere((call) => call.operation == DemoOperation.welcome);
-      expect((welcome.body! as Map<String, dynamic>)['commitments'], [
-        {
-          'name': 'Arriendo',
-          'amount': 800000,
-          'dayOfMonth': 15,
-          'kind': 'fixed',
-          'frequency': 'twice_monthly',
-          'month': null,
-          'startDate': null,
-          'secondDay': 30,
-        },
-      ]);
-      await _end(tester);
-    },
-  );
-
-  group('Monto y Día de un pago', () {
-    Future<(Rect, Rect)> fields(WidgetTester tester, {required Size size, double textScale = 1}) async {
-      await _pump(tester, size: size, textScale: textScale);
-      await tester.ensureVisible(_pill('Arriendo'));
-      await tester.tap(_pill('Arriendo'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      return (tester.getRect(_cardFields().at(0)), tester.getRect(_cardFields().at(1)));
-    }
-
-    testWidgets('con espacio van lado a lado: el día a la derecha del monto', (tester) async {
-      for (final (size, scale) in [(const Size(390, 844), 1.0), (const Size(320, 568), 1.3)]) {
-        final (amount, day) = await fields(tester, size: size, textScale: scale);
-        expect(day.left, greaterThan(amount.right), reason: '$size ×$scale');
-        expect(day.top, amount.top, reason: '$size ×$scale');
-        await _end(tester);
-      }
-    });
-
-    testWidgets('con texto grande o pantalla angosta van uno debajo del otro', (tester) async {
-      for (final (size, scale) in [
-        (const Size(390, 844), 2.0),
-        (const Size(320, 568), 2.0),
-        (const Size(260, 568), 1.0),
-      ]) {
-        final (amount, day) = await fields(tester, size: size, textScale: scale);
-        expect(day.top, greaterThan(amount.bottom), reason: '$size ×$scale');
-        expect(day.left, amount.left, reason: '$size ×$scale');
-        // El monto ocupa todo el ancho de la tarjeta; el día conserva su ancho corto.
-        expect(amount.width, greaterThan(day.width), reason: '$size ×$scale');
-        await _end(tester);
-      }
+    test('próxima fecha: la vigente, la de este mes, la del otro, y el último día de un mes corto', () {
+      String? next(String day, String today, {String? start, String frequency = 'monthly'}) =>
+          nextPaymentDate(
+            CommitmentItem(key: 'k', name: 'x', dayOfMonth: day, startDate: start, frequency: frequency),
+            today,
+          );
+      expect(next('28', '2026-12-24'), '2026-12-28');
+      expect(next('5', '2026-12-24'), '2027-01-05');
+      expect(next('31', '2027-02-10'), '2027-02-28');
+      expect(next('5', '2026-12-24', start: '2027-02-05'), '2027-02-05');
+      expect(next('5', '2026-12-24', start: '2026-12-05'), '2027-01-05');
+      expect(next('', '2026-12-24', start: '2026-12-05', frequency: 'once'), '2026-12-05');
+      expect(next('', '2026-12-24'), isNull);
     });
   });
 
-  testWidgets('mientras guarda no se edita: el campo suelta el foco y los toques no llegan', (tester) async {
+  testWidgets('mientras guarda no se edita: los toques no llegan, y si falla se puede corregir', (
+    tester,
+  ) async {
     final repo = _PendingRepo();
-    final c = await _pump(tester, repo: repo);
-    await tester.tap(_pill('Arriendo'));
-    await tester.pumpAndSettle();
-    await tester.enterText(_cardFields().at(0), '800000');
-    await tester.enterText(_cardFields().at(1), '5');
-    await tester.pump();
-    bool focused(int i) => tester
-        .widget<EditableText>(find.descendant(of: _cardFields().at(i), matching: find.byType(EditableText)))
-        .focusNode
-        .hasFocus;
-    expect(focused(1), isTrue);
-
-    await tester.tap(find.text('Ver mi plata'));
+    final c = await _pump(tester, repo: repo, items: const [_arriendo]);
+    await tester.tap(find.text('Confirmar mis pagos'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(_state(c).busy, OnboardingBusy.finishing);
     expect(repo.bodies, hasLength(1));
-    // Lo que se escribiera ahora no viajaría: el campo pierde el foco y no lo recupera al tocarlo.
-    expect(focused(1), isFalse);
-    await tester.tap(_cardFields().at(0), warnIfMissed: false);
-    await tester.tap(find.byTooltip('Quitar Arriendo'), warnIfMissed: false);
-    await tester.tap(_pill('Internet'), warnIfMissed: false);
-    await tester.pump();
-    expect(focused(0), isFalse);
-    expect(tester.testTextInput.hasAnyClients, isFalse);
-    expect(_state(c).draft.items.map((i) => (i.name, i.amount, i.dayOfMonth)), [('Arriendo', '800000', '5')]);
+    expect(find.text('Editar'), findsNothing);
+    await tester.tap(find.text('Lo reviso después'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(repo.bodies, hasLength(1));
 
-    // Falló: se puede corregir y reintentar.
     repo.reply.completeError(const ApiException(code: ApiCodes.network));
     await tester.pumpAndSettle();
     expect(_state(c).busy, isNull);
-    await tester.enterText(_cardFields().at(0), '900000');
-    await tester.pump();
-    expect(_state(c).draft.items.single.amount, '900000');
+    await _tap(tester, find.text('Editar'));
+    expect(find.byType(PaymentSheet), findsOneWidget);
     await _end(tester);
   });
 
@@ -566,13 +586,11 @@ void main() {
       await _end(tester);
 
       await _pump(tester, textScale: scale, theme: theme, size: size);
-      for (final name in ['Universidad', 'Otro']) {
-        await tester.ensureVisible(_pill(name));
-        await tester.pumpAndSettle();
-        await tester.tap(_pill(name));
-        await tester.pumpAndSettle();
-      }
-      expect(find.byType(PaymentCard), findsNWidgets(2));
+      expect(find.text('Cuotas'), findsOneWidget);
+      await _addPayment(tester, 'Cuotas', 'Cuota del celular de mi hermana', '1800000');
+      expect(find.byType(PaymentRow), findsOneWidget);
+      await _tap(tester, find.text('Editar'));
+      await _tap(tester, find.text('Eliminar pago'));
       await _end(tester);
 
       await _pump(

@@ -123,6 +123,111 @@ void main() {
     });
   });
 
+  group('campos de B02-2', () {
+    final full = OnboardingDraft(
+      position: 9,
+      country: 'CO',
+      language: 'es',
+      balance: '0',
+      balanceSaidAt: DateTime.utc(2026, 12, 24, 15, 30),
+      sources: const {
+        IncomeKind.mesada: IncomeSourceForm(kind: IncomeKind.mesada),
+        IncomeKind.proyectos: IncomeSourceForm(kind: IncomeKind.proyectos),
+      },
+      otherSource: true,
+      nextIncomeOn: '2027-01-15',
+      paymentsReviewed: false,
+      items: const [
+        CommitmentItem(
+          key: 'a',
+          name: 'Moto',
+          amount: '1000',
+          frequency: 'once',
+          startDate: '2026-12-30',
+          type: PaymentType.cuota,
+          createdOn: '2026-12-24',
+        ),
+        CommitmentItem(key: 'b', name: 'Visa', amount: '1000', dayOfMonth: '5', type: PaymentType.tarjeta),
+        CommitmentItem(key: 'c', name: 'Nu', amount: '1000', dayOfMonth: '6', type: PaymentType.tarjeta),
+        CommitmentItem(key: 'd', name: 'Arriendo', amount: '1000', dayOfMonth: '1'),
+      ],
+    );
+
+    test('van y vuelven', () {
+      final back = _read(jsonDecode(jsonEncode(full.toJson())));
+      expect(back.toJson(), full.toJson());
+      expect((back.balanceSaidAt, back.nextIncomeOn), (full.balanceSaidAt, '2027-01-15'));
+      expect((back.otherSource, back.paymentsReviewed), (true, false));
+      expect(back.sources.containsKey(IncomeKind.proyectos), isTrue, reason: 'las dos siguen marcadas');
+      expect(back.items.map((i) => i.type), full.items.map((i) => i.type));
+      expect(back.items.first.createdOn, '2026-12-24');
+      expect(_read(full.copyWith(paymentsReviewed: () => true).toJson()).paymentsReviewed, isTrue);
+      final noDate = full.copyWith(nextIncomeOn: () => null, noFixedIncomeDate: true);
+      expect(_read(noDate.toJson()).noFixedIncomeDate, isTrue);
+    });
+
+    test('un borrador v1 no se pierde: los campos nuevos quedan sin responder', () {
+      final old = _read(
+        _valid({
+          'v': 1,
+          'balance': '5000',
+          'sources': [
+            {
+              'kind': 'sueldo',
+              'amount': '100',
+              'payDays': [15, 30],
+            },
+          ],
+          'items': [
+            {'key': 'k', 'name': 'Internet', 'amount': '900', 'dayOfMonth': '3', 'custom': true},
+          ],
+        }),
+      );
+      expect((old.balance, old.balanceSaidAt, old.paymentsReviewed), ('5000', null, null));
+      expect((old.otherSource, old.nextIncomeOn, old.noFixedIncomeDate), (false, null, false));
+      expect((old.items.single.type, old.items.single.createdOn, old.debts), (PaymentType.fijo, null, null));
+      expect(old.apiSources().single['payDays'], [15, 30], reason: 'sin fecha nueva, sus días de antes');
+    });
+
+    test('lo dañado se descarta', () {
+      final bad = _read(
+        _valid({
+          'balance': '',
+          'balanceSaidAt': '2026-12-24T10:00:00Z',
+          'nextIncomeOn': '2026-02-31',
+          'paymentsReviewed': 'true',
+          'items': [
+            {'key': 'k', 'name': 'x', 'type': 'otro', 'createdOn': 'ayer'},
+          ],
+        }),
+      );
+      expect((bad.balanceSaidAt, bad.nextIncomeOn, bad.paymentsReviewed), (null, null, null));
+      expect((bad.items.single.type, bad.items.single.createdOn), (PaymentType.fijo, null));
+    });
+
+    test('debts: tipos sin repetir; solo pagos fijos o ninguno, null', () {
+      expect(full.debts, ['cuotas', 'tarjeta']);
+      expect(full.copyWith(items: [full.items.last]).debts, isNull);
+      expect(full.copyWith(items: const []).debts, isNull);
+      expect(welcomeBody(balance: '0', debts: full.debts)['debts'], ['cuotas', 'tarjeta']);
+      expect(welcomeBody(balance: '0')['balance'], 0);
+      expect(welcomeBody(balance: '')['balance'], isNull);
+    });
+
+    test('el día del próximo ingreso viaja en todas las fuentes; sin fecha fija, ninguno', () {
+      final sent = full.apiSources();
+      expect(sent.map((s) => (s['kind'], s['name'])), [
+        ('mesada', null),
+        ('proyectos', null),
+        ('proyectos', 'Otra fuente'),
+      ]);
+      expect(sent.map((s) => (s['payDays'] as List).single), [15, 15, 15]);
+      expect(sent.map((s) => s['amount']), everyElement(isNull));
+      final noDate = full.copyWith(nextIncomeOn: () => null, noFixedIncomeDate: true);
+      expect(noDate.apiSources().map((s) => s['payDays']), everyElement(isEmpty));
+    });
+  });
+
   group('datos dañados (campo por campo)', () {
     test('versión distinta, sin versión o que no es un objeto → borrador nuevo', () {
       for (final bad in <Object?>[

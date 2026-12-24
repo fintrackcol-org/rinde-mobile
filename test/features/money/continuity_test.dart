@@ -45,6 +45,7 @@ import 'package:rinde_mobile/features/onboarding/application/onboarding_controll
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
+import 'package:rinde_mobile/features/onboarding/domain/commitments.dart';
 import 'package:rinde_mobile/features/onboarding/domain/income_sources.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_draft.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
@@ -325,15 +326,9 @@ void main() {
       // La bienvenida con su controlador real: sueldo, saldo y un pago.
       final welcome = c.read(onboardingControllerProvider(OnboardingMode.full).notifier);
       welcome.toggleSource(IncomeKind.sueldo);
-      welcome.updateSource(
-        c
-            .read(onboardingControllerProvider(OnboardingMode.full))
-            .draft
-            .sources[IncomeKind.sueldo]!
-            .copyWith(payDays: [30]),
-      );
+      welcome.setNextIncome('2026-11-30');
       welcome.setBalance('1500000');
-      welcome.updateItem(welcome.addCustom()!, name: 'Internet', amount: '65000', dayOfMonth: '25');
+      welcome.savePayment(CommitmentItem.create('Internet').copyWith(amount: '65000', dayOfMonth: '25'));
       // Sin esperarla sola: en la prueba el tiempo solo corre al bombear.
       final finishing = welcome.finish();
       await settle(tester);

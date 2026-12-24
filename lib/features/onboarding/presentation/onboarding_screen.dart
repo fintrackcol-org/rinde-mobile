@@ -8,7 +8,6 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_spinner.dart';
-import '../../auth/application/session_controller.dart' show accountProvider;
 import '../application/onboarding_controller.dart';
 import '../data/demo_onboarding_repository.dart';
 import '../data/onboarding_repository.dart';
@@ -162,7 +161,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         busy: state.busy != null,
         error: state.error?.resolve(t),
         onBack: _onBack,
-        onSkip: _controller.skip,
+        // Ingresos, saldo y pagos traen su propia salida abajo.
+        onSkip: position < OnboardingSteps.income ? _controller.skip : null,
         labels: OnboardingShellLabels(
           back: t('Atrás'),
           skip: t('Omitir'),
@@ -185,6 +185,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     return PaymentsStep(mode: widget.mode);
   }
 
+  /// El botón principal y, debajo, la salida que deja la respuesta pendiente.
+  Widget _twoExits(Widget primary, {required String other, required bool busy}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      primary,
+      Center(
+        child: RindeTextLink(
+          button: true,
+          label: other,
+          color: context.palette.inkMuted,
+          onPressed: busy ? null : _controller.skip,
+        ),
+      ),
+    ],
+  );
+
   Widget _action(OnboardingState state, Tr t) {
     final position = state.position;
     if (position == OnboardingSteps.country) {
@@ -194,19 +211,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         onPressed: state.busy != null ? null : _controller.saveRegion,
       );
     }
-    if (position == OnboardingSteps.payments) {
+    final busy = state.busy != null;
+    if (position == OnboardingSteps.income) {
       return RindeButton(
-        // Sin cuenta el botón lleva a crearla, no a la plata.
-        label: t(ref.watch(accountProvider) == null ? 'Guardar mi plan' : 'Ver mi plata'),
-        loadingLabel: t('Guardando…'),
-        loading: state.busy == OnboardingBusy.finishing,
-        onPressed: state.busy != null ? null : _controller.finish,
+        label: t('Continuar'),
+        // Sin ninguna fuente el servidor no puede armar el plan.
+        onPressed: busy || !state.draft.hasSources ? null : _controller.next,
       );
     }
-    return RindeButton(
-      label: t(position < OnboardingSteps.income ? 'Siguiente' : 'Seguir'),
-      onPressed: state.busy != null ? null : _controller.next,
-    );
+    if (position == OnboardingSteps.balance) {
+      return _twoExits(
+        RindeButton(
+          label: t('Continuar'),
+          onPressed: busy || state.draft.balance.isEmpty ? null : _controller.confirmBalance,
+        ),
+        other: t('Completar después'),
+        busy: busy,
+      );
+    }
+    if (position == OnboardingSteps.payments) {
+      final empty = state.draft.items.isEmpty;
+      return _twoExits(
+        RindeButton(
+          label: empty ? t('No tengo pagos pendientes') : t('Confirmar mis pagos'),
+          variant: empty ? RindeButtonVariant.outline : RindeButtonVariant.primary,
+          loadingLabel: t('Guardando…'),
+          loading: state.busy == OnboardingBusy.finishing,
+          onPressed: busy ? null : _controller.finish,
+        ),
+        other: t('Lo reviso después'),
+        busy: busy,
+      );
+    }
+    return RindeButton(label: t('Siguiente'), onPressed: busy ? null : _controller.next);
   }
 }
 
