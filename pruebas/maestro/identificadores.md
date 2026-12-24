@@ -35,7 +35,8 @@ Tarjeta: B16-2 (absorbe B16-3). Revisado el 19-dic-2026 sobre `main` más la bie
 
 ## Estabilidad
 
-- **Fija:** la usa un recorrido. No se cambia sin avisar y sin actualizar el recorrido.
+- **Fija:** la usa un recorrido. No se cambia sin avisar y sin actualizar el recorrido. La columna B16-1
+  dice si la usa `anotar_gasto_demo.yaml`; «(B01-3)», que la usa `b01_bienvenida.yaml`.
 - **Puede cambiar:** hoy no la usa ningún recorrido. Queda registrada para los próximos. Si un
   recorrido empieza a usarla, pasa a **Fija** en la misma PR.
 
@@ -49,12 +50,14 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| Ya tengo cuenta | `'Ya tengo cuenta'` | Enlace de arriba | `features/welcome/presentation/welcome_screen.dart:105` | Puede cambiar | No |
+| ¡Hola! Soy Rin. | `'¡Hola! Soy Rin\.'` | Saludo | `features/welcome/presentation/welcome_screen.dart:138` | **Fija** (B01-3) | No |
+| ¿Qué quieres resolver con tu plata hoy? | `'¿Qué quieres resolver con tu plata hoy\?'` | Título | `features/welcome/presentation/welcome_screen.dart:149` | **Fija** (B01-3) | No |
+| Ya tengo cuenta | `'Ya tengo cuenta'` | Enlace de arriba | `features/welcome/presentation/welcome_screen.dart:105` | **Fija** (B01-3) | No |
 | Llegar al próximo pago | `'Llegar al próximo pago'` | Tarjeta de objetivo (`llegar`) | `features/welcome/presentation/welcome_screen.dart:58` | Puede cambiar | No |
-| Organizar mis cuotas | `'Organizar mis cuotas'` | Tarjeta de objetivo (`deudas`) | `features/welcome/presentation/welcome_screen.dart:59` | Puede cambiar | No |
+| Organizar mis cuotas | `'Organizar mis cuotas'` | Tarjeta de objetivo (`deudas`) | `features/welcome/presentation/welcome_screen.dart:59` | **Fija** (B01-3) | No |
 | Empezar a ahorrar | `'Empezar a ahorrar'` | Tarjeta de objetivo (`ahorro`) | `features/welcome/presentation/welcome_screen.dart:60` | Puede cambiar | No |
 | Entender mis gastos | `'Entender mis gastos'` | Tarjeta de objetivo (`gastos`) | `features/welcome/presentation/welcome_screen.dart:61` | Puede cambiar | No |
-| Continuar | `'Continuar'` | Botón; apagado hasta elegir un objetivo | `features/welcome/presentation/welcome_screen.dart:180` | Puede cambiar | No |
+| Continuar | `'Continuar'` | Botón; apagado hasta elegir un objetivo | `features/welcome/presentation/welcome_screen.dart:180` | **Fija** (B01-3) | No |
 | Probar sin servidor (demo) | `'Probar sin servidor \(demo\)'` | Texto del enlace (fijo, sin `t()`), al final de la pantalla | `features/welcome/presentation/welcome_screen.dart:318` | **Fija** | Sí |
 
 > La tarjeta mencionaba «Crear cuenta gratis». Ese botón ya no existe: B01-1 lo cambió por
@@ -72,16 +75,22 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| Seguir | `'Seguir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:192` | Puede cambiar | No |
+| ¿Cómo te entra la plata? | `'(?s)¿Cómo te entra la plata\?.*'` | Título de la pregunta 1 | `features/onboarding/presentation/steps/income_step.dart:73` | **Fija** (B01-3) | No |
+| Sueldo fijo | `'(?s)Sueldo fijo.*'` | Casilla; su nombre accesible junta título y descripción | `features/onboarding/domain/income_sources.dart:9` | **Fija** (B01-3) | No |
+| ¿Cuánto te pagan al mes? | `'(?s)¿Cuánto te pagan al mes\?.*'` | Campo de monto; sale al marcar «Sueldo fijo» | `features/onboarding/presentation/income/income_source_tile.dart:321` | **Fija** (B01-3) | No |
+| ¿Cuánta plata tienes hoy, más o menos? | `'(?s)¿Cuánta plata tienes hoy, más o menos\?.*'` | Título de la pregunta 2 | `features/onboarding/presentation/steps/balance_step.dart:58` | **Fija** (B01-3) | No |
+| Total aproximado | `'(?s)Total aproximado.*'` | `semanticLabel` del campo de saldo | `features/onboarding/presentation/steps/balance_step.dart:46` | **Fija** (B01-3) | No |
+| ¿Qué pagos fijos tienes? | `'(?s)¿Qué pagos fijos tienes\?.*'` | Título de la pregunta 3 | `features/onboarding/presentation/steps/payments_step.dart:76` | **Fija** (B01-3) | No |
+| Seguir | `'Seguir'` | Texto del botón en las preguntas 1 y 2 | `features/onboarding/presentation/onboarding_screen.dart:207` | **Fija** (B01-3) | No |
 | Omitir | `'Omitir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:168` | Puede cambiar | No |
-| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:167` | Puede cambiar | No |
+| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:167` | **Fija** (B01-3) | No |
 
 ### Inicio de sesión · `/login`
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| Correo electrónico | `'Correo electrónico'` | Etiqueta del campo | `features/auth/presentation/login_screen.dart:191` | Puede cambiar | No |
-| Contraseña | `'Contraseña'` | Etiqueta del campo | `features/auth/presentation/login_screen.dart:202` | Puede cambiar | No |
+| Correo electrónico | `'(?s)Correo electrónico.*'` | Etiqueta del campo | `features/auth/presentation/login_screen.dart:191` | **Fija** (B01-3) | No |
+| Contraseña | `'(?s)Contraseña.*'` | Etiqueta del campo | `features/auth/presentation/login_screen.dart:202` | **Fija** (B01-3) | No |
 | Iniciar sesión (botón) | ⚠️ repetida, ver «Etiquetas repetidas» | Texto del botón | `features/auth/presentation/login_screen.dart:245` | Puede cambiar | No |
 | Iniciar sesión (selector de arriba) | ⚠️ repetida | Opción del selector | `features/auth/presentation/widgets/auth_switch.dart:62` | Puede cambiar | No |
 | Crear cuenta (selector de arriba) | ⚠️ repetida en registro | Opción del selector | `features/auth/presentation/widgets/auth_switch.dart:67` | Puede cambiar | No |
