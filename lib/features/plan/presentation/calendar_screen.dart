@@ -190,6 +190,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (async.hasError) const StaleNotice(),
                 if (ref.watch(freeHeroProvider) case final free?) ...[
                   FreeFigure(hero: free, money: money),
                   const SizedBox(height: RindeSpace.s3),
@@ -257,6 +258,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   month: data.month,
                   today: data.today,
                   events: events,
+                  emptyMonth: all.isEmpty,
                   shortfallDate: shortfallHere?.date,
                   region: region,
                   onSelect: (date) => _openDay(data, date, shortfallHere),
@@ -268,7 +270,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   style: RindeType.caption.copyWith(color: p.inkMuted),
                 ),
                 const SizedBox(height: RindeSpace.s4),
-                if (events.isEmpty)
+                if (events.isEmpty && all.isNotEmpty)
+                  // El mes sí tiene pagos: los esconde el filtro.
+                  RindeEmptyState(
+                    art: RindeArt.calendar,
+                    title: _filter == CalendarFilter.vacas
+                        ? t('No tienes aportes a vacas este mes.')
+                        : t('Este mes solo tienes aportes a vacas.'),
+                    message: t('Tus otros pagos del mes están en «Todo».'),
+                    action: RindeButton(
+                      label: t('Ver todo'),
+                      variant: RindeButtonVariant.soft,
+                      onPressed: () => setState(() => _filter = CalendarFilter.all),
+                    ),
+                  )
+                else if (events.isEmpty)
                   RindeEmptyState(
                     art: RindeArt.calendar,
                     title: t('No hay pagos este mes.'),
@@ -387,6 +403,7 @@ class _MonthGrid extends ConsumerWidget {
     required this.month,
     required this.today,
     required this.events,
+    required this.emptyMonth,
     required this.shortfallDate,
     required this.region,
     required this.onSelect,
@@ -395,6 +412,9 @@ class _MonthGrid extends ConsumerWidget {
   final String month;
   final String today;
   final List<CalendarEvent> events;
+
+  /// El mes no tiene nada, ni siquiera fuera del filtro.
+  final bool emptyMonth;
   final String? shortfallDate;
   final Region region;
   final ValueChanged<String> onSelect;
@@ -486,6 +506,13 @@ class _MonthGrid extends ConsumerWidget {
       (p.positive, t('Te alcanza con holgura')),
       (p.caution, t('Te queda poco')),
       (p.negative, t('No alcanza o está atrasado')),
+      // Estos puntos no son del semáforo: se explican solo si salen en el mes.
+      for (final (tone, label) in [
+        (CalendarTone.income, t('Te entra plata')),
+        (CalendarTone.card, t('Tarjeta')),
+        (CalendarTone.payment, t('Por pagar')),
+      ])
+        if (cells.any((c) => c?.tone == tone)) (_toneColor(p, tone), label),
     ];
 
     return Semantics(
@@ -515,7 +542,7 @@ class _MonthGrid extends ConsumerWidget {
             const SizedBox(height: RindeSpace.s3),
             Divider(height: 1, color: p.ink.withValues(alpha: 0.1)),
             const SizedBox(height: RindeSpace.s3),
-            if (events.isEmpty)
+            if (emptyMonth)
               Text(
                 t('Aún no hay pagos este mes'),
                 textAlign: TextAlign.center,

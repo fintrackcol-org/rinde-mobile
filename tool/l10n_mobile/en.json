@@ -398,5 +398,9 @@
  "¡Hola! Soy Rin.": "Hi! I'm Rin.",
  "¿Qué quieres resolver con tu plata hoy?": "What do you want to sort out with your money today?",
  "Faltan {amount} sin asignar": "{amount} left unassigned",
- "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left"
+ "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left",
+ "No tienes aportes a vacas este mes.": "You have no pool contributions this month.",
+ "Este mes solo tienes aportes a vacas.": "This month you only have pool contributions.",
+ "Tus otros pagos del mes están en «Todo».": "Your other payments this month are under “All”.",
+ "Ver todo": "See all"
 }
