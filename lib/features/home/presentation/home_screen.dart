@@ -13,6 +13,8 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/money_invite.dart';
+import '../../rin_home/application/rin_home_providers.dart';
+import '../../rin_home/presentation/rin_card.dart';
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/home_providers.dart';
 import '../application/tour_controller.dart';
@@ -232,6 +234,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         const MoneyInviteCard()
       else if (view.footer == HomeFooter.setup && !(view.hero is HeroMoney && view.planPending))
         const MoneySetupLink(),
+      // Rin en su propia línea: calla si hay un aviso. Sin oferta no entra a la lista, que dejaría un hueco.
+      if (view.notice == null && ref.watch(rinHomeOfferProvider) != null) const RinCard(),
       // Sin nada anotado, la acción va antes que un mes en ceros, que no se dibuja: el tutorial se
       // salta los pasos que lo nombran.
       if (view.empty) const HomeEmpty(),
