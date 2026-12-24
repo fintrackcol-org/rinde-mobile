@@ -1,0 +1,76 @@
+# B16-1 · Anotar un gasto en modo demostración (sin servidor, sin cuentas ni datos reales).
+#
+# Requiere el APK de depuración compilado con --dart-define=DEMO_MODE=true (ver pruebas/README.md).
+# Maestro lee los textos como expresiones regulares: los paréntesis, «?» y «*» van escapados.
+# Cada paso deja una captura (takeScreenshot) como evidencia; ver pruebas/README.md para la carpeta.
+appId: online.rindecol.app
+name: Anotar un gasto (demo)
+tags:
+  - demo
+  - anotar
+---
+# Arranca de cero: sin sesión ni tour visto en este teléfono.
+- launchApp:
+    clearState: true
+
+# 1. Bienvenida → entrada de demostración (welcome_screen.dart, _DemoEntry).
+#    Con los cuatro objetivos de P01A el enlace puede quedar debajo del borde: se baja hasta verlo.
+- scrollUntilVisible:
+    element:
+      text: 'Probar sin servidor \(demo\)'
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: capturas/anotar_gasto_demo/01_bienvenida
+- tapOn: 'Probar sin servidor \(demo\)'
+
+# 2. Hoja de escenarios (demo_panel.dart) → escenario sintético (demo_onboarding_repository.dart).
+- extendedWaitUntil:
+    visible: 'Plan listo: libre para gastar'
+    timeout: 10000
+- takeScreenshot: capturas/anotar_gasto_demo/02_escenarios
+- tapOn: 'Plan listo: libre para gastar'
+
+# 3. Este escenario no tiene el tutorial hecho y clearState borra el «ya lo vi» del teléfono:
+#    el tour del Inicio se abre solo y tapa la barra de abajo. Se cierra con «Omitir» (coach_tour.dart).
+- extendedWaitUntil:
+    visible: 'Omitir'
+    timeout: 30000
+    optional: true
+- takeScreenshot: capturas/anotar_gasto_demo/03_tour
+- tapOn:
+    text: 'Omitir'
+    optional: true
+
+# 4. Inicio con la barra de abajo → «Anotar» (rinde_tab_scaffold.dart).
+- extendedWaitUntil:
+    visible: 'Anotar'
+    timeout: 15000
+- takeScreenshot: capturas/anotar_gasto_demo/04_inicio
+- tapOn: 'Anotar'
+
+# 5. Formulario (movement_form.dart). Su nombre accesible es «Monto»; recibe el foco solo al abrir.
+- extendedWaitUntil:
+    visible: 'Monto.*'
+    timeout: 15000
+- takeScreenshot: capturas/anotar_gasto_demo/05_formulario
+- tapOn: 'Monto.*'
+- inputText: '12000'
+- takeScreenshot: capturas/anotar_gasto_demo/06_monto
+
+# 6. La descripción es obligatoria. Su nombre accesible es «¿En qué fue?», un salto de línea y la
+#    pista «almuerzo, taxi, arriendo…» (sin el «*» que se ve): (?s) deja que «.*» cruce el salto.
+#    Texto ficticio, sin datos reales.
+- tapOn: '(?s)¿En qué fue\?.*'
+- inputText: 'Almuerzo de prueba'
+- hideKeyboard
+- takeScreenshot: capturas/anotar_gasto_demo/07_descripcion
+
+# 7. Con monto, el botón dice «Guardar gasto · $ 12.000».
+- tapOn: 'Guardar gasto.*'
+
+# 8. Cierre (saved_view.dart). «Gasto guardado en tu celular» (pendiente de envío) NO cuenta como éxito.
+- extendedWaitUntil:
+    visible: 'Gasto guardado'
+    timeout: 20000
+- assertVisible: 'Gasto guardado'
+- takeScreenshot: capturas/anotar_gasto_demo/08_gasto_guardado
