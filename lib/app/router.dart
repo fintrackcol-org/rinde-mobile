@@ -29,6 +29,7 @@ import '../features/movements/presentation/detail/movement_detail_screen.dart';
 import '../features/movements/presentation/list/movements_screen.dart';
 import '../features/movements/presentation/record/record_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/onboarding/data/draft_store.dart';
 import '../features/onboarding/domain/onboarding_flow.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/plan/presentation/budget_detail_screen.dart';
@@ -84,6 +85,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         final link = pendingLink;
         pendingLink = null;
         return link;
+      }
+      // Al abrir sin sesión, quien ya eligió su objetivo sigue en la pregunta donde iba.
+      if (target == Routes.welcome) {
+        return savedGuestGoal(ref.read(draftStoreProvider))
+            .then((goal) => goal == null ? target : Routes.welcomeQuestions);
       }
       return target;
     },
