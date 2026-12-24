@@ -13,6 +13,7 @@ import 'package:rinde_mobile/features/home/presentation/widgets/home_empty.dart'
 import 'package:rinde_mobile/features/rin/rin.dart';
 import 'package:rinde_mobile/features/rin/rin_motion.dart';
 import 'package:rinde_mobile/features/rin/rin_painter.dart';
+import 'package:rinde_mobile/features/rin_home/domain/rin_state.dart';
 
 import 'rin_maquetas.dart';
 
@@ -208,25 +209,36 @@ void main() {
     }
   });
 
-  group('La cuenta vacía, como está hoy en la app', () {
+  group('La cuenta vacía', () {
     const vacia = SafeArea(
-      child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(16, 24, 16, 24), child: HomeEmpty()),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 24, 16, 24),
+        child: HomeEmpty(rin: RinState(RinEmotion.feliz, RinGesture.saludar)),
+      ),
     );
 
     testWidgets('saluda una vez y queda quieta', (tester) async {
       await _mostrar(tester, _pantalla(vacia));
       await tester.pump(_momento(RinGesture.saludar));
       final rin = tester.widget<Rin>(find.byType(Rin));
-      // Hoy saluda con cara tranquila. B10-2 pide feliz; lo cambia B10-3, y con eso esta prueba y la
-      // imagen «cuenta-vacia-saluda-hoy» se actualizan.
-      expect((rin.emotion, rin.gesture, rin.animate), (RinEmotion.tranquilo, RinGesture.saludar, true));
+      expect((rin.emotion, rin.gesture, rin.animate), (RinEmotion.feliz, RinGesture.saludar, true));
       expect(_seMueve(_cuadro(tester)), isTrue);
-      await _guardar(tester, 'cuenta-vacia-saluda-hoy');
+      await _guardar(tester, 'cuenta-vacia-saluda');
       await tester.pump(RinGesture.saludar.duration! + RinPose.transition);
       await tester.pump();
       expect(tester.widget<Rin>(find.byType(Rin)).animate, isFalse);
       expect(_seMueve(_cuadro(tester)), isFalse);
       await _guardar(tester, 'cuenta-vacia-quieto');
+    });
+
+    testWidgets('con «reducir movimiento» no saluda ni gasta el saludo', (tester) async {
+      await _mostrar(tester, _pantalla(vacia), quieto: true);
+      await tester.pump(_momento(RinGesture.saludar));
+      expect(tester.widget<Rin>(find.byType(Rin)).animate, isFalse);
+      await _mostrar(tester, _pantalla(vacia));
+      await tester.pump(_momento(RinGesture.saludar));
+      expect(tester.widget<Rin>(find.byType(Rin)).animate, isTrue);
+      expect(_seMueve(_cuadro(tester)), isTrue);
     });
 
     testWidgets('con letra 1,3 el botón no se corta', (tester) async {

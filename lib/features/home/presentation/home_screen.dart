@@ -33,6 +33,7 @@ import 'widgets/next_payments.dart';
 import '../../movements/application/movement_saver.dart' show pendingMovementsProvider;
 import '../../notifications/application/push_controller.dart';
 import '../../notifications/presentation/push_offer_sheet.dart';
+import '../../rin_home/domain/rin_state.dart';
 
 /// Inicio (MobileHome.jsx de Rinde Web): la cifra de lo que puedes gastar, lo próximo que hay que
 /// pagar y cómo va el mes. Dibuja lo que decide `homeViewProvider`: no pide datos ni hace cuentas.
@@ -234,7 +235,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         const MoneySetupLink(),
       // Sin nada anotado, la acción va antes que un mes en ceros, que no se dibuja: el tutorial se
       // salta los pasos que lo nombran.
-      if (view.empty) const HomeEmpty(),
+      // La cuenta vacía no mira la lección. Silenciar a Rin llega con B10-5a: hasta entonces, nunca.
+      if (view.empty) HomeEmpty(rin: rinStateFor(view, hasOffer: false, muted: false)),
       if (showTotals)
         KeyedSubtree(
           key: _anchors.key(TourTarget.totales),
