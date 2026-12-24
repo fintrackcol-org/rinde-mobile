@@ -189,7 +189,7 @@ class _WelcomeGateState extends ConsumerState<_WelcomeGate> {
     if (fresh != null && target != Routes.onboarding && !_anonCleared) {
       // Cuenta que no pasa por la bienvenida completa: el borrador de quien respondió sin cuenta sobra.
       _anonCleared = true;
-      unawaited(ref.read(draftStoreProvider).clear('anon'));
+      unawaited(ref.read(draftStoreProvider).clear(anonDraftId));
     }
     if (target == null) {
       _sent = null;

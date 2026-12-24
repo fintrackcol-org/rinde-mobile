@@ -121,9 +121,6 @@ class OnboardingState {
   );
 }
 
-/// Id del borrador de quien aún no tiene cuenta.
-const _anonId = 'anon';
-
 /// Idiomas del sistema (para sugerir el país). Se puede reemplazar en pruebas.
 final systemLocalesProvider = Provider<List<Locale>>(
   (ref) => WidgetsBinding.instance.platformDispatcher.locales,
@@ -141,7 +138,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   late String _userId;
 
   /// Sin sesión: nada va al servidor; las respuestas quedan en el dispositivo hasta crear la cuenta.
-  bool get _anon => _userId == _anonId;
+  bool get _anon => _userId == anonDraftId;
 
   // Se toman al construir: después de cerrarse la pantalla, `ref` y `state` ya no se pueden usar
   // (Riverpod 3), pero una respuesta del servidor que llega tarde igual debe borrar el borrador.
@@ -155,7 +152,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   @override
   OnboardingState build() {
     final session = ref.read(sessionControllerProvider).value?.session;
-    _userId = session?.user.id ?? _anonId;
+    _userId = session?.user.id ?? anonDraftId;
     _repo = ref.read(onboardingRepositoryProvider);
     _store = ref.read(draftStoreProvider);
     _container = ref.container;
@@ -222,13 +219,13 @@ class OnboardingController extends Notifier<OnboardingState> {
     var adopted = false;
     if (raw == null && !_anon && mode == OnboardingMode.full && !state.isDemo) {
       // Primer ingreso tras responder sin cuenta: el borrador anónimo pasa a esta cuenta y se retoma.
-      final anon = await _store.read(_anonId);
+      final anon = await _store.read(anonDraftId);
       if (_disposed) return;
       if (anon is Map<String, dynamic>) {
         raw = anon;
         adopted = true;
         await _store.write(_userId, anon);
-        await _store.clear(_anonId);
+        await _store.clear(anonDraftId);
       }
     }
     _newer = OnboardingDraft.isNewer(raw);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +17,7 @@ import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_logo.dart';
 import '../../../design/widgets/rinde_motion.dart';
 import '../../auth/application/session_controller.dart';
+import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../rin/rin.dart';
 
@@ -38,6 +41,18 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   /// Un doble toque rápido no abre las preguntas dos veces (dos controladores sobre el mismo borrador).
   bool _leaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_markSaved());
+  }
+
+  /// Marca el objetivo que ya había elegido. Si alcanzó a tocar otro, manda ese.
+  Future<void> _markSaved() async {
+    final goal = await savedGuestGoal(ref.read(draftStoreProvider));
+    if (mounted && goal != null && _goal == null) setState(() => _goal = goal);
+  }
 
   Future<void> _continue() async {
     if (_leaving) return;
