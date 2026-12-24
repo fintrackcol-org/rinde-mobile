@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -43,7 +44,8 @@ final googleCredentialProvider = Provider<GoogleCredential>((ref) {
 });
 
 /// Separador + «Continuar con Google» (SocialAuth.jsx). Sin el cliente de Google configurado se ve
-/// apagado con «Próximamente», como la web sin VITE_GOOGLE_CLIENT_ID.
+/// apagado con «Próximamente», como la web sin VITE_GOOGLE_CLIENT_ID. En iPhone no sale en la 1.0: Apple
+/// pide ofrecer también «Iniciar sesión con Apple» (guía 4.8) y Rinde aún no lo tiene (PUB-9).
 class GoogleSection extends ConsumerStatefulWidget {
   const GoogleSection({super.key, required this.mode});
   final AuthMode mode;
@@ -88,6 +90,7 @@ class _GoogleSectionState extends ConsumerState<GoogleSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (defaultTargetPlatform == TargetPlatform.iOS) return const SizedBox.shrink();
     final t = ref.watch(trProvider);
     final available = ref.watch(appConfigProvider).hasGoogle;
     final muted = RindeBrand.white.withValues(alpha: 0.55);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -569,6 +570,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     for (var i = 0; i < 3; i++) {
       await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  testWidgets('eliminar cuenta en iPhone: solo la contraseña, aunque Google esté configurado', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _pump(tester, google: true);
+      await _open(tester, 'Eliminar cuenta');
+      expect(find.text('Escribe tu contraseña para confirmar'), findsOneWidget);
+      expect(find.text('Confirmar con Google'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
     }
   });
 
