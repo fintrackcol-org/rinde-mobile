@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rinde_mobile/core/network/api_exception.dart';
@@ -121,6 +122,23 @@ void main() {
     testWidgets('sin el cliente de Google se ve apagado con «Próximamente»', (tester) async {
       await pumpAuthScreen(tester, const LoginScreen(), FakeAuthRepository());
       expect(find.text('Próximamente'), findsOneWidget);
+    });
+
+    testWidgets('en iPhone no sale, aunque el cliente esté configurado (guía 4.8 de Apple)', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await pumpAuthScreen(
+          tester,
+          const LoginScreen(),
+          FakeAuthRepository(),
+          overrides: [appConfigProvider.overrideWithValue(config)],
+        );
+        expect(find.text('Iniciar sesión'), findsWidgets);
+        expect(find.text('Continuar con Google'), findsNothing);
+        expect(find.text('O ENTRA CON GOOGLE'), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('con el cliente, manda el token de Google al servidor', (tester) async {

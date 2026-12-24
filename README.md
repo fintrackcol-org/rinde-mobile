@@ -104,7 +104,8 @@ El botón «Continuar con Google» se enciende al compilar con `GOOGLE_SERVER_CL
   otro cliente Android con la SHA-1 de Play (Play Console → Integridad de la app → Firma de apps); si
   no, Google no funciona en la versión de la tienda.
 - En QA, el servidor necesita `GOOGLE_CLIENT_ID` con el mismo valor para aceptar el token.
-- iOS: falta el cliente de iOS (`GOOGLE_IOS_CLIENT_ID`) cuando se haga esa versión.
+- iOS: en la 1.0 el botón no sale en iPhone (guía 4.8 de Apple). Para mostrarlo faltan «Iniciar sesión con
+  Apple» y el cliente de iOS (`GOOGLE_IOS_CLIENT_ID`).
 
 Ejemplo de compilación para producción:
 

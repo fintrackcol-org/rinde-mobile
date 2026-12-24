@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,8 @@ import '../../../../design/widgets/rinde_icon.dart';
 /// de la cuenta, no deja nada de ella en el teléfono y el login avisa que se eliminó.
 ///
 /// Quien se registró con Google no tiene una contraseña que sepa, y el perfil no dice cómo se creó la
-/// cuenta: se ofrecen las dos. La contraseña solo vive en este campo: no se guarda.
+/// cuenta: se ofrecen las dos. En iPhone solo la contraseña, porque allí no hay Google (PUB-9). La
+/// contraseña solo vive en este campo: no se guarda.
 class DeleteAccountSheet extends ConsumerStatefulWidget {
   const DeleteAccountSheet({super.key});
 
@@ -96,7 +98,7 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
   Widget build(BuildContext context) {
     final t = ref.watch(trProvider);
     final p = context.palette;
-    final google = ref.watch(appConfigProvider).hasGoogle;
+    final google = ref.watch(appConfigProvider).hasGoogle && defaultTargetPlatform != TargetPlatform.iOS;
     final bullets = [
       t('Tus movimientos, presupuestos, tarjetas, soportes y Mi plata.'),
       t('Tus ajustes, recordatorios y la conexión con WhatsApp.'),

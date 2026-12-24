@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -81,6 +82,23 @@ Future<void> _submit(WidgetTester tester) async {
 Future<void> _close(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
 void main() {
+  testWidgets('Google sale en Android y no en iPhone (guía 4.8 de Apple)', (tester) async {
+    await _open(tester);
+    expect(find.text('Continuar con Google'), findsOneWidget);
+    expect(find.text('O REGÍSTRATE CON GOOGLE'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _open(tester);
+      expect(find.byType(RegisterScreen), findsOneWidget);
+      expect(find.text('Continuar con Google'), findsNothing);
+      expect(find.text('O REGÍSTRATE CON GOOGLE'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('muestra el error exacto de cada campo y no envía', (tester) async {
     final repo = await _open(tester);
     await tester.enterText(_field(0), '    ');
