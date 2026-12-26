@@ -8,8 +8,9 @@ Esta guía va desde un PC con Windows sin nada instalado hasta tener el recorrid
 **3 veces seguidas** en un celular, con la evidencia guardada. Síguela en orden: cada paso termina
 con una comprobación. No pases al siguiente hasta que la comprobación salga como se indica.
 
-> **Regla fija: nunca cuentas ni datos reales.** Los recorridos usan solo el modo demostración
-> (`DEMO_MODE=true`), que no sale a la red ni usa el servidor. Ningún YAML lleva correos,
+> **Regla fija: nunca cuentas ni datos reales.** El recorrido de anotar usa el modo demostración
+> (`DEMO_MODE=true`), que no sale a la red ni usa el servidor. El de la bienvenida corre contra QA, sin
+> crear cuentas y con montos ficticios que quedan solo en el celular. Ningún YAML lleva correos,
 > contraseñas, nombres, teléfonos, montos o descripciones reales. Ninguna captura que se comparta
 > puede mostrar datos personales.
 
@@ -18,6 +19,7 @@ con una comprobación. No pases al siguiente hasta que la comprobación salga co
 | Archivo | Qué comprueba | Duración aprox. |
 |---|---|---|
 | `maestro/anotar_gasto_demo.yaml` | Entra en demo («Plan listo: libre para gastar»), anota un gasto de 12.000 y ve «Gasto guardado» | 65 s |
+| `maestro/b01_bienvenida.yaml` | Elige un objetivo, responde 2 preguntas sin cuenta, cierra la app y al abrirla sigue donde iba. Usa otro APK: `flutter build apk --profile --dart-define-from-file=config/qa.json` | 83 s |
 
 ## Contenido
 

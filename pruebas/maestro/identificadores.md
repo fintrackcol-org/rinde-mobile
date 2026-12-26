@@ -7,8 +7,7 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado el 19-dic-2026 sobre `main` más la bienvenida P01A de B01-2
-(esta tabla se fusiona después de B01-2). Los números de línea son una ayuda: manda el archivo y el texto.
+Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72). Los números de línea son una ayuda: manda el archivo y el texto.
 
 ## Cómo busca Maestro en Flutter
 
@@ -50,15 +49,15 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| ¡Hola! Soy Rin. | `'¡Hola! Soy Rin\.'` | Saludo | `features/welcome/presentation/welcome_screen.dart:138` | **Fija** (B01-3) | No |
-| ¿Qué quieres resolver con tu plata hoy? | `'¿Qué quieres resolver con tu plata hoy\?'` | Título | `features/welcome/presentation/welcome_screen.dart:149` | **Fija** (B01-3) | No |
-| Ya tengo cuenta | `'Ya tengo cuenta'` | Enlace de arriba | `features/welcome/presentation/welcome_screen.dart:105` | **Fija** (B01-3) | No |
-| Llegar al próximo pago | `'Llegar al próximo pago'` | Tarjeta de objetivo (`llegar`) | `features/welcome/presentation/welcome_screen.dart:58` | Puede cambiar | No |
-| Organizar mis cuotas | `'Organizar mis cuotas'` | Tarjeta de objetivo (`deudas`) | `features/welcome/presentation/welcome_screen.dart:59` | **Fija** (B01-3) | No |
-| Empezar a ahorrar | `'Empezar a ahorrar'` | Tarjeta de objetivo (`ahorro`) | `features/welcome/presentation/welcome_screen.dart:60` | Puede cambiar | No |
-| Entender mis gastos | `'Entender mis gastos'` | Tarjeta de objetivo (`gastos`) | `features/welcome/presentation/welcome_screen.dart:61` | Puede cambiar | No |
-| Continuar | `'Continuar'` | Botón; apagado hasta elegir un objetivo | `features/welcome/presentation/welcome_screen.dart:180` | **Fija** (B01-3) | No |
-| Probar sin servidor (demo) | `'Probar sin servidor \(demo\)'` | Texto del enlace (fijo, sin `t()`), al final de la pantalla | `features/welcome/presentation/welcome_screen.dart:318` | **Fija** | Sí |
+| ¡Hola! Soy Rin. | `'¡Hola! Soy Rin\.'` | Saludo | `features/welcome/presentation/welcome_screen.dart:153` | **Fija** (B01-3) | No |
+| ¿Qué quieres resolver con tu plata hoy? | `'¿Qué quieres resolver con tu plata hoy\?'` | Título | `features/welcome/presentation/welcome_screen.dart:164` | **Fija** (B01-3) | No |
+| Ya tengo cuenta | `'Ya tengo cuenta'` | Enlace de arriba | `features/welcome/presentation/welcome_screen.dart:120` | **Fija** (B01-3) | No |
+| Llegar al próximo pago | `'Llegar al próximo pago'` | Tarjeta de objetivo (`llegar`) | `features/welcome/presentation/welcome_screen.dart:73` | Puede cambiar | No |
+| Organizar mis cuotas | `'Organizar mis cuotas'` | Tarjeta de objetivo (`deudas`) | `features/welcome/presentation/welcome_screen.dart:74` | **Fija** (B01-3) | No |
+| Empezar a ahorrar | `'Empezar a ahorrar'` | Tarjeta de objetivo (`ahorro`) | `features/welcome/presentation/welcome_screen.dart:75` | Puede cambiar | No |
+| Entender mis gastos | `'Entender mis gastos'` | Tarjeta de objetivo (`gastos`) | `features/welcome/presentation/welcome_screen.dart:76` | Puede cambiar | No |
+| Continuar | `'Continuar'` | Botón; apagado hasta elegir un objetivo | `features/welcome/presentation/welcome_screen.dart:195` | **Fija** (B01-3) | No |
+| Probar sin servidor (demo) | `'Probar sin servidor \(demo\)'` | Texto del enlace (fijo, sin `t()`), al final de la pantalla | `features/welcome/presentation/welcome_screen.dart:333` | **Fija** | Sí |
 
 > La tarjeta mencionaba «Crear cuenta gratis». Ese botón ya no existe: B01-1 lo cambió por
 > «Empezar sin cuenta» y B01-2 por los cuatro objetivos y «Continuar».
