@@ -382,6 +382,45 @@ void main() {
       expect(find.text('Pregunta sobre tu plata'), findsOneWidget);
     });
 
+    // B18-15: el servidor deja los abonos y aportes por fuera de «Sin grupo», pero no de `expenses`.
+    WeekReflection week({required num need, required num pending, required num expenses}) =>
+        WeekReflection.fromJson({
+          'from': '2026-11-23',
+          'to': '2026-11-29',
+          'expenses': {'count': 3, 'total': expenses},
+          'kakeibo': [
+            {'key': 'necesidad', 'count': need > 0 ? 1 : 0, 'total': need},
+          ],
+          'withoutKakeibo': {'count': pending > 0 ? 1 : 0, 'total': pending},
+          'emotions': const [],
+          'regrets': const [],
+          'questions': const [],
+        });
+
+    Future<void> pumpWeek(WidgetTester tester, WeekReflection data) => _pump(tester, Routes.insights, [
+      insightsProvider.overrideWith(
+        (ref, _) async => const InsightsResult(period: 'week', month: '2026-11', insights: []),
+      ),
+      reflectionProvider.overrideWith((ref, _) async => data),
+    ]);
+
+    testWidgets('los porcentajes suman 100 aunque la semana traiga un abono', (tester) async {
+      await pumpWeek(tester, week(need: 30000, pending: 10000, expenses: 100000));
+      expect(
+        find.bySemanticsLabel(RegExp('Gastos de la semana por grupo: Necesidad 75 %, Sin grupo 25 %')),
+        findsOneWidget,
+      );
+      expect(find.text('75 %'), findsOneWidget);
+      expect(find.text('25 %'), findsOneWidget);
+    });
+
+    testWidgets('una semana con solo un abono no muestra una barra vacía', (tester) async {
+      await pumpWeek(tester, week(need: 0, pending: 0, expenses: 60000));
+      expect(find.text('Tu semana en Kakeibo'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Gastos de la semana por grupo')), findsNothing);
+      expect(find.text('Sin grupo'), findsNothing);
+    });
+
     for (final (name, error, expected) in [
       (
         'sin historial',

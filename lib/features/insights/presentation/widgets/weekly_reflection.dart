@@ -177,41 +177,43 @@ class _KakeiboBar extends ConsumerWidget {
     final t = ref.watch(trProvider);
     final p = context.palette;
     final colors = [...kakeiboColors(p.brightness), _otherColor(p.brightness)];
-    final total = data.expenses.total;
     final rows = [
       for (final (i, key) in kakeiboGroups.indexed)
         (label: t(kakeiboLabels[i]), value: data.kakeibo[key] ?? (count: 0, total: 0), color: colors[i]),
       (label: t('Sin grupo'), value: data.withoutKakeibo, color: colors.last),
     ];
+    // Sobre lo que muestra la barra: `expenses` también trae abonos y aportes, que nadie clasifica (B18-15).
+    final total = rows.fold<num>(0, (sum, r) => sum + r.value.total);
     double share(CountTotal v) => total > 0 ? v.total / total * 100 : 0;
     final visible = rows.where((r) => r.value.total > 0).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          image: true,
-          label: t('Gastos de la semana por grupo: {join}', {
-            'join': [for (final r in visible) '${r.label} ${share(r.value).round()} %'].join(', '),
-          }),
-          child: ExcludeSemantics(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(RindeRadius.pill),
-              child: SizedBox(
-                height: 12,
-                child: Row(
-                  spacing: 2,
-                  children: [
-                    for (final r in visible)
-                      Expanded(
-                        flex: (share(r.value) * 100).round().clamp(1, 10000),
-                        child: ColoredBox(color: r.color),
-                      ),
-                  ],
+        if (visible.isNotEmpty)
+          Semantics(
+            image: true,
+            label: t('Gastos de la semana por grupo: {join}', {
+              'join': [for (final r in visible) '${r.label} ${share(r.value).round()} %'].join(', '),
+            }),
+            child: ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(RindeRadius.pill),
+                child: SizedBox(
+                  height: 12,
+                  child: Row(
+                    spacing: 2,
+                    children: [
+                      for (final r in visible)
+                        Expanded(
+                          flex: (share(r.value) * 100).round().clamp(1, 10000),
+                          child: ColoredBox(color: r.color),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
         const SizedBox(height: RindeSpace.s3),
         for (final r in rows)
           if (r.label != t('Sin grupo') || r.value.count > 0)
