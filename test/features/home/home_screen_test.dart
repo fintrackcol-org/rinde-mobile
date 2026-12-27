@@ -39,6 +39,9 @@ import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/money_invite.dart';
 import 'package:rinde_mobile/features/rin/rin.dart';
+import 'package:rinde_mobile/features/rin_home/application/rin_home_providers.dart';
+import 'package:rinde_mobile/features/rin_home/domain/rin_home_offer.dart';
+import 'package:rinde_mobile/features/rin_home/presentation/rin_card.dart';
 
 import '../../support/fake_home_repository.dart';
 import '../../support/home_fixtures.dart';
@@ -112,6 +115,7 @@ Future<ProviderContainer> _pump(
   String language = 'es',
   bool reduceMotion = false,
   Session session = _session,
+  RinHomeOffer? rinOffer,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -147,6 +151,7 @@ Future<ProviderContainer> _pump(
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
         tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()),
+        if (rinOffer != null) rinHomeOfferProvider.overrideWithValue(rinOffer),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -924,6 +929,22 @@ void main() {
     testWidgets('sin tarjetas ni presupuestos que avisar no hay aviso', (tester) async {
       await _pump(tester, _Server());
       expect(find.byType(HomeNoticeCard), findsNothing);
+    });
+  });
+
+  group('la tarjeta de Rin', () {
+    const offer = RinHomeOffer(lessonId: 'L01');
+
+    testWidgets('con oferta y sin aviso sale una vez', (tester) async {
+      await _pump(tester, _Server(), rinOffer: offer);
+      expect(find.byType(HomeNoticeCard), findsNothing);
+      expect(find.byType(RinCard), findsOneWidget);
+    });
+
+    testWidgets('un aviso le gana a la tarjeta de Rin', (tester) async {
+      await _pump(tester, _Server()..repo.onCards = () async => [cardOf(1)], rinOffer: offer);
+      expect(find.byType(HomeNoticeCard), findsOneWidget);
+      expect(find.byType(RinCard), findsNothing);
     });
   });
 
