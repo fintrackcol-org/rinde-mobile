@@ -21,8 +21,7 @@ import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/presentation/demo_panel.dart';
 import '../../rin/rin.dart';
 
-/// Lo enciende B04-11 cuando el Inicio del invitado esté fusionado (ruta de invitado: B04-10). Hoy, sin
-/// sesión, todo /app manda al login.
+/// Lo enciende B04-11 cuando el Inicio del invitado esté fusionado. Hoy, sin sesión, todo /app manda al login.
 const _guestHomeReady = false;
 
 /// Primera pantalla sin sesión (P01A del diseño de la bienvenida como invitado): Rin saluda y pregunta qué
@@ -203,7 +202,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                       child: RindeTextLink(
                                         label: t('Ir a Inicio como invitado'),
                                         color: p.inkMuted,
-                                        onPressed: () => context.go(Routes.app),
+                                        onPressed: () => unawaited(
+                                          ref.read(sessionControllerProvider.notifier).enterAsGuest(),
+                                        ),
                                       ),
                                     ),
                                   ),

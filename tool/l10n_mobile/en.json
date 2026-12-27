@@ -398,5 +398,12 @@
  "¡Hola! Soy Rin.": "Hi! I'm Rin.",
  "¿Qué quieres resolver con tu plata hoy?": "What do you want to sort out with your money today?",
  "Faltan {amount} sin asignar": "{amount} left unassigned",
- "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left"
+ "Las cuotas piden {amount} más de lo que falta": "The shares ask for {amount} more than what is left",
+ "Guardar en mi cuenta": "Save to my account",
+ "Con una cuenta gratis puedes recuperar tu plan y tus movimientos si cambias de celular.": "With a free account you can get your plan and your transactions back if you change phones.",
+ "Borrar mis datos": "Delete my data",
+ "¿Borrar tus datos?": "Delete your data?",
+ "Se borra de este celular todo lo que respondiste y anotaste. No se puede recuperar.": "Everything you answered and logged is deleted from this phone. It can't be recovered.",
+ "No pudimos borrar todo. Inténtalo de nuevo.": "We couldn't delete everything. Try again.",
+ "Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.": "You need an account for this. What you logged is still on this phone."
 }

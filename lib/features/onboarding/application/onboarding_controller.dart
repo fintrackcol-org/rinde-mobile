@@ -224,8 +224,8 @@ class OnboardingController extends Notifier<OnboardingState> {
       if (anon is Map<String, dynamic>) {
         raw = anon;
         adopted = true;
-        await _store.write(_userId, anon);
-        await _store.clear(anonDraftId);
+        // Sin la copia escrita, el del invitado sigue siendo el único: no se borra.
+        if (await _store.write(_userId, anon)) await _store.clear(anonDraftId);
       }
     }
     _newer = OnboardingDraft.isNewer(raw);
@@ -341,11 +341,14 @@ class OnboardingController extends Notifier<OnboardingState> {
   }
 
   /// Escribe ya el borrador (al pasar la app a segundo plano o antes de guardar).
-  Future<void> flush() async {
+  /// false: el llavero no dejó; lo pendiente se vuelve a intentar en la próxima escritura.
+  Future<bool> flush() async {
     _writeTimer?.cancel();
     final pending = _pending;
     _pending = null;
-    if (pending != null) await _store.write(_userId, pending);
+    if (pending == null || await _store.write(_userId, pending)) return true;
+    _pending ??= pending;
+    return false;
   }
 
   // ── Navegación ────────────────────────────────────────────────────────────
@@ -589,7 +592,8 @@ class OnboardingController extends Notifier<OnboardingState> {
   Future<void> _finishLocally(OnboardingBusy busy) async {
     state = state.copyWith(busy: () => busy, error: () => null, errorItemKey: () => null);
     try {
-      await flush();
+      // Sin cuenta es el único ejemplar: si no quedó escrito, no se sigue como si estuviera guardado.
+      if (!await flush()) throw StateError('El llavero no dejó guardar');
       if (_disposed) return;
       state = state.copyWith(busy: () => null, outcome: () => OnboardingOutcome.savedLocally);
     } on Object catch (e) {

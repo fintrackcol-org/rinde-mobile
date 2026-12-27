@@ -27,7 +27,10 @@ class SessionState {
   /// La persona acaba de eliminar su cuenta: el login lo dice (ACCOUNT_DELETED_KEY de la web).
   final bool deleted;
 
-  bool get signedIn => session != null;
+  /// Con cuenta (o en la demostración). El invitado está dentro, pero no cuenta como sesión iniciada.
+  bool get signedIn => session != null && !guest;
+
+  bool get guest => session?.guest ?? false;
 }
 
 /// Quién está dentro. Arranca leyendo el almacenamiento seguro.
@@ -40,9 +43,9 @@ class SessionController extends AsyncNotifier<SessionState> {
     final sub = _holder.onExpired.listen((_) {
       // Analítica: primero, antes de cambiar el estado (catálogo de eventos §4.2).
       ref.read(analyticsProvider).shutdown();
-      final demo = state.value?.session?.demo ?? false;
+      final local = state.value?.session?.local ?? false;
       state = const AsyncData(SessionState(expired: true));
-      _forget(demo: demo);
+      _forget(local: local);
     });
     ref.onDispose(sub.cancel);
     return SessionState(session: await _holder.load());
@@ -50,11 +53,11 @@ class SessionController extends AsyncNotifier<SessionState> {
 
   /// Al salir o vencer la sesión no queda en pantalla nada de la cuenta anterior. Va después de
   /// cambiar el estado: un perfil de demostración que venía en camino ya no vuelve a poner su región.
-  void _forget({required bool demo}) {
+  void _forget({required bool local}) {
     // El idioma de vista previa de la bienvenida no pasa a la próxima cuenta.
     ref.invalidate(displayLanguageProvider);
-    if (!demo) return;
-    // La demostración no deja su región ni su tema: vuelven los del dispositivo.
+    if (!local) return;
+    // Ni la demostración ni el invitado dejan su región: vuelve la del dispositivo (y su tema).
     ref.invalidate(appRegionProvider);
     ref.invalidate(themeModeProvider);
     unawaited(_restoreRegion());
@@ -92,6 +95,13 @@ class SessionController extends AsyncNotifier<SessionState> {
     state = AsyncData(SessionState(session: session));
   }
 
+  /// Entra al Inicio sin cuenta (B04-10). Lo que responda y anote queda en este celular.
+  Future<void> enterAsGuest() async {
+    final session = Session.guest();
+    await _holder.save(session);
+    state = AsyncData(SessionState(session: session));
+  }
+
   /// Cierra la sesión en el servidor si se puede; en el dispositivo, siempre.
   Future<void> signOut() => _leaving ??= _signOut().whenComplete(() => _leaving = null);
 
@@ -102,7 +112,7 @@ class SessionController extends AsyncNotifier<SessionState> {
     final current = _holder.current;
     await _holder.clear();
     state = AsyncData(SessionState(deleted: !(current?.demo ?? false)));
-    _forget(demo: current?.demo ?? false);
+    _forget(local: current?.local ?? false);
   }
 
   /// Una sola salida en curso: una segunda, al terminar tarde, borraría el ingreso que se hizo entre medias.
@@ -112,7 +122,7 @@ class SessionController extends AsyncNotifier<SessionState> {
     // Analítica: primero, antes de cualquier await (aquí no en _forget, que sale antes con cuentas reales).
     ref.read(analyticsProvider).shutdown();
     final current = _holder.current;
-    if (current != null && !current.demo) {
+    if (current != null && !current.local) {
       // Antes del logout: después ya no hay sesión con qué quitar este teléfono de los avisos push.
       await ref.read(pushControllerProvider).unregister();
       try {
@@ -124,7 +134,7 @@ class SessionController extends AsyncNotifier<SessionState> {
     }
     await _holder.clear();
     state = const AsyncData(SessionState());
-    _forget(demo: current?.demo ?? false);
+    _forget(local: current?.local ?? false);
   }
 }
 
@@ -151,12 +161,18 @@ FutureProviderFamily<T, Session?> perAccount<T>(FutureOr<T> Function(Ref ref) lo
 
 final profileProvider = perAccount<UserProfile>((ref) async {
   final session = ref.watch(sessionControllerProvider.select((s) => s.value?.session));
-  if (session != null && session.demo) {
-    // Perfil sintético de la demostración: no viene de ningún servidor. La región es la que guardó
-    // la demostración (o la de una cuenta nueva), así al reabrir la app siguen el país, el idioma y
-    // la moneda. No se guarda en el dispositivo: la próxima cuenta real no la hereda.
-    final store = ref.watch(demoStateStoreProvider);
-    final region = (await store.read(session.user.id)).region ?? kDefaultRegion;
+  if (session != null && session.local) {
+    // Perfil sintético: no viene de ningún servidor. La región es la que guardó la demostración (o la de
+    // una cuenta nueva), así al reabrir la app siguen el país, el idioma y la moneda; el invitado siempre va
+    // en pesos (contrato B04-1 §4.4). No se guarda en el dispositivo: la próxima cuenta real no la hereda.
+    final Region region;
+    if (session.guest) {
+      region = kDefaultRegion.copyLanguage(ref.read(appRegionProvider).language);
+      // Riverpod no deja cambiar otro proveedor mientras este se construye.
+      await null;
+    } else {
+      region = (await ref.watch(demoStateStoreProvider).read(session.user.id)).region ?? kDefaultRegion;
+    }
     if (ref.mounted && ref.read(accountProvider) == session && region != ref.read(appRegionProvider)) {
       unawaited(ref.read(appRegionProvider.notifier).set(region, persist: false));
     }

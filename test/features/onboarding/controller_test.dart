@@ -59,6 +59,13 @@ class _UnreadableDrafts extends MemoryDraftStore {
   Future<Object?> read(String userId) async => draftUnreadable;
 }
 
+/// El llavero solo deja guardar el del invitado: la copia para la cuenta falla.
+class _NoCopyDrafts extends MemoryDraftStore {
+  @override
+  Future<bool> write(String userId, Map<String, dynamic> draft) async =>
+      userId == anonDraftId && await super.write(userId, draft);
+}
+
 class _FakeRepo implements OnboardingRepository {
   WelcomeStatus statusValue = _noStatus;
 
@@ -284,6 +291,22 @@ void main() {
       expect(saved('anon')?['position'], OnboardingSteps.payments);
     });
 
+    test('si el llavero no deja guardar, no sigue como si estuviera guardado; al reintentar, sí', () async {
+      final c = await anon();
+      final controller = await open(c, guest);
+      controller.go(OnboardingSteps.payments);
+      store.failing = true;
+      await controller.finish();
+      expect(stateOf(c, guest).outcome, isNull);
+      expect(stateOf(c, guest).error, isNotNull);
+      expect(stateOf(c, guest).busy, isNull);
+
+      store.failing = false;
+      await controller.finish();
+      expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
+      expect(saved('anon')?['position'], OnboardingSteps.payments);
+    });
+
     test('elige objetivo, responde, cierra la app y al abrirla sigue donde iba', () async {
       final first = await anon();
       final controller = await open(first, guest);
@@ -364,6 +387,16 @@ void main() {
       expect(s.draft.balance, '5000');
       expect(saved('u1')?['balance'], '5000');
       expect(store.data.containsKey('anon'), isFalse);
+    });
+
+    test('si la copia para la cuenta no quedó escrita, el borrador anon no se borra', () async {
+      store = _NoCopyDrafts();
+      await store.write('anon', _draftJson(position: 9, balance: '5000'));
+      final c = await bootFake();
+      await open(c);
+      expect(stateOf(c).draft.balance, '5000');
+      expect(saved('u1'), isNull);
+      expect(saved('anon')?['balance'], '5000');
     });
 
     test('sin cuenta los montos van en pesos: con una cuenta en otra moneda se retoma en País', () async {

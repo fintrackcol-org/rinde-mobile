@@ -16,6 +16,7 @@ import 'core/i18n/tr.dart';
 import 'core/purchases/purchases_starter.dart';
 import 'core/region/region.dart';
 import 'core/region/region_provider.dart';
+import 'features/entry/application/first_open.dart';
 import 'features/home/application/home_providers.dart';
 import 'features/notifications/data/push_messaging.dart';
 
@@ -27,14 +28,16 @@ Future<void> main() async {
   // para abrir con el idioma y el formato de dinero correctos. También si los montos van ocultos:
   // así ninguna cifra alcanza a verse antes de saberlo. A la par arranca Firebase (avisos push): sin
   // google-services.json quedan apagados y la app sigue igual. También las compras (RevenueCat): sin
-  // REVENUECAT_API_KEY quedan apagadas.
+  // REVENUECAT_API_KEY quedan apagadas. Recién instalada, se borra lo que un invitado anterior dejó en el
+  // llavero (iPhone).
   final translations = await Translations.load(rootBundle);
-  final (saved, hidden, theme, push, _) = await (
+  final (saved, hidden, theme, push, _, _) = await (
     RegionStore().read(),
     const HiddenAmountsStore().read(),
     ThemeStore().read(),
     FirebasePushMessaging.start(),
     startPurchases(AppConfig.fromEnvironment()),
+    forgetGuestAfterReinstall(),
   ).wait;
   // Reportes de fallos (Crashlytics), si Firebase arrancó: solo la versión publicada envía, para que las
   // pruebas no ensucien el tablero. Van el error, la pila y el modelo del teléfono; nada de la cuenta.

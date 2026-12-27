@@ -16,6 +16,7 @@ import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
 import 'package:rinde_mobile/features/entry/presentation/entry_screen.dart';
 import 'package:rinde_mobile/features/home/data/home_repository.dart';
 import 'package:rinde_mobile/features/home/presentation/home_screen.dart';
+import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
 
 import '../../support/fake_home_repository.dart';
@@ -72,6 +73,7 @@ class _Entry {
   Future<bool> Function() pendingSources = () async => false;
   int statusCalls = 0;
   final auth = _Auth();
+  final drafts = MemoryDraftStore();
 
   late final router = GoRouter(
     initialLocation: Routes.app,
@@ -92,6 +94,7 @@ class _Entry {
           sessionStorageProvider.overrideWithValue(MemorySessionStorage(_session)),
           sessionControllerProvider.overrideWith(_SignedIn.new),
           authRepositoryProvider.overrideWithValue(auth),
+          draftStoreProvider.overrideWithValue(drafts),
           homeRepositoryProvider.overrideWithValue(FakeHomeRepository()),
           profileProvider.overrideWith((ref, _) => profile()),
           welcomeStatusProvider.overrideWith((ref, _) {
@@ -278,6 +281,14 @@ void main() {
       await entry.open(tester);
       expect(_showing(), 'inicio');
       expect(entry.location, Routes.app);
+    });
+
+    testWidgets('el Inicio no borra lo que alguien respondió sin cuenta en este celular', (tester) async {
+      final entry = _Entry();
+      await entry.drafts.write(anonDraftId, {'v': 2, 'balance': '5000'});
+      await entry.open(tester);
+      expect(_showing(), 'inicio');
+      expect(await entry.drafts.read(anonDraftId), {'v': 2, 'balance': '5000'});
     });
 
     testWidgets('bienvenida hecha: se queda en el Inicio, con o sin movimientos', (tester) async {

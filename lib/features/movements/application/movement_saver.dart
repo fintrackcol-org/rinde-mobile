@@ -21,6 +21,10 @@ import 'movements_controller.dart';
 /// muestra el error de red).
 const kMaxPendingMovements = 50;
 
+/// El tope del invitado, que no tiene servidor adonde subirlos: lo que recibe el cálculo de su cifra libre
+/// (contrato B04-1 §5.6).
+const kMaxGuestMovements = 200;
+
 /// El aviso de la regla `cardDropped` (sync.service.js:54-72, MovementList.jsx:138-139): el gasto
 /// SÍ quedó guardado, pero sin la tarjeta, porque ya no existe.
 const kCardDroppedMessage =
@@ -315,7 +319,8 @@ class PendingState {
 }
 
 /// Cola por usuario en `rinde.pendientes.<userId>`.
-final pendingStoreProvider = Provider<JsonListStore>((ref) => const SecureJsonListStore('rinde.pendientes.'));
+const securePendingStore = SecureJsonListStore('rinde.pendientes.');
+final pendingStoreProvider = Provider<JsonListStore>((ref) => securePendingStore);
 
 /// Cola de pendientes del ingreso vigente. Otra cuenta lee la suya.
 class PendingMovements extends AsyncNotifier<PendingState> {
@@ -344,6 +349,9 @@ class PendingMovements extends AsyncNotifier<PendingState> {
     return written != null && written.isAfter(from.updatedAt!) ? written : from.updatedAt!;
   }
 
+  /// Lo del invitado no se sube solo: se queda en el teléfono hasta que lo guarde en una cuenta (B04-3).
+  bool get _guest => ref.read(accountProvider)?.guest ?? false;
+
   /// Cada cuánto se reintenta sola la cola mientras tenga pendientes.
   @visibleForTesting
   static Duration retryEvery = const Duration(seconds: 30);
@@ -352,7 +360,7 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   /// si la persona se queda en la misma pantalla (se vio en un teléfono real, 28-nov-2026).
   // shortcut: reintenta por tiempo, sin detectar la red; cambiar por un aviso de conexión si se agrega esa dependencia.
   void _schedule() {
-    if (!ref.mounted || (state.value?.waitingCount ?? 0) == 0) {
+    if (!ref.mounted || _guest || (state.value?.waitingCount ?? 0) == 0) {
       _timer?.cancel();
       _timer = null;
       return;
@@ -442,9 +450,10 @@ class PendingMovements extends AsyncNotifier<PendingState> {
   /// false si no cabe (tope o cola ilegible): quien llama muestra el error de red.
   Future<bool> enqueue(String localId, MovementInput input, {String? cardName, String? cardLast4}) async {
     var added = false;
+    final max = _guest ? kMaxGuestMovements : kMaxPendingMovements;
     final ok = await _change((s) {
       final others = s.items.where((p) => p.localId != localId).toList();
-      if (s.waitingCount - s.items.length + others.length >= kMaxPendingMovements) return s;
+      if (s.waitingCount - s.items.length + others.length >= max) return s;
       added = true;
       return s.copyWith(
         items: [
@@ -838,7 +847,7 @@ class MovementSaver {
   /// Crea con el localId que el formulario guarda ([newLocalId]). Sin conexión (o si se venció la
   /// espera) queda en la cola y devuelve el movimiento con `pending: true`. Si la cola no lo acepta,
   /// o el servidor lo rechaza, lanza el error. [cardName] y [cardLast4]: la etiqueta de la tarjeta
-  /// de `input.card`, para que el pendiente se vea con su tarjeta.
+  /// de `input.card`, para que el pendiente se vea con su tarjeta. Lo del invitado siempre va a la cola.
   Future<Movement> create(
     MovementInput input, {
     required String localId,
@@ -851,7 +860,8 @@ class MovementSaver {
       created = await _repo.create(input, localId: localId);
     } on ApiException catch (e) {
       // Si la cuenta cambió mientras iba el envío, no se mete en la cola de la otra persona.
-      if (!e.isNetwork || _ref.read(accountProvider)?.user.id != owner) rethrow;
+      final offline = e.isNetwork || e.code == ApiCodes.guestNoBackend;
+      if (!offline || _ref.read(accountProvider)?.user.id != owner) rethrow;
       if (!await _queue.enqueue(localId, input, cardName: cardName, cardLast4: cardLast4)) rethrow;
       return PendingMovement(
         localId: localId,

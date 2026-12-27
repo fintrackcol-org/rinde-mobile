@@ -5,7 +5,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Avisos push (Android 13+ los muestra solo con este permiso; la app lo pide al entrar al Inicio). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Sin copias de seguridad: lo guardado va cifrado y en otro teléfono quedaría ilegible (B04-1, A5). -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Rinde"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

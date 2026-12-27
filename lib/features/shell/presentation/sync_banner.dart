@@ -8,6 +8,7 @@ import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../../design/widgets/rinde_icon.dart';
+import '../../auth/application/session_controller.dart';
 import '../../movements/application/movement_saver.dart';
 import '../../movements/domain/conflict_message.dart';
 
@@ -22,6 +23,8 @@ class SyncBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(trProvider);
     final p = context.palette;
+    // Lo del invitado no espera ninguna sincronización: vive en este celular.
+    if (ref.watch(accountProvider)?.guest ?? false) return const SizedBox.shrink();
     final state = ref.watch(pendingMovementsProvider).value;
     final pending = state?.waitingCount ?? 0;
     // cardDropped y dateClamped sí se guardaron: son avisos de la lista, no rechazos (useOfflineSync.js).
