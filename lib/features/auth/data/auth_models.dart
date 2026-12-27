@@ -1,6 +1,8 @@
 /// Modelos del contrato de autenticación de la API de Rinde (`/api/v1/auth`, `/api/v1/users`).
 library;
 
+import '../../../core/storage/guest_keychain.dart' show anonDraftId;
+
 /// Usuario que devuelven login, Google y verify-email: solo `{ id, email, name }`.
 class AuthUser {
   const AuthUser({required this.id, required this.email, this.name});
@@ -26,15 +28,18 @@ class Session {
     required this.accessToken,
     required this.refreshToken,
     this.demo = false,
+    this.guest = false,
   });
 
   /// Respuesta 200 de login, google y verify-email (y la sesión guardada, que agrega `demo`).
-  factory Session.fromJson(Map<String, dynamic> json) => Session(
-    user: AuthUser.fromJson(_map(json, 'user')),
-    accessToken: _string(json, 'accessToken'),
-    refreshToken: _string(json, 'refreshToken'),
-    demo: json['demo'] == true,
-  );
+  factory Session.fromJson(Map<String, dynamic> json) => json['guest'] == true
+      ? Session.guest()
+      : Session(
+          user: AuthUser.fromJson(_map(json, 'user')),
+          accessToken: _string(json, 'accessToken'),
+          refreshToken: _string(json, 'refreshToken'),
+          demo: json['demo'] == true,
+        );
 
   /// Sesión sintética del MODO DEMOSTRACIÓN. No es una cuenta: no tiene tokens del servidor y el
   /// cliente HTTP se niega a usarla.
@@ -45,16 +50,30 @@ class Session {
     demo: true,
   );
 
+  /// Quien usa la app sin cuenta: lo suyo vive en este celular. No tiene tokens y el cliente HTTP se niega
+  /// a usarla. Sin `const`: cada entrada es otra sesión y no hereda los datos que quedaron en memoria.
+  factory Session.guest() => Session(
+    user: AuthUser(id: anonDraftId, email: ''),
+    accessToken: '',
+    refreshToken: '',
+    guest: true,
+  );
+
   final AuthUser user;
   final String accessToken;
   final String refreshToken;
   final bool demo;
+  final bool guest;
+
+  /// No es una cuenta del servidor: no tiene a quién avisarle nada.
+  bool get local => demo || guest;
 
   Session copyWith({AuthUser? user, String? accessToken, String? refreshToken}) => Session(
     user: user ?? this.user,
     accessToken: accessToken ?? this.accessToken,
     refreshToken: refreshToken ?? this.refreshToken,
     demo: demo,
+    guest: guest,
   );
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +81,7 @@ class Session {
     'accessToken': accessToken,
     'refreshToken': refreshToken,
     if (demo) 'demo': true,
+    if (guest) 'guest': true,
   };
 }
 

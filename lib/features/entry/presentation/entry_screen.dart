@@ -18,7 +18,6 @@ import '../../../design/widgets/rinde_spinner.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../home/presentation/home_screen.dart';
-import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/data/onboarding_repository.dart';
 
 /// Entrada a la app con sesión. Primero trae el perfil (GET /users/me), porque el login no dice
@@ -30,7 +29,8 @@ class EntryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(profileProvider(ref.watch(accountProvider)));
+    final account = ref.watch(accountProvider);
+    final profile = ref.watch(profileProvider(account));
     // Lo último que se supo manda: ni una recarga ni su fallo levantan el bloqueo de los términos.
     if (profile.value?.termsAccepted == false) {
       // Superficie clara: iconos oscuros en la barra de estado (con fondo oscuro, claros).
@@ -46,6 +46,8 @@ class EntryScreen extends ConsumerWidget {
     return switch (profile) {
       // Solo espera la primera vez: un fallo deja pasar, y una recarga (o su reintento) no tapa el Inicio.
       _ when profile.isLoading && !profile.hasValue && !profile.hasError => const _Loading(),
+      // El invitado no tiene en el servidor una bienvenida por la cual preguntar.
+      _ when account?.guest ?? false => const HomeScreen(),
       _ => const _WelcomeGate(),
     };
   }
@@ -166,7 +168,6 @@ class _WelcomeGate extends ConsumerStatefulWidget {
 class _WelcomeGateState extends ConsumerState<_WelcomeGate> {
   /// Destino al que ya se mandó: cada decisión navega una sola vez, no en cada redibujado.
   String? _sent;
-  bool _anonCleared = false;
 
   @override
   Widget build(BuildContext context) {
@@ -186,11 +187,6 @@ class _WelcomeGateState extends ConsumerState<_WelcomeGate> {
         : fresh.welcomeDone && pending.value == true && !deferred
         ? Routes.onboardingQuestions
         : null;
-    if (fresh != null && target != Routes.onboarding && !_anonCleared) {
-      // Cuenta que no pasa por la bienvenida completa: el borrador de quien respondió sin cuenta sobra.
-      _anonCleared = true;
-      unawaited(ref.read(draftStoreProvider).clear(anonDraftId));
-    }
     if (target == null) {
       _sent = null;
     } else if (_sent != target) {

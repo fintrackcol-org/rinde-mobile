@@ -290,9 +290,12 @@ void main() {
     expect(c.read(sessionControllerProvider).value?.signedIn, isFalse);
   });
 
-  test('en la demostración o sin Firebase no pregunta ni registra nada', () async {
-    final demo = await open(session: Session.demo('nuevo'));
-    await demo.read(pushControllerProvider).onHome(offer: offer);
+  test('en la demostración, de invitado o sin Firebase no pregunta ni registra nada', () async {
+    for (final session in [Session.demo('nuevo'), Session.guest()]) {
+      final c = await open(session: session);
+      await c.read(pushControllerProvider).onHome(offer: offer);
+      expect(await c.read(pushControllerProvider).askFromSettings(), isNull);
+    }
     final off = await open(withFirebase: false);
     await off.read(pushControllerProvider).onHome(offer: offer);
     await off.read(sessionControllerProvider.notifier).signOut();

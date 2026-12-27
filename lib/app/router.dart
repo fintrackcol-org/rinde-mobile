@@ -22,6 +22,7 @@ import '../features/export/presentation/export_screen.dart';
 import '../features/money/presentation/fix_balance_screen.dart';
 import '../features/money/presentation/my_money_screen.dart';
 import '../features/money/presentation/payments_screen.dart';
+import '../features/guest/presentation/save_account_screen.dart';
 import '../features/home/domain/home_dates.dart';
 import '../features/insights/presentation/insights_screen.dart';
 import '../features/movements/domain/movement.dart';
@@ -47,12 +48,21 @@ import '../features/welcome/presentation/welcome_screen.dart';
 import 'routes.dart';
 import 'error_screens.dart';
 
+/// Lo que el invitado puede abrir dentro de la app. Lo demás lo lleva a «Guardar en mi cuenta».
+/// Anotar entra aquí con B05-1.
+const _guestRoutes = {Routes.app, Routes.movements, Routes.saveAccount};
+
 /// Decide adónde va la persona según la sesión. Es una función pura para poder probarla.
 String? sessionRedirect({required AsyncValue<SessionState> session, required String location}) {
   if (!session.hasValue && !session.hasError) return location == Routes.boot ? null : Routes.boot;
   final signedIn = session.value?.signedIn ?? false;
   final inApp = location == Routes.app || location.startsWith('${Routes.app}/');
   if (signedIn) return inApp ? null : Routes.app;
+  if (session.value?.guest ?? false) {
+    if (inApp) return _guestRoutes.contains(location) ? null : Routes.saveAccount;
+    // Las preguntas y las pantallas para entrar o crear la cuenta siguen abiertas.
+    return location == Routes.boot || location == Routes.welcome ? Routes.app : null;
+  }
   // Sin sesión: al abrir la app, bienvenida; si estaba dentro (cerró sesión o venció), login,
   // como en Rinde Web.
   if (location == Routes.boot) return Routes.welcome;
@@ -127,6 +137,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.movements,
         pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const MovementsScreen()),
+      ),
+      GoRoute(
+        path: Routes.saveAccount,
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const SaveAccountScreen()),
       ),
       GoRoute(
         path: Routes.record,
