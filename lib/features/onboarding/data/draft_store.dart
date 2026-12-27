@@ -3,9 +3,14 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../domain/onboarding_draft.dart';
+
 /// [DraftStore.read] no pudo leer (p. ej. teléfono bloqueado). No es lo mismo que «no hay borrador»:
 /// sobre esto no se escribe ni se borra.
 const draftUnreadable = 'borrador ilegible';
+
+/// Id del borrador de quien aún no tiene cuenta.
+const anonDraftId = 'anon';
 
 /// Dónde vive el BORRADOR LOCAL de la bienvenida. Una clave por usuario (`rinde.bienvenida.<id>`,
 /// la misma idea de la web) y cifrado, porque tiene montos de plata. Nunca se registra en logs.
@@ -74,3 +79,11 @@ class MemoryDraftStore implements DraftStore {
 }
 
 final draftStoreProvider = Provider<DraftStore>((ref) => const SecureDraftStore());
+
+/// El objetivo que se eligió sin cuenta en este celular; null si no hay o si el borrador no se entiende.
+Future<String?> savedGuestGoal(DraftStore store) async {
+  final raw = await store.read(anonDraftId);
+  if (raw is! Map || OnboardingDraft.isNewer(raw)) return null;
+  final goal = raw['improveFirst'];
+  return improveFirstOptions.contains(goal) ? goal as String : null;
+}
