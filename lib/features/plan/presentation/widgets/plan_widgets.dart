@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/i18n/tr.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
 import '../../../home/data/home_models.dart' show BudgetLevel;
@@ -70,4 +73,19 @@ class PlanAlert extends StatelessWidget {
       ),
     );
   }
+}
+
+/// La recarga falló y se ve lo último que llegó. Va arriba, antes de las cifras: así nadie decide con una
+/// plata vieja creyendo que es la de hoy.
+class StaleNotice extends ConsumerWidget {
+  const StaleNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(bottom: RindeSpace.s3),
+    child: RindeBanner(
+      message: ref.watch(trProvider)('Lo que ves puede estar desactualizado: es lo último que llegó.'),
+      tone: RindeBannerTone.info,
+    ),
+  );
 }
