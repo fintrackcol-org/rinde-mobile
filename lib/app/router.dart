@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/analytics/analytics.dart';
+import '../core/analytics/screen_observer.dart';
 import '../features/account/presentation/account_screen.dart';
 import '../features/account/presentation/invite_screen.dart';
 import '../features/account/presentation/plans_screen.dart';
@@ -25,6 +27,7 @@ import '../features/money/presentation/payments_screen.dart';
 import '../features/guest/presentation/save_account_screen.dart';
 import '../features/home/domain/home_dates.dart';
 import '../features/insights/presentation/insights_screen.dart';
+import '../features/lessons/presentation/lesson_screen.dart';
 import '../features/movements/domain/movement.dart';
 import '../features/movements/presentation/detail/movement_detail_screen.dart';
 import '../features/movements/presentation/list/movements_screen.dart';
@@ -240,6 +243,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/app/lecciones/:id',
+        builder: (_, state) => LessonScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: '/app/transacciones/:id',
         builder: (_, state) => MovementDetailScreen(movementId: state.pathParameters['id']!),
       ),
@@ -249,7 +256,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  final stopScreens = watchScreens(router, ref.read(analyticsProvider));
   ref.onDispose(() {
+    stopScreens();
     router.dispose();
     refresh.dispose();
   });

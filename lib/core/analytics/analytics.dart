@@ -201,7 +201,7 @@ const pantallas = {
   'mi_plata_corregir', 'ingresos', 'gastos', 'por_confirmar', 'presupuestos', 'presupuestos_detalle',
   'metas', 'metas_detalle', 'vacas', 'vacas_detalle', 'vacas_unirse', 'tarjetas', 'tarjetas_detalle',
   'calendario', 'cuentas', 'cuentas_detalle', 'cuentas_abonos', 'insights', 'transacciones_detalle',
-  'transacciones_editar', 'transacciones_exportar', 'renta', 'liquidez',
+  'transacciones_editar', 'transacciones_exportar', 'renta', 'liquidez', 'lecciones_detalle',
 };
 
 const _metodoCuenta = {'google', 'correo'};

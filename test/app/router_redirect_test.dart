@@ -51,6 +51,7 @@ void main() {
       expect(_go(_signedOut, Routes.app), Routes.login);
       expect(_go(_signedOut, '${Routes.app}/movimientos'), Routes.login);
       expect(_go(_signedOut, Routes.saveAccount), Routes.login);
+      expect(_go(_signedOut, Routes.lesson('demo')), Routes.login);
     });
 
     test('una ruta que solo empieza igual que /app no cuenta como dentro', () {
@@ -91,6 +92,7 @@ void main() {
     test('dentro de /app se queda', () {
       expect(_go(_signedIn, Routes.app), isNull);
       expect(_go(_signedIn, '${Routes.app}/movimientos'), isNull);
+      expect(_go(_signedIn, Routes.lesson('demo')), isNull);
     });
   });
 
@@ -127,6 +129,7 @@ void main() {
         Routes.debts,
         Routes.cards,
         Routes.vacas,
+        Routes.lesson('demo'),
         Routes.notifications,
         Routes.insights,
         Routes.export,
