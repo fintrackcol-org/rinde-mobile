@@ -188,8 +188,8 @@ class AnalyticsLayer implements Analytics {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lista cerrada del catálogo E0-8. Agregar un evento, parámetro o pantalla es cambiar el catálogo y
-// esto en el mismo PR.
+// Lista cerrada del catálogo E0-8. Agregar un evento, parámetro o pantalla es cambiar el catálogo (repo
+// fintrack) y esto el mismo día.
 
 /// Llaves que se rechazan si el nombre del parámetro las contiene (§3.1), sin mayúsculas ni tildes.
 const llavesProhibidas = ['monto', 'texto', 'emocion', 'kakeibo', 'perfil', 'respuesta'];

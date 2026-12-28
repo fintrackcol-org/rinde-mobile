@@ -75,6 +75,11 @@ void main() {
     });
   });
 
+  test('el id de la lección va codificado en su ruta', () {
+    expect(Routes.lesson('L05'), '/app/lecciones/L05');
+    expect(Routes.lesson('a/b'), '/app/lecciones/a%2Fb');
+  });
+
   group('con sesión', () {
     test('las pantallas de acceso y /arranque van a /app', () {
       for (final l in [

@@ -8,13 +8,16 @@ import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/core/analytics/analytics.dart';
 import 'package:rinde_mobile/core/analytics/screen_observer.dart';
 
-import 'analytics_test.dart' show FakeSink, layer;
+import '../../support/fake_analytics.dart';
 
-/// Rutas de /app que a propósito no se registran. Las del invitado no tienen permiso leído.
+/// Rutas de /app que a propósito no se registran: «Guardar en mi cuenta» solo la ve el invitado.
 const _sinRegistro = {'/app/guardar'};
 
 /// Un router con las plantillas de la app y pantallas vacías: aquí solo importa la navegación.
-Future<GoRouter> _pump(WidgetTester tester, Analytics analytics) async {
+Future<GoRouter> _pump(WidgetTester tester, Analytics analytics) async =>
+    (await _pumpConCierre(tester, analytics)).$1;
+
+Future<(GoRouter, VoidCallback)> _pumpConCierre(WidgetTester tester, Analytics analytics) async {
   GoRoute ruta(String path) => GoRoute(path: path, builder: (_, _) => const SizedBox());
   final router = GoRouter(
     initialLocation: '/login',
@@ -35,7 +38,8 @@ Future<GoRouter> _pump(WidgetTester tester, Analytics analytics) async {
     ],
   );
   addTearDown(router.dispose);
-  addTearDown(watchScreens(router, analytics));
+  final stop = watchScreens(router, analytics);
+  addTearDown(stop);
   await tester.pumpWidget(
     Directionality(
       textDirection: TextDirection.ltr,
@@ -43,7 +47,7 @@ Future<GoRouter> _pump(WidgetTester tester, Analytics analytics) async {
     ),
   );
   await tester.pumpAndSettle();
-  return router;
+  return (router, stop);
 }
 
 List<Object?> _vistas(FakeSink sink) => [for (final e in sink.events) e.$2['pantalla']];
@@ -87,7 +91,7 @@ void main() {
     }
   });
 
-  test('cada ruta de /app está en el catálogo y cada valor del catálogo tiene su ruta', () {
+  test('cada ruta de /app está en `pantallas` y cada valor de `pantallas` tiene su ruta', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final plantillas = [
@@ -145,6 +149,34 @@ void main() {
     for (final privado in ['secreta', 'otra-meta', 'L05', 'K7M2QX', 'lado', 'debo']) {
       expect(todo, isNot(contains(privado)));
     }
+  });
+
+  testWidgets('otro id, o la misma ruta encima, es otra pantalla', (tester) async {
+    final sink = FakeSink();
+    final analytics = layer(sink, strict: true);
+    await analytics.setEnabled(true);
+    final router = await _pump(tester, analytics);
+    router.go('/app/metas/1');
+    await tester.pumpAndSettle();
+    router.go('/app/metas/2');
+    await tester.pumpAndSettle();
+    expect(_vistas(sink), ['metas_detalle', 'metas_detalle']);
+    unawaited(router.push('/app/metas/2'));
+    await tester.pumpAndSettle();
+    expect(_vistas(sink), hasLength(3));
+  });
+
+  testWidgets('al dejar de escuchar no registra más', (tester) async {
+    final sink = FakeSink();
+    final analytics = layer(sink, strict: true);
+    await analytics.setEnabled(true);
+    final (router, stop) = await _pumpConCierre(tester, analytics);
+    router.go('/app');
+    await tester.pumpAndSettle();
+    stop();
+    router.go('/app/planear');
+    await tester.pumpAndSettle();
+    expect(_vistas(sink), ['inicio']);
   });
 
   testWidgets('apagada no llega nada a Firebase, ni después al encenderla', (tester) async {

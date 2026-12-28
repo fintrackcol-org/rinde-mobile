@@ -60,6 +60,7 @@ abstract final class Routes {
 
   /// Una lección de Rin. La abren su tarjeta del Inicio (B10-4c) y los avisos.
   static String lesson(String id) => '/app/lecciones/${Uri.encodeComponent(id)}';
+
   static const cards = '/app/tarjetas';
   static String card(String id) => '/app/tarjetas/$id';
 

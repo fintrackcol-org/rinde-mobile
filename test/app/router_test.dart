@@ -66,6 +66,8 @@ import 'package:rinde_mobile/features/vacas/presentation/vaca_detail_screen.dart
 import 'package:rinde_mobile/features/vacas/presentation/vaca_join_screen.dart';
 import 'package:rinde_mobile/features/vacas/presentation/vacas_screens.dart';
 
+import '../support/fake_analytics.dart';
+
 const _session = Session(
   user: AuthUser(id: 'u1', email: 'ana@rinde.co'),
   accessToken: 'a',
@@ -204,6 +206,29 @@ void main() {
     await _settle(tester);
     expect(tester.widget<LessonScreen>(find.byType(LessonScreen)).id, 'demo');
     expect(analytics.screens, ['inicio', 'lecciones_detalle']);
+  });
+
+  testWidgets('un invitado no manda ninguna pantalla, aunque antes hubiera una cuenta con permiso', (
+    tester,
+  ) async {
+    final sink = FakeSink();
+    final analytics = layer(sink, strict: true);
+    await analytics.setEnabled(true);
+    final router = await _pumpApp(tester, session: _session, analytics: analytics);
+    expect(sink.events, isNotEmpty);
+    final controller = ProviderScope.containerOf(tester.element(find.byType(RindeApp)))
+        .read(sessionControllerProvider.notifier);
+    unawaited(controller.signOut());
+    await _settle(tester);
+    sink.events.clear();
+    unawaited(controller.enterAsGuest());
+    await _settle(tester);
+    router.go(Routes.app);
+    await _settle(tester);
+    router.go(Routes.movements);
+    await _settle(tester);
+    expect(_location(router), Routes.movements);
+    expect(sink.events, isEmpty);
   });
 
   testWidgets('con sesión, /app abre la entrada y cada pestaña abre con la suya marcada', (tester) async {
