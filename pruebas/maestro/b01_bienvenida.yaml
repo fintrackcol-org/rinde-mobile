@@ -47,30 +47,34 @@ tags:
     text: 'Continuar'
     enabled: true
 
-# Pregunta 1: ingresos (income_step.dart). En las preguntas el botón dice «Seguir».
+# Pregunta 1: ingresos (income_step.dart). El botón se enciende al marcar una fuente.
 - extendedWaitUntil:
     visible: '(?s)¿Cómo te entra la plata\?.*'
     timeout: 15000
-- tapOn: '(?s)Sueldo fijo.*'
-- extendedWaitUntil:
-    visible: '(?s)¿Cuánto te pagan al mes\?.*'
-    timeout: 5000
+- tapOn: 'Sueldo'
+- assertVisible:
+    text: 'Sueldo'
+    checked: true
 - takeScreenshot: capturas/b01_bienvenida/03_ingresos
-- tapOn: 'Seguir'
+- tapOn:
+    text: 'Continuar'
+    enabled: true
 
-# Pregunta 2: saldo (balance_step.dart). El campo recibe el foco solo al abrir.
+# Pregunta 2: saldo (balance_step.dart). El campo recibe el foco solo al abrir: no se toca,
+# porque se llama igual que el título.
 - extendedWaitUntil:
-    visible: '(?s)¿Cuánta plata tienes hoy, más o menos\?.*'
+    visible: '(?s)¿Cuánta plata tienes hoy\?.*'
     timeout: 15000
-- tapOn: '(?s)Total aproximado.*'
 - inputText: '500000'
-# Sin cerrar el teclado: «Seguir» debe quedar a la vista encima de él.
+# Sin cerrar el teclado: «Continuar» debe quedar a la vista encima de él.
 - takeScreenshot: capturas/b01_bienvenida/04_saldo_con_teclado
-- tapOn: 'Seguir'
+- tapOn:
+    text: 'Continuar'
+    enabled: true
 
-# Pregunta 3: pagos fijos (payments_step.dart). Aquí se cierra la app.
+# Pregunta 3: pagos por delante (payments_step.dart). Aquí se cierra la app.
 - extendedWaitUntil:
-    visible: '(?s)¿Qué pagos fijos tienes\?.*'
+    visible: '(?s)¿Qué pagos tienes por delante\?.*'
     timeout: 15000
 - takeScreenshot: capturas/b01_bienvenida/05_pagos_antes_de_cerrar
 
@@ -79,7 +83,7 @@ tags:
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: '(?s)¿Qué pagos fijos tienes\?.*'
+    visible: '(?s)¿Qué pagos tienes por delante\?.*'
     timeout: 30000
 # Maestro lee los textos antes de que se pinte la pantalla: sin esta espera la captura sale en blanco.
 - waitForAnimationToEnd:
@@ -96,10 +100,10 @@ tags:
 - hideKeyboard
 - tapOn: 'Atrás'
 - extendedWaitUntil:
-    visible: '(?s)¿Cuánto te pagan al mes\?.*'
+    visible: '(?s)¿Cómo te entra la plata\?.*'
     timeout: 10000
 - assertVisible:
-    text: '(?s)Sueldo fijo.*'
+    text: 'Sueldo'
     checked: true
 - takeScreenshot: capturas/b01_bienvenida/08_ingresos_conservados
 

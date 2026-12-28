@@ -12,6 +12,7 @@ import '../../../../design/widgets/rinde_money_field.dart';
 import '../../../rin/rin.dart';
 import '../../application/onboarding_controller.dart';
 import '../../data/onboarding_repository.dart';
+import '../../domain/commitments.dart';
 import '../../domain/onboarding_flow.dart';
 import '../widgets/onboarding_shell.dart';
 import '../../../auth/application/session_controller.dart';
@@ -51,12 +52,19 @@ class BalanceStep extends ConsumerWidget {
         : ref.watch(welcomeStatusProvider(ref.watch(accountProvider))).value?.balance;
     final savedOther = saved != null && saved != moneyValue(balance) ? saved : null;
 
+    final draft = state.draft;
+    final note = draft.items.any((i) => i.type == PaymentType.cuota)
+        ? t('Incluye la plata que tienes para la cuota. Yo la descuento después.')
+        : draft.items.isEmpty && draft.paymentsReviewed == true
+        ? t('Desde ahí empezamos a sumar y restar.')
+        : t('Incluye también la plata para tus pagos. Yo la descuento después.');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StepTitle(
           label,
-          subtitle: t('Suma el efectivo y lo que tienes en tus cuentas. No incluyas el próximo pago.'),
+          subtitle: t('Suma el efectivo y lo que tienes en tus cuentas. No incluyas tu próximo ingreso.'),
         ),
         if (savedOther != null) ...[
           const SizedBox(height: RindeSpace.s3),
@@ -114,7 +122,7 @@ class BalanceStep extends ConsumerWidget {
         const SizedBox(height: RindeSpace.s5),
         RinNote(
           rin: const Rin(compact: true, emotion: RinEmotion.tranquilo),
-          text: t('Incluye la plata que tienes para la cuota. Yo la descuento después.'),
+          text: note,
         ),
       ],
     );

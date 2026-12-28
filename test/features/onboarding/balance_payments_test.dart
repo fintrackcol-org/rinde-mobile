@@ -83,6 +83,7 @@ Future<ProviderContainer> _pump(
   ThemeData? theme,
   Size size = const Size(390, 844),
   List<CommitmentItem> items = const [],
+  bool? paymentsReviewed,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -91,7 +92,13 @@ Future<ProviderContainer> _pump(
   final session = Session.demo(scenario);
   final drafts = MemoryDraftStore();
   drafts.data[session.user.id] = jsonEncode(
-    OnboardingDraft(position: position, country: 'CO', language: 'es', items: items).toJson(),
+    OnboardingDraft(
+      position: position,
+      country: 'CO',
+      language: 'es',
+      items: items,
+      paymentsReviewed: paymentsReviewed,
+    ).toJson(),
   );
   final router = GoRouter(
     routes: [
@@ -222,10 +229,10 @@ void main() {
       final c = await _pump(tester, position: OnboardingSteps.balance);
       for (final text in [
         '¿Cuánta plata tienes hoy?',
-        'Suma el efectivo y lo que tienes en tus cuentas. No incluyas el próximo pago.',
+        'Suma el efectivo y lo que tienes en tus cuentas. No incluyas tu próximo ingreso.',
         'Pesos colombianos · COP',
         r'Si hoy no tienes saldo, puedes poner $0.',
-        'Incluye la plata que tienes para la cuota. Yo la descuento después.',
+        'Incluye también la plata para tus pagos. Yo la descuento después.',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
@@ -243,6 +250,26 @@ void main() {
       expect(welcomeBody(balance: _state(c).draft.balance)['balance'], isNull);
       expect(find.text('Dato de demostración'), findsNothing);
       await _end(tester);
+    });
+
+    testWidgets('la nota de Rin solo habla de la cuota si anotó una', (tester) async {
+      const cuota = 'Incluye la plata que tienes para la cuota. Yo la descuento después.';
+      const none = 'Desde ahí empezamos a sumar y restar.';
+      const other = 'Incluye también la plata para tus pagos. Yo la descuento después.';
+      const moto = CommitmentItem(key: 'k2', name: 'Moto', amount: '180000', type: PaymentType.cuota);
+      for (final (items, reviewed, note) in <(List<CommitmentItem>, bool?, String)>[
+        ([_arriendo, moto], null, cuota),
+        ([], true, none),
+        ([], false, other),
+        ([], null, other),
+        ([_arriendo], true, other),
+      ]) {
+        await _pump(tester, position: OnboardingSteps.balance, items: items, paymentsReviewed: reviewed);
+        for (final text in [cuota, none, other]) {
+          expect(find.text(text), text == note ? findsOneWidget : findsNothing, reason: '$note / $text');
+        }
+        await _end(tester);
+      }
     });
 
     testWidgets(r'$0 y «Completar después» quedan distintos; vacío no deja continuar', (tester) async {
