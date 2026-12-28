@@ -16,12 +16,13 @@ import '../../../home/presentation/widgets/home_money.dart';
 import '../../../home/presentation/widgets/home_tap.dart';
 import '../../../home/presentation/widgets/load_error_notice.dart';
 import '../../application/money_providers.dart';
+import '../../data/money_models.dart' show CalendarPayment;
 import '../../domain/commitment_rules.dart';
 import 'income_overview_card.dart' show moneyOf;
 
-/// «Pagos fijos del mes» de Mi plata (MiPlataMobile.jsx): los de este mes por día, tachados los de un
-/// día ya pasado (como la web, sin mirar si se pagaron: eso lo dice Pagos del mes). «Ver calendario»
-/// va a Calendario y la lista, o el vacío, a Pagos del mes.
+/// «Pagos fijos del mes» de Mi plata (MiPlataMobile.jsx): los de este mes por día. Se aparta de la web:
+/// solo se tacha lo que el servidor da por pagado, no todo lo de un día ya pasado (UX-1); un pago
+/// vencido dice «atrasado». «Ver calendario» va a Calendario y la lista, o el vacío, a Pagos del mes.
 class MonthCommitments extends ConsumerWidget {
   const MonthCommitments({super.key});
 
@@ -87,7 +88,12 @@ class MonthCommitments extends ConsumerWidget {
         );
       } else {
         final month = shortMonthName(today.month, region);
-        final now = isoDay(today);
+        // Si el calendario falla o no ha llegado, las filas van sin estado: no se supone que se pagó.
+        final payments = ref.watch(paymentCalendarProvider(account));
+        final status = {
+          if (!payments.isReloading)
+            for (final e in payments.value ?? const <CalendarPayment>[]) (e.id, e.date): e.status,
+        };
         body = HomeSurface(
           padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4),
           child: Column(
@@ -99,8 +105,11 @@ class MonthCommitments extends ConsumerWidget {
                   label: '${int.parse(date.substring(8))} $month · ${commitment.name}',
                   amount: money(commitment.amount),
                   money: money,
-                  // Las fechas AAAA-MM-DD se comparan como texto.
-                  past: date.compareTo(now) < 0,
+                  status: switch (status[(commitment.id, date)]) {
+                    'pagado' => (text: '· ${t('Pagado')}', paid: true),
+                    'atrasado' => (text: t('· atrasado'), paid: false),
+                    _ => null,
+                  },
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -139,14 +148,15 @@ class MonthCommitments extends ConsumerWidget {
   }
 }
 
-/// Una fila: «{día} {mes} · {nombre}» y el monto; con el día ya pasado, tachada.
+/// Una fila: «{día} {mes} · {nombre}» y el monto; pagada va tachada y vencida, en rojo. Las dos lo dicen
+/// también con palabras.
 class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.amount, required this.money, required this.past});
+  const _Row({required this.label, required this.amount, required this.money, this.status});
 
   final String label;
   final String amount;
   final HomeMoney money;
-  final bool past;
+  final ({String text, bool paid})? status;
 
   @override
   Widget build(BuildContext context) {
@@ -157,15 +167,27 @@ class _Row extends StatelessWidget {
       fit: true,
       style: RindeType.small.w(FontWeight.w600).copyWith(color: p.ink),
     );
-    final text = Text(
-      label,
+    final paid = status?.paid ?? false;
+    final text = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: label,
+            style: TextStyle(
+              decoration: paid ? TextDecoration.lineThrough : null,
+              decorationColor: p.ink.withValues(alpha: 0.3),
+            ),
+          ),
+          if (status case final s?)
+            TextSpan(
+              text: ' ${s.text}',
+              style: TextStyle(fontWeight: FontWeight.w600, color: s.paid ? p.positive : p.negative),
+            ),
+        ],
+      ),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: RindeType.small.copyWith(
-        color: past ? p.inkMuted : p.ink.withValues(alpha: 0.8),
-        decoration: past ? TextDecoration.lineThrough : null,
-        decorationColor: p.ink.withValues(alpha: 0.3),
-      ),
+      style: RindeType.small.copyWith(color: paid ? p.inkMuted : p.ink.withValues(alpha: 0.8)),
     );
     final stacked = largeText(context);
     return MergeSemantics(

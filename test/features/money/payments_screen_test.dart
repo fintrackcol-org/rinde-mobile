@@ -369,7 +369,7 @@ void main() {
       }
       // «Atrasado» se dice con texto, no solo con el color.
       expect(find.textContaining('· atrasado'), findsOneWidget);
-      expect(find.text('${_m(26900)} · 28 de noviembre · suscripción'), findsOneWidget);
+      expect(find.text('${_m(26900)} · 28 nov · suscripción'), findsOneWidget);
       expect(find.text('Pagado'), findsOneWidget);
       expect(_paid, findsNWidgets(2));
       for (final name in ['Arriendo', 'Internet', 'Netflix', 'Seguro']) {
@@ -401,6 +401,9 @@ void main() {
         );
       };
       await _pump(tester);
+      // Los dos botones a la vista: si no, el segundo toque cae en la barra de abajo.
+      await tester.ensureVisible(_paid.last);
+      await tester.pumpAndSettle();
       await tester.tap(_paid.first);
       await tester.pump();
       // El que guarda muestra el spinner; el otro (Netflix) está desactivado y no responde.
@@ -426,6 +429,9 @@ void main() {
       var reads = 0;
       repo.onCalendar = (_) => ++reads == 1 ? Future.value(_payments) : fresh.future;
       await _pump(tester);
+      // Los dos botones a la vista: si no, el segundo toque cae en la barra de abajo.
+      await tester.ensureVisible(_paid.last);
+      await tester.pumpAndSettle();
       await tester.tap(_paid.first);
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -1384,8 +1390,8 @@ void main() {
       await _pump(tester, route: Routes.myMoney);
       final section = find.byType(MonthCommitments);
       Finder inSection(Finder f) => find.descendant(of: section, matching: f);
-      expect(inSection(find.text('5 nov · Arriendo')), findsOneWidget);
-      expect(inSection(find.text('10 nov · Internet')), findsOneWidget);
+      expect(inSection(find.text('5 nov · Arriendo · Pagado')), findsOneWidget);
+      expect(inSection(find.text('10 nov · Internet · atrasado')), findsOneWidget);
       expect(inSection(find.text('28 nov · Netflix')), findsOneWidget);
       // El anual de marzo no es de este mes.
       expect(inSection(find.textContaining('Seguro')), findsNothing);
