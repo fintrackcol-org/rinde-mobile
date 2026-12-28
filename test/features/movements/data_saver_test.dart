@@ -201,6 +201,18 @@ void main() {
     expect((await pending()).items, isEmpty);
   });
 
+  test('lo del invitado no se reintenta por tiempo: no tiene adónde subirlo', () async {
+    final before = PendingMovements.retryEvery;
+    PendingMovements.retryEvery = const Duration(milliseconds: 20);
+    addTearDown(() => PendingMovements.retryEvery = before);
+    enter(Session.guest());
+    repo.onCreate = (_, _) async => throw const ApiException(code: ApiCodes.guestNoBackend);
+    await saver().create(inputOf, localId: 'm-1');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(repo.localIds, ['m-1'], reason: 'solo el intento de anotarlo');
+    expect(saved('anon'), hasLength(1));
+  });
+
   test(
     'tras enviar lo pendiente, los nombres de categorías que fallaron sin señal se vuelven a pedir',
     () async {

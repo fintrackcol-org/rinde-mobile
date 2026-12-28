@@ -404,6 +404,8 @@
  "El pago que viene": "O próximo pagamento",
  "Elige todas tus fuentes de ingreso.": "Escolha todas as suas fontes de renda.",
  "Fecha de pago": "Data do pagamento",
+ "Incluye también la plata para tus pagos. Yo la descuento después.": "Inclua também o dinheiro para os seus pagamentos. Eu desconto depois.",
+ "Desde ahí empezamos a sumar y restar.": "A partir daí começamos a somar e subtrair.",
  "Incluye la plata que tienes para la cuota. Yo la descuento después.": "Inclua o dinheiro que você tem para a parcela. Eu desconto depois.",
  "Lo reviso después": "Vejo isso depois",
  "Moto, celular o préstamo": "Moto, celular ou empréstimo",
@@ -417,7 +419,7 @@
  "Se repite cada mes": "Repete todo mês",
  "Si hoy no tienes saldo, puedes poner $0.": "Se hoje você não tem saldo, pode colocar $0.",
  "Sueldo": "Salário",
- "Suma el efectivo y lo que tienes en tus cuentas. No incluyas el próximo pago.": "Some o dinheiro em espécie e o que você tem nas contas. Não inclua o próximo pagamento que vai receber.",
+ "Suma el efectivo y lo que tienes en tus cuentas. No incluyas tu próximo ingreso.": "Some o dinheiro em espécie e o que você tem nas contas. Não inclua a sua próxima renda.",
  "Tarjeta de crédito": "Cartão de crédito",
  "Trabajo por mi cuenta": "Trabalho por conta própria",
  "Tus próximos pagos": "Seus próximos pagamentos",
@@ -429,5 +431,12 @@
  "¿Quitar este pago de tu lista?": "Tirar este pagamento da sua lista?",
  "¿Qué pagos tienes por delante?": "Quais pagamentos você tem pela frente?",
  "¿Qué vas a pagar?": "O que você vai pagar?",
- "¿Tienes algún pago pendiente?": "Você tem algum pagamento pendente?"
+ "¿Tienes algún pago pendiente?": "Você tem algum pagamento pendente?",
+ "Guardar en mi cuenta": "Salvar na minha conta",
+ "Con una cuenta gratis puedes recuperar tu plan y tus movimientos si cambias de celular.": "Com uma conta grátis você recupera seu plano e suas movimentações se trocar de celular.",
+ "Borrar mis datos": "Apagar meus dados",
+ "¿Borrar tus datos?": "Apagar seus dados?",
+ "Se borra de este celular todo lo que respondiste y anotaste. No se puede recuperar.": "Tudo o que você respondeu e anotou é apagado deste celular. Não dá para recuperar.",
+ "No pudimos borrar todo. Inténtalo de nuevo.": "Não conseguimos apagar tudo. Tente de novo.",
+ "Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.": "Para isso você precisa de uma conta. O que você anotou continua neste celular."
 }

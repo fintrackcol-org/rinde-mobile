@@ -15,6 +15,7 @@ const _signedIn = AsyncData(
   ),
 );
 const _signedOut = AsyncData(SessionState());
+final _guest = AsyncData(SessionState(session: Session.guest()));
 const _loading = AsyncLoading<SessionState>();
 final _error = AsyncError<SessionState>(Exception('llavero dañado'), StackTrace.empty);
 
@@ -49,6 +50,7 @@ void main() {
     test('dentro de /app (o una subruta) va a /login', () {
       expect(_go(_signedOut, Routes.app), Routes.login);
       expect(_go(_signedOut, '${Routes.app}/movimientos'), Routes.login);
+      expect(_go(_signedOut, Routes.saveAccount), Routes.login);
     });
 
     test('una ruta que solo empieza igual que /app no cuenta como dentro', () {
@@ -89,6 +91,57 @@ void main() {
     test('dentro de /app se queda', () {
       expect(_go(_signedIn, Routes.app), isNull);
       expect(_go(_signedIn, '${Routes.app}/movimientos'), isNull);
+    });
+  });
+
+  group('invitado', () {
+    test('al abrir la app, o si vuelve a la bienvenida, va al Inicio', () {
+      expect(_go(_guest, Routes.boot), Routes.app);
+      expect(_go(_guest, Routes.welcome), Routes.app);
+    });
+
+    test('el Inicio, Movimientos y «Guardar en mi cuenta» se abren', () {
+      for (final l in [Routes.app, Routes.movements, Routes.saveAccount]) {
+        expect(_go(_guest, l), isNull, reason: l);
+      }
+    });
+
+    test('sus preguntas y las pantallas para entrar o crear la cuenta también', () {
+      for (final l in [Routes.welcomeQuestions, Routes.login, Routes.register, Routes.forgot]) {
+        expect(_go(_guest, l), isNull, reason: l);
+      }
+    });
+
+    test('todo lo demás de la app lleva a «Guardar en mi cuenta»', () {
+      for (final l in [
+        Routes.record,
+        Routes.plan,
+        Routes.account,
+        Routes.onboarding,
+        Routes.onboardingQuestions,
+        Routes.myMoney,
+        Routes.income,
+        Routes.payments,
+        Routes.toConfirm,
+        Routes.goals,
+        Routes.debts,
+        Routes.cards,
+        Routes.vacas,
+        Routes.notifications,
+        Routes.insights,
+        Routes.export,
+        '${Routes.vacas}/unirse/ABC123',
+        '/app/una-pantalla-nueva',
+      ]) {
+        expect(_go(_guest, l), Routes.saveAccount, reason: l);
+      }
+    });
+
+    test('no cuenta como sesión iniciada', () {
+      expect(_guest.value.signedIn, isFalse);
+      expect(_guest.value.guest, isTrue);
+      expect(_signedIn.value.guest, isFalse);
+      expect(_signedOut.value.guest, isFalse);
     });
   });
 

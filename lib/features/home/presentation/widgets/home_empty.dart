@@ -13,13 +13,17 @@ import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../rin/rin.dart';
 import '../../../rin/rin_motion.dart' show RinPose;
+import '../../../rin_home/domain/rin_state.dart';
 import 'home_tap.dart';
 
 /// Estado vacío del Inicio (dashboard/DashboardEmpty.jsx): quien aún no anota nada ve una sola acción
 /// clara. En vez de la «r» de la web saluda Rin, una vez por sesión de la app; es su única aparición
 /// en el Inicio.
 class HomeEmpty extends ConsumerWidget {
-  const HomeEmpty({super.key});
+  const HomeEmpty({super.key, required this.rin});
+
+  /// Su cara, y el saludo si le toca (`rinStateFor`): con un pago en riesgo no saluda.
+  final RinState rin;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +34,7 @@ class HomeEmpty extends ConsumerWidget {
       padding: const EdgeInsets.all(RindeSpace.s6),
       child: Column(
         children: [
-          const _GreetingRin(),
+          _GreetingRin(rin),
           const SizedBox(height: RindeSpace.s5),
           Semantics(
             header: true,
@@ -71,27 +75,45 @@ class _Greeted {
   bool value = false;
 }
 
-/// Rin saluda la primera vez y luego se queda quieto: en reposo pediría un cuadro tras otro sin parar.
+/// Rin hace su saludo la primera vez que le toca y luego se queda quieto: en reposo pediría un cuadro
+/// tras otro sin parar. Quedarse quieto por otra razón no gasta el saludo.
 class _GreetingRin extends ConsumerStatefulWidget {
-  const _GreetingRin();
+  const _GreetingRin(this.rin);
+
+  final RinState rin;
 
   @override
   ConsumerState<_GreetingRin> createState() => _GreetingRinState();
 }
 
 class _GreetingRinState extends ConsumerState<_GreetingRin> {
-  late bool _moving;
+  bool _moving = false;
   Timer? _rest;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_GreetingRin old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final gesture = widget.rin.gesture;
+    if (gesture == null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      _rest?.cancel();
+      _moving = false;
+      return;
+    }
     final greeted = ref.read(_greetedProvider);
-    _moving = !greeted.value;
-    greeted.value = true;
-    if (!_moving) return;
+    if (greeted.value) return;
+    greeted.value = _moving = true;
     // Lo que dura el saludo más lo que tarda en bajar el brazo.
-    _rest = Timer(RinGesture.saludar.duration! + RinPose.transition, () => setState(() => _moving = false));
+    _rest = Timer(gesture.duration! + RinPose.transition, () => setState(() => _moving = false));
   }
 
   @override
@@ -100,13 +122,18 @@ class _GreetingRinState extends ConsumerState<_GreetingRin> {
     super.dispose();
   }
 
-  // Decorativo: sin etiqueta. Con movimiento reducido Rin queda quieto (lo resuelve él). `compact`:
-  // sin billetes la pila no dibuja nada y dejaba un hueco encima de él.
+  // Decorativo: sin etiqueta. `compact`: sin billetes la pila no dibuja nada y dejaba un hueco encima
+  // de él.
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: SizedBox(
       height: 96,
-      child: Rin(compact: true, gesture: RinGesture.saludar, animate: _moving),
+      child: Rin(
+        compact: true,
+        emotion: widget.rin.emotion,
+        gesture: _moving ? widget.rin.gesture : null,
+        animate: _moving,
+      ),
     ),
   );
 }

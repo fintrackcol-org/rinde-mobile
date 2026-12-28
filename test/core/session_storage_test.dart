@@ -37,6 +37,17 @@ const _session = Session(
 );
 
 void main() {
+  test('la sesión de invitado sobrevive a cerrar la app, sin tokens ni correo', () async {
+    final keychain = _FakeKeychain();
+    await SecureSessionStorage(keychain).write(Session.guest());
+    final back = await SecureSessionStorage(keychain).read();
+    expect(back?.guest, isTrue);
+    expect(back?.demo, isFalse);
+    expect(back?.user.id, 'anon');
+    expect((back?.accessToken, back?.refreshToken, back?.user.email), ('', '', ''));
+    expect(keychain.deletes, 0, reason: 'antes se tomaba por dañada y se borraba');
+  });
+
   late _FakeKeychain keychain;
   late SecureSessionStorage storage;
 

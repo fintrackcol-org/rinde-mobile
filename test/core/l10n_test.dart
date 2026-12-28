@@ -135,6 +135,8 @@ void main() {
       ApiMessages.generic,
       // El de la demostración: llega a t() como mensaje del error (DEMO_NO_BACKEND).
       'Modo demostración: esta acción no llega a ningún servidor.',
+      // El del invitado (GUEST_NO_BACKEND).
+      'Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.',
     ];
     expect(keys, isNot(contains(null)));
     for (final language in assets.keys) {

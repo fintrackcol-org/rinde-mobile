@@ -69,6 +69,26 @@ void main() {
       },
     );
 
+    test('invitado: lo que pide sesión no sale del teléfono; crear la cuenta sí', () async {
+      final adapter = FakeHttpAdapter((_) => jsonBody(200, {}));
+      final api = client(adapter);
+      await holder.save(Session.guest());
+
+      for (final request in [
+        api.get('/users/me'),
+        api.get('/money-profile'),
+        api.post('/transactions', body: {'amount': 12500}, auth: true),
+        api.post('/sync/batch', body: {}, auth: true),
+      ]) {
+        expect((await _failure(request)).code, ApiCodes.guestNoBackend);
+      }
+      expect(adapter.requests, isEmpty);
+
+      await api.post('/auth/register', body: {});
+      expect(adapter.requests.single.path, '/auth/register');
+      expect(adapter.requests.single.headers.containsKey('Authorization'), isFalse);
+    });
+
     test('producción con APP_ENV distinto de production falla igual', () async {
       final adapter = FakeHttpAdapter((_) => jsonBody(200, {}));
       final api = client(

@@ -219,6 +219,14 @@ class AccountWriter {
         await forgetAccountOnDevice(_ref, account.user.id);
       });
 
+  /// «Borrar mis datos» del invitado: lo que respondió y anotó, y sale. false: el llavero no dejó borrar;
+  /// sigue adentro, con lo que haya quedado.
+  Future<bool> forgetGuest() => _once('forget-guest', () async {
+    if (!await forgetAccountOnDevice(_ref, anonDraftId)) return false;
+    await _ref.read(sessionControllerProvider.notifier).signOut();
+    return true;
+  });
+
   /// Un 401 del servidor, no el sintético del interceptor cuando renovar falló por red
   /// (NETWORK, TIMEOUT o REFRESH_FAILED, también con status 401).
   static bool _authGone(ApiException e) =>
@@ -241,14 +249,16 @@ class AccountWriter {
 /// borrador de la bienvenida, la marca del tutorial, los avisos de pago cerrados y las categorías
 /// recientes. Lo de la demostración lo borra su reinicio.
 /// El tema, la región y «ocultar montos» son del dispositivo, no de la cuenta.
-Future<void> forgetAccountOnDevice(Ref ref, String userId) async {
-  await Future.wait([
+/// false: el llavero no dejó borrar la cola o el borrador, que son lo que tiene plata.
+Future<bool> forgetAccountOnDevice(Ref ref, String userId) async {
+  final (queue, draft, _, _, _) = await (
     ref.read(pendingStoreProvider).clear(userId),
     ref.read(draftStoreProvider).clear(userId),
     ref.read(tourSeenStoreProvider).clear(userId),
     ref.read(dismissedStoreProvider).clear(userId),
     ref.read(recentCategoriesStoreProvider).clear(userId),
-  ]);
+  ).wait;
+  return queue && draft;
 }
 
 final accountWriterProvider = Provider<AccountWriter>(AccountWriter.new);

@@ -169,15 +169,21 @@ class _AuthInterceptor extends QueuedInterceptor {
       );
       return;
     }
-    if (current.demo) {
-      // MODO DEMOSTRACIÓN: ninguna petición con sesión sale del dispositivo.
+    if (current.local) {
+      // Demostración o invitado: ninguna petición con sesión sale del dispositivo.
       handler.reject(
         DioException(
           requestOptions: options,
-          error: const ApiException(
-            code: ApiCodes.demoNoBackend,
-            serverMessage: 'Modo demostración: esta acción no llega a ningún servidor.',
-          ),
+          error: current.guest
+              ? const ApiException(
+                  code: ApiCodes.guestNoBackend,
+                  // TEXTO NUEVO
+                  serverMessage: 'Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.',
+                )
+              : const ApiException(
+                  code: ApiCodes.demoNoBackend,
+                  serverMessage: 'Modo demostración: esta acción no llega a ningún servidor.',
+                ),
         ),
       );
       return;

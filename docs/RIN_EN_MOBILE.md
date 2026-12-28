@@ -54,13 +54,9 @@ de la lección (B11-8a) todavía no están programadas: sus imágenes son **maqu
   quieto.
 - Con un pago en riesgo, datos viejos, un error o el Inicio cargando, está quieto y no saluda.
 
-**La cara tranquila que se ve hoy al saludar no es una regla: es un pendiente.** La app todavía no sigue
-B10-2, y lo corrige César en B10-3:
-
-| | Regla vigente (B10-2) | Pendiente: así está hoy `home_empty.dart` |
-|---|---|---|
-| Cara al saludar | Feliz | Tranquilo |
-| Cuándo saluda | Solo con los datos al día y sin un pago en riesgo | La primera vez que se ve la cuenta vacía en la sesión, sin mirar nada más |
+La app sigue esta regla desde B10-3: `HomeEmpty` recibe lo que da `rinStateFor`
+(`lib/features/rin_home/domain/rin_state.dart`). Quedarse quieto no gasta el saludo: si el plan termina de
+cargar y le toca, saluda en ese momento.
 
 ### Dentro de la lección
 
@@ -111,7 +107,7 @@ tomadas cuando se nota; **después Rin queda quieto**, con la misma cara.
 
 Hay dos clases de imágenes:
 
-- **Capturas de la app:** la cuenta vacía (3 y 4), como está hoy.
+- **Capturas de la app:** la cuenta vacía (3 y 4).
 - **Maquetas:** la tarjeta (1, 2 y 10) y la lección (5 a 9). Cada una lleva su sello. Rin es el componente
   real, con la cara y el gesto de B10-2; lo demás es un dibujo con textos de ejemplo y **no es el diseño
   final**. Los bloques grises son partes de la pantalla que no se muestran.
@@ -126,15 +122,14 @@ Hay dos clases de imágenes:
 | **Maqueta: pantalla aún no construida (B10-4c)** | **Maqueta: pantalla aún no construida (B10-4c)** | **Maqueta: pantalla aún no construida (B10-4c)** |
 | <img src="rin-inicio-lecciones/maqueta-01-tarjeta-empatico.png" alt="Maqueta de la tarjeta: Rin empático, sin gesto" width="220"> | <img src="rin-inicio-lecciones/maqueta-02-tarjeta-curioso-asentir.png" alt="Maqueta de la tarjeta: Rin curioso, asiente" width="220"> | <img src="rin-inicio-lecciones/maqueta-10-tarjeta-letra-1-3.png" alt="Maqueta de la tarjeta con letra 1,3: los tres botones se leen completos" width="220"> |
 
-#### La cuenta vacía, como está hoy
+#### La cuenta vacía
 
 | 3. Saluda | 4. Quieto | Con letra 1,3 |
 |---|---|---|
 | Captura de la app | Captura de la app | Captura de la app |
-| <img src="rin-inicio-lecciones/cuenta-vacia-saluda-hoy.png" alt="Cuenta vacía: Rin tranquilo saluda" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-quieto.png" alt="Cuenta vacía: Rin quieto" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-letra-1-3.png" alt="Cuenta vacía con letra 1,3: el botón no se corta" width="220"> |
+| <img src="rin-inicio-lecciones/cuenta-vacia-saluda.png" alt="Cuenta vacía: Rin feliz saluda" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-quieto.png" alt="Cuenta vacía: Rin quieto" width="220"> | <img src="rin-inicio-lecciones/cuenta-vacia-letra-1-3.png" alt="Cuenta vacía con letra 1,3: el botón no se corta" width="220"> |
 
-La 3 muestra el pendiente, no la regla: Rin debe saludar con la cara **C** (feliz), y hoy la app usa la **D**
-(tranquilo). La captura se cambia cuando César termine B10-3.
+Las dos son del caso E6: Rin saluda con la cara **C** (feliz) y la conserva al quedar quieto.
 
 #### La lección
 
@@ -188,13 +183,11 @@ sale**.
 
 **La cuenta vacía (`HomeEmpty`)**
 
-La columna «Regla vigente» es B10-2. La columna «Hoy en la app» es un pendiente de B10-3, no una regla.
-
-| Id | Situación | Regla vigente (B10-2) | Hoy en la app | Imágenes |
-|---|---|---|---|---|
-| H1 | Pago en riesgo, gane la fila que gane arriba (por ejemplo, E5) | Quieto y sin saludar, con la cara de la fila que gana: empático en E5 | Saluda con cara tranquila la primera vez en la sesión y después queda quieto | Cara esperada: **A**. En pantalla, la 4 muestra la cara de hoy (**D**) |
-| H2 | Gana E6 | Feliz, saluda una vez por sesión y queda quieto | Saluda con cara tranquila | Cara esperada: **C**. En pantalla, la 3 muestra la cara de hoy (**D**) |
-| H3 | Cualquier otro caso: E1 a E4 y E6b | Quieto y sin saludar, con la cara de la fila que gana: dormido en E1 y tranquilo en E2, E3, E4 y E6b | Igual que en H1 | Cara esperada: **E** en E1 y **D** en las demás. En pantalla, la 4 |
+| Id | Situación | Regla (B10-2) | Imágenes |
+|---|---|---|---|
+| H1 | Pago en riesgo, gane la fila que gane arriba (por ejemplo, E5) | Quieto y sin saludar, con la cara de la fila que gana: empático en E5 | Cara **A**, sin captura en pantalla |
+| H2 | Gana E6 | Feliz, saluda una vez por sesión y queda quieto | Cara **C**. En pantalla, la 3 y la 4 |
+| H3 | Cualquier otro caso: E1 a E4 y E6b | Quieto y sin saludar, con la cara de la fila que gana: dormido en E1 y tranquilo en E2, E3, E4 y E6b | Cara **E** en E1 y **D** en las demás, sin captura en pantalla |
 
 **Dentro de la lección**
 

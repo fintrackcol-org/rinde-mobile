@@ -1,0 +1,116 @@
+# B01-3 · Bienvenida sin cuenta (P01A): objetivo, primeras preguntas y regreso a la misma pregunta.
+#
+# Requiere el APK profile contra QA, con el teléfono en español:
+#   flutter build apk --profile --dart-define-from-file=config/qa.json
+# No crea cuentas ni usa datos reales: los montos son ficticios y quedan solo en el celular.
+# Maestro lee los textos como expresiones regulares: «?» va escapado, y (?s) deja que «.*» cruce el salto
+# de línea de los nombres accesibles que juntan título y descripción.
+# «Ir a Inicio como invitado» no se prueba aquí: está oculto hasta B04-11 y se prueba en B16-4.
+#
+# La parte C necesita el arreglo de la reapertura (PR #72): sin él, la app abre en P01A y falla.
+appId: online.rindecol.app
+name: Bienvenida sin cuenta (B01-3)
+tags:
+  - bienvenida
+  - qa
+---
+# ── A. «Ya tengo cuenta» abre el inicio de sesión, desde una instalación limpia ──
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Ya tengo cuenta'
+    timeout: 30000
+- tapOn: 'Ya tengo cuenta'
+- extendedWaitUntil:
+    visible: '(?s)Correo electrónico.*'
+    timeout: 15000
+- assertVisible: '(?s)Contraseña.*'
+- takeScreenshot: capturas/b01_bienvenida/01_inicio_de_sesion
+
+# ── B. Elegir objetivo y responder las 2 primeras preguntas ──
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: '¡Hola! Soy Rin\.'
+    timeout: 30000
+- assertVisible: '¿Qué quieres resolver con tu plata hoy\?'
+# Sin objetivo no se puede seguir.
+- assertVisible:
+    text: 'Continuar'
+    enabled: false
+- tapOn: 'Organizar mis cuotas'
+- assertVisible:
+    text: 'Organizar mis cuotas'
+    checked: true
+- takeScreenshot: capturas/b01_bienvenida/02_objetivo
+- tapOn:
+    text: 'Continuar'
+    enabled: true
+
+# Pregunta 1: ingresos (income_step.dart). En las preguntas el botón dice «Seguir».
+- extendedWaitUntil:
+    visible: '(?s)¿Cómo te entra la plata\?.*'
+    timeout: 15000
+- tapOn: '(?s)Sueldo fijo.*'
+- extendedWaitUntil:
+    visible: '(?s)¿Cuánto te pagan al mes\?.*'
+    timeout: 5000
+- takeScreenshot: capturas/b01_bienvenida/03_ingresos
+- tapOn: 'Seguir'
+
+# Pregunta 2: saldo (balance_step.dart). El campo recibe el foco solo al abrir.
+- extendedWaitUntil:
+    visible: '(?s)¿Cuánta plata tienes hoy, más o menos\?.*'
+    timeout: 15000
+- tapOn: '(?s)Total aproximado.*'
+- inputText: '500000'
+# Sin cerrar el teclado: «Seguir» debe quedar a la vista encima de él.
+- takeScreenshot: capturas/b01_bienvenida/04_saldo_con_teclado
+- tapOn: 'Seguir'
+
+# Pregunta 3: pagos fijos (payments_step.dart). Aquí se cierra la app.
+- extendedWaitUntil:
+    visible: '(?s)¿Qué pagos fijos tienes\?.*'
+    timeout: 15000
+- takeScreenshot: capturas/b01_bienvenida/05_pagos_antes_de_cerrar
+
+# ── C. Cerrar y abrir: sigue en la misma pregunta, con lo respondido ──
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: '(?s)¿Qué pagos fijos tienes\?.*'
+    timeout: 30000
+# Maestro lee los textos antes de que se pinte la pantalla: sin esta espera la captura sale en blanco.
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: capturas/b01_bienvenida/06_pagos_al_reabrir
+
+# El botón atrás del celular vuelve al paso anterior sin borrar lo respondido.
+- back
+- extendedWaitUntil:
+    visible: '(?s).*500\.000.*'
+    timeout: 10000
+- takeScreenshot: capturas/b01_bienvenida/07_saldo_conservado
+# El saldo abre con el teclado: se cierra antes, o el primer «atrás» solo cerraría el teclado.
+- hideKeyboard
+- tapOn: 'Atrás'
+- extendedWaitUntil:
+    visible: '(?s)¿Cuánto te pagan al mes\?.*'
+    timeout: 10000
+- assertVisible:
+    text: '(?s)Sueldo fijo.*'
+    checked: true
+- takeScreenshot: capturas/b01_bienvenida/08_ingresos_conservados
+
+# Un paso más atrás está P01A, con el objetivo elegido todavía marcado.
+- tapOn: 'Atrás'
+- extendedWaitUntil:
+    visible:
+      text: 'Organizar mis cuotas'
+      checked: true
+    timeout: 10000
+- assertVisible:
+    text: 'Continuar'
+    enabled: true
+- takeScreenshot: capturas/b01_bienvenida/09_objetivo_conservado

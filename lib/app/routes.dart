@@ -25,6 +25,9 @@ abstract final class Routes {
   static const plan = '/app/planear';
   static const account = '/app/cuenta';
 
+  /// «Guardar en mi cuenta»: adonde llega el invitado cuando algo necesita una cuenta.
+  static const saveAccount = '/app/guardar';
+
   /// Yo con la hoja de WhatsApp ya abierta (el `/app/cuenta#whatsapp` de la web).
   static const accountWhatsapp = '$account?abrir=whatsapp';
 
