@@ -149,7 +149,7 @@ class PushController {
   Future<void> _register(Future<bool?> Function()? offer) async {
     final account = _ref.read(accountProvider);
     final messaging = _messaging;
-    if (!messaging.available || account == null || account.demo) return;
+    if (!messaging.available || account == null || account.local) return;
     try {
       final store = _ref.read(pushAskedStoreProvider);
       final bool allowed;
@@ -211,11 +211,11 @@ class PushController {
 
   /// Desde Yo › Avisos y recordatorios, al activar un recordatorio: si en este teléfono nunca se preguntó
   /// (dijo «Ahora no» a la invitación), sale la pregunta del sistema y, con permiso, se registra el teléfono.
-  /// Devuelve si los avisos quedaron permitidos (null en la demostración o sin Firebase).
+  /// Devuelve si los avisos quedaron permitidos (null en la demostración, de invitado o sin Firebase).
   Future<bool?> askFromSettings() async {
     final account = _ref.read(accountProvider);
     final messaging = _messaging;
-    if (!messaging.available || account == null || account.demo) return null;
+    if (!messaging.available || account == null || account.local) return null;
     try {
       final store = _ref.read(pushAskedStoreProvider);
       if (await store.read()) return await messaging.hasPermission();

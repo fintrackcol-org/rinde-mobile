@@ -10,6 +10,7 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/auth/presentation/login_screen.dart';
 import 'package:rinde_mobile/features/auth/presentation/register_screen.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/steps/balance_step.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/steps/income_step.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
@@ -75,6 +76,63 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
+  });
+
+  testWidgets('cerrar y abrir la app sigue en la misma pregunta; atrás muestra el objetivo marcado', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final drafts = MemoryDraftStore();
+    await pumpApp(tester, drafts: drafts);
+    await tester.tap(find.text('Organizar mis cuotas'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Omitir'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BalanceStep), findsOneWidget);
+
+    // Cerrar la app: al volver no queda nada en memoria, solo el borrador.
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, drafts: drafts);
+    expect(find.byType(BalanceStep), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(IncomeStep), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Organizar mis cuotas')),
+      isSemantics(hasCheckedState: true, isChecked: true),
+    );
+    // «Continuar» ya sirve, y elegir otro objetivo lo cambia.
+    await tester.tap(find.text('Empezar a ahorrar'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IncomeStep), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    expect((await drafts.read('anon') as Map)['improveFirst'], 'ahorro');
+    semantics.dispose();
+  });
+
+  testWidgets('sin un objetivo que se entienda, abre la bienvenida y no toca lo guardado', (tester) async {
+    for (final draft in <Map<String, dynamic>>[
+      {'v': 1, 'position': 8},
+      {'v': 2, 'position': 8, 'improveFirst': 'otra cosa'},
+      {'v': 99, 'position': 8, 'improveFirst': 'deudas'},
+    ]) {
+      final drafts = MemoryDraftStore();
+      await drafts.write('anon', draft);
+      await pumpApp(tester, drafts: drafts);
+      expect(find.byType(WelcomeScreen), findsOneWidget, reason: '$draft');
+      expect(await drafts.read('anon'), draft);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('el objetivo que llega en la ruta queda guardado al pasar a segundo plano', (tester) async {

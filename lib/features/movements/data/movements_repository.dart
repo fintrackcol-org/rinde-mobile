@@ -178,9 +178,20 @@ class SyncReply {
   final List<String> notices;
 }
 
+/// El invitado no tiene nada en el servidor: lo suyo es la cola de este celular, que la lista ya junta. Todo
+/// lo demás lo rechaza ApiClient sin salir del teléfono.
+class _GuestMovementsRepository extends ApiMovementsRepository {
+  _GuestMovementsRepository(super.api);
+
+  @override
+  Future<MovementPage> list(MovementQuery q) async =>
+      MovementPage(items: const [], page: 1, pageSize: q.pageSize, total: 0);
+}
+
 /// Elige la implementación según la sesión: una sesión demo nunca usa la API.
 final movementsRepositoryProvider = Provider<MovementsRepository>((ref) {
   final session = ref.watch(accountProvider);
   if (session != null && session.demo) return ref.watch(demoMovementsRepositoryProvider(session.user.id));
-  return ApiMovementsRepository(ref.watch(apiClientProvider));
+  final api = ref.watch(apiClientProvider);
+  return session?.guest ?? false ? _GuestMovementsRepository(api) : ApiMovementsRepository(api);
 });

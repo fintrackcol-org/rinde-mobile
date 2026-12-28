@@ -19,6 +19,7 @@ import '../../../design/widgets/rinde_segmented.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../home/application/home_providers.dart' show tourRequestedProvider;
+import '../../rin_home/presentation/rin_mute_tile.dart';
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/account_providers.dart';
 import '../application/account_writer.dart';
@@ -184,6 +185,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
                 onTap: () => _sheet(t('Idioma'), const LanguageSheet()),
               ),
+              const RinMuteTile(),
             ],
           ),
           const SizedBox(height: RindeSpace.s6),

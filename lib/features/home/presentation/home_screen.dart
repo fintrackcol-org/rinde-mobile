@@ -13,6 +13,8 @@ import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/money_invite.dart';
+import '../../rin_home/application/rin_home_providers.dart';
+import '../../rin_home/presentation/rin_card.dart';
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/home_providers.dart';
 import '../application/tour_controller.dart';
@@ -33,6 +35,7 @@ import 'widgets/next_payments.dart';
 import '../../movements/application/movement_saver.dart' show pendingMovementsProvider;
 import '../../notifications/application/push_controller.dart';
 import '../../notifications/presentation/push_offer_sheet.dart';
+import '../../rin_home/domain/rin_state.dart';
 
 /// Inicio (MobileHome.jsx de Rinde Web): la cifra de lo que puedes gastar, lo próximo que hay que
 /// pagar y cómo va el mes. Dibuja lo que decide `homeViewProvider`: no pide datos ni hace cuentas.
@@ -232,9 +235,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         const MoneyInviteCard()
       else if (view.footer == HomeFooter.setup && !(view.hero is HeroMoney && view.planPending))
         const MoneySetupLink(),
+      // Rin en su propia línea: calla si hay un aviso. Sin oferta no entra a la lista, que dejaría un hueco.
+      if (view.notice == null && ref.watch(rinHomeOfferProvider) != null) const RinCard(),
       // Sin nada anotado, la acción va antes que un mes en ceros, que no se dibuja: el tutorial se
       // salta los pasos que lo nombran.
-      if (view.empty) const HomeEmpty(),
+      // La cuenta vacía no mira la lección. Silenciar a Rin llega con B10-5a: hasta entonces, nunca.
+      if (view.empty) HomeEmpty(rin: rinStateFor(view, hasOffer: false, muted: false)),
       if (showTotals)
         KeyedSubtree(
           key: _anchors.key(TourTarget.totales),

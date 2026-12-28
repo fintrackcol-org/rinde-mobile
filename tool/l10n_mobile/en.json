@@ -402,5 +402,12 @@
  "No tienes aportes a vacas este mes.": "You have no pool contributions this month.",
  "Este mes solo tienes aportes a vacas.": "This month you only have pool contributions.",
  "Tus otros pagos del mes están en «Todo».": "Your other payments this month are under “All”.",
- "Ver todo": "See all"
+ "Ver todo": "See all",
+ "Guardar en mi cuenta": "Save to my account",
+ "Con una cuenta gratis puedes recuperar tu plan y tus movimientos si cambias de celular.": "With a free account you can get your plan and your transactions back if you change phones.",
+ "Borrar mis datos": "Delete my data",
+ "¿Borrar tus datos?": "Delete your data?",
+ "Se borra de este celular todo lo que respondiste y anotaste. No se puede recuperar.": "Everything you answered and logged is deleted from this phone. It can't be recovered.",
+ "No pudimos borrar todo. Inténtalo de nuevo.": "We couldn't delete everything. Try again.",
+ "Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.": "You need an account for this. What you logged is still on this phone."
 }
