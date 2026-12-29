@@ -286,6 +286,7 @@ class IncomeSource {
   const IncomeSource({
     required this.id,
     required this.kind,
+    this.name,
     this.frequency = 'mensual',
     this.payDays = const [],
     this.amount,
@@ -298,6 +299,9 @@ class IncomeSource {
   /// Cambia en cada PUT /sources: no sirve de clave.
   final String id;
   final IncomeKind kind;
+
+  /// Lo que distingue «Otra fuente» de «Trabajo por mi cuenta»: las dos son `proyectos`.
+  final String? name;
   final String frequency;
   final List<int> payDays;
   final num? amount;
@@ -314,6 +318,7 @@ class IncomeSource {
     return IncomeSource(
       id: '${raw['id']}',
       kind: kind,
+      name: _text(raw['name']),
       frequency: _text(raw['frequency']) ?? 'mensual',
       payDays: _ints(raw['payDays'])..sort(),
       amount: readMoney(raw['amount']),

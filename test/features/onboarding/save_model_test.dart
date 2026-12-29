@@ -300,7 +300,9 @@ Future<String?> _run(_Start start, List<_Step> steps) async {
             n.toggleSource(kind);
           }
         case _Do.rename:
-          if (now().draft.items.isNotEmpty) n.updateItem('k1', name: 'Apartamento');
+          if (now().draft.items.isNotEmpty) {
+            n.savePayment(now().draft.items.single.copyWith(name: 'Apartamento'));
+          }
         case _Do.reopen:
           await n.flush();
           c.dispose();

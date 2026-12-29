@@ -623,6 +623,30 @@ void main() {
       expect(find.text('Cambiar cómo te entra la plata'), findsOneWidget);
     });
 
+    testWidgets('«Otra fuente» no se pierde al guardar; desmarcar su tipo quita las dos', (tester) async {
+      repo.onIncome = () async => incomeOf(
+        sources: const [
+          _sueldo,
+          IncomeSource(id: 'p', kind: IncomeKind.proyectos, name: 'Trabajo por mi cuenta', payDays: [30]),
+          IncomeSource(id: 'o', kind: IncomeKind.proyectos, name: 'Otra fuente', payDays: [30]),
+        ],
+      );
+      await _pump(tester);
+      await _edit(tester);
+      await _tap(tester, find.text('Guardar'));
+      expect(repo.sentSources.single.map((s) => (s['kind'], s['name'])), [
+        ('sueldo', null),
+        ('proyectos', 'Trabajo por mi cuenta'),
+        ('proyectos', 'Otra fuente'),
+      ]);
+      expect(repo.sentSources.single.last['payDays'], [30]);
+
+      await _tap(tester, find.text('Cambiar cómo te entra la plata'));
+      await _tap(tester, find.text('Por proyectos u honorarios'));
+      await _tap(tester, find.text('Guardar'));
+      expect(repo.sentSources.last.map((s) => s['kind']), ['sueldo']);
+    });
+
     testWidgets('al guardar espera lo releído: la vista no muestra (ni «Cambiar» reenvía) lo que se quitó', (
       tester,
     ) async {

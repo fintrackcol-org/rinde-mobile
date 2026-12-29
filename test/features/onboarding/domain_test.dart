@@ -57,7 +57,7 @@ void main() {
       });
     });
 
-    test('proyectos: irregular, sin monto ni días, lastMonths filtra vacíos y 0 y pierde la posición', () {
+    test('proyectos: irregular, sin monto, lastMonths filtra vacíos y 0 y pierde la posición', () {
       final api = const IncomeSourceForm(
         kind: IncomeKind.proyectos,
         amount: '999',
@@ -66,7 +66,7 @@ void main() {
       ).toApi();
       expect(api['frequency'], 'irregular');
       expect(api['amount'], isNull);
-      expect(api['payDays'], isEmpty);
+      expect(api['payDays'], [10], reason: 'la fecha del próximo ingreso va en todas');
       expect(api['lastMonths'], [2000000]);
       // Caso de la prueba web (incomeSources.test.js).
       expect(
@@ -99,7 +99,7 @@ void main() {
         payDays: [10],
       ).toApi();
       expect(api['frequency'], 'quincenal');
-      expect(api['payDays'], isEmpty);
+      expect(api['payDays'], [10]);
       expect(api['amount'], 300000);
     });
 

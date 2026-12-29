@@ -89,7 +89,9 @@ void main() {
     await tester.ensureVisible(find.text('Continuar'));
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Omitir'));
+    await tester.tap(find.text('Sueldo'));
+    await tester.pump();
+    await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.byType(BalanceStep), findsOneWidget);
 
