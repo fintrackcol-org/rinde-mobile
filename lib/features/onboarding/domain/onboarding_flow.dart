@@ -1,4 +1,4 @@
-/// Posiciones de la bienvenida (pages/app/Welcome.jsx): un saludo y nueve pasos.
+/// Pasos de la bienvenida (pages/app/Welcome.jsx) y en qué orden van.
 library;
 
 /// Cómo se entra: completa (cuenta nueva), sin cuenta (las preguntas, sin saludo, País ni recorrido:
@@ -6,6 +6,7 @@ library;
 /// movimientos y llega desde la invitación del inicio). En la web es `?paso=preguntas`.
 enum OnboardingMode { full, guest, questions }
 
+/// Cada número identifica un paso; NO dice su lugar. El lugar lo da [order].
 abstract final class OnboardingSteps {
   static const hello = 0;
   static const country = 1;
@@ -14,15 +15,47 @@ abstract final class OnboardingSteps {
   static const income = tour + tourLength; // 7
   static const balance = 8;
   static const payments = 9;
+  static const enough = 10;
 
-  static bool isTour(int position) => position >= tour && position < income;
+  /// Con qué nombre se guarda cada paso en el borrador.
+  static const names = {
+    hello: 'saludo',
+    country: 'pais',
+    tour: 'gira1',
+    tour + 1: 'gira2',
+    tour + 2: 'gira3',
+    tour + 3: 'gira4',
+    tour + 4: 'gira5',
+    enough: 'alcanza',
+    income: 'ingresos',
+    balance: 'saldo',
+    payments: 'pagos',
+  };
 
-  static int first(OnboardingMode mode) => mode == OnboardingMode.full ? country : income;
+  static bool isTour(int position) => position >= tour && position < tour + tourLength;
 
-  /// «Paso n de m» de la barra (el saludo no cuenta).
-  static int stepNumber(int position, OnboardingMode mode) => position - first(mode) + 1;
-  static int total(OnboardingMode mode) => payments - first(mode) + 1;
+  /// Los pasos en orden, sin el saludo. El de las preguntas depende del objetivo (contrato B04-1 §2.5);
+  /// sin objetivo van primero los pagos. «Solo las preguntas» no cambia: ni objetivo ni «¿te alcanza?».
+  static List<int> order(OnboardingMode mode, String? improveFirst) {
+    const moneyFirst = [income, balance, payments];
+    if (mode == OnboardingMode.questions) return moneyFirst;
+    return [
+      if (mode == OnboardingMode.full) ...[country, for (var i = 0; i < tourLength; i++) tour + i],
+      enough,
+      if (improveFirst == 'ahorro' || improveFirst == 'gastos')
+        ...moneyFirst
+      else ...[
+        payments,
+        income,
+        balance,
+      ],
+    ];
+  }
 
-  /// Una posición guardada que no sirve vuelve al saludo (validPosition de la web).
-  static int valid(Object? value) => value is int && value >= hello && value <= payments ? value : hello;
+  /// Lee el paso de un borrador: el nombre, o el número que se guardaba antes (0 a 9). Lo que no sirve
+  /// vuelve al saludo.
+  static int read(Object? value) => switch (value) {
+    final int n when n >= hello && n <= payments => n,
+    _ => names.entries.where((e) => e.value == value).firstOrNull?.key ?? hello,
+  };
 }

@@ -10,8 +10,8 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/auth/presentation/login_screen.dart';
 import 'package:rinde_mobile/features/auth/presentation/register_screen.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
-import 'package:rinde_mobile/features/onboarding/presentation/steps/balance_step.dart';
-import 'package:rinde_mobile/features/onboarding/presentation/steps/income_step.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/steps/payments_step.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/steps/enough_step.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
 /// Recorrido real con el router de la app: bienvenida → login → registro (selector) → atrás.
@@ -60,7 +60,7 @@ void main() {
     await tester.ensureVisible(find.text('Continuar'));
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.byType(IncomeStep), findsOneWidget);
+    expect(find.byType(EnoughStep), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await tester.pump();
@@ -89,20 +89,20 @@ void main() {
     await tester.ensureVisible(find.text('Continuar'));
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sueldo'));
+    await tester.tap(find.text('Llego con lo justo'));
     await tester.pump();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.byType(BalanceStep), findsOneWidget);
+    expect(find.byType(PaymentsStep), findsOneWidget);
 
     // Cerrar la app: al volver no queda nada en memoria, solo el borrador.
     await tester.pumpWidget(const SizedBox());
     await pumpApp(tester, drafts: drafts);
-    expect(find.byType(BalanceStep), findsOneWidget);
+    expect(find.byType(PaymentsStep), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(IncomeStep), findsOneWidget);
+    expect(find.byType(EnoughStep), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(WelcomeScreen), findsOneWidget);
@@ -116,7 +116,7 @@ void main() {
     await tester.ensureVisible(find.text('Continuar'));
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.byType(IncomeStep), findsOneWidget);
+    expect(find.byType(EnoughStep), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     expect((await drafts.read('anon') as Map)['improveFirst'], 'ahorro');
     semantics.dispose();
@@ -143,7 +143,7 @@ void main() {
     final router = ProviderScope.containerOf(tester.element(find.byType(WelcomeScreen))).read(routerProvider);
     unawaited(router.push('${Routes.welcomeQuestions}?objetivo=deudas'));
     await tester.pumpAndSettle();
-    expect(find.byType(IncomeStep), findsOneWidget);
+    expect(find.byType(EnoughStep), findsOneWidget);
     // Antes de que venza la espera de escritura no se ha guardado nada: lo guarda el cambio de estado.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);

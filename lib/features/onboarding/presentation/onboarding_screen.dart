@@ -16,6 +16,7 @@ import 'demo_panel.dart';
 import 'finish_views.dart';
 import 'steps/balance_step.dart';
 import 'steps/country_step.dart';
+import 'steps/enough_step.dart';
 import 'steps/hello_step.dart';
 import 'steps/income_step.dart';
 import 'steps/payments_step.dart';
@@ -136,6 +137,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _screen(OnboardingState state, Tr t) {
     final position = state.position;
+    // Sin cuenta todas las preguntas son la sección 2 de 3: la 1 es la entrada (P01A) y la 3, el resumen.
+    final guest = widget.mode == OnboardingMode.guest;
 
     // Saludo: pantalla propia, sin marco. Atrás del sistema sale de la app (como la web, no hay Atrás).
     if (position == OnboardingSteps.hello) {
@@ -155,19 +158,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         if (!didPop) _onBack();
       },
       child: OnboardingShell(
-        step: state.step,
-        total: state.total,
+        position: position,
+        step: guest ? 2 : state.step,
+        total: guest ? 3 : state.total,
+        section: guest ? t('Tu situación') : null,
         direction: state.direction,
         busy: state.busy != null,
         error: state.error?.resolve(t),
         onBack: _onBack,
-        // Ingresos, saldo y pagos traen su propia salida abajo.
-        onSkip: position < OnboardingSteps.income ? _controller.skip : null,
+        // Las preguntas traen su propia salida abajo.
+        onSkip: position == OnboardingSteps.country || OnboardingSteps.isTour(position)
+            ? _controller.skip
+            : null,
         labels: OnboardingShellLabels(
           back: t('Atrás'),
           skip: t('Omitir'),
           progress: t('Avance de la bienvenida'),
-          stepOf: (step, total) => t('Paso {step} de {total}', {'step': step, 'total': total}),
+          stepOf: (step, total) =>
+              t(guest ? '{step} de {total}' : 'Paso {step} de {total}', {'step': step, 'total': total}),
         ),
         action: _action(state, t),
         child: _content(position),
@@ -180,6 +188,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (OnboardingSteps.isTour(position)) {
       return TourStep(index: position - OnboardingSteps.tour, onNext: _controller.next, onBack: _onBack);
     }
+    if (position == OnboardingSteps.enough) return EnoughStep(mode: widget.mode);
     if (position == OnboardingSteps.income) return IncomeStep(mode: widget.mode);
     if (position == OnboardingSteps.balance) return BalanceStep(mode: widget.mode);
     return PaymentsStep(mode: widget.mode);
@@ -212,6 +221,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
     }
     final busy = state.busy != null;
+    final saving = state.busy == OnboardingBusy.finishing;
+    if (position == OnboardingSteps.enough) {
+      final choice = state.draft.usuallyEnoughChoice;
+      return _twoExits(
+        RindeButton(
+          label: t('Continuar'),
+          onPressed: busy || choice == null || choice == 'prefiero_no' ? null : _controller.next,
+        ),
+        other: t('Prefiero no responder'),
+        busy: busy,
+      );
+    }
     if (position == OnboardingSteps.income) {
       return RindeButton(
         label: t('Continuar'),
@@ -223,6 +244,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return _twoExits(
         RindeButton(
           label: t('Continuar'),
+          loadingLabel: t('Guardando…'),
+          loading: saving,
           onPressed: busy || state.draft.balance.isEmpty ? null : _controller.confirmBalance,
         ),
         other: t('Completar después'),
@@ -236,7 +259,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           label: empty ? t('No tengo pagos pendientes') : t('Confirmar mis pagos'),
           variant: empty ? RindeButtonVariant.outline : RindeButtonVariant.primary,
           loadingLabel: t('Guardando…'),
-          loading: state.busy == OnboardingBusy.finishing,
+          loading: saving,
           onPressed: busy ? null : _controller.finish,
         ),
         other: t('Lo reviso después'),

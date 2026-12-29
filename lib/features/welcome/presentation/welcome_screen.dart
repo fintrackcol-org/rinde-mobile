@@ -19,6 +19,7 @@ import '../../../design/widgets/rinde_motion.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/presentation/demo_panel.dart';
+import '../../onboarding/presentation/widgets/section_progress.dart';
 import '../../rin/rin.dart';
 
 /// Lo enciende B04-11 cuando el Inicio del invitado esté fusionado. Hoy, sin sesión, todo /app manda al login.
@@ -125,10 +126,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                     ],
                                   ),
                                 ),
-                                _Steps(
+                                SectionProgress(
+                                  title: t('Tu objetivo'),
+                                  count: t('{step} de {total}', {'step': 1, 'total': 3}),
                                   done: 1,
-                                  of: 3,
-                                  label: t('Paso {step} de {total}', {'step': '1', 'total': '3'}),
                                 ),
                                 const SizedBox(height: RindeSpace.s5),
                                 Center(
@@ -221,41 +222,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-/// Barra de avance de la bienvenida: [of] tramos, los primeros [done] llenos.
-class _Steps extends StatelessWidget {
-  const _Steps({required this.done, required this.of, required this.label});
-
-  final int done;
-  final int of;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      label: label,
-      child: ExcludeSemantics(
-        child: Row(
-          children: [
-            for (var i = 0; i < of; i++) ...[
-              if (i > 0) const SizedBox(width: RindeSpace.s2),
-              Expanded(
-                child: Container(
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: i < done ? p.brand : p.line,
-                    borderRadius: BorderRadius.circular(RindeRadius.pill),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

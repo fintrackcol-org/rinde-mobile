@@ -146,6 +146,8 @@ Map<String, dynamic> _draftJson({
   Map<IncomeKind, IncomeSourceForm> sources = const {},
   String balance = '',
   List<CommitmentItem> items = const [],
+  // Con «ahorro» los pagos son el último paso, donde se guarda. El otro orden está en enough_step_test.
+  String? improveFirst = 'ahorro',
 }) => OnboardingDraft(
   position: position,
   country: country,
@@ -153,6 +155,7 @@ Map<String, dynamic> _draftJson({
   sources: sources,
   balance: balance,
   items: items,
+  improveFirst: improveFirst,
 ).toJson();
 
 const _sueldo = IncomeSourceForm(kind: IncomeKind.sueldo, amount: '2500000', payDays: [15, 30]);
@@ -248,19 +251,19 @@ void main() {
     test('empieza en la primera pregunta: sin saludo, sin País y sin gira, también al volver', () async {
       final c = await anon();
       final controller = await open(c, guest);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
-      expect((stateOf(c, guest).step, stateOf(c, guest).total), (1, 3));
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
+      expect((stateOf(c, guest).step, stateOf(c, guest).total), (1, 4));
       // No hay nada antes: la pantalla vuelve a la bienvenida.
       expect(controller.back(), isFalse);
       controller.go(OnboardingSteps.country);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
     });
 
     test('un borrador que iba en País o en la gira se retoma en la primera pregunta', () async {
       await store.write('anon', _draftJson(position: 3, balance: '5000'));
       final c = await anon();
       await open(c, guest);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
       expect(stateOf(c, guest).draft.balance, '5000');
     });
 
@@ -283,17 +286,19 @@ void main() {
     test('termina sin llamar al servidor; el borrador queda como anon', () async {
       final c = await anon();
       final controller = await open(c, guest);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       await controller.finish();
       expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
       expect(repo.calls, isEmpty);
       expect(repo.statusCalls, 0);
-      expect(saved('anon')?['position'], OnboardingSteps.payments);
+      expect(saved('anon')?['position'], 'pagos');
     });
 
     test('si el llavero no deja guardar, no sigue como si estuviera guardado; al reintentar, sí', () async {
       final c = await anon();
       final controller = await open(c, guest);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       store.failing = true;
       await controller.finish();
@@ -304,13 +309,15 @@ void main() {
       store.failing = false;
       await controller.finish();
       expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
-      expect(saved('anon')?['position'], OnboardingSteps.payments);
+      expect(saved('anon')?['position'], 'pagos');
     });
 
     test('elige objetivo, responde, cierra la app y al abrirla sigue donde iba', () async {
       final first = await anon();
       final controller = await open(first, guest);
-      controller.setImproveFirst('deudas');
+      controller.setImproveFirst('gastos');
+      controller.setEnough('justo');
+      controller.next();
       controller.toggleSource(IncomeKind.sueldo);
       controller.next();
       controller.setBalance('350000');
@@ -325,7 +332,7 @@ void main() {
       await open(again, guest);
       final draft = stateOf(again, guest).draft;
       expect(draft.toJson(), before);
-      expect((draft.position, draft.improveFirst), (OnboardingSteps.payments, 'deudas'));
+      expect((draft.position, draft.improveFirst), (OnboardingSteps.payments, 'gastos'));
       expect((draft.balance, draft.items.single.name), ('350000', 'Arriendo'));
       expect(store.data.keys, ['anon']);
       expect(repo.calls, isEmpty);
@@ -439,6 +446,7 @@ void main() {
       await store.write('u1', newer);
       final c = await bootFake();
       final controller = await open(c);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       await controller.finish();
       expect(stateOf(c).outcome, OnboardingOutcome.saved);
@@ -478,7 +486,7 @@ void main() {
       expect(s.position, OnboardingSteps.hello);
       expect(s.draft.country, 'CO');
       expect(s.step, 0);
-      expect(s.total, 9);
+      expect(s.total, 10);
     });
 
     test('modo preguntas arranca en Ingresos (1 de 3) aunque el borrador esté antes', () async {
@@ -612,26 +620,28 @@ void main() {
   });
 
   group('navegación (Welcome.jsx: go, back, skip)', () {
-    test('Empezar, Siguiente hasta Pagos, sin pasar de 9', () async {
+    test('Empezar, Siguiente hasta el último paso, sin pasarse', () async {
       final c = await bootFake();
       final n = await open(c);
       n.start();
       expect(stateOf(c).position, OnboardingSteps.country);
       expect(stateOf(c).step, 1);
-      for (var p = 2; p <= 9; p++) {
+      // Sin objetivo van primero los pagos.
+      for (final p in [2, 3, 4, 5, 6, OnboardingSteps.enough, 9, 7, 8]) {
         n.next();
         expect(stateOf(c).position, p);
         expect(stateOf(c).direction, 1);
       }
       n.next();
-      expect(stateOf(c).position, 9);
+      expect(stateOf(c).position, OnboardingSteps.balance);
     });
 
     test('Atrás en cada posición; desde País vuelve al saludo y en el saludo devuelve false', () async {
       final c = await bootFake();
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.payments);
-      for (var p = 8; p >= 0; p--) {
+      for (final p in [8, 7, OnboardingSteps.enough, 6, 5, 4, 3, 2, 1, 0]) {
         expect(n.back(), isTrue);
         expect(stateOf(c).position, p);
         expect(stateOf(c).direction, -1);
@@ -666,19 +676,20 @@ void main() {
       expect(c.read(displayLanguageProvider), 'en');
     });
 
-    test('Omitir en cualquier escena del recorrido salta a Ingresos', () async {
+    test('Omitir en cualquier escena del recorrido salta a la primera pregunta', () async {
       final c = await bootFake();
       final n = await open(c);
       for (var p = 2; p <= 6; p++) {
         n.go(p);
         await n.skip();
-        expect(stateOf(c).position, OnboardingSteps.income, reason: 'desde $p');
+        expect(stateOf(c).position, OnboardingSteps.enough, reason: 'desde $p');
       }
     });
 
     test('«Completar después» deja el saldo sin decir', () async {
       final c = await bootFake();
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.balance);
       n.setBalance('5000');
       expect(stateOf(c).draft.balanceSaidAt, isNotNull);
@@ -769,9 +780,10 @@ void main() {
       );
       final c = await bootAt();
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.balance);
       expect((stateOf(c).draft.balance, stateOf(c).draft.balanceSaidAt), ('650000', null));
-      n.confirmBalance();
+      await n.confirmBalance();
       expect((stateOf(c).draft.balanceSaidAt, stateOf(c).position), (now, OnboardingSteps.payments));
     });
 
@@ -791,6 +803,7 @@ void main() {
       repo.failNext('welcome', _serverDown);
       final c = await bootAt();
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.payments);
       expect(stateOf(c).draft.paymentsReviewed, isNull);
       await n.finish();
@@ -957,6 +970,7 @@ void main() {
             'secondDay': null,
           },
         ],
+        'improveFirst': 'ahorro',
       });
       expect(repo.bodies('sources').single, [_sueldo.toApi()]);
       expect(store.data.containsKey('u1'), isFalse);
@@ -995,7 +1009,7 @@ void main() {
       expect(s.outcome, isNull);
       expect(s.busy, isNull);
       expect(s.error?.text, 'Error interno del servidor');
-      expect(saved('u1')?['position'], 9);
+      expect(saved('u1')?['position'], 'pagos');
       expect(saved('u1')?['balance'], '650000');
       // Un 500 no dice si quedó guardada: se le pregunta al servidor y, si dice que no, la marca se
       // quita y los pagos siguen editables.
@@ -1115,8 +1129,35 @@ void main() {
       final again = await bootFake();
       final reopened = await open(again);
       expect((stateOf(again).paymentsLocked, stateOf(again).paymentsSaved), (true, false));
+      // El saldo no está en el servidor: se ve primero y después se confirman los pagos.
+      await reopened.confirmBalance();
       await reopened.finish();
       expect(repo.ops, ['welcome', 'welcome', 'sources']);
+    });
+
+    test('con «Organizar mis cuotas» guarda desde el saldo y viajan las dos respuestas', () async {
+      await store.write('u1', _draftJson(position: 9, improveFirst: 'deudas', items: const [_arriendo]));
+      final c = await bootFake();
+      final n = await open(c);
+      n.setEnough('falta');
+      await n.finish();
+      expect(stateOf(c).position, OnboardingSteps.income);
+      expect(repo.ops, isEmpty);
+      n.next();
+      n.setBalance('5000');
+      await n.confirmBalance();
+      final body = repo.bodies('welcome').single! as Map;
+      expect((body['improveFirst'], body['usuallyEnough'], body['balance']), ('deudas', 'a_veces', 5000));
+      expect((body['commitments'] as List).length, 1);
+      expect(jsonEncode(body), isNot(contains('usuallyEnoughChoice')));
+      expect(stateOf(c).outcome, OnboardingOutcome.saved);
+    });
+
+    test('quien crea la cuenta a mitad de camino sigue en su pregunta, sin saltarse ninguna', () async {
+      await store.write('anon', _draftJson(position: 9, improveFirst: 'deudas'));
+      final c = await bootFake();
+      await open(c);
+      expect(stateOf(c).position, OnboardingSteps.payments);
     });
 
     test('sin conexión la etapa 1 no salió: los pagos se pueden corregir', () async {
@@ -1660,6 +1701,7 @@ void main() {
       () async {
         final c = await bootDemo(MemoryDemoStateStore());
         final n = await open(c);
+        n.setImproveFirst('ahorro');
         n.go(OnboardingSteps.payments);
         c.read(demoControlsProvider.notifier).setLatency(const Duration(milliseconds: 20));
         final pending = n.finish();
@@ -1674,6 +1716,7 @@ void main() {
     test('una falla programada se muestra como la real', () async {
       final c = await bootDemo(MemoryDemoStateStore());
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.payments);
       c.read(demoControlsProvider.notifier).failNext(DemoOperation.welcome, DemoFailure.network);
       await n.finish();

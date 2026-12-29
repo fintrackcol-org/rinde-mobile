@@ -7,7 +7,7 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72); las preguntas sin cuenta, el 28-dic-2026 con B02-2. Los números de línea son una ayuda: manda el archivo y el texto.
+Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72); las preguntas sin cuenta, el 29-dic-2026 con B02-3. Los números de línea son una ayuda: manda el archivo y el texto.
 
 ## Cómo busca Maestro en Flutter
 
@@ -74,15 +74,21 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| ¿Cómo te entra la plata? | `'(?s)¿Cómo te entra la plata\?.*'` | Título de la pregunta 1 | `features/onboarding/presentation/steps/income_step.dart:40` | **Fija** (B01-3) | No |
+| ¿Te suele alcanzar la plata hasta tu próximo ingreso? | `'(?s)¿Te suele alcanzar la plata hasta tu próximo ingreso\?.*'` | Título de la primera pregunta | `features/onboarding/presentation/steps/enough_step.dart:28` | **Fija** (B01-3) | No |
+| Llego con lo justo | `'Llego con lo justo'` | Botón de opción | `features/onboarding/presentation/steps/enough_step.dart:43` | **Fija** (B01-3) | No |
+| Prefiero no responder | `'Prefiero no responder'` | Otra salida de «¿Te suele alcanzar…?» | `features/onboarding/presentation/onboarding_screen.dart:232` | Puede cambiar | No |
+| ¿Cómo te entra la plata? | `'(?s)¿Cómo te entra la plata\?.*'` | Título de Ingresos | `features/onboarding/presentation/steps/income_step.dart:40` | **Fija** (B01-3) | No |
 | Sueldo | `'Sueldo'` | Casilla | `features/onboarding/presentation/steps/income_step.dart:42` | **Fija** (B01-3) | No |
-| ¿Cuánta plata tienes hoy? | `'(?s)¿Cuánta plata tienes hoy\?.*'` | Título de la pregunta 2 y `semanticLabel` del campo de saldo, que abre con el foco | `features/onboarding/presentation/steps/balance_step.dart:48` | **Fija** (B01-3) | No |
-| ¿Qué pagos tienes por delante? | `'(?s)¿Qué pagos tienes por delante\?.*'` | Título de la pregunta 3 sin pagos; con pagos dice «Tus próximos pagos» | `features/onboarding/presentation/steps/payments_step.dart:45` | **Fija** (B01-3) | No |
-| Continuar | `'Continuar'` | Botón de las preguntas 1 y 2; apagado hasta marcar una fuente o escribir el saldo | `features/onboarding/presentation/onboarding_screen.dart:217` | **Fija** (B01-3) | No |
-| Completar después | `'Completar después'` | Otra salida de la pregunta 2 | `features/onboarding/presentation/onboarding_screen.dart:228` | Puede cambiar | No |
-| No tengo pagos pendientes | `'No tengo pagos pendientes'` | Botón de la pregunta 3 sin pagos; con pagos dice «Confirmar mis pagos» | `features/onboarding/presentation/onboarding_screen.dart:236` | Puede cambiar | No |
-| Lo reviso después | `'Lo reviso después'` | Otra salida de la pregunta 3 | `features/onboarding/presentation/onboarding_screen.dart:242` | Puede cambiar | No |
-| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:167` | **Fija** (B01-3) | No |
+| ¿Cuánta plata tienes hoy? | `'(?s)¿Cuánta plata tienes hoy\?.*'` | Título de Saldo y `semanticLabel` del campo, que abre con el foco | `features/onboarding/presentation/steps/balance_step.dart:48` | **Fija** (B01-3) | No |
+| ¿Qué pagos tienes por delante? | `'(?s)¿Qué pagos tienes por delante\?.*'` | Título de Pagos sin pagos; con pagos dice «Tus próximos pagos» | `features/onboarding/presentation/steps/payments_step.dart:47` | **Fija** (B01-3) | No |
+| Continuar | `'Continuar'` | Botón de «¿Te suele alcanzar…?», Ingresos y Saldo; apagado hasta responder | `features/onboarding/presentation/onboarding_screen.dart:229` | **Fija** (B01-3) | No |
+| Completar después | `'Completar después'` | Otra salida de Saldo | `features/onboarding/presentation/onboarding_screen.dart:251` | Puede cambiar | No |
+| No tengo pagos pendientes | `'No tengo pagos pendientes'` | Botón de Pagos sin pagos; con pagos dice «Confirmar mis pagos» | `features/onboarding/presentation/onboarding_screen.dart:259` | **Fija** (B01-3) | No |
+| Lo reviso después | `'Lo reviso después'` | Otra salida de Pagos | `features/onboarding/presentation/onboarding_screen.dart:265` | Puede cambiar | No |
+| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/widgets/onboarding_shell.dart:89` | **Fija** (B01-3) | No |
+
+> El orden depende del objetivo (B02-3). «Organizar mis cuotas» y «Llegar al próximo pago»: pagos, ingresos
+> y saldo. «Empezar a ahorrar» y «Entender mis gastos»: ingresos, saldo y pagos.
 
 ### Inicio de sesión · `/login`
 
