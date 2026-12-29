@@ -17,6 +17,10 @@ abstract final class OnboardingSteps {
   static const payments = 9;
   static const enough = 10;
 
+  /// Sin cuenta, después de las preguntas: el resumen (P03B) y el resultado. No están en [order].
+  static const summary = 11;
+  static const result = 12;
+
   /// Con qué nombre se guarda cada paso en el borrador.
   static const names = {
     hello: 'saludo',
@@ -30,9 +34,13 @@ abstract final class OnboardingSteps {
     income: 'ingresos',
     balance: 'saldo',
     payments: 'pagos',
+    summary: 'resumen',
+    result: 'resultado',
   };
 
   static bool isTour(int position) => position >= tour && position < tour + tourLength;
+
+  static bool isPlan(int position) => position == summary || position == result;
 
   /// Los pasos en orden, sin el saludo. El de las preguntas depende del objetivo (contrato B04-1 §2.5);
   /// sin objetivo van primero los pagos. «Solo las preguntas» no cambia: ni objetivo ni «¿te alcanza?».

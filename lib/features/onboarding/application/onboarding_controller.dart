@@ -12,6 +12,7 @@ import '../../../core/region/region_provider.dart';
 import '../../auth/application/session_controller.dart';
 import '../data/draft_store.dart';
 import '../data/onboarding_repository.dart';
+import 'guest_plan_provider.dart';
 import '../domain/commitments.dart';
 import '../domain/income_sources.dart';
 import '../domain/onboarding_draft.dart';
@@ -60,6 +61,7 @@ class OnboardingState {
     this.busy,
     this.error,
     this.errorItemKey,
+    this.returnTo,
     this.outcome,
     this.alreadyDone = false,
     this.isDemo = false,
@@ -79,6 +81,9 @@ class OnboardingState {
 
   /// Pago con el problema (para resaltarlo y llevar el foco).
   final String? errorItemKey;
+
+  /// Está corrigiendo una respuesta: al terminar vuelve a este paso (el resumen o el resultado).
+  final int? returnTo;
   final OnboardingOutcome? outcome;
 
   /// El servidor dice que ya hizo la bienvenida: no se repite (la web sí la repite, deuda D-01).
@@ -106,6 +111,7 @@ class OnboardingState {
     OnboardingBusy? Function()? busy,
     OnboardingMessage? Function()? error,
     String? Function()? errorItemKey,
+    int? Function()? returnTo,
     OnboardingOutcome? Function()? outcome,
     bool? alreadyDone,
   }) => OnboardingState(
@@ -116,6 +122,7 @@ class OnboardingState {
     busy: busy != null ? busy() : this.busy,
     error: error != null ? error() : this.error,
     errorItemKey: errorItemKey != null ? errorItemKey() : this.errorItemKey,
+    returnTo: returnTo != null ? returnTo() : this.returnTo,
     outcome: outcome != null ? outcome() : this.outcome,
     alreadyDone: alreadyDone ?? this.alreadyDone,
     isDemo: isDemo,
@@ -141,6 +148,9 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// Sin sesión: nada va al servidor; las respuestas quedan en el dispositivo hasta crear la cuenta.
   bool get _anon => _userId == anonDraftId;
+
+  /// Sin cuenta y con el cálculo conectado: las preguntas terminan en el resumen, no en el registro.
+  bool get _hasPlan => mode == OnboardingMode.guest && ref.read(guestPlanEnabledProvider);
 
   // Se toman al construir: después de cerrarse la pantalla, `ref` y `state` ya no se pueden usar
   // (Riverpod 3), pero una respuesta del servidor que llega tarde igual debe borrar el borrador.
@@ -261,7 +271,10 @@ class OnboardingController extends Notifier<OnboardingState> {
     }
     // Un paso que este modo no tiene (País o la gira, sin cuenta) cae en su primera pregunta.
     final steps = OnboardingSteps.order(mode, draft.improveFirst);
-    if (mode != OnboardingMode.full && !steps.contains(draft.position)) {
+    if (OnboardingSteps.isPlan(draft.position)) {
+      // El resumen es solo sin cuenta: en otro modo, o apagado, cae en la última pregunta.
+      if (!_hasPlan) draft = draft.copyWith(position: steps.last);
+    } else if (mode != OnboardingMode.full && !steps.contains(draft.position)) {
       draft = draft.copyWith(position: steps.first);
     }
     if (mode == OnboardingMode.guest) {
@@ -371,19 +384,35 @@ class OnboardingController extends Notifier<OnboardingState> {
   void go(int to) {
     if (_blocked) return;
     final order = state.order;
-    final target = order.contains(to) || (to == OnboardingSteps.hello && mode == OnboardingMode.full)
+    final target =
+        order.contains(to) ||
+            (to == OnboardingSteps.hello && mode == OnboardingMode.full) ||
+            (OnboardingSteps.isPlan(to) && _hasPlan)
         ? to
         : order.first;
     state = state.copyWith(
-      direction: order.indexOf(target) >= state.step ? 1 : -1,
+      direction: _place(target) > _place(state.position) ? 1 : -1,
+      returnTo: () => null,
       error: () => null,
       errorItemKey: () => null,
     );
     _setDraft(state.draft.copyWith(position: target));
   }
 
+  /// El lugar de un paso: 0 el saludo, después las preguntas y al final el resumen y el resultado.
+  int _place(int step) => OnboardingSteps.isPlan(step) ? 100 + step : state.order.indexOf(step) + 1;
+
+  /// El lápiz del resumen (o «Completar mi saldo» del resultado): abre ese paso y vuelve aquí.
+  void edit(int step) {
+    if (_blocked) return;
+    final from = state.position;
+    go(step);
+    state = state.copyWith(returnTo: () => from);
+  }
+
   void start() => go(OnboardingSteps.country);
   void next() {
+    if (state.returnTo case final back?) return go(back);
     // El saludo no está en la lista: su siguiente es el primero.
     if (state.step < state.total) go(state.order[state.step]);
   }
@@ -391,6 +420,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// Sigue al próximo paso; en el último, guarda. Un borrador que venía en otro orden pudo no pasar por
   /// los pagos: antes de guardar se le preguntan.
   Future<void> _advance() async {
+    if (state.returnTo != null) return next();
     if (state.position != state.order.last) return next();
     if (state.draft.paymentsReviewed == null && !state.paymentsLocked) return go(OnboardingSteps.payments);
     return _save();
@@ -400,6 +430,17 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// en el abreviado vuelve al inicio; en el saludo, el sistema).
   bool back() {
     if (_blocked) return true;
+    final to =
+        state.returnTo ??
+        switch (state.position) {
+          OnboardingSteps.result => OnboardingSteps.summary,
+          OnboardingSteps.summary => state.order.last,
+          _ => null,
+        };
+    if (to != null) {
+      go(to);
+      return true;
+    }
     if (state.step > 1) {
       go(state.order[state.step - 2]);
       return true;
@@ -625,6 +666,10 @@ class OnboardingController extends Notifier<OnboardingState> {
       // Sin cuenta es el único ejemplar: si no quedó escrito, no se sigue como si estuviera guardado.
       if (!await flush()) throw StateError('El llavero no dejó guardar');
       if (_disposed) return;
+      if (_hasPlan && busy == OnboardingBusy.finishing) {
+        state = state.copyWith(busy: () => null);
+        return go(OnboardingSteps.summary);
+      }
       state = state.copyWith(busy: () => null, outcome: () => OnboardingOutcome.savedLocally);
     } on Object catch (e) {
       if (_disposed) return;
