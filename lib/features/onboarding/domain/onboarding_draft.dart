@@ -180,11 +180,8 @@ class OnboardingDraft {
     return [
       for (final f in sources.values) (days == null ? f : f.copyWith(payDays: days)).toApi(),
       if (otherSource)
-        {
-          ...IncomeSourceForm(kind: IncomeKind.proyectos, payDays: days ?? const []).toApi(),
-          // Sin traducir: es el valor del contrato.
-          'name': 'Otra fuente',
-        },
+        // El nombre va sin traducir: es el valor del contrato.
+        IncomeSourceForm(kind: IncomeKind.proyectos, name: 'Otra fuente', payDays: days ?? const []).toApi(),
     ];
   }
 
