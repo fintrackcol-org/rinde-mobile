@@ -219,14 +219,27 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     // Un borrador de antes puede traer uno de cada semana o de dos veces al mes, que aquí no se ofrecen:
     // si no se tocó cuándo se paga, sigue igual.
     final sameSchedule = widget.item != null && _date == _openedDate && _repeats == _openedRepeats;
+    final day = '${int.parse(_date!.substring(8))}';
+    if (_repeats && !sameSchedule) {
+      // De uno de cada mes solo viaja el día: el servidor lo descuenta desde el primero que llegue, aunque
+      // la persona haya elegido uno más adelante.
+      final first = nextPaymentDate(
+        CommitmentItem(key: base.key, name: '', dayOfMonth: day),
+        isoDay(ref.read(clockProvider)()),
+      );
+      if (first != null && _date!.compareTo(first) > 0) {
+        setState(
+          () => _dateError = t('Este pago empieza en un mes o más. Guárdalo sin «Se repite cada mes».'),
+        );
+        _dateFocus.requestFocus();
+        return;
+      }
+    }
     _controller.savePayment(
       sameSchedule
           ? edited
           : _repeats
-          ? dated.copyWith(
-              frequency: CommitmentFrequency.monthly.wire,
-              dayOfMonth: '${int.parse(_date!.substring(8))}',
-            )
+          ? dated.copyWith(frequency: CommitmentFrequency.monthly.wire, dayOfMonth: day)
           : dated,
     );
     Navigator.of(context).pop();
@@ -312,7 +325,10 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 initialValue: _repeats,
                 semanticLabel: t('Se repite cada mes'),
                 label: Text(t('Se repite cada mes')),
-                onChanged: (value) => _repeats = value,
+                onChanged: (value) => setState(() {
+                  _repeats = value;
+                  _dateError = null;
+                }),
               ),
               gap,
               RindeButton(label: t('Guardar pago'), onPressed: _save),

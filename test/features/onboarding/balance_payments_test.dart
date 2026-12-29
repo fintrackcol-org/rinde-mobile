@@ -483,6 +483,55 @@ void main() {
       await _end(tester);
     });
 
+    testWidgets('uno que se repite y empieza en un mes o más no se guarda así: se descontaría antes', (
+      tester,
+    ) async {
+      const problem = 'Este pago empieza en un mes o más. Guárdalo sin «Se repite cada mes».';
+      final c = await _pump(tester);
+      Future<void> pick(int months, int day) async {
+        await _tap(tester, find.byType(DebtDateField));
+        for (var i = 0; i < months; i++) {
+          await tester.tap(
+            find.descendant(of: find.byType(DatePickerDialog), matching: find.byType(IconButton)).last,
+          );
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(
+          find.descendant(of: find.byType(DatePickerDialog), matching: find.text('$day')).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      // Hoy es 24 de diciembre: el 24 de enero ya descontaría el de hoy.
+      await _tap(tester, _option('Cuotas'));
+      await tester.enterText(_sheetFields().at(0), 'Moto');
+      await tester.enterText(_sheetFields().at(1), '180000');
+      await tester.pump();
+      await pick(1, 24);
+      await _tap(tester, find.text('Se repite cada mes'));
+      await _tap(tester, find.text('Guardar pago'));
+      expect(find.text(problem), findsOneWidget);
+      expect(_state(c).draft.items, isEmpty);
+
+      // Sin repetirse se guarda con su fecha completa.
+      await _tap(tester, find.text('Se repite cada mes'));
+      expect(find.text(problem), findsNothing);
+      await _tap(tester, find.text('Guardar pago'));
+      var item = _state(c).draft.items.single;
+      expect((item.frequency, item.startDate), ('once', '2027-01-24'));
+
+      // Un día antes sí es el próximo.
+      await _tap(tester, find.text('Editar'));
+      await pick(0, 23);
+      await _tap(tester, find.text('Se repite cada mes'));
+      await _tap(tester, find.text('Guardar pago'));
+      item = _state(c).draft.items.single;
+      expect((item.frequency, item.dayOfMonth), ('monthly', '23'));
+      await _end(tester);
+    });
+
     testWidgets('eliminar pide confirmación', (tester) async {
       final c = await _pump(tester, items: const [_arriendo]);
       await _tap(tester, find.text('Editar'));

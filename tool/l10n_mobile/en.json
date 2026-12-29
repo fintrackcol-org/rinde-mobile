@@ -84,6 +84,7 @@
  "Este movimiento es un retiro de un negocio: corrígelo desde el negocio": "This transaction is a withdrawal from a business: fix it from the business",
  "Este movimiento lo creó otra sección: su monto y su fecha se corrigen desde allá": "Another section created this transaction: fix its amount and date there",
  "Este movimiento salió de saldar una cuenta: corrígelo desde la cuenta": "This transaction came from settling a debt: fix it from the debt",
+ "Este pago empieza en un mes o más. Guárdalo sin «Se repite cada mes».": "This payment starts in a month or more. Save it without “Repeats every month”.",
  "Este pago se repite de una forma que esta versión de Rinde no conoce. Actualiza la app para cambiarla.": "This payment repeats in a way this version of Rinde doesn't know. Update the app to change it.",
  "Esto cierra la deuda y no se puede deshacer.": "This closes the debt and can't be undone.",
  "Esto es tu saldo. Para ver cuánto puedes gastar, cuéntanos cómo te entra la plata": "This is your balance. To see how much you can spend, tell us how your money comes in",
