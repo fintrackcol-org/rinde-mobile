@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/i18n/tr.dart';
+import '../../../../core/region/region.dart';
 import '../../../../core/region/region_provider.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
@@ -9,6 +10,7 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_feedback.dart';
 import '../../../../design/widgets/rinde_icon.dart';
+import '../../../../design/widgets/rinde_sheet.dart';
 import '../../../auth/application/session_controller.dart';
 import '../../../money/presentation/widgets/paid_button.dart' show moneyErrorText;
 import '../../../notifications/application/push_controller.dart';
@@ -38,20 +40,6 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
   List<String>? _times;
   String? _error;
   String? _notice;
-
-  /// Si este celular puede mostrar avisos (null mientras se sabe, o sin Firebase en esta compilación).
-  bool? _allowed;
-
-  @override
-  void initState() {
-    super.initState();
-    final messaging = ref.read(pushMessagingProvider);
-    if (messaging.available) {
-      messaging.hasPermission().then((ok) {
-        if (mounted) setState(() => _allowed = ok);
-      }, onError: (_) {});
-    }
-  }
 
   static List<String> _shown(List<String> saved) => saved.isEmpty ? [kSuggestedReminderTimes.first] : saved;
 
@@ -85,9 +73,15 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     await _save(() => ref.read(accountWriterProvider).saveReminderTimes(times), times: true);
     if (!mounted || times.isEmpty || _error != null) return;
     // Si nunca se preguntó en este teléfono, ahora sí: sin permiso el recordatorio no llegaría.
-    final allowed = await ref.read(pushControllerProvider).askFromSettings();
-    if (mounted && allowed != null) setState(() => _allowed = allowed);
+    await ref.read(pushControllerProvider).askFromSettings();
+    if (mounted) ref.invalidate(pushAllowedProvider);
   }
+
+  /// Lo que se está editando aún no está guardado: el «Listo…» de antes ya no es lo que se ve.
+  void _edit(List<String> times) => setState(() {
+    _times = times;
+    _notice = null;
+  });
 
   void _toggleCards(bool on) => _save(() => ref.read(accountWriterProvider).setCardReminders(on));
 
@@ -99,7 +93,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     );
     if (picked == null || !mounted) return;
     String two(int n) => '$n'.padLeft(2, '0');
-    setState(() => _times = [...times]..[index] = '${two(picked.hour)}:${two(picked.minute)}');
+    _edit([...times]..[index] = '${two(picked.hour)}:${two(picked.minute)}');
   }
 
   @override
@@ -129,117 +123,142 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     final reminderOn = saved.times.isNotEmpty;
     final unchanged = _sameList(saved.times, cleaned) && saved.timezone == timezone;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(t('Recordatorios diarios'), style: RindeType.bodyMedium.copyWith(color: p.ink)),
-        const SizedBox(height: RindeSpace.s2),
-        SheetNote('${t('Hasta')} $kMaxDailyReminders ${t('avisos al día para que registres tus gastos.')}'),
-        const SizedBox(height: RindeSpace.s3),
-        for (final (i, time) in times.indexed)
-          Padding(
-            // Por posición y hora: quitar una no deja el estado de la de al lado.
-            key: ValueKey('reminder-$i-$time'),
-            padding: const EdgeInsets.only(bottom: RindeSpace.s2),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _TimeField(
-                    label: '${t('Hora del recordatorio')} ${i + 1}',
-                    value: formatReminderTime(context, time),
-                    onTap: _saving ? null : () => _pick(times, i),
-                  ),
-                ),
-                if (times.length > 1)
-                  IconButton(
-                    onPressed: _saving ? null : () => setState(() => _times = [...times]..removeAt(i)),
-                    tooltip: t('Quitar el recordatorio {v1}', {'v1': i + 1}),
-                    style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                    icon: RindeIcon(RindeIcons.x, size: 20, color: p.inkMuted),
-                  ),
-              ],
-            ),
-          ),
-        if (times.length < kMaxDailyReminders)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: RindeButton(
-              label: t('Agregar otro recordatorio'),
-              variant: RindeButtonVariant.outline,
-              size: RindeButtonSize.sm,
-              expand: false,
-              leading: RindeIcon(RindeIcons.plus, size: 16, color: p.ink),
-              onPressed: _saving
-                  ? null
-                  : () => setState(() => _times = [...times, nextReminderSuggestion(times)]),
-            ),
-          ),
-        if (cleaned.length < times.length) ...[
+    final blocked = reminderOn && ref.watch(pushAllowedProvider).value == false;
+
+    return RindeSheetGuard(
+      busy: _saving,
+      dirty: () => _times != null && !_sameList(saved.times, cleaned),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t('Recordatorios diarios'), style: RindeType.bodyMedium.copyWith(color: p.ink)),
           const SizedBox(height: RindeSpace.s2),
-          SheetNote(t('Hay horas repetidas; se guardará una sola vez.')),
-        ],
-        const SizedBox(height: RindeSpace.s2),
-        SheetNote('${t('Zona horaria:')} $timezone'),
-        const SizedBox(height: RindeSpace.s3),
-        Wrap(
-          spacing: RindeSpace.s3,
-          runSpacing: RindeSpace.s2,
-          children: [
-            RindeButton(
-              label: reminderOn ? t('Guardar cambios') : t('Activar recordatorios'),
-              size: RindeButtonSize.sm,
-              expand: false,
-              loading: _saving,
-              onPressed: _saving || (unchanged && reminderOn) ? null : () => _saveTimes(cleaned),
+          SheetNote('${t('Hasta')} $kMaxDailyReminders ${t('avisos al día para que registres tus gastos.')}'),
+          const SizedBox(height: RindeSpace.s3),
+          for (final (i, time) in times.indexed)
+            Padding(
+              // Por posición y hora: quitar una no deja el estado de la de al lado.
+              key: ValueKey('reminder-$i-$time'),
+              padding: const EdgeInsets.only(bottom: RindeSpace.s2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _TimeField(
+                      label: '${t('Hora del recordatorio')} ${i + 1}',
+                      value: formatReminderTime(context, time),
+                      onTap: _saving ? null : () => _pick(times, i),
+                    ),
+                  ),
+                  if (times.length > 1)
+                    IconButton(
+                      onPressed: _saving ? null : () => _edit([...times]..removeAt(i)),
+                      tooltip: t('Quitar el recordatorio {v1}', {'v1': i + 1}),
+                      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                      icon: RindeIcon(RindeIcons.x, size: 20, color: p.inkMuted),
+                    ),
+                ],
+              ),
             ),
-            if (reminderOn)
-              RindeButton(
-                label: t('Desactivar recordatorios'),
+          if (times.length < kMaxDailyReminders)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: RindeButton(
+                label: t('Agregar otro recordatorio'),
                 variant: RindeButtonVariant.outline,
                 size: RindeButtonSize.sm,
                 expand: false,
-                onPressed: _saving ? null : () => _saveTimes(const []),
+                leading: RindeIcon(RindeIcons.plus, size: 16, color: p.ink),
+                onPressed: _saving ? null : () => _edit([...times, nextReminderSuggestion(times)]),
               ),
+            ),
+          if (cleaned.length < times.length) ...[
+            const SizedBox(height: RindeSpace.s2),
+            SheetNote(t('Hay horas repetidas; se guardará una sola vez.')),
           ],
-        ),
-        if (_notice case final notice?) ...[
+          const SizedBox(height: RindeSpace.s2),
+          SheetNote('${t('Zona horaria:')} ${_zoneName(ref.watch(appRegionProvider))}'),
           const SizedBox(height: RindeSpace.s3),
-          RindeBanner(message: notice, tone: RindeBannerTone.success),
-        ],
-        if (reminderOn && _allowed == false) ...[
-          const SizedBox(height: RindeSpace.s3),
-          // TEXTO NUEVO: la web dice «este dispositivo»; en la app se activan en los ajustes del teléfono.
-          SheetNote(
-            t(
-              'Tienes un recordatorio programado, pero los avisos de Rinde están apagados en este celular. Actívalos en los ajustes del teléfono para que te lleguen.',
+          Wrap(
+            spacing: RindeSpace.s3,
+            runSpacing: RindeSpace.s2,
+            children: [
+              RindeButton(
+                label: reminderOn ? t('Guardar cambios') : t('Activar recordatorios'),
+                size: RindeButtonSize.sm,
+                expand: false,
+                loading: _saving,
+                onPressed: _saving || (unchanged && reminderOn) ? null : () => _saveTimes(cleaned),
+              ),
+              if (reminderOn)
+                RindeButton(
+                  label: t('Desactivar recordatorios'),
+                  variant: RindeButtonVariant.outline,
+                  size: RindeButtonSize.sm,
+                  expand: false,
+                  onPressed: _saving ? null : () => _saveTimes(const []),
+                ),
+            ],
+          ),
+          // Con los avisos del celular apagados no va a llegar: no se dice «Listo».
+          if (_notice case final notice? when !blocked) ...[
+            const SizedBox(height: RindeSpace.s3),
+            RindeBanner(message: notice, tone: RindeBannerTone.success),
+          ],
+          if (blocked) ...[
+            const SizedBox(height: RindeSpace.s3),
+            // TEXTO NUEVO: la web dice «este dispositivo»; en la app se activan en los ajustes del teléfono.
+            RindeBanner(
+              tone: RindeBannerTone.info,
+              message: t(
+                'Tienes un recordatorio programado, pero los avisos de Rinde están apagados en este celular. Actívalos en los ajustes del teléfono para que te lleguen.',
+              ),
+              action: RindeTextLink(
+                button: true,
+                label: t('Activar avisos'),
+                onPressed: () => ref.read(pushControllerProvider).turnOn(),
+              ),
+            ),
+          ],
+          if (_error case final error?) ...[
+            const SizedBox(height: RindeSpace.s3),
+            RindeBanner(message: error),
+          ],
+          const SizedBox(height: RindeSpace.s6),
+          Text(t('Pago de tarjetas'), style: RindeType.bodyMedium.copyWith(color: p.ink)),
+          const SizedBox(height: RindeSpace.s2),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  // TEXTO NUEVO: el mismo interruptor apaga el aviso de vencimiento del plástico.
+                  child: SheetNote(
+                    t('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
+                  ),
+                ),
+                const SizedBox(width: RindeSpace.s4),
+                Switch(
+                  value: saved.cardReminders,
+                  activeTrackColor: p.brandSolid,
+                  onChanged: _saving ? null : _toggleCards,
+                ),
+              ],
             ),
           ),
         ],
-        if (_error case final error?) ...[const SizedBox(height: RindeSpace.s3), RindeBanner(message: error)],
-        const SizedBox(height: RindeSpace.s6),
-        Text(t('Pago de tarjetas'), style: RindeType.bodyMedium.copyWith(color: p.ink)),
-        const SizedBox(height: RindeSpace.s2),
-        MergeSemantics(
-          child: Row(
-            children: [
-              Expanded(
-                // TEXTO NUEVO: el mismo interruptor apaga el aviso de vencimiento del plástico.
-                child: SheetNote(
-                  t('Te avisamos 3 días antes del pago y 2 meses antes de que venza cada tarjeta.'),
-                ),
-              ),
-              const SizedBox(width: RindeSpace.s4),
-              Switch(
-                value: saved.cardReminders,
-                activeTrackColor: p.brandSolid,
-                onChanged: _saving ? null : _toggleCards,
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
+}
+
+/// Países de la app con varias horas: se dice también la ciudad con la que se manda el recordatorio.
+const _severalZones = {'US', 'CA', 'MX', 'BR', 'AU', 'ID'};
+
+/// «Colombia» o «Estados Unidos (New York)», en vez de «America/Bogota».
+String _zoneName(Region region) {
+  final country = findCountry(region.country) ?? findCountry(kDefaultRegion.country)!;
+  final name = country.name(region.language);
+  if (!_severalZones.contains(country.code)) return name;
+  return '$name (${country.timeZone.split('/').last.replaceAll('_', ' ')})';
 }
 
 bool _sameList(List<String> a, List<String> b) =>
