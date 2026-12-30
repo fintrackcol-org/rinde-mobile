@@ -92,6 +92,34 @@ void main() {
     expect(() => layer(FakeSink(), strict: true).screen('login'), throwsArgumentError);
   });
 
+  test('B25-1: cada evento acepta solo los métodos de su grupo y nada privado', () {
+    for (final (evento, metodo) in [
+      ('budget_method_recommended', 'envelopes'),
+      ('budget_method_changed', 'cash_flow'),
+      ('savings_method_selected', 'pay_yourself_first'),
+      ('debt_method_recommended', 'snowball'),
+      ('debt_method_selected', 'current'),
+      ('debt_plan_activated', 'avalanche'),
+      ('agent_action_failed', 'preparar_presupuesto'),
+    ]) {
+      expect(problemaDelEvento(evento, {'metodo': metodo}), isNull, reason: evento);
+    }
+    expect(problemaDelEvento('budget_reviewed', {'pantalla': 'presupuestos'}), isNull);
+    expect(problemaDelEvento('premium_offer_selected', {'pantalla': 'cuenta'}), isNull);
+    expect(problemaDelEvento('debt_reviewed', {}), isNull);
+    expect(problemaDelEvento('trial_activated', {}), isNull);
+
+    // Métodos de otro grupo: «seguir como va» se elige, no se recomienda.
+    expect(problemaDelEvento('debt_method_recommended', {'metodo': 'current'}), isNotNull);
+    expect(problemaDelEvento('budget_method_selected', {'metodo': 'zero_based'}), isNotNull);
+    expect(problemaDelEvento('agent_action_confirmed', {'metodo': 'voz'}), isNotNull);
+    // Ni el diagnóstico, ni el código del error, ni el motivo de no seguir (decisiones 2 y 3).
+    expect(problemaDelEvento('debt_reviewed', {'paymentLevel': 'high'}), isNotNull);
+    expect(problemaDelEvento('agent_action_failed', {'codigo': 'ACTION_EXPIRED'}), isNotNull);
+    expect(problemaDelEvento('subscription_feedback_submitted', {'motivo': 'caro'}), isNotNull);
+    expect(problemaDelEvento('premium_demo_completed', {}), isNotNull);
+  });
+
   test('el catálogo cumple los límites de Firebase', () {
     final nombre = RegExp(r'^[a-z][a-z0-9_]{0,39}$');
     for (final e in eventos.keys) {

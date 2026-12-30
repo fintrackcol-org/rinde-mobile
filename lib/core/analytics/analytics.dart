@@ -1,6 +1,7 @@
 /// Capa de analítica (E0-9). Toda la app manda eventos por aquí y nada más llama a Firebase.
 ///
-/// Reglas (catálogo de eventos E0-8, fintrack/ml/docs/catalogo_eventos.md, y contrato E0-15 V1.1):
+/// Reglas (catálogo de eventos E0-8, fintrack/ml/docs/catalogo_eventos.md; eventos de B25-1,
+/// fintrack/docs/contratos/eventos.md, y contrato E0-15 V1.1):
 /// - Arranca apagada y sin cola: lo que pasa con la capa apagada no se envía nunca.
 /// - Solo eventos, parámetros y valores de la lista cerrada del catálogo. Nunca montos, textos,
 ///   emociones, Kakeibo, perfil ni respuestas.
@@ -188,8 +189,8 @@ class AnalyticsLayer implements Analytics {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lista cerrada del catálogo E0-8. Agregar un evento, parámetro o pantalla es cambiar el catálogo (repo
-// fintrack) y esto el mismo día.
+// Lista cerrada del catálogo E0-8 y del contrato B25-1. Agregar un evento, parámetro o pantalla es
+// cambiar ese documento (repo fintrack) y esto el mismo día.
 
 /// Llaves que se rechazan si el nombre del parámetro las contiene (§3.1), sin mayúsculas ni tildes.
 const llavesProhibidas = ['monto', 'texto', 'emocion', 'kakeibo', 'perfil', 'respuesta'];
@@ -206,8 +207,13 @@ const pantallas = {
 
 const _metodoCuenta = {'google', 'correo'};
 const _metodoMovimiento = {'texto', 'voz', 'rapido'};
+const _metodoPresupuesto = {'cash_flow', 'envelopes', 'priority_obligations'};
+const _metodoAhorro = {'goals', 'emergency_fund', 'pay_yourself_first'};
+const _metodoDeudaRecomendado = {'avalanche', 'snowball'};
+const _metodoDeuda = {..._metodoDeudaRecomendado, 'current'};
+const _metodoAgente = {'preparar_movimiento', 'preparar_presupuesto'};
 
-/// Eventos de §5 que salen a Firebase y sus parámetros. Para `metodo`, los valores de ese evento.
+/// Eventos que salen a Firebase y sus parámetros. Para `metodo`, los valores de ese evento.
 const eventos = <String, Map<String, Set<String>?>>{
   // 5.1 Activación (los de la bienvenida se miden en el servidor y no están aquí).
   'account_created': {'metodo': _metodoCuenta},
@@ -238,6 +244,44 @@ const eventos = <String, Map<String, Set<String>?>>{
   'balance_confidence_rated': {'resultado': null},
   'movements_reviewed': {'pantalla': null},
   'monthly_review_completed': {},
+  // B25-1 §2 Métodos.
+  'budget_method_recommended': {'metodo': _metodoPresupuesto},
+  'budget_method_explained': {'metodo': _metodoPresupuesto},
+  'budget_method_selected': {'metodo': _metodoPresupuesto},
+  'budget_method_changed': {'metodo': _metodoPresupuesto},
+  'savings_method_selected': {'metodo': _metodoAhorro},
+  'debt_method_recommended': {'metodo': _metodoDeudaRecomendado},
+  'debt_method_selected': {'metodo': _metodoDeuda},
+  'budget_created': {'pantalla': null},
+  'budget_reviewed': {'pantalla': null},
+  'financial_goal_created': {'pantalla': null},
+  'debt_reviewed': {},
+  'payment_reviewed': {'pantalla': null},
+  // B25-1 §3 Deuda.
+  'debt_scenario_compared': {},
+  'debt_plan_created': {'metodo': _metodoDeuda},
+  'debt_plan_activated': {'metodo': _metodoDeuda},
+  'debt_payment_recorded': {'pantalla': null},
+  'debt_plan_reviewed': {'metodo': _metodoDeuda},
+  'debt_plan_recalculation_proposed': {},
+  'debt_plan_updated': {'metodo': _metodoDeuda},
+  'debt_completed': {},
+  // B25-1 §4 Agente.
+  'agent_opened': {'pantalla': null},
+  'agent_request_completed': {},
+  'agent_action_previewed': {'metodo': _metodoAgente},
+  'agent_action_confirmed': {'metodo': _metodoAgente},
+  'agent_action_cancelled': {'metodo': _metodoAgente},
+  'agent_action_failed': {'metodo': _metodoAgente},
+  // B25-1 §5 Premium. Compras, renovaciones y cancelaciones salen de RevenueCat, no de aquí.
+  'paywall_viewed': {'pantalla': null},
+  'paywall_dismissed': {'pantalla': null},
+  'premium_offer_selected': {'pantalla': null},
+  'trial_offer_viewed': {},
+  'subscription_checkout_started': {},
+  'trial_activated': {},
+  'premium_value_summary_viewed': {},
+  'subscription_feedback_submitted': {},
 };
 
 final _leccion = RegExp(r'^L(0[1-9]|[12][0-9]|3[0-5])$');
