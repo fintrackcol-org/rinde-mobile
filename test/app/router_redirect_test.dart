@@ -51,6 +51,7 @@ void main() {
       expect(_go(_signedOut, Routes.app), Routes.login);
       expect(_go(_signedOut, '${Routes.app}/movimientos'), Routes.login);
       expect(_go(_signedOut, Routes.saveAccount), Routes.login);
+      expect(_go(_signedOut, Routes.lesson('demo')), Routes.login);
     });
 
     test('una ruta que solo empieza igual que /app no cuenta como dentro', () {
@@ -74,6 +75,11 @@ void main() {
     });
   });
 
+  test('el id de la lección va codificado en su ruta', () {
+    expect(Routes.lesson('L05'), '/app/lecciones/L05');
+    expect(Routes.lesson('a/b'), '/app/lecciones/a%2Fb');
+  });
+
   group('con sesión', () {
     test('las pantallas de acceso y /arranque van a /app', () {
       for (final l in [
@@ -91,6 +97,7 @@ void main() {
     test('dentro de /app se queda', () {
       expect(_go(_signedIn, Routes.app), isNull);
       expect(_go(_signedIn, '${Routes.app}/movimientos'), isNull);
+      expect(_go(_signedIn, Routes.lesson('demo')), isNull);
     });
   });
 
@@ -127,6 +134,7 @@ void main() {
         Routes.debts,
         Routes.cards,
         Routes.vacas,
+        Routes.lesson('demo'),
         Routes.notifications,
         Routes.insights,
         Routes.export,

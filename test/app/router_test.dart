@@ -8,6 +8,7 @@ import 'package:rinde_mobile/app/app.dart';
 import 'package:rinde_mobile/app/error_screens.dart';
 import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/app/routes.dart';
+import 'package:rinde_mobile/core/analytics/analytics.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
 import 'package:rinde_mobile/features/account/application/ideas_writer.dart' show ideasProvider;
@@ -28,9 +29,10 @@ import 'package:rinde_mobile/features/debts/data/debt_models.dart';
 import 'package:rinde_mobile/features/debts/presentation/debts_screen.dart';
 import 'package:rinde_mobile/features/entry/presentation/entry_screen.dart';
 import 'package:rinde_mobile/features/export/presentation/export_screen.dart';
-import 'package:rinde_mobile/features/insights/application/insights_providers.dart';
+import 'package:rinde_mobile/features/insights/application/insights_providers.dart' hide analyticsProvider;
 import 'package:rinde_mobile/features/insights/data/insights_repository.dart';
 import 'package:rinde_mobile/features/insights/presentation/insights_screen.dart';
+import 'package:rinde_mobile/features/lessons/presentation/lesson_screen.dart';
 import 'package:rinde_mobile/features/money/application/money_providers.dart';
 import 'package:rinde_mobile/features/money/data/money_models.dart';
 import 'package:rinde_mobile/features/money/presentation/fix_balance_screen.dart';
@@ -64,11 +66,19 @@ import 'package:rinde_mobile/features/vacas/presentation/vaca_detail_screen.dart
 import 'package:rinde_mobile/features/vacas/presentation/vaca_join_screen.dart';
 import 'package:rinde_mobile/features/vacas/presentation/vacas_screens.dart';
 
+import '../support/fake_analytics.dart';
+
 const _session = Session(
   user: AuthUser(id: 'u1', email: 'ana@rinde.co'),
   accessToken: 'a',
   refreshToken: 'r',
 );
+
+class _FakeAnalytics extends OffAnalytics {
+  final screens = <String>[];
+  @override
+  void screen(String pantalla) => screens.add(pantalla);
+}
 
 const _tabRoutes = {
   Routes.movements: RindeTab.movements,
@@ -94,7 +104,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 /// La app con su router real. El Inicio no es de estas pruebas: el perfil nunca llega y la entrada
 /// se queda cargando, sin salir a la red.
-Future<GoRouter> _pumpApp(WidgetTester tester, {Session? session}) async {
+Future<GoRouter> _pumpApp(WidgetTester tester, {Session? session, Analytics? analytics}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
@@ -102,6 +112,7 @@ Future<GoRouter> _pumpApp(WidgetTester tester, {Session? session}) async {
     ProviderScope(
       overrides: [
         sessionStorageProvider.overrideWithValue(MemorySessionStorage(session)),
+        if (analytics != null) analyticsProvider.overrideWithValue(analytics),
         profileProvider.overrideWith((ref, _) => Completer<UserProfile>().future),
         // Mi plata se queda cargando: estas pruebas son de rutas, no de sus datos.
         incomeOverviewProvider.overrideWith((ref, _) => Completer<IncomeOverview>().future),
@@ -163,6 +174,7 @@ void main() {
       Routes.insights,
       Routes.export,
       Routes.renta,
+      Routes.lesson('demo'),
       Routes.invite,
       Routes.plans,
       Routes.roadmap,
@@ -183,6 +195,40 @@ void main() {
     await _settle(tester);
     expect(find.byType(NotFoundScreen), findsOneWidget);
     expect(find.text('Volver al inicio'), findsOneWidget);
+  });
+
+  testWidgets('con sesión, /app/lecciones/demo abre la lección y la app registra la pantalla', (
+    tester,
+  ) async {
+    final analytics = _FakeAnalytics();
+    final router = await _pumpApp(tester, session: _session, analytics: analytics);
+    unawaited(router.push(Routes.lesson('demo')));
+    await _settle(tester);
+    expect(tester.widget<LessonScreen>(find.byType(LessonScreen)).id, 'demo');
+    expect(analytics.screens, ['inicio', 'lecciones_detalle']);
+  });
+
+  testWidgets('un invitado no manda ninguna pantalla, aunque antes hubiera una cuenta con permiso', (
+    tester,
+  ) async {
+    final sink = FakeSink();
+    final analytics = layer(sink, strict: true);
+    await analytics.setEnabled(true);
+    final router = await _pumpApp(tester, session: _session, analytics: analytics);
+    expect(sink.events, isNotEmpty);
+    final controller = ProviderScope.containerOf(tester.element(find.byType(RindeApp)))
+        .read(sessionControllerProvider.notifier);
+    unawaited(controller.signOut());
+    await _settle(tester);
+    sink.events.clear();
+    unawaited(controller.enterAsGuest());
+    await _settle(tester);
+    router.go(Routes.app);
+    await _settle(tester);
+    router.go(Routes.movements);
+    await _settle(tester);
+    expect(_location(router), Routes.movements);
+    expect(sink.events, isEmpty);
   });
 
   testWidgets('con sesión, /app abre la entrada y cada pestaña abre con la suya marcada', (tester) async {

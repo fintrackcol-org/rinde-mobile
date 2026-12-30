@@ -188,8 +188,8 @@ class AnalyticsLayer implements Analytics {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lista cerrada del catálogo E0-8. Agregar un evento, parámetro o pantalla es cambiar el catálogo y
-// esto en el mismo PR.
+// Lista cerrada del catálogo E0-8. Agregar un evento, parámetro o pantalla es cambiar el catálogo (repo
+// fintrack) y esto el mismo día.
 
 /// Llaves que se rechazan si el nombre del parámetro las contiene (§3.1), sin mayúsculas ni tildes.
 const llavesProhibidas = ['monto', 'texto', 'emocion', 'kakeibo', 'perfil', 'respuesta'];
@@ -201,7 +201,7 @@ const pantallas = {
   'mi_plata_corregir', 'ingresos', 'gastos', 'por_confirmar', 'presupuestos', 'presupuestos_detalle',
   'metas', 'metas_detalle', 'vacas', 'vacas_detalle', 'vacas_unirse', 'tarjetas', 'tarjetas_detalle',
   'calendario', 'cuentas', 'cuentas_detalle', 'cuentas_abonos', 'insights', 'transacciones_detalle',
-  'transacciones_editar', 'transacciones_exportar', 'renta', 'liquidez',
+  'transacciones_editar', 'transacciones_exportar', 'renta', 'liquidez', 'lecciones_detalle',
 };
 
 const _metodoCuenta = {'google', 'correo'};
