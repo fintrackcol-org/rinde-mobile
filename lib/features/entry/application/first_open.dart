@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/storage/session_storage.dart';
+import '../../account/data/data_consent_store.dart';
 import '../../movements/application/movement_saver.dart' show securePendingStore;
 import '../../movements/data/json_list_store.dart';
 import '../../onboarding/data/draft_store.dart';
@@ -15,6 +16,7 @@ Future<void> forgetGuestAfterReinstall({
   Future<Directory> Function() folder = getApplicationSupportDirectory,
   DraftStore drafts = const SecureDraftStore(),
   JsonListStore queue = securePendingStore,
+  DataConsentStore consent = const SecureDataConsentStore(),
   SessionStorage? sessions,
 }) async {
   try {
@@ -33,6 +35,7 @@ Future<void> forgetGuestAfterReinstall({
       drafts.clearDamaged(anonDraftId, withQueues: true),
       if (!owned) ...[drafts.clear(anonDraftId), queue.clear(anonDraftId)],
     ].wait;
+    await consent.clearRegistered();
     // El llavero no dejó (p. ej. teléfono bloqueado): se intenta otra vez en la próxima apertura.
     if (gone.contains(false)) await mark.delete();
   } catch (_) {

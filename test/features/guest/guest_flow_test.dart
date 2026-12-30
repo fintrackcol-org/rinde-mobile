@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rinde_mobile/features/account/data/data_consent_store.dart';
 import 'package:rinde_mobile/app/app.dart';
 import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/app/routes.dart';
@@ -86,6 +87,7 @@ class _Phone {
     dismissedStoreProvider.overrideWithValue(MemoryJsonListStore()),
     recentCategoriesStoreProvider.overrideWithValue(MemoryJsonListStore()),
     rinPrefsProvider.overrideWithValue(MemoryRinPrefs()),
+    dataConsentStoreProvider.overrideWithValue(MemoryDataConsentStore()),
     initialRegionProvider.overrideWithValue(region),
     regionStoreProvider.overrideWithValue(_Regions()),
     apiClientProvider.overrideWith(

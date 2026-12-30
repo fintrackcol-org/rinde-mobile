@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,10 @@ import '../../../design/widgets/rinde_checkbox.dart';
 import '../../../design/widgets/rinde_feedback.dart';
 import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_text_field.dart';
+import '../../account/data/data_consent_store.dart';
+import '../../account/domain/data_consent_text.dart';
+import '../../account/presentation/widgets/data_consent_field.dart';
+import '../../home/application/home_providers.dart' show clockProvider;
 import '../data/auth_repository.dart';
 import '../domain/auth_validators.dart';
 import 'widgets/auth_scaffold.dart';
@@ -52,6 +58,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   late final _privacyLink = TapGestureRecognizer()..onTap = () => _openWeb('/privacidad');
 
   bool _accepted = false;
+
+  /// «Ayúdanos a mejorar Rinde», opcional. No viaja en el registro: se confirma al entrar (E0-15, PD3).
+  bool _consent = false;
   bool _sending = false;
 
   /// Tras el primer envío, los errores se revisan al escribir (como en el login).
@@ -91,6 +100,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (_fieldErrors.containsKey(field)) setState(() => _fieldErrors = {..._fieldErrors}..remove(field));
   }
 
+  /// Queda en este celular 24 horas para confirmarlo en el primer ingreso con [email]. Sin marcar se borra lo
+  /// de un registro anterior.
+  Future<void> _keepConsent(String email) async {
+    final store = ref.read(dataConsentStoreProvider);
+    final text = ref.read(consentTextProvider);
+    if (!_consent || text == null) return store.clearRegistered();
+    await store.writeRegistered(
+      RegisteredConsent(
+        email: email,
+        version: text.version,
+        locale: text.locale,
+        expires: ref.read(clockProvider)().add(RegisteredConsent.life),
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (_sending) return;
     setState(() {
@@ -106,6 +131,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .read(authRepositoryProvider)
           .register(name: AuthValidators.normalizeName(_name.text), email: email, password: _password.text);
       if (!mounted) return;
+      // Sin esperarlo: un llavero trabado no puede esconder «Confirma tu correo».
+      unawaited(_keepConsent(sentTo));
       // Le dice al gestor de contraseñas que guarde el correo y la contraseña nuevos.
       TextInput.finishAutofillContext();
       setState(() {
@@ -302,6 +329,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     style: const TextStyle(height: 1.6),
                   ),
                 ),
+                if (ref.watch(consentTextProvider) case final text?)
+                  DataConsentField(text: text, initialValue: _consent, onChanged: (v) => _consent = v),
                 const SizedBox(height: RindeSpace.s6),
                 if (_error != null) ...[
                   RindeBanner(message: t(_error!)),

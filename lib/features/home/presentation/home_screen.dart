@@ -11,6 +11,8 @@ import '../../../core/region/region_provider.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/tokens/rinde_layout.dart';
 import '../../../design/tokens/rinde_typography.dart';
+import '../../account/application/data_consent_controller.dart';
+import '../../account/presentation/widgets/data_consent_sheet.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/presentation/money_invite.dart';
 import '../../rin/rin_motion.dart' show RinEmotion;
@@ -80,8 +82,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     // Al abrir la app, al entrar al Inicio y al volver: lo anotado sin conexión se reenvía con el
     // mismo localId, así el servidor no lo duplica.
     unawaited(ref.read(pendingMovementsProvider.notifier).retryPending());
-    // Avisos push: la primera vez los ofrece; con permiso, registra este teléfono.
-    unawaited(_push());
+    // Primero, si marcó el permiso de datos al registrarse, lo confirma. Después los avisos push: la primera
+    // vez los ofrece; con permiso, registra este teléfono.
+    unawaited(_consent().then((_) => _push()));
     // Si ya es otro día, lo que depende de hoy se vuelve a pedir solo.
     ref.read(todayProvider.notifier).sync();
     final at = ref.read(homeFreshnessProvider).of(account);
@@ -90,7 +93,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
 
   Future<void> _refresh() => refreshHome(ref);
 
+  bool _confirmingConsent = false;
+
+  /// La hoja única del primer ingreso (E0-15 §5.2). Cerrarla sin «Continuar» es no dar el permiso, salvo que
+  /// la hayan quitado porque cambió la cuenta o se fue del Inicio.
+  Future<void> _consent() async {
+    if (_confirmingConsent) return;
+    _confirmingConsent = true;
+    try {
+      final account = ref.read(accountProvider);
+      final consent = ref.read(dataConsentProvider.notifier);
+      final saved = await consent.registered();
+      if (saved == null || !mounted || _covered || ref.read(accountProvider) != account) return;
+      await showDataConsentConfirm(context, saved);
+      if (mounted && ref.read(accountProvider) == account) await consent.forgetRegistered();
+    } finally {
+      _confirmingConsent = false;
+    }
+  }
+
   Future<void> _push() async {
+    if (!mounted) return;
     await ref.read(pushControllerProvider).onHome(offer: _offerPush);
     _confirmPush();
   }

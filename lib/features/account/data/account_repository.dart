@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/region/region.dart';
 import '../../auth/application/session_controller.dart';
-import '../../auth/data/auth_models.dart' show ContractException;
+import '../../auth/data/auth_models.dart' show ContractException, UserProfile;
 import '../../home/data/home_models.dart' show readMap;
 import 'account_models.dart';
 import 'demo_account_repository.dart';
@@ -21,6 +21,10 @@ abstract interface class AccountRepository {
 
   /// PATCH /users/me {language}. Solo el idioma: viajar no lo cambia, ni cambiarlo toca la moneda.
   Future<Region> saveLanguage(String language);
+
+  /// PUT /users/me/data-consent. Devuelve el perfil con el permiso que vale de verdad, que puede no ser el
+  /// que se pidió.
+  Future<UserProfile> saveDataConsent(DataConsentChange change);
 
   /// GET /users/me/reminder-settings.
   Future<ReminderSettings> reminderSettings();
@@ -61,6 +65,37 @@ abstract interface class AccountRepository {
   Future<int> deleteCategory(String key);
 }
 
+/// Dar o retirar el permiso de datos (E0-15 §4.2).
+class DataConsentChange {
+  /// [source]: `registro`, `bienvenida` o `cuenta`. Desde Cuenta va la revisión que se estaba mostrando.
+  const DataConsentChange.grant({
+    required String this.version,
+    required String this.locale,
+    required this.source,
+    this.expectedRevision,
+  }) : granted = true;
+
+  const DataConsentChange.withdraw({required String this.expectedRevision})
+    : granted = false,
+      version = null,
+      locale = null,
+      source = 'cuenta';
+
+  final bool granted;
+  final String? version;
+  final String? locale;
+  final String source;
+  final String? expectedRevision;
+
+  Map<String, Object> toJson() => {
+    'granted': granted,
+    'version': ?version,
+    'locale': ?locale,
+    'source': source,
+    'expectedRevision': ?expectedRevision,
+  };
+}
+
 /// Ícono y color con que la web abre «Nueva categoría» (ICON_OPTIONS[0] y COLOR_OPTIONS[0] de
 /// lib/categoryStyles.js).
 const newCategoryIcon = 'paw-print';
@@ -84,6 +119,10 @@ class ApiAccountRepository implements AccountRepository {
   @override
   Future<Region> saveLanguage(String language) async =>
       Region.fromJson(readMap(await _api.patch('/users/me', body: {'language': language})));
+
+  @override
+  Future<UserProfile> saveDataConsent(DataConsentChange change) async =>
+      UserProfile.fromJson(readMap(await _api.put('/users/me/data-consent', body: change.toJson())));
 
   @override
   Future<ReminderSettings> reminderSettings() async =>
