@@ -17,6 +17,7 @@ import '../../home/data/home_models.dart' show readMoney;
 import 'onboarding_repository.dart';
 import '../../money/application/money_providers.dart' show dismissedStoreProvider;
 import '../../movements/application/movement_saver.dart' show pendingStoreProvider;
+import '../../rin_home/application/rin_home_providers.dart' show rinMutedProvider;
 import '../../movements/data/demo_movements_repository.dart'
     show demoHasMovements, demoMovementsStoreProvider;
 
@@ -627,6 +628,8 @@ final demoOnboardingRepositoryProvider = Provider.family<DemoOnboardingRepositor
       unawaited(ref.read(dismissedStoreProvider).clear(userId));
       // Los avisos y el WhatsApp de «Yo» (en memoria) también vuelven a los de una cuenta nueva.
       ref.invalidate(demoAccountRepositoryProvider(userId));
+      // Y Rin vuelve a estar encendido.
+      ref.invalidate(rinMutedProvider);
     },
     hasMovements: () => demoHasMovements(ref.read(demoMovementsStoreProvider), userId),
   ),
