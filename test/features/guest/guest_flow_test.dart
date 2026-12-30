@@ -299,6 +299,7 @@ void main() {
       final phone = _Phone(session: Session.guest());
       await phone.drafts.write('anon', {'v': 2, 'position': 8, 'improveFirst': 'deudas'});
       await phone.drafts.write('u1', {'v': 2});
+      phone.drafts.data['anon.danado'] = '{cortado';
       await phone.queue.write('anon', ['gasto']);
       await pumpApp(tester, phone);
       router(tester).go(Routes.account);

@@ -113,7 +113,7 @@ class OnboardingDraft {
 
   static const version = 2;
 
-  /// Lo escribió una app más nueva: no se entiende entero, así que no se pisa ni se borra.
+  /// Lo escribió una app más nueva: no se entiende entero, así que el almacén lo aparta.
   static bool isNewer(Object? json) =>
       json is Map &&
       switch (json['v']) {

@@ -65,6 +65,7 @@ class OnboardingState {
     this.returnTo,
     this.outcome,
     this.alreadyDone = false,
+    this.damaged = false,
     this.isDemo = false,
     this.userName,
   });
@@ -89,6 +90,9 @@ class OnboardingState {
 
   /// El servidor dice que ya hizo la bienvenida: no se repite (la web sí la repite, deuda D-01).
   final bool alreadyDone;
+
+  /// Lo que había guardado no se pudo abrir: se avisa antes de empezar en blanco (contrato B04-1, A2).
+  final bool damaged;
   final bool isDemo;
   final String? userName;
 
@@ -115,6 +119,7 @@ class OnboardingState {
     int? Function()? returnTo,
     OnboardingOutcome? Function()? outcome,
     bool? alreadyDone,
+    bool? damaged,
   }) => OnboardingState(
     mode: mode,
     draft: draft ?? this.draft,
@@ -126,6 +131,7 @@ class OnboardingState {
     returnTo: returnTo != null ? returnTo() : this.returnTo,
     outcome: outcome != null ? outcome() : this.outcome,
     alreadyDone: alreadyDone ?? this.alreadyDone,
+    damaged: damaged ?? this.damaged,
     isDemo: isDemo,
     userName: userName,
   );
@@ -220,9 +226,6 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// No se pudo leer el borrador: no se escribe encima solo. Un envío sí anota su marca.
   bool _unreadable = false;
 
-  /// El borrador es de una app más nueva: no se escribe encima ni se borra, tampoco al enviar.
-  bool _newer = false;
-
   /// Con los pagos ya enviados y en duda, tocó «Lo reviso después»: no se reenvían. No se deduce de
   /// `paymentsReviewed`, que pudo quedar en false antes de enviarlos: así se perderían.
   bool _leaveSentPayments = false;
@@ -232,6 +235,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   Future<void> _load(String suggested) async {
     var raw = await _store.read(_userId);
+    final damaged = await _store.hasDamaged(_userId);
     if (_disposed) return;
     var adopted = false;
     if (raw == null && !_anon && mode == OnboardingMode.full && !state.isDemo) {
@@ -245,8 +249,7 @@ class OnboardingController extends Notifier<OnboardingState> {
         if (await _store.write(_userId, anon)) await _store.clear(anonDraftId);
       }
     }
-    _newer = OnboardingDraft.isNewer(raw);
-    _unreadable = raw == draftUnreadable || _newer;
+    _unreadable = raw == draftUnreadable;
     _hadDraft = raw != null && !_unreadable;
     var draft = !_hadDraft
         ? _freshDraft(suggested)
@@ -293,7 +296,7 @@ class OnboardingController extends Notifier<OnboardingState> {
         draft = draft.copyWith(language: language, items: _relabel(draft, language));
       }
     }
-    state = state.copyWith(draft: draft, ready: true);
+    state = state.copyWith(draft: draft, ready: true, damaged: damaged);
     _previewLanguage(draft);
     setImproveFirst(_improveFirst);
     unawaited(_loadStatus());
@@ -454,6 +457,13 @@ class OnboardingController extends Notifier<OnboardingState> {
       error: () => OnboardingMessage(e.messageFor(fallback: ApiMessages.generic)),
     );
     return true;
+  }
+
+  /// «Empezar de nuevo»: borra la copia que no se pudo abrir y sigue en blanco. Si el llavero no la dejó
+  /// borrar, el aviso vuelve la próxima vez.
+  Future<void> startOver() async {
+    await _store.clearDamaged(_userId);
+    if (!_disposed) state = state.copyWith(damaged: false);
   }
 
   void start() => go(OnboardingSteps.country);
@@ -886,7 +896,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// Deja el borrador en el dispositivo ya (sin esperar el temporizador) y en pantalla si sigue abierta.
   Future<OnboardingDraft> _keep(OnboardingDraft draft) async {
-    if (!_newer) await _store.write(_userId, draft.toJson());
+    await _store.write(_userId, draft.toJson());
     // La marca de la etapa 1 cambió: la entrada y el Inicio ya no pueden responder con lo de antes.
     _refreshEntry();
     if (!_disposed) state = state.copyWith(draft: draft);
@@ -921,10 +931,8 @@ class OnboardingController extends Notifier<OnboardingState> {
     _pending = null;
     // Solo ahora, con la confirmación, se borra el borrador. Primero se vacía: si el llavero no deja
     // borrar, lo que quede no tiene marca y no se retoma una bienvenida terminada.
-    if (!_newer) {
-      await _store.write(_userId, const {'v': 0});
-      await _store.clear(_userId);
-    }
+    await _store.write(_userId, const {'v': 0});
+    await _store.clear(_userId);
     _refreshEntry();
     if (_disposed) return;
     state = state.copyWith(busy: () => null, outcome: () => outcome);

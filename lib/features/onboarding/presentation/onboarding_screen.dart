@@ -8,6 +8,8 @@ import '../../../core/i18n/tr.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/widgets/rinde_button.dart';
+import '../../../design/widgets/rinde_feedback.dart';
+import '../../../design/widgets/rinde_icon.dart';
 import '../../../design/widgets/rinde_spinner.dart';
 import '../application/guest_plan_provider.dart';
 import '../application/onboarding_controller.dart';
@@ -101,6 +103,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     if (!state.ready) {
       return const Scaffold(body: Center(child: RindeSpinner(size: 28)));
+    }
+
+    if (state.damaged) {
+      return Scaffold(
+        body: SafeArea(
+          child: RindeStateView(
+            icon: RindeIcons.circleAlert,
+            title: t('No pudimos abrir lo que tenías guardado'),
+            message: t('Tus respuestas no se pueden leer en este celular. Tendrás que responder otra vez.'),
+            actions: [RindeButton(label: t('Empezar de nuevo'), onPressed: _controller.startOver)],
+          ),
+        ),
+      );
     }
 
     final outcome = state.outcome;

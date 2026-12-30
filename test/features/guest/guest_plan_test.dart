@@ -275,6 +275,19 @@ void main() {
       expect(saved()['updatedAt'], '2026-12-16T15:00:00.000Z');
     });
 
+    testWidgets('si lo guardado no se puede abrir, lo dice y «Empezar de nuevo» abre las preguntas', (
+      tester,
+    ) async {
+      final state = await open(tester, {'v': 3});
+      expect(find.text('No pudimos abrir lo que tenías guardado'), findsOneWidget);
+      expect(find.text('Ver mi plan'), findsNothing);
+      await tap(tester, 'Empezar de nuevo');
+      expect((state().position, state().draft.balance), (OnboardingSteps.enough, ''));
+      expect(find.text('No pudimos abrir lo que tenías guardado'), findsNothing);
+      expect(drafts.data.containsKey('anon.danado'), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('«Guardar en mi cuenta» lleva al registro y las respuestas siguen en el celular', (
       tester,
     ) async {
