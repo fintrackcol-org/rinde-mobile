@@ -13,7 +13,7 @@ import '../../domain/onboarding_flow.dart';
 import '../widgets/onboarding_shell.dart';
 import '../widgets/option_card.dart';
 
-/// Posición 7: cómo le entra la plata y cuándo vuelve a recibir (P02B, P06B). Varias fuentes a la vez y
+/// Cómo le entra la plata y cuándo vuelve a recibir (P02B, P06B). Varias fuentes a la vez y
 /// sin montos: esos se dicen después en Mi plata.
 class IncomeStep extends ConsumerWidget {
   const IncomeStep({super.key, required this.mode});

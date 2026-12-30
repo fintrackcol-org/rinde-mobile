@@ -79,25 +79,34 @@ class RindeLinkRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: detail == null ? 0 : RindeSpace.s2),
-              child: Row(
-                children: [
-                  RindeIcon(icon, color: p.ink.withValues(alpha: 0.7)),
-                  const SizedBox(width: RindeSpace.s3),
-                  Expanded(
-                    child: detail == null
-                        ? name
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              name,
-                              Text(detail!, style: RindeType.meta.copyWith(color: p.inkMuted)),
-                            ],
-                          ),
-                  ),
-                  if (end case final end?) ...[const SizedBox(width: RindeSpace.s2), Flexible(child: end)],
-                  const SizedBox(width: RindeSpace.s2),
-                  RindeIcon(RindeIcons.chevronRight, size: 18, color: p.ink.withValues(alpha: 0.4)),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    RindeIcon(icon, color: p.ink.withValues(alpha: 0.7)),
+                    const SizedBox(width: RindeSpace.s3),
+                    Expanded(
+                      child: detail == null
+                          ? name
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                name,
+                                Text(detail!, style: RindeType.meta.copyWith(color: p.inkMuted)),
+                              ],
+                            ),
+                    ),
+                    if (end case final end?) ...[
+                      const SizedBox(width: RindeSpace.s2),
+                      // Ocupa lo suyo, máximo la mitad de lo que dejan los íconos: la flecha queda al borde.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: (constraints.maxWidth - 72) / 2),
+                        child: end,
+                      ),
+                    ],
+                    const SizedBox(width: RindeSpace.s2),
+                    RindeIcon(RindeIcons.chevronRight, size: 18, color: p.ink.withValues(alpha: 0.4)),
+                  ],
+                ),
               ),
             ),
           ),

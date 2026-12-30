@@ -17,7 +17,7 @@ import '../../domain/onboarding_flow.dart';
 import '../widgets/onboarding_shell.dart';
 import '../../../auth/application/session_controller.dart';
 
-/// Posición 8: saldo (Welcome.jsx, BALANCE). Lo escrito va crudo al borrador del controlador;
+/// Saldo (Welcome.jsx, BALANCE). Lo escrito va crudo al borrador del controlador;
 /// vacío = no lo dijo (se envía null, no 0) y $0 es un saldo.
 class BalanceStep extends ConsumerWidget {
   const BalanceStep({super.key, required this.mode});

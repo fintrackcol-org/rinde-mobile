@@ -29,7 +29,7 @@ Future<void> main() async {
   // así ninguna cifra alcanza a verse antes de saberlo. A la par arranca Firebase (avisos push): sin
   // google-services.json quedan apagados y la app sigue igual. También las compras (RevenueCat): sin
   // REVENUECAT_API_KEY quedan apagadas. Recién instalada, se borra lo que un invitado anterior dejó en el
-  // llavero (iPhone).
+  // llavero (iPhone), y lo que se respondió sin cuenta hace más de 30 días.
   final translations = await Translations.load(rootBundle);
   final (saved, hidden, theme, push, _, _) = await (
     RegionStore().read(),
@@ -37,7 +37,7 @@ Future<void> main() async {
     ThemeStore().read(),
     FirebasePushMessaging.start(),
     startPurchases(AppConfig.fromEnvironment()),
-    forgetGuestAfterReinstall(),
+    forgetGuestAfterReinstall().then((_) => forgetOldGuestDraft()),
   ).wait;
   // Reportes de fallos (Crashlytics), si Firebase arrancó: solo la versión publicada envía, para que las
   // pruebas no ensucien el tablero. Van el error, la pila y el modelo del teléfono; nada de la cuenta.

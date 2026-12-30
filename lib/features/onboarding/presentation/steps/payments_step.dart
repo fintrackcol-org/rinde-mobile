@@ -5,6 +5,7 @@ import '../../../../core/i18n/tr.dart';
 import '../../../../design/tokens/rinde_colors.dart';
 import '../../../../design/tokens/rinde_layout.dart';
 import '../../../../design/tokens/rinde_typography.dart';
+import '../../../rin/rin.dart';
 import '../../application/onboarding_controller.dart';
 import '../../domain/commitments.dart';
 import '../../domain/onboarding_flow.dart';
@@ -12,7 +13,7 @@ import '../payments/payment_widgets.dart';
 import '../widgets/onboarding_shell.dart';
 import '../widgets/option_card.dart';
 
-/// Posición 9: los pagos por delante. Sin pagos (P06A) se elige qué agregar; con pagos (P02A), la lista
+/// Los pagos por delante. Sin pagos (P06A) se elige qué agregar; con pagos (P02A), la lista
 /// para revisarla. Las salidas («Confirmar mis pagos», «Lo reviso después») las pone la pantalla.
 class PaymentsStep extends ConsumerWidget {
   const PaymentsStep({super.key, required this.mode});
@@ -27,6 +28,7 @@ class PaymentsStep extends ConsumerWidget {
     final empty = items.isEmpty;
     final locked = state.paymentsLocked;
     final atLimit = items.length >= maxCommitments;
+    final choice = state.draft.usuallyEnoughChoice;
 
     Widget option(PaymentType type, String title, [String? subtitle]) => Padding(
       padding: const EdgeInsets.only(top: RindeSpace.s3),
@@ -57,6 +59,19 @@ class PaymentsStep extends ConsumerWidget {
                     ),
               style: RindeType.small.copyWith(color: p.inkMuted),
             ),
+          ),
+        ],
+        // Rin repite solo lo que la persona eligió (`ml/contenido/bienvenida_rin.md` §3.1, fintrack).
+        if (!empty && !locked) ...[
+          const SizedBox(height: RindeSpace.s4),
+          RinNote(
+            rin: Rin(compact: true, emotion: choice == 'falta' ? RinEmotion.empatico : RinEmotion.tranquilo),
+            text: switch (choice) {
+              'justo' => t('Dijiste que llegas con lo justo. Veamos qué pagos vienen primero.'),
+              'sobra' => t('Dijiste que te suele sobrar. Veamos qué pagos vienen primero.'),
+              'falta' => t('Dijiste que a veces te falta. Veamos qué pagos vienen primero.'),
+              _ => t('Veamos qué pagos vienen primero.'),
+            },
           ),
         ],
         const SizedBox(height: RindeSpace.s2),

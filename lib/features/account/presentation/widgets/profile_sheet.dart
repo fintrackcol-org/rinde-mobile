@@ -111,18 +111,6 @@ class _ProfileSheetState extends ConsumerState<ProfileSheet> {
                   ],
                 ),
               ),
-              // Pequeño, con lápiz y al lado del nombre (el size="sm" de ProfileCard.jsx).
-              if (!_editing) ...[
-                const SizedBox(width: RindeSpace.s2),
-                RindeButton(
-                  label: name != null ? t('Editar nombre') : t('Agregar nombre'),
-                  variant: RindeButtonVariant.outline,
-                  size: RindeButtonSize.sm,
-                  expand: false,
-                  leading: RindeIcon(RindeIcons.pencil, size: 16, color: p.ink),
-                  onPressed: () => _start(name),
-                ),
-              ],
             ],
           ),
           if (!_editing) ...[
@@ -132,6 +120,14 @@ class _ProfileSheetState extends ConsumerState<ProfileSheet> {
                 t('Agrega tu nombre para que te saludemos por él. Por ahora usamos el de tu correo.'),
               ),
             ],
+            const SizedBox(height: RindeSpace.s4),
+            // Debajo y no al lado (como ProfileCard.jsx): en el celular cortaba el nombre y el correo.
+            RindeButton(
+              label: name != null ? t('Editar nombre') : t('Agregar nombre'),
+              variant: RindeButtonVariant.outline,
+              leading: RindeIcon(RindeIcons.pencil, size: 18, color: p.ink),
+              onPressed: () => _start(name),
+            ),
           ] else ...[
             const SizedBox(height: RindeSpace.s5),
             RindeTextField(

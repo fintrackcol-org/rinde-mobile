@@ -325,10 +325,12 @@ void main() {
 
       // La bienvenida con su controlador real: sueldo, saldo y un pago.
       final welcome = c.read(onboardingControllerProvider(OnboardingMode.full).notifier);
+      welcome.setImproveFirst('ahorro');
       welcome.toggleSource(IncomeKind.sueldo);
       welcome.setNextIncome('2026-11-30');
       welcome.setBalance('1500000');
       welcome.savePayment(CommitmentItem.create('Internet').copyWith(amount: '65000', dayOfMonth: '25'));
+      welcome.go(OnboardingSteps.payments);
       // Sin esperarla sola: en la prueba el tiempo solo corre al bombear.
       final finishing = welcome.finish();
       await settle(tester);

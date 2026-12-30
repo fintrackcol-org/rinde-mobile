@@ -247,20 +247,22 @@ class AccountWriter {
 }
 
 /// Lo que la app guarda de una cuenta en el teléfono: la cola sin conexión (con sus rechazados), el
-/// borrador de la bienvenida, la marca del tutorial, los avisos de pago cerrados, las categorías
-/// recientes y si silenció a Rin. Lo de la demostración lo borra su reinicio.
+/// borrador de la bienvenida (también lo que se apartó por dañado), la marca del tutorial, los avisos de pago
+/// cerrados, las categorías recientes y si silenció a Rin. Lo de la demostración lo borra su reinicio.
 /// El tema, la región y «ocultar montos» son del dispositivo, no de la cuenta.
 /// false: el llavero no dejó borrar la cola o el borrador, que son lo que tiene plata.
 Future<bool> forgetAccountOnDevice(Ref ref, String userId) async {
-  final (queue, draft, _, _, _, _) = await (
+  final drafts = ref.read(draftStoreProvider);
+  final (queue, draft, aside, _, _, _, _) = await (
     ref.read(pendingStoreProvider).clear(userId),
-    ref.read(draftStoreProvider).clear(userId),
+    drafts.clear(userId),
+    drafts.clearDamaged(userId, withQueues: true),
     ref.read(tourSeenStoreProvider).clear(userId),
     ref.read(dismissedStoreProvider).clear(userId),
     ref.read(recentCategoriesStoreProvider).clear(userId),
     ref.read(rinPrefsProvider).setMuted(userId, false),
   ).wait;
-  return queue && draft;
+  return queue && draft && aside;
 }
 
 final accountWriterProvider = Provider<AccountWriter>(AccountWriter.new);

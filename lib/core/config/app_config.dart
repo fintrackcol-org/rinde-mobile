@@ -17,6 +17,7 @@ class AppConfig {
     this.revenueCatApiKey = '',
     this.appVersion = '',
     this.freeMoney = false,
+    this.guestPlan = false,
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -30,6 +31,7 @@ class AppConfig {
     revenueCatApiKey: String.fromEnvironment('REVENUECAT_API_KEY'),
     appVersion: String.fromEnvironment('APP_VERSION'),
     freeMoney: bool.fromEnvironment('FREE_MONEY'),
+    guestPlan: bool.fromEnvironment('GUEST_PLAN'),
   );
 
   /// La versión de la app (p. ej. 1.0.0+12) para la analítica (E0-9). Vacía: no se manda.
@@ -38,6 +40,10 @@ class AppConfig {
   /// El Inicio pide «libre hasta tu próximo ingreso» (GET /liquidity/free, contrato B03-1) en vez del
   /// plan. Apagado hasta comprobar B03-2 en QA; para usuarios reales espera también a B12-2 (D3).
   final bool freeMoney;
+
+  /// Sin cuenta, la bienvenida termina en el resumen y la cifra (POST /liquidity/free/guest, B04-10). Solo
+  /// en QA: en producción espera el aviso legal (contrato B04-1 §9).
+  final bool guestPlan;
 
   /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.
   final String revenueCatApiKey;
