@@ -282,25 +282,6 @@ void main() {
   });
 
   group('OnboardingSteps', () {
-    test('entrada completa: País 1 de 9 … Pagos 9 de 9', () {
-      const m = OnboardingMode.full;
-      expect(OnboardingSteps.total(m), 9);
-      expect(OnboardingSteps.first(m), OnboardingSteps.country);
-      expect([for (var p = 1; p <= 9; p++) OnboardingSteps.stepNumber(p, m)], [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    });
-
-    test('preguntas: Ingresos 1 de 3, Saldo 2 de 3, Pagos 3 de 3', () {
-      const m = OnboardingMode.questions;
-      expect(OnboardingSteps.total(m), 3);
-      expect(OnboardingSteps.first(m), OnboardingSteps.income);
-      expect([for (var p = 7; p <= 9; p++) OnboardingSteps.stepNumber(p, m)], [1, 2, 3]);
-    });
-
-    test('sin cuenta: solo las preguntas, sin País ni recorrido', () {
-      expect(OnboardingSteps.total(OnboardingMode.guest), 3);
-      expect(OnboardingSteps.first(OnboardingMode.guest), OnboardingSteps.income);
-    });
-
     test('posiciones: recorrido 2-6, ingresos 7, saldo 8, pagos 9', () {
       expect(OnboardingSteps.income, 7);
       expect(OnboardingSteps.balance, 8);
@@ -309,13 +290,6 @@ void main() {
         [for (var p = 0; p <= 9; p++) OnboardingSteps.isTour(p)],
         [false, false, true, true, true, true, true, false, false, false],
       );
-    });
-
-    test('valid: fuera de rango o sin ser entero vuelve al saludo', () {
-      expect(OnboardingSteps.valid(9), 9);
-      for (final bad in [10, -1, '3', 3.0, null]) {
-        expect(OnboardingSteps.valid(bad), OnboardingSteps.hello, reason: '$bad');
-      }
     });
   });
 }

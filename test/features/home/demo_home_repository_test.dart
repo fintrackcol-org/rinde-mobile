@@ -207,12 +207,15 @@ void main() {
       controller.pickCountry(country);
       await controller.saveRegion();
     }
+    // Con este objetivo los pagos van de últimos: desde ahí se guarda.
+    controller.setImproveFirst('ahorro');
     controller.toggleSource(IncomeKind.sueldo);
     controller.setNextIncome('2026-12-15');
     controller.setBalance(balance);
     for (final (name, amount, day) in payments) {
       controller.savePayment(CommitmentItem.create(name).copyWith(amount: amount, dayOfMonth: day));
     }
+    controller.go(OnboardingSteps.payments);
     await controller.finish();
     expect(c.read(provider).outcome, OnboardingOutcome.demoSaved);
     screen.close();

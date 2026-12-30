@@ -77,7 +77,7 @@ void main() {
     expect(find.text('¡Hola! Soy Rin.'), findsOneWidget);
     expect(find.text('Elige por dónde quieres empezar.'), findsOneWidget);
     expect(find.bySemanticsLabel('Rin, la mascota de Rinde, te saluda'), findsOneWidget);
-    expect(find.bySemanticsLabel('Paso 1 de 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('Tu objetivo. 1 de 3'), findsOneWidget);
     expect(
       tester.getSemantics(find.text('¿Qué quieres resolver con tu plata hoy?')),
       isSemantics(isHeader: true, label: '¿Qué quieres resolver con tu plata hoy?'),

@@ -9,19 +9,23 @@ import '../../../../design/widgets/rinde_icon.dart';
 class OptionCard extends StatelessWidget {
   const OptionCard({
     super.key,
-    required this.icon,
+    this.icon,
     required this.title,
     required this.onTap,
     this.subtitle,
     this.selected,
+    this.single = false,
   });
 
-  final RindeIcons icon;
+  final RindeIcons? icon;
   final String title;
   final String? subtitle;
 
   /// null = es un botón; si no, una casilla marcada o sin marcar.
   final bool? selected;
+
+  /// Solo se puede marcar una del grupo (se lee como botón de opción).
+  final bool single;
 
   /// null = apagada.
   final VoidCallback? onTap;
@@ -33,6 +37,7 @@ class OptionCard extends StatelessWidget {
     return Semantics(
       button: selected == null,
       checked: selected,
+      inMutuallyExclusiveGroup: single ? true : null,
       enabled: onTap != null,
       label: [title, ?subtitle].join('. '),
       excludeSemantics: true,
@@ -54,8 +59,10 @@ class OptionCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s4, vertical: RindeSpace.s3),
                 child: Row(
                   children: [
-                    RindeIcon(icon, size: 22, color: p.brand),
-                    const SizedBox(width: RindeSpace.s3),
+                    if (icon case final icon?) ...[
+                      RindeIcon(icon, size: 22, color: p.brand),
+                      const SizedBox(width: RindeSpace.s3),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

@@ -9,6 +9,15 @@ import 'onboarding_flow.dart';
 /// Qué quiere resolver primero (P01A, contrato B04-1 §2.5).
 const improveFirstOptions = {'llegar', 'deudas', 'ahorro', 'gastos'};
 
+/// «¿Te suele alcanzar…?» (P01B): la opción exacta y el valor que viaja como `usuallyEnough`.
+const usuallyEnoughValues = {
+  'sobra': 'si',
+  'justo': 'a_veces',
+  'falta': 'a_veces',
+  'no_se': null,
+  'prefiero_no': null,
+};
+
 /// BORRADOR LOCAL de la bienvenida: lo respondido que todavía no confirmó el servidor.
 /// Va por usuario (nunca se mezcla entre cuentas) y se guarda cifrado, porque tiene plata.
 class OnboardingDraft {
@@ -26,6 +35,7 @@ class OnboardingDraft {
     this.confirmedBalance,
     this.welcomeKey,
     this.improveFirst,
+    this.usuallyEnoughChoice,
     this.otherSource = false,
     this.nextIncomeOn,
     this.noFixedIncomeDate = false,
@@ -73,7 +83,7 @@ class OnboardingDraft {
     final balance = RegExp(r'^\d{1,10}(\.\d{0,2})?$').hasMatch(rawBalance) ? rawBalance : '';
     final saidAt = json['balanceSaidAt'];
     return OnboardingDraft(
-      position: OnboardingSteps.valid(json['position']),
+      position: OnboardingSteps.read(json['position']),
       country: country,
       language: language,
       languagePicked: json['languagePicked'] == true,
@@ -87,6 +97,9 @@ class OnboardingDraft {
       welcomeKey: json['welcomeKey'] is String ? json['welcomeKey'] as String : null,
       improveFirst: improveFirstOptions.contains(json['improveFirst'])
           ? json['improveFirst'] as String
+          : null,
+      usuallyEnoughChoice: usuallyEnoughValues.containsKey(json['usuallyEnoughChoice'])
+          ? json['usuallyEnoughChoice'] as String
           : null,
       otherSource: json['otherSource'] == true,
       nextIncomeOn: readIsoDay(json['nextIncomeOn']),
@@ -141,8 +154,11 @@ class OnboardingDraft {
   /// (`<llave> <huella>`): un reintento idéntico la repite; uno distinto saca otra.
   final String? welcomeKey;
 
-  /// Uno de [improveFirstOptions]; null = no lo ha dicho. Por ahora solo se guarda en el celular.
+  /// Uno de [improveFirstOptions]; null = no lo ha dicho.
   final String? improveFirst;
+
+  /// Una clave de [usuallyEnoughValues]; null = no ha respondido. Nunca viaja: viaja [usuallyEnough].
+  final String? usuallyEnoughChoice;
 
   /// Marcó «Otra fuente». Va aparte de [sources] porque es del mismo tipo que «Trabajo por mi cuenta».
   final bool otherSource;
@@ -158,6 +174,15 @@ class OnboardingDraft {
   /// true = confirmó sus pagos o dijo que no tiene; false = «Lo reviso después»; null = no ha llegado.
   /// Nunca viaja.
   final bool? paymentsReviewed;
+
+  String? get usuallyEnough => usuallyEnoughValues[usuallyEnoughChoice];
+
+  /// Lo que viaja en la bienvenida de P01A y P01B. Sin responder, la clave no va (el servidor conserva lo
+  /// que tenga); «No estoy seguro» y «Prefiero no responder» van como null.
+  Map<String, dynamic> get answers => {
+    'improveFirst': ?improveFirst,
+    if (usuallyEnoughChoice != null) 'usuallyEnough': usuallyEnough,
+  };
 
   bool get hasSources => sources.isNotEmpty || otherSource;
 
@@ -218,6 +243,7 @@ class OnboardingDraft {
     num? Function()? confirmedBalance,
     String? welcomeKey,
     String? improveFirst,
+    String? usuallyEnoughChoice,
     bool? otherSource,
     String? Function()? nextIncomeOn,
     bool? noFixedIncomeDate,
@@ -237,6 +263,7 @@ class OnboardingDraft {
     confirmedBalance: confirmedBalance != null ? confirmedBalance() : this.confirmedBalance,
     welcomeKey: welcomeKey ?? this.welcomeKey,
     improveFirst: improveFirst ?? this.improveFirst,
+    usuallyEnoughChoice: usuallyEnoughChoice ?? this.usuallyEnoughChoice,
     otherSource: otherSource ?? this.otherSource,
     nextIncomeOn: nextIncomeOn != null ? nextIncomeOn() : this.nextIncomeOn,
     noFixedIncomeDate: noFixedIncomeDate ?? this.noFixedIncomeDate,
@@ -246,7 +273,7 @@ class OnboardingDraft {
 
   Map<String, dynamic> toJson() => {
     'v': version,
-    'position': position,
+    'position': OnboardingSteps.names[position],
     'country': country,
     'language': language,
     'languagePicked': languagePicked,
@@ -259,6 +286,7 @@ class OnboardingDraft {
     'confirmedBalance': ?confirmedBalance,
     'welcomeKey': ?welcomeKey,
     'improveFirst': ?improveFirst,
+    'usuallyEnoughChoice': ?usuallyEnoughChoice,
     if (otherSource) 'otherSource': true,
     'nextIncomeOn': ?nextIncomeOn,
     if (noFixedIncomeDate) 'noFixedIncomeDate': true,
@@ -279,12 +307,14 @@ Map<String, dynamic> welcomeBody({
   required String balance,
   List<Map<String, dynamic>>? commitments,
   List<String>? debts,
+  Map<String, dynamic> answers = const {},
 }) => {
   'incomeType': null,
   'payDays': <int>[],
   'balance': moneyValue(balance),
   'commitments': ?commitments,
   'debts': ?debts,
+  ...answers,
 };
 
 /// Huella estable del cuerpo, para saber si un intento anterior ya lo guardó.

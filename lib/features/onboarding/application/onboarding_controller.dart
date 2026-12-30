@@ -87,9 +87,11 @@ class OnboardingState {
   final String? userName;
 
   int get position => draft.position;
-  int get first => OnboardingSteps.first(mode);
-  int get step => OnboardingSteps.stepNumber(position, mode);
-  int get total => OnboardingSteps.total(mode);
+
+  /// Los pasos de esta persona, en orden (sin el saludo).
+  List<int> get order => OnboardingSteps.order(mode, draft.improveFirst);
+  int get step => order.indexOf(position) + 1;
+  int get total => order.length;
 
   /// Los pagos salieron en la etapa 1: se muestran sin edición (ver OnboardingDraft.sentCommitments).
   bool get paymentsLocked => draft.sentCommitments != null;
@@ -193,7 +195,7 @@ class OnboardingController extends Notifier<OnboardingState> {
     final region = ref.read(appRegionProvider);
     return OnboardingDraft.fresh(mode == OnboardingMode.questions ? region.country : suggested).copyWith(
       language: region.language,
-      position: mode == OnboardingMode.full ? null : OnboardingSteps.income,
+      position: mode == OnboardingMode.full ? null : OnboardingSteps.order(mode, null).first,
     );
   }
 
@@ -209,6 +211,10 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   /// El borrador es de una app más nueva: no se escribe encima ni se borra, tampoco al enviar.
   bool _newer = false;
+
+  /// Con los pagos ya enviados y en duda, tocó «Lo reviso después»: no se reenvían. No se deduce de
+  /// `paymentsReviewed`, que pudo quedar en false antes de enviarlos: así se perderían.
+  bool _leaveSentPayments = false;
 
   /// El objetivo que llegó antes de terminar de leer el borrador.
   String? _improveFirst;
@@ -238,19 +244,25 @@ class OnboardingController extends Notifier<OnboardingState> {
       // No se retoma en Pagos: si la región elegida sin cuenta difiere de la de la cuenta, «Seguir» en
       // País la guarda (PATCH); si no, se ve y confirma el saldo antes de enviarlo. Sin cuenta los montos
       // van en pesos colombianos (B04-1 §4.4): con una cuenta en otra moneda también se pasa por País.
+      // Si iba antes del saldo sigue donde iba, para no saltarse preguntas.
       final region = ref.read(appRegionProvider);
+      final order = OnboardingSteps.order(mode, draft.improveFirst);
+      final at = order.indexOf(draft.position);
       draft = draft.copyWith(
         position:
             draft.country != region.country ||
                 draft.language != region.language ||
                 region.currency != kDefaultRegion.currency
             ? OnboardingSteps.country
+            : at >= order.indexOf(OnboardingSteps.enough) && at < order.indexOf(OnboardingSteps.balance)
+            ? draft.position
             : OnboardingSteps.balance,
       );
     }
-    // Sin cuenta y en el recorrido abreviado se empieza en «¿Cómo te entra la plata?».
-    if (mode != OnboardingMode.full && draft.position < OnboardingSteps.income) {
-      draft = draft.copyWith(position: OnboardingSteps.income);
+    // Un paso que este modo no tiene (País o la gira, sin cuenta) cae en su primera pregunta.
+    final steps = OnboardingSteps.order(mode, draft.improveFirst);
+    if (mode != OnboardingMode.full && !steps.contains(draft.position)) {
+      draft = draft.copyWith(position: steps.first);
     }
     if (mode == OnboardingMode.guest) {
       // Sin cuenta no se pregunta el país: todo va en pesos colombianos (contrato B04-1 §4.4, R-M1). No se
@@ -321,7 +333,8 @@ class OnboardingController extends Notifier<OnboardingState> {
       }
       final proposal = status.balanceProposal;
       // Pasado el Saldo, vacío es una respuesta: la propuesta viajaría sin que nadie la viera.
-      if (proposal != null && state.draft.balance.isEmpty && state.position <= OnboardingSteps.balance) {
+      final beforeOrAtBalance = state.step <= state.order.indexOf(OnboardingSteps.balance) + 1;
+      if (proposal != null && state.draft.balance.isEmpty && beforeOrAtBalance) {
         _setDraft(state.draft.copyWith(balance: proposal.toString()));
       }
     } catch (_) {}
@@ -357,27 +370,38 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   void go(int to) {
     if (_blocked) return;
-    final clamped = to.clamp(
-      mode == OnboardingMode.guest ? OnboardingSteps.income : OnboardingSteps.hello,
-      OnboardingSteps.payments,
-    );
+    final order = state.order;
+    final target = order.contains(to) || (to == OnboardingSteps.hello && mode == OnboardingMode.full)
+        ? to
+        : order.first;
     state = state.copyWith(
-      direction: clamped > state.position ? 1 : -1,
+      direction: order.indexOf(target) >= state.step ? 1 : -1,
       error: () => null,
       errorItemKey: () => null,
     );
-    _setDraft(state.draft.copyWith(position: clamped));
+    _setDraft(state.draft.copyWith(position: target));
   }
 
   void start() => go(OnboardingSteps.country);
-  void next() => go(state.position + 1);
+  void next() {
+    // El saludo no está en la lista: su siguiente es el primero.
+    if (state.step < state.total) go(state.order[state.step]);
+  }
+
+  /// Sigue al próximo paso; en el último, guarda. Un borrador que venía en otro orden pudo no pasar por
+  /// los pagos: antes de guardar se le preguntan.
+  Future<void> _advance() async {
+    if (state.position != state.order.last) return next();
+    if (state.draft.paymentsReviewed == null && !state.paymentsLocked) return go(OnboardingSteps.payments);
+    return _save();
+  }
 
   /// Atrás. Devuelve false si ya no hay a dónde volver dentro de la bienvenida (la pantalla decide:
   /// en el abreviado vuelve al inicio; en el saludo, el sistema).
   bool back() {
     if (_blocked) return true;
-    if (state.position > state.first) {
-      go(state.position - 1);
+    if (state.step > 1) {
+      go(state.order[state.step - 2]);
       return true;
     }
     if (mode == OnboardingMode.full && state.position == OnboardingSteps.country) {
@@ -388,18 +412,28 @@ class OnboardingController extends Notifier<OnboardingState> {
   }
 
   /// La salida secundaria de cada paso. «Omitir»: en País no guarda la región; en el recorrido salta las
-  /// 5 escenas. «Completar después»: el saldo queda sin decir. «Lo reviso después»: guarda con los pagos
-  /// que ya anotó. Ingresos no tiene.
+  /// 5 escenas. «Prefiero no responder» si te alcanza. «Completar después»: el saldo queda sin decir. «Lo
+  /// reviso después»: sigue con los pagos que ya anotó. Ingresos no tiene.
   Future<void> skip() async {
     if (_blocked) return;
     final p = state.position;
     if (p == OnboardingSteps.country) return go(OnboardingSteps.tour);
-    if (OnboardingSteps.isTour(p)) return go(OnboardingSteps.income);
+    if (OnboardingSteps.isTour(p)) return go(OnboardingSteps.enough);
+    if (p == OnboardingSteps.enough) {
+      setEnough('prefiero_no');
+      return next();
+    }
     if (p == OnboardingSteps.balance) {
       _setDraft(state.draft.copyWith(balance: '', balanceSaidAt: () => null));
-      return go(OnboardingSteps.payments);
+      return _advance();
     }
-    if (p == OnboardingSteps.payments) return _save(reviewed: false);
+    if (p == OnboardingSteps.payments) return _review(false);
+  }
+
+  /// La opción exacta de «¿Te suele alcanzar…?» (una clave de [usuallyEnoughValues]).
+  void setEnough(String choice) {
+    if (_blocked || !usuallyEnoughValues.containsKey(choice)) return;
+    _setDraft(state.draft.copyWith(usuallyEnoughChoice: choice));
   }
 
   /// El objetivo elegido en la pantalla de entrada. Uno desconocido se descarta, sin borrar el guardado.
@@ -506,10 +540,10 @@ class OnboardingController extends Notifier<OnboardingState> {
   }
 
   /// «Continuar» en Saldo. Una propuesta (o un borrador de antes) que se deja igual también se dijo hoy.
-  void confirmBalance() {
+  Future<void> confirmBalance() async {
     if (_blocked || state.draft.balance.isEmpty) return;
     if (state.draft.balanceSaidAt == null) _setDraft(state.draft.copyWith(balanceSaidAt: _now));
-    next();
+    return _advance();
   }
 
   DateTime _now() => ref.read(clockProvider)();
@@ -540,7 +574,33 @@ class OnboardingController extends Notifier<OnboardingState> {
   // ── Guardar ───────────────────────────────────────────────────────────────
 
   /// «Confirmar mis pagos» o «No tengo pagos pendientes».
-  Future<void> finish() => _save(reviewed: true);
+  Future<void> finish() => _review(true);
+
+  Future<void> _review(bool reviewed) async {
+    if (_blocked || !_readPayments(reviewed: reviewed).ok) return;
+    _leaveSentPayments = !reviewed && state.paymentsLocked;
+    _setDraft(state.draft.copyWith(paymentsReviewed: () => reviewed));
+    return _advance();
+  }
+
+  /// Los pagos que saldrían (null = ninguno). Si hay uno por corregir lo muestra en su paso y `ok` es false.
+  ({bool ok, List<Map<String, dynamic>>? list}) _readPayments({required bool reviewed}) {
+    final locked = state.draft.sentCommitments;
+    // Lo que ya salió se repite igual: ni se vuelve a validar ni «Lo reviso después» lo quita.
+    // Sin cuenta, «Lo reviso después» no manda nada: tampoco hay nada que corregir ahora.
+    if (locked != null || (_anon && !reviewed)) return (ok: true, list: locked);
+    final read = readCommitments(state.draft.items);
+    if (read.problem case final problem?) {
+      if (state.position != OnboardingSteps.payments) go(OnboardingSteps.payments);
+      state = state.copyWith(
+        error: () => OnboardingMessage(problem.message, vars: problem.vars),
+        errorItemKey: () => problem.key,
+      );
+      return (ok: false, list: null);
+    }
+    // Ninguno es lo mismo que omitirlos: con otra huella se reenviaría lo que ya quedó.
+    return (ok: true, list: read.commitments.isEmpty ? null : read.commitments);
+  }
 
   /// «Ahora no» en el saludo: marca la bienvenida sin respuestas (POST {}). Las respuestas del
   /// borrador solo se borran DESPUÉS de que el servidor lo confirma.
@@ -576,30 +636,17 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// 1. POST /money-profile/welcome — se salta si un intento anterior ya guardó exactamente lo mismo.
   /// 2. PUT /money-profile/sources — solo si eligió fuentes.
   /// No hay reintentos automáticos: si algo falla, el borrador queda y la persona decide.
-  Future<void> _save({required bool reviewed}) async {
+  Future<void> _save() async {
     if (_blocked) return;
     final locked = state.draft.sentCommitments;
-    // Lo que ya salió se repite igual: ni se vuelve a validar ni «Lo reviso después» lo quita.
-    var commitments = locked;
-    // Sin cuenta, «Lo reviso después» no manda nada: tampoco hay nada que corregir ahora.
-    if (locked == null && !(_anon && !reviewed)) {
-      final read = readCommitments(state.draft.items);
-      if (read.problem != null) {
-        state = state.copyWith(
-          error: () => OnboardingMessage(read.problem!.message, vars: read.problem!.vars),
-          errorItemKey: () => read.problem!.key,
-        );
-        return;
-      }
-      // Ninguno es lo mismo que omitirlos: con otra huella se reenviaría lo que ya quedó.
-      commitments = read.commitments.isEmpty ? null : read.commitments;
-    }
-    _setDraft(state.draft.copyWith(paymentsReviewed: () => reviewed));
+    final payments = _readPayments(reviewed: state.draft.paymentsReviewed ?? true);
+    if (!payments.ok) return;
     if (_anon) return _finishLocally(OnboardingBusy.finishing);
     final body = welcomeBody(
       balance: state.draft.balance,
-      commitments: commitments,
+      commitments: payments.list,
       debts: state.draft.debts,
+      answers: state.draft.answers,
     );
     final print = fingerprint(body);
     state = state.copyWith(busy: () => OnboardingBusy.finishing, error: () => null, errorItemKey: () => null);
@@ -617,7 +664,7 @@ class OnboardingController extends Notifier<OnboardingState> {
     var sendingSources = false;
     final sentSourcesBefore = draft.sourcesSent;
     // «Lo reviso después» con los pagos en duda: no se reenvían (pudo haberlos cambiado en la web).
-    final withoutPayments = locked != null && !reviewed && !wasConfirmed;
+    final withoutPayments = locked != null && _leaveSentPayments && !wasConfirmed;
     try {
       if (!(wasConfirmed && before == print)) {
         // Con los pagos ya guardados solo viaja el saldo: repetirlos reviviría los que la persona
@@ -626,7 +673,11 @@ class OnboardingController extends Notifier<OnboardingState> {
         // Si cambia algo que ya había salido, la marca no puede ser igual a la huella: lo que pruebe
         // que llegó el intento anterior no prueba que llegó este, y hay que volver a enviarlo.
         final mark = before == null || before == print ? print : fingerprint({...body, 'edited': true});
-        sent = {...(balanceOnly || withoutPayments ? welcomeBody(balance: draft.balance) : body)};
+        sent = {
+          ...(balanceOnly || withoutPayments
+              ? welcomeBody(balance: draft.balance, answers: draft.answers)
+              : body),
+        };
         final balance = readMoney(sent['balance']);
         if (balance != null && balance == draft.confirmedBalance) {
           // Ya lo guardó: sin saldo el servidor conserva el que tenga (quizás corregido después).

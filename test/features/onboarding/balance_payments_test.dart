@@ -96,6 +96,8 @@ Future<ProviderContainer> _pump(
       position: position,
       country: 'CO',
       language: 'es',
+      // Los pagos de últimos; el otro orden está en enough_step_test.
+      improveFirst: 'ahorro',
       items: items,
       paymentsReviewed: paymentsReviewed,
     ).toJson(),
@@ -384,11 +386,14 @@ void main() {
     ) async {
       final said = _announcements(tester);
       await _pump(tester, position: OnboardingSteps.balance);
-      expect(said, ['¿Cuánta plata tienes hoy?\nPaso 8 de 9']);
+      expect(said, ['¿Cuánta plata tienes hoy?\nPaso 9 de 10']);
 
       await tester.tap(find.text('Completar después'));
       await tester.pumpAndSettle();
-      expect(said, ['¿Cuánta plata tienes hoy?\nPaso 8 de 9', '¿Qué pagos tienes por delante?\nPaso 9 de 9']);
+      expect(said, [
+        '¿Cuánta plata tienes hoy?\nPaso 9 de 10',
+        '¿Qué pagos tienes por delante?\nPaso 10 de 10',
+      ]);
       await _end(tester);
     });
 
