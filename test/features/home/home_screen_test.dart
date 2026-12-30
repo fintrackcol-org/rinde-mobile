@@ -40,6 +40,7 @@ import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart
 import 'package:rinde_mobile/features/onboarding/presentation/money_invite.dart';
 import 'package:rinde_mobile/features/rin/rin.dart';
 import 'package:rinde_mobile/features/rin_home/application/rin_home_providers.dart';
+import 'package:rinde_mobile/features/rin_home/data/rin_prefs.dart';
 import 'package:rinde_mobile/features/rin_home/domain/rin_home_offer.dart';
 import 'package:rinde_mobile/features/rin_home/presentation/rin_card.dart';
 
@@ -97,6 +98,14 @@ Translations _translations() => Translations({
     ),
 });
 
+/// El teléfono tarda en decir si silenciaron a Rin.
+class _SlowRinPrefs extends MemoryRinPrefs {
+  final answer = Completer<bool>();
+
+  @override
+  Future<bool> muted(String userId) => answer.future;
+}
+
 /// Varios cuadros con tiempo: los esqueletos y Rin se mueven sin parar y `pumpAndSettle` no acaba.
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
@@ -116,6 +125,7 @@ Future<ProviderContainer> _pump(
   bool reduceMotion = false,
   Session session = _session,
   RinHomeOffer? rinOffer,
+  RinPrefs? rinPrefs,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -151,6 +161,7 @@ Future<ProviderContainer> _pump(
         initialHiddenAmountsProvider.overrideWithValue(hidden),
         hiddenAmountsStoreProvider.overrideWithValue(const _NoStore()),
         tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()),
+        rinPrefsProvider.overrideWithValue(rinPrefs ?? MemoryRinPrefs()),
         if (rinOffer != null) rinHomeOfferProvider.overrideWithValue(rinOffer),
       ],
       child: MaterialApp.router(
@@ -946,6 +957,26 @@ void main() {
       expect(find.byType(HomeNoticeCard), findsOneWidget);
       expect(find.byType(RinCard), findsNothing);
     });
+
+    testWidgets('E1 · con Rin silenciado no sale; al encenderlo, sí', (tester) async {
+      final prefs = MemoryRinPrefs()..silenced.add(_session.user.id);
+      final container = await _pump(tester, _Server(), rinOffer: offer, rinPrefs: prefs);
+      expect(find.byType(RinCard), findsNothing);
+
+      await container.read(rinMutedProvider.notifier).set(false);
+      await _settle(tester);
+      expect(find.byType(RinCard), findsOneWidget);
+    });
+
+    testWidgets('mientras no se sabe si lo silenciaron, no sale', (tester) async {
+      final prefs = _SlowRinPrefs();
+      await _pump(tester, _Server(), rinOffer: offer, rinPrefs: prefs);
+      expect(find.byType(RinCard), findsNothing);
+
+      prefs.answer.complete(false);
+      await _settle(tester);
+      expect(find.byType(RinCard), findsOneWidget);
+    });
   });
 
   group('el pie', () {
@@ -1123,6 +1154,44 @@ void main() {
       expectStill(tester, RinEmotion.empatico);
       await _settle(tester);
       expectStill(tester, RinEmotion.empatico);
+    });
+
+    testWidgets('E1 · silenciado: dormido, quieto y con la misma acción', (tester) async {
+      final prefs = MemoryRinPrefs()..silenced.add(_session.user.id);
+      await _pump(tester, emptyServer(), rinPrefs: prefs);
+      expectStill(tester, RinEmotion.dormido);
+      expect(find.text('Anota tu primer gasto'), findsOneWidget);
+      expect(find.text('Anotar mi primer gasto'), findsOneWidget);
+    });
+
+    testWidgets('E1 · silenciado le gana al pago en riesgo', (tester) async {
+      final prefs = MemoryRinPrefs()..silenced.add(_session.user.id);
+      final server = emptyServer()..repo.onPlan = () async => planOf(free: -180700, shortfall: 180700);
+      await _pump(tester, server, rinPrefs: prefs);
+      expectStill(tester, RinEmotion.dormido);
+    });
+
+    testWidgets('estar silenciado no gasta el saludo: al encenderlo, saluda', (tester) async {
+      final prefs = MemoryRinPrefs()..silenced.add(_session.user.id);
+      final container = await _pump(tester, emptyServer(), rinPrefs: prefs);
+      expectStill(tester, RinEmotion.dormido);
+
+      await container.read(rinMutedProvider.notifier).set(false);
+      await tester.pump();
+      expectGreeting(tester);
+      await _settle(tester);
+    });
+
+    testWidgets('mientras no se sabe si lo silenciaron, espera quieto y nunca alcanza a saludar', (
+      tester,
+    ) async {
+      final prefs = _SlowRinPrefs();
+      await _pump(tester, emptyServer(), rinPrefs: prefs);
+      expectStill(tester, RinEmotion.tranquilo);
+
+      prefs.answer.complete(true);
+      await _settle(tester);
+      expectStill(tester, RinEmotion.dormido);
     });
 
     testWidgets('con movimiento reducido no saluda', (tester) async {

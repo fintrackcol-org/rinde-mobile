@@ -30,6 +30,7 @@ import 'package:rinde_mobile/features/movements/application/recent_categories.da
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/movements/domain/movement.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/rin_home/data/rin_prefs.dart';
 import 'package:rinde_mobile/features/shell/presentation/sync_banner.dart';
 import 'package:rinde_mobile/features/welcome/presentation/welcome_screen.dart';
 
@@ -84,6 +85,7 @@ class _Phone {
     tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()),
     dismissedStoreProvider.overrideWithValue(MemoryJsonListStore()),
     recentCategoriesStoreProvider.overrideWithValue(MemoryJsonListStore()),
+    rinPrefsProvider.overrideWithValue(MemoryRinPrefs()),
     initialRegionProvider.overrideWithValue(region),
     regionStoreProvider.overrideWithValue(_Regions()),
     apiClientProvider.overrideWith(

@@ -17,6 +17,7 @@ import '../../movements/application/movements_controller.dart' show movementCate
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/data/onboarding_repository.dart';
+import '../../rin_home/data/rin_prefs.dart' show rinPrefsProvider;
 import '../data/account_models.dart';
 import '../data/account_repository.dart';
 import '../data/demo_account_repository.dart' show DemoAccountOperation;
@@ -247,18 +248,19 @@ class AccountWriter {
 
 /// Lo que la app guarda de una cuenta en el teléfono: la cola sin conexión (con sus rechazados), el
 /// borrador de la bienvenida (también lo que se apartó por dañado), la marca del tutorial, los avisos de pago
-/// cerrados y las categorías recientes. Lo de la demostración lo borra su reinicio.
+/// cerrados, las categorías recientes y si silenció a Rin. Lo de la demostración lo borra su reinicio.
 /// El tema, la región y «ocultar montos» son del dispositivo, no de la cuenta.
 /// false: el llavero no dejó borrar la cola o el borrador, que son lo que tiene plata.
 Future<bool> forgetAccountOnDevice(Ref ref, String userId) async {
   final drafts = ref.read(draftStoreProvider);
-  final (queue, draft, aside, _, _, _) = await (
+  final (queue, draft, aside, _, _, _, _) = await (
     ref.read(pendingStoreProvider).clear(userId),
     drafts.clear(userId),
     drafts.clearDamaged(userId, withQueues: true),
     ref.read(tourSeenStoreProvider).clear(userId),
     ref.read(dismissedStoreProvider).clear(userId),
     ref.read(recentCategoriesStoreProvider).clear(userId),
+    ref.read(rinPrefsProvider).setMuted(userId, false),
   ).wait;
   return queue && draft && aside;
 }
