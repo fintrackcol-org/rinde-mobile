@@ -8,6 +8,7 @@ import '../../../core/i18n/tr.dart';
 import '../../../design/tokens/rinde_colors.dart';
 import '../../../design/widgets/rinde_button.dart';
 import '../../../design/widgets/rinde_spinner.dart';
+import '../application/guest_plan_provider.dart';
 import '../application/onboarding_controller.dart';
 import '../data/demo_onboarding_repository.dart';
 import '../data/onboarding_repository.dart';
@@ -21,6 +22,7 @@ import 'steps/hello_step.dart';
 import 'steps/income_step.dart';
 import 'steps/payments_step.dart';
 import 'steps/tour_step.dart';
+import 'summary_view.dart';
 import 'widgets/onboarding_shell.dart';
 import '../../home/application/home_providers.dart' show invalidateHome;
 
@@ -139,6 +141,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final position = state.position;
     // Sin cuenta todas las preguntas son la sección 2 de 3: la 1 es la entrada (P01A) y la 3, el resumen.
     final guest = widget.mode == OnboardingMode.guest;
+    final plan = OnboardingSteps.isPlan(position);
 
     // Saludo: pantalla propia, sin marco. Atrás del sistema sale de la app (como la web, no hay Atrás).
     if (position == OnboardingSteps.hello) {
@@ -159,9 +162,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       },
       child: OnboardingShell(
         position: position,
-        step: guest ? 2 : state.step,
+        step: plan
+            ? 3
+            : guest
+            ? 2
+            : state.step,
         total: guest ? 3 : state.total,
-        section: guest ? t('Tu situación') : null,
+        section: plan
+            ? t('Tu plan')
+            : guest
+            ? t('Tu situación')
+            : null,
         direction: state.direction,
         busy: state.busy != null,
         error: state.error?.resolve(t),
@@ -191,8 +202,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (position == OnboardingSteps.enough) return EnoughStep(mode: widget.mode);
     if (position == OnboardingSteps.income) return IncomeStep(mode: widget.mode);
     if (position == OnboardingSteps.balance) return BalanceStep(mode: widget.mode);
+    if (position == OnboardingSteps.summary) return SummaryView(mode: widget.mode);
+    if (position == OnboardingSteps.result) return _result();
     return PaymentsStep(mode: widget.mode);
   }
+
+  /// El resultado con lo que respondió el servidor. «Ir a Inicio», «Revisar mi cuota», «Ver próximo pago» y
+  /// «Crear mi primera meta» no se muestran hasta que exista su pantalla (B04-11, B04-13 y B04-14).
+  Widget _result() => Consumer(
+    builder: (context, ref, _) {
+      final plan = ref.watch(guestPlanProvider);
+      void retry() => ref.invalidate(guestPlanProvider);
+      if (plan.value case final value?) {
+        return PlanResultView(
+          plan: value,
+          draft: ref.watch(_provider.select((s) => s.draft)),
+          onRetry: plan.hasError ? retry : null,
+          onExpenses: () => _controller.edit(OnboardingSteps.payments),
+          onBalance: () => _controller.edit(OnboardingSteps.balance),
+        );
+      }
+      if (plan.isLoading) return const Center(child: RindeSpinner(size: 28));
+      return PlanErrorView(onRetry: retry);
+    },
+  );
 
   /// El botón principal y, debajo, la salida que deja la respuesta pendiente.
   Widget _twoExits(Widget primary, {required String other, required bool busy}) => Column(
@@ -218,6 +251,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         label: t('Seguir'),
         loading: state.busy == OnboardingBusy.region,
         onPressed: state.busy != null ? null : _controller.saveRegion,
+      );
+    }
+    // El resultado trae sus botones.
+    if (position == OnboardingSteps.result) return const SizedBox.shrink();
+    if (position == OnboardingSteps.summary) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RindeButton(label: t('Ver mi plan'), onPressed: () => _controller.go(OnboardingSteps.result)),
+          Center(
+            child: RindeTextLink(
+              button: true,
+              label: t('Volver a editar'),
+              color: context.palette.inkMuted,
+              onPressed: _onBack,
+            ),
+          ),
+        ],
       );
     }
     final busy = state.busy != null;

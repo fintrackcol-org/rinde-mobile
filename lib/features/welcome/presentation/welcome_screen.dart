@@ -19,6 +19,7 @@ import '../../../design/widgets/rinde_motion.dart';
 import '../../auth/application/session_controller.dart';
 import '../../onboarding/data/draft_store.dart';
 import '../../onboarding/presentation/demo_panel.dart';
+import '../../onboarding/presentation/widgets/goals.dart';
 import '../../onboarding/presentation/widgets/section_progress.dart';
 import '../../rin/rin.dart';
 
@@ -69,12 +70,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final t = ref.watch(trProvider);
     final size = MediaQuery.sizeOf(context);
     final rinHeight = (size.height * 0.16).clamp(96.0, 150.0);
-    final goals = [
-      ('llegar', RindeIcons.calendarDays, t('Llegar al próximo pago')),
-      ('deudas', RindeIcons.creditCard, t('Organizar mis cuotas')),
-      ('ahorro', RindeIcons.piggyBank, t('Empezar a ahorrar')),
-      ('gastos', RindeIcons.chartPie, t('Entender mis gastos')),
-    ];
 
     return Theme(
       data: RindeTheme.light,
@@ -177,7 +172,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: RindeSpace.s5),
-                                for (final (i, (value, icon, label)) in goals.indexed) ...[
+                                for (final (i, (value, icon, label)) in goalOptions(t).indexed) ...[
                                   if (i > 0) const SizedBox(height: RindeSpace.s3),
                                   _Rise(
                                     index: 3 + i,
