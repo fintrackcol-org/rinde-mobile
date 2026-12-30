@@ -443,6 +443,7 @@
  "Se borra de este celular todo lo que respondiste y anotaste. No se puede recuperar.": "Everything you answered and logged is deleted from this phone. It can't be recovered.",
  "No pudimos borrar todo. Inténtalo de nuevo.": "We couldn't delete everything. Try again.",
  "Para esto necesitas una cuenta. Lo que anotaste sigue en este celular.": "You need an account for this. What you logged is still on this phone.",
+ "Activar avisos": "Turn on notifications",
  "Tu objetivo": "Your goal",
  "Tu situación": "Your situation",
  "{step} de {total}": "{step} of {total}",

@@ -11,6 +11,7 @@ import '../../account/data/account_models.dart';
 import '../../auth/application/session_controller.dart';
 import '../../auth/data/auth_models.dart';
 import '../../home/application/home_providers.dart' show clockProvider, homeUnreadProvider;
+import '../data/notification_settings.dart';
 import '../data/push_devices_repository.dart';
 import '../data/push_messaging.dart';
 import 'notifications_writer.dart';
@@ -226,6 +227,16 @@ class PushController {
     } catch (_) {
       return null;
     }
+  }
+
+  /// «Activar avisos», cuando están apagados: si nunca se preguntó en este teléfono sale la pregunta del
+  /// sistema; si ya se respondió, el sistema no la repite y se abren sus ajustes.
+  Future<void> turnOn() async {
+    if (!await _ref.read(pushAskedStoreProvider).read() && await askFromSettings() != null) {
+      _ref.invalidate(pushAllowedProvider);
+      return;
+    }
+    await openNotificationSettings();
   }
 
   /// Firebase cambió el token: si esta cuenta ya tenía uno registrado, el nuevo lo reemplaza.
