@@ -357,6 +357,8 @@ void main() {
       for (final label in ['Ir a Inicio', 'Revisar mi cuota', 'Crear mi primera meta', 'Ver próximo pago']) {
         expect(find.text(label), findsNothing, reason: '$goal: $label');
       }
+      // Hasta que exista el Inicio del invitado, ningún resultado se queda sin salida.
+      expect(find.text('Guardar en mi cuenta'), findsOneWidget, reason: goal);
       await tester.pumpWidget(const SizedBox());
     }
   });

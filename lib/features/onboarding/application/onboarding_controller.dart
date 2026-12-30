@@ -14,6 +14,7 @@ import '../data/draft_store.dart';
 import '../data/onboarding_repository.dart';
 import 'guest_plan_provider.dart';
 import '../domain/commitments.dart';
+import '../domain/guest_plan.dart';
 import '../domain/income_sources.dart';
 import '../domain/onboarding_draft.dart';
 import '../domain/onboarding_flow.dart';
@@ -361,7 +362,13 @@ class OnboardingController extends Notifier<OnboardingState> {
       error: clearError ? () => null : null,
       errorItemKey: clearError ? () => null : null,
     );
-    if (state.ready && !_unreadable && state.outcome == null) _pending = draft.toJson();
+    if (state.ready && !_unreadable && state.outcome == null) {
+      _pending = {
+        ...draft.toJson(),
+        // Sin cuenta, desde aquí se cuentan los 30 días (`forgetOldGuestDraft`).
+        if (_anon) 'updatedAt': _now().toUtc().toIso8601String(),
+      };
+    }
     _writeTimer?.cancel();
     _writeTimer = Timer(draftWriteDelay, flush);
   }
@@ -408,6 +415,45 @@ class OnboardingController extends Notifier<OnboardingState> {
     final from = state.position;
     go(step);
     state = state.copyWith(returnTo: () => from);
+  }
+
+  /// «Ver mi plan». Lo que le falte al cálculo se pide antes, en su paso, y de ahí vuelve al resumen: al
+  /// cambiar el objetivo a mitad de camino se puede llegar sin haber pasado por los pagos (la cifra saldría más
+  /// alta de lo que es) o sin haber dicho cómo entra la plata. «Lo reviso después» sí es una respuesta.
+  void seePlan() {
+    if (_blocked) return;
+    final draft = state.draft;
+    if (draft.items.isEmpty && draft.paymentsReviewed == null) return edit(OnboardingSteps.payments);
+    if (!draft.hasSources) return edit(OnboardingSteps.income);
+    if (!_readPayments(reviewed: true).ok) {
+      state = state.copyWith(returnTo: () => OnboardingSteps.summary);
+      return;
+    }
+    go(OnboardingSteps.result);
+  }
+
+  /// Deja en el borrador la cifra que acaba de llegar.
+  void keepPlan(GuestPlan plan) =>
+      _setDraft(state.draft.copyWith(guestPlan: planToSave(plan, state.draft, _now())));
+
+  /// El servidor no aceptó una respuesta (422): la abre con el motivo, y de ahí vuelve al resumen (al
+  /// resultado no: volvería a pedir lo mismo). false: no se sabe cuál es.
+  bool planRejected(ApiException e) {
+    final field = e.fields.keys.firstOrNull ?? '';
+    final step = field.startsWith('commitments')
+        ? OnboardingSteps.payments
+        : field.startsWith('sources')
+        ? OnboardingSteps.income
+        : field.startsWith('balance')
+        ? OnboardingSteps.balance
+        : null;
+    if (step == null || _blocked) return false;
+    go(step);
+    state = state.copyWith(
+      returnTo: () => OnboardingSteps.summary,
+      error: () => OnboardingMessage(e.messageFor(fallback: ApiMessages.generic)),
+    );
+    return true;
   }
 
   void start() => go(OnboardingSteps.country);
@@ -580,10 +626,13 @@ class OnboardingController extends Notifier<OnboardingState> {
     _setDraft(state.draft.copyWith(balance: raw, balanceSaidAt: () => raw.isEmpty ? null : _now()));
   }
 
-  /// «Continuar» en Saldo. Una propuesta (o un borrador de antes) que se deja igual también se dijo hoy.
+  /// «Continuar» en Saldo. Una propuesta, un borrador de antes o un saldo muy viejo que se deja igual también
+  /// se dijo hoy.
   Future<void> confirmBalance() async {
     if (_blocked || state.draft.balance.isEmpty) return;
-    if (state.draft.balanceSaidAt == null) _setDraft(state.draft.copyWith(balanceSaidAt: _now));
+    if (state.draft.balanceSaidAt == null || state.draft.balanceExpired(_now())) {
+      _setDraft(state.draft.copyWith(balanceSaidAt: _now));
+    }
     return _advance();
   }
 

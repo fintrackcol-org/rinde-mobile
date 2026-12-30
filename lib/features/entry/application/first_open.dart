@@ -6,6 +6,7 @@ import '../../../core/storage/session_storage.dart';
 import '../../movements/application/movement_saver.dart' show securePendingStore;
 import '../../movements/data/json_list_store.dart';
 import '../../onboarding/data/draft_store.dart';
+import '../../onboarding/domain/onboarding_draft.dart';
 
 /// La primera vez que la app abre después de instalarse borra lo que un invitado dejó en el llavero: en iPhone
 /// el llavero sobrevive a desinstalar (contrato B04-1, A4). La marca es un archivo de la app, que sí se va con
@@ -32,4 +33,20 @@ Future<void> forgetGuestAfterReinstall({
   } catch (_) {
     // Nada de esto impide abrir la app.
   }
+}
+
+/// Lo que se respondió sin cuenta vence a los 30 días de la última edición (contrato B04-1, A3). Si hay
+/// movimientos anotados o una meta, o ya tiene dueño, no vence. Tampoco lo que no se puede leer o escribió
+/// una app más nueva: ahí puede haber algo de eso.
+Future<void> forgetOldGuestDraft({
+  DraftStore drafts = const SecureDraftStore(),
+  JsonListStore queue = securePendingStore,
+  DateTime Function() now = DateTime.now,
+}) async {
+  final draft = await drafts.read(anonDraftId);
+  if (draft is! Map || OnboardingDraft.isNewer(draft)) return;
+  final edited = DateTime.tryParse('${draft['updatedAt']}');
+  if (edited == null || now().difference(edited) < const Duration(days: 30)) return;
+  if (draft['goal'] != null || draft['claim'] != null) return;
+  if ((await queue.read(anonDraftId))?.isEmpty ?? false) await drafts.clear(anonDraftId);
 }

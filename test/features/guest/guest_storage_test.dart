@@ -167,4 +167,57 @@ void main() {
       expect(queue.data.containsKey(anonDraftId), isTrue);
     });
   });
+
+  group('lo respondido sin cuenta vence a los 30 días', () {
+    late MemoryDraftStore drafts;
+    late MemoryJsonListStore queue;
+
+    setUp(() {
+      drafts = MemoryDraftStore();
+      queue = MemoryJsonListStore();
+    });
+
+    Future<bool> expires(Map<String, dynamic> draft, {int days = 30}) async {
+      await drafts.write(anonDraftId, {'v': 2, 'updatedAt': '2026-12-01T15:00:00.000Z', ...draft});
+      await forgetOldGuestDraft(
+        drafts: drafts,
+        queue: queue,
+        now: () => DateTime.utc(2026, 12, 1, 15).add(Duration(days: days)),
+      );
+      return !drafts.data.containsKey(anonDraftId);
+    }
+
+    test('a los 30 días sí; antes, o si no se sabe cuándo se editó, no', () async {
+      expect(await expires({}), isTrue);
+      expect(await expires({}, days: 29), isFalse);
+      expect(await expires({'updatedAt': null}), isFalse);
+      expect(await expires({'updatedAt': 'ayer'}), isFalse);
+    });
+
+    test('con una meta, con dueño o de una app más nueva no se borra', () async {
+      expect(
+        await expires({
+          'goal': <String, dynamic>{'name': 'Moto'},
+        }),
+        isFalse,
+      );
+      expect(
+        await expires({
+          'claim': <String, dynamic>{'userId': 'u1'},
+        }),
+        isFalse,
+      );
+      expect(await expires({'v': 3}), isFalse);
+    });
+
+    test('con gastos anotados, o si no se pueden leer, tampoco', () async {
+      await queue.write(anonDraftId, ['gasto']);
+      expect(await expires({}), isFalse);
+      await queue.clear(anonDraftId);
+      queue.failReads = true;
+      expect(await expires({}), isFalse);
+      queue.failReads = false;
+      expect(await expires({}), isTrue);
+    });
+  });
 }
