@@ -19,7 +19,7 @@ import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart' show clockProvider;
 
-import '../../core/analytics/analytics_test.dart' show FakeSink, layer;
+import '../../support/fake_analytics.dart' show FakeSink, layer;
 import '../../support/fake_consent.dart';
 import '../../support/fake_http.dart';
 
