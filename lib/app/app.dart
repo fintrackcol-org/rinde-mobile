@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n/tr.dart';
 import '../design/theme/rinde_theme.dart';
+import '../features/account/application/data_consent_controller.dart';
 import '../features/notifications/application/push_controller.dart';
 import 'router.dart';
 
@@ -66,6 +67,8 @@ class RindeApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     // Los avisos push se escuchan desde que abre la app, también el que la abrió (una sola vez).
     ref.read(pushControllerProvider).listen(router);
+    // Lee el permiso de datos al abrir, al entrar y al volver: es lo que enciende la analítica (E0-17).
+    ref.listen(dataConsentProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Rinde',
       debugShowCheckedModeBanner: false,

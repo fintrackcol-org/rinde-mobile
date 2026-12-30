@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/region/region.dart';
+import '../../auth/data/auth_models.dart' show UserProfile;
 import '../../onboarding/data/demo_onboarding_repository.dart';
 import 'account_models.dart';
 import 'account_repository.dart';
@@ -68,6 +69,25 @@ class DemoAccountRepository implements AccountRepository {
     final saved = current.copyLanguage(language);
     await stateStore.update(userId, (state) => state.withRegion(saved));
     return saved;
+  }
+
+  /// El permiso de datos solo dura en memoria: la demostración nunca enciende la analítica.
+  var _consentRevision = 0;
+
+  @override
+  Future<UserProfile> saveDataConsent(DataConsentChange change) async {
+    await _write();
+    _consentRevision++;
+    return UserProfile(
+      id: userId,
+      email: 'demo@rinde.test',
+      termsAccepted: true,
+      country: kDefaultRegion.country,
+      currency: kDefaultRegion.currency,
+      language: kDefaultRegion.language,
+      dataConsent: change.granted,
+      dataConsentRevision: '$_consentRevision',
+    );
   }
 
   @override
