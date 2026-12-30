@@ -23,8 +23,11 @@ import '../../rin_home/presentation/rin_mute_tile.dart';
 import '../../shell/presentation/rinde_tab_scaffold.dart';
 import '../application/account_providers.dart';
 import '../application/account_writer.dart';
+import '../application/data_consent_controller.dart';
+import '../domain/data_consent_text.dart';
 import 'widgets/account_sheet.dart';
 import 'widgets/categories_sheet.dart';
+import 'widgets/data_consent_tile.dart';
 import 'widgets/delete_account_sheet.dart';
 import 'widgets/profile_sheet.dart';
 import 'widgets/region_sheets.dart';
@@ -186,6 +189,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 onTap: () => _sheet(t('Idioma'), const LanguageSheet()),
               ),
               const RinMuteTile(),
+              // Sin texto aprobado no se ofrece, pero quien ya lo dio siempre lo puede apagar.
+              if (ref.watch(consentTextProvider) != null ||
+                  ref.watch(dataConsentProvider.select((s) => s.granted || s.withdrawal != null)))
+                const DataConsentTile(),
             ],
           ),
           const SizedBox(height: RindeSpace.s6),

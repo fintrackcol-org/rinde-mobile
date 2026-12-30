@@ -19,7 +19,11 @@ import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/tokens/rinde_colors.dart';
 import 'package:rinde_mobile/design/widgets/rinde_line.dart';
 import 'package:rinde_mobile/design/widgets/rinde_skeleton.dart';
+import 'package:rinde_mobile/features/account/data/account_repository.dart';
+import 'package:rinde_mobile/features/account/data/data_consent_store.dart';
+import 'package:rinde_mobile/features/account/domain/data_consent_text.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
+import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart';
 import 'package:rinde_mobile/features/home/application/tour_controller.dart';
 import 'package:rinde_mobile/features/home/data/home_models.dart';
@@ -44,6 +48,7 @@ import 'package:rinde_mobile/features/rin_home/data/rin_prefs.dart';
 import 'package:rinde_mobile/features/rin_home/domain/rin_home_offer.dart';
 import 'package:rinde_mobile/features/rin_home/presentation/rin_card.dart';
 
+import '../../support/fake_consent.dart';
 import '../../support/fake_home_repository.dart';
 import '../../support/home_fixtures.dart';
 
@@ -126,6 +131,7 @@ Future<ProviderContainer> _pump(
   Session session = _session,
   RinHomeOffer? rinOffer,
   RinPrefs? rinPrefs,
+  List<Object> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -163,6 +169,7 @@ Future<ProviderContainer> _pump(
         tourSeenStoreProvider.overrideWithValue(MemoryTourSeenStore()),
         rinPrefsProvider.overrideWithValue(rinPrefs ?? MemoryRinPrefs()),
         if (rinOffer != null) rinHomeOfferProvider.overrideWithValue(rinOffer),
+        ...overrides.cast(),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -210,6 +217,65 @@ Future<void> _tapAndExpectRoute(WidgetTester tester, Finder target, String route
 final _hero = find.byType(HeroCard);
 
 void main() {
+  group('confirmar «Ayúdanos a mejorar Rinde» en el primer ingreso (E0-17)', () {
+    late FakeConsentServer consent;
+    late MemoryDataConsentStore store;
+    const title = 'Antes de seguir, confirma tu elección';
+
+    Future<void> open(WidgetTester tester, {String email = 'ana@rinde.co'}) async {
+      consent = FakeConsentServer();
+      final server = _Server();
+      store = MemoryDataConsentStore()
+        ..registered = RegisteredConsent(
+          email: email,
+          version: 'v1',
+          locale: 'es',
+          expires: server.now.add(RegisteredConsent.life),
+        );
+      await _pump(
+        tester,
+        server,
+        overrides: [
+          dataConsentStoreProvider.overrideWithValue(store),
+          consentTextProvider.overrideWithValue(testConsentText),
+          authRepositoryProvider.overrideWithValue(FakeConsentAuth(consent)),
+          accountRepositoryProvider.overrideWithValue(FakeConsentAccount(consent)),
+        ],
+      );
+      // En la app el Inicio se abre con la sesión ya cargada; aquí, al entrar por segunda vez.
+      final router = GoRouter.of(tester.element(find.byType(HomeScreen)));
+      router.go('/app/otra');
+      await _settle(tester);
+      router.go(Routes.app);
+      await _settle(tester);
+    }
+
+    testWidgets('sale una vez, marcada; «Continuar» la sube y olvida lo guardado', (tester) async {
+      await open(tester);
+      expect(find.text(title), findsOneWidget);
+      expect(consent.writes, isEmpty, reason: 'mostrarla no es confirmarla');
+      await tester.tap(find.text('Continuar'));
+      await _settle(tester);
+      expect(find.text(title), findsNothing);
+      expect(consent.writes.single['source'], 'registro');
+      expect(store.registered, isNull);
+    });
+
+    testWidgets('cerrarla es no dar el permiso', (tester) async {
+      await open(tester);
+      Navigator.of(tester.element(find.text(title))).pop();
+      await _settle(tester);
+      expect(consent.writes, isEmpty);
+      expect(store.registered, isNull);
+    });
+
+    testWidgets('con otro correo no sale', (tester) async {
+      await open(tester, email: 'otra@rinde.co');
+      expect(find.text(title), findsNothing);
+      expect(store.registered, isNull);
+    });
+  });
+
   group('libre para gastar (GET /liquidity/free)', () {
     _Server serving(Map<String, dynamic> json) =>
         _Server()..repo.onFree = () async => FreeMoney.fromJson(json);

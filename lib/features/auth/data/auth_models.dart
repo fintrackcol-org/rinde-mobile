@@ -85,7 +85,7 @@ class Session {
   };
 }
 
-/// `GET /api/v1/users/me`. Trae lo que el login no trae (términos y región).
+/// `GET /api/v1/users/me`. Trae lo que el login no trae (términos, región y permiso de datos).
 class UserProfile {
   const UserProfile({
     required this.id,
@@ -95,6 +95,8 @@ class UserProfile {
     required this.currency,
     required this.language,
     this.name,
+    this.dataConsent = false,
+    this.dataConsentRevision = '0',
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -107,6 +109,8 @@ class UserProfile {
     country: json['country'] is String ? json['country'] as String : 'CO',
     currency: json['currency'] is String ? json['currency'] as String : 'COP',
     language: json['language'] is String ? json['language'] as String : 'es',
+    dataConsent: json['dataConsent'] == true,
+    dataConsentRevision: json['dataConsentRevision'] is String ? json['dataConsentRevision'] as String : '0',
   );
 
   final String id;
@@ -116,6 +120,12 @@ class UserProfile {
   final String country;
   final String currency;
   final String language;
+
+  /// Si el permiso «Ayúdanos a mejorar Rinde» vale hoy (E0-15 §4.1).
+  final bool dataConsent;
+
+  /// Número del último cambio del permiso; "0" si nunca ha respondido.
+  final String dataConsentRevision;
 }
 
 /// Error de forma: la respuesta no cumple el contrato esperado.
