@@ -8,9 +8,10 @@ import '../../../../design/tokens/rinde_typography.dart';
 import '../../../../design/widgets/rinde_button.dart';
 import '../../../../design/widgets/rinde_icon.dart';
 import '../../../../design/widgets/rinde_line.dart';
+import 'section_progress.dart';
 
 /// Marco de los pasos 1-9 (OnboardingShell.jsx): Atrás a la izquierda, la línea de avance en el
-/// centro, Omitir a la derecha, el contenido que entra deslizándose y un único botón abajo.
+/// centro, Omitir a la derecha, el contenido que entra deslizándose y sus botones abajo.
 /// El botón y el error suben con el teclado; el contenido se desplaza.
 class OnboardingShell extends StatelessWidget {
   /// El teclado está abierto (medido por el marco, fuera de su Scaffold).
@@ -19,11 +20,13 @@ class OnboardingShell extends StatelessWidget {
 
   const OnboardingShell({
     super.key,
+    required this.position,
     required this.step,
     required this.total,
+    this.section,
     required this.direction,
     required this.onBack,
-    required this.onSkip,
+    this.onSkip,
     required this.action,
     required this.child,
     required this.labels,
@@ -32,15 +35,23 @@ class OnboardingShell extends StatelessWidget {
     this.overlay,
   });
 
+  /// Qué paso es (OnboardingSteps): al cambiar, el contenido entra de nuevo.
+  final int position;
+
   final int step;
   final int total;
+
+  /// Sin cuenta: la sección en vez del contador; [step] y [total] cuentan secciones.
+  final String? section;
 
   /// 1 avanza (entra desde la derecha), -1 vuelve.
   final int direction;
   final VoidCallback onBack;
-  final VoidCallback onSkip;
 
-  /// Botón principal (uno solo, 48 de alto).
+  /// null = el paso no tiene «Omitir»: su salida va abajo, en [action].
+  final VoidCallback? onSkip;
+
+  /// Botón principal (48 de alto) y, si la hay, la otra salida del paso.
   final Widget action;
 
   /// Contenido del paso. Se vuelve a montar en cada paso.
@@ -83,28 +94,37 @@ class OnboardingShell extends StatelessWidget {
                             ),
                           ),
                           Expanded(
-                            child: Semantics(
-                              label: labels.progress,
-                              value: labels.stepOf(step, total),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s2),
-                                child: RindeLine(value: step / total),
-                              ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: RindeSpace.s2),
+                              child: section != null
+                                  ? SectionProgress(
+                                      title: section!,
+                                      count: labels.stepOf(step, total),
+                                      done: step,
+                                    )
+                                  : Semantics(
+                                      label: labels.progress,
+                                      value: labels.stepOf(step, total),
+                                      child: RindeLine(value: step / total),
+                                    ),
                             ),
                           ),
-                          RindeTextLink(
-                            button: true,
-                            label: labels.skip,
-                            color: p.inkMuted,
-                            style: RindeType.control,
-                            onPressed: busy ? null : onSkip,
-                          ),
+                          if (onSkip == null)
+                            const SizedBox(width: RindeSpace.s3)
+                          else
+                            RindeTextLink(
+                              button: true,
+                              label: labels.skip,
+                              color: p.inkMuted,
+                              style: RindeType.control,
+                              onPressed: busy ? null : onSkip,
+                            ),
                         ],
                       ),
                     ),
                     Expanded(
                       child: TweenAnimationBuilder<double>(
-                        key: ValueKey(step),
+                        key: ValueKey(position),
                         tween: Tween(begin: reduce ? 1 : 0, end: 1),
                         duration: RindeMotion.page,
                         curve: RindeMotion.screen,
@@ -130,7 +150,7 @@ class OnboardingShell extends StatelessWidget {
                             child: IgnorePointer(
                               ignoring: busy,
                               child: _StepScope(
-                                label: labels.stepOf(step, total),
+                                label: [?section, labels.stepOf(step, total)].join('. '),
                                 keyboardOpen: keyboardOpen,
                                 child: child,
                               ),

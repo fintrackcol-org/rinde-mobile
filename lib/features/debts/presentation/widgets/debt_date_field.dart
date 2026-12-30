@@ -24,6 +24,7 @@ class DebtDateField extends ConsumerWidget {
     this.optional = false,
     this.lastIsToday = false,
     this.firstIsToday = false,
+    this.withinMonth = false,
     this.enabled = true,
     this.error,
     this.focusNode,
@@ -39,6 +40,9 @@ class DebtDateField extends ConsumerWidget {
 
   /// Como el `min` de la web: no deja elegir días pasados (la fecha límite de una meta).
   final bool firstIsToday;
+
+  /// Hasta un mes adelante (el próximo ingreso de la bienvenida).
+  final bool withinMonth;
   final bool enabled;
   final String? error;
   final FocusNode? focusNode;
@@ -47,15 +51,25 @@ class DebtDateField extends ConsumerWidget {
     final now = ref.read(clockProvider)();
     final today = DateTime(now.year, now.month, now.day);
     final current = value == null ? today : DateTime.parse(value!);
-    final initial = (lastIsToday && current.isAfter(today)) || (firstIsToday && current.isBefore(today))
+    // El mismo día del mes que viene, o su último día si es más corto.
+    final monthEnd = DateTime(today.year, today.month + 2, 0);
+    final sameDay = DateTime(today.year, today.month + 1, today.day);
+    final limit = lastIsToday
         ? today
+        : withinMonth
+        ? (sameDay.isAfter(monthEnd) ? monthEnd : sameDay)
+        : null;
+    final initial = firstIsToday && current.isBefore(today)
+        ? today
+        : limit != null && current.isAfter(limit)
+        ? limit
         : current;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       // El servidor acepta cualquier año (uno mal escrito en la web): el calendario debe poder abrirlo.
       firstDate: firstIsToday ? today : (initial.isBefore(DateTime(2000)) ? initial : DateTime(2000)),
-      lastDate: lastIsToday ? today : (initial.isAfter(DateTime(2100)) ? initial : DateTime(2100)),
+      lastDate: limit ?? (initial.isAfter(DateTime(2100)) ? initial : DateTime(2100)),
       helpText: label,
     );
     if (picked != null) onChanged(isoDay(picked));

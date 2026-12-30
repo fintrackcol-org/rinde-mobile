@@ -159,21 +159,23 @@ const _session = Session(
 typedef _Start = ({String name, OnboardingMode mode, DemoState server, OnboardingDraft draft});
 
 final List<_Start> _starts = [
-  (
-    name: 'cuenta nueva con fuentes y un pago',
-    mode: OnboardingMode.full,
-    server: const DemoState(),
-    draft: const OnboardingDraft(
-      position: OnboardingSteps.payments,
-      country: 'CO',
-      language: 'es',
-      balance: '900000',
-      sources: {
-        IncomeKind.sueldo: IncomeSourceForm(kind: IncomeKind.sueldo, amount: '2500000', payDays: [15, 30]),
-      },
-      items: [CommitmentItem(key: 'k1', name: 'Arriendo', amount: '800000', dayOfMonth: '5')],
+  for (final goal in ['ahorro', 'deudas'])
+    (
+      name: 'cuenta nueva con fuentes y un pago${goal == 'ahorro' ? '' : ' (cuotas: guarda desde el saldo)'}',
+      mode: OnboardingMode.full,
+      server: const DemoState(),
+      draft: OnboardingDraft(
+        position: OnboardingSteps.payments,
+        improveFirst: goal,
+        country: 'CO',
+        language: 'es',
+        balance: '900000',
+        sources: const {
+          IncomeKind.sueldo: IncomeSourceForm(kind: IncomeKind.sueldo, amount: '2500000', payDays: [15, 30]),
+        },
+        items: const [CommitmentItem(key: 'k1', name: 'Arriendo', amount: '800000', dayOfMonth: '5')],
+      ),
     ),
-  ),
   (
     name: 'ya tenía saldo y tipo de ingreso, solo responde el saldo',
     mode: OnboardingMode.questions,
@@ -242,6 +244,29 @@ Future<String?> _run(_Start start, List<_Step> steps) async {
 
   OnboardingState now() => c.read(provider);
 
+  // Lo último que tocó en Pagos: «Lo reviso después» puede dejar por fuera los que estaban en duda.
+  var payments = _Do.finish;
+
+  /// Toca los botones desde el paso en que está hasta intentar guardar, como la persona.
+  Future<void> press(_Do act) async {
+    if (act == _Do.skip) n.go(OnboardingSteps.payments);
+    while (true) {
+      final at = now().position;
+      final last = at == now().order.last;
+      switch (at) {
+        case OnboardingSteps.payments:
+          payments = act;
+          await (act == _Do.finish ? n.finish() : n.skip());
+        case OnboardingSteps.balance:
+          await (now().draft.balance.isEmpty ? n.skip() : n.confirmBalance());
+        default:
+          n.next();
+      }
+      final to = now().position;
+      if (now().outcome != null || to == at || (last && to != OnboardingSteps.payments)) return;
+    }
+  }
+
   Future<String?> send(_Step step) async {
     server
       ..blind = false
@@ -250,14 +275,14 @@ Future<String?> _run(_Start start, List<_Step> steps) async {
     final draft = now().draft;
     // Antes de este envío: un borrado que no debía salir no puede justificarse a sí mismo.
     final sourcesMaybe = server.appSourcesMaybe;
-    await (step.act == _Do.finish ? n.finish() : n.skip());
+    await press(step.act);
     final after = now();
     if (after.outcome != OnboardingOutcome.saved) return null;
 
     final balance = draft.balance.isEmpty ? null : num.parse(draft.balance);
     if (balance != null && server.state.balance != balance) return 'dijo guardado y el saldo no está';
     final names = {for (final c in server.state.commitments) c['name']};
-    if (step.act == _Do.finish && !draft.items.every((i) => names.contains(i.name))) {
+    if (payments == _Do.finish && !draft.items.every((i) => names.contains(i.name))) {
       return 'dijo guardado y faltan pagos';
     }
     if (draft.sources.isNotEmpty) {
@@ -300,7 +325,9 @@ Future<String?> _run(_Start start, List<_Step> steps) async {
             n.toggleSource(kind);
           }
         case _Do.rename:
-          if (now().draft.items.isNotEmpty) n.updateItem('k1', name: 'Apartamento');
+          if (now().draft.items.isNotEmpty) {
+            n.savePayment(now().draft.items.single.copyWith(name: 'Apartamento'));
+          }
         case _Do.reopen:
           await n.flush();
           c.dispose();

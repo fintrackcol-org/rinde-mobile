@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:rinde_mobile/core/region/region.dart' show kDefaultRegion;
+import 'package:rinde_mobile/core/i18n/tr.dart';
+import 'package:rinde_mobile/core/region/region.dart' show formatFor, kDefaultRegion;
+import 'package:rinde_mobile/features/debts/presentation/widgets/debt_date_field.dart';
+import 'package:rinde_mobile/features/home/application/home_providers.dart' show clockProvider;
 import 'package:rinde_mobile/features/home/domain/home_dates.dart' show monthName;
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
-import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/widgets/rinde_money_field.dart';
 import 'package:rinde_mobile/design/widgets/rinde_segmented.dart';
 import 'package:rinde_mobile/features/onboarding/application/onboarding_controller.dart';
@@ -18,8 +20,7 @@ import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/income/income_source_tile.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/income/pay_days_field.dart';
 import 'package:rinde_mobile/features/onboarding/presentation/steps/income_step.dart';
-import 'package:rinde_mobile/features/onboarding/presentation/widgets/onboarding_shell.dart';
-import 'package:rinde_mobile/features/rin/rin.dart';
+import 'package:rinde_mobile/features/onboarding/presentation/onboarding_screen.dart';
 
 /// Repositorio mínimo: la bienvenida no está hecha y no hay propuesta de saldo.
 class _Repo implements OnboardingRepository {
@@ -34,31 +35,35 @@ class _Repo implements OnboardingRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
-/// Marco real con el paso de ingresos y un «Seguir» que llama a controller.next, como el anfitrión.
-class _Host extends ConsumerWidget {
-  const _Host();
+/// Las filas con montos que usa Mi plata, sueltas.
+class _Tiles extends ConsumerStatefulWidget {
+  const _Tiles();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final provider = onboardingControllerProvider(OnboardingMode.full);
-    final state = ref.watch(provider);
-    final controller = ref.read(provider.notifier);
-    return OnboardingShell(
-      step: state.step,
-      total: state.total,
-      direction: state.direction,
-      onBack: () => controller.back(),
-      onSkip: controller.skip,
-      labels: OnboardingShellLabels(
-        back: 'Atrás',
-        skip: 'Omitir',
-        progress: 'Avance de la bienvenida',
-        stepOf: (s, total) => 'Paso $s de $total',
+  ConsumerState<_Tiles> createState() => _TilesState();
+}
+
+class _TilesState extends ConsumerState<_Tiles> {
+  Map<IncomeKind, IncomeSourceForm> forms = const {};
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SingleChildScrollView(
+      child: Column(
+        children: [
+          for (final kind in IncomeKind.values)
+            IncomeSourceTile(
+              kind: kind,
+              form: forms[kind],
+              format: formatFor(kDefaultRegion),
+              t: ref.watch(trProvider),
+              onToggle: () => setState(() => forms = toggleKind(forms, kind)),
+              onChanged: (form) => setState(() => forms = {...forms, form.kind: form}),
+            ),
+        ],
       ),
-      action: RindeButton(label: 'Seguir', onPressed: controller.next),
-      child: const IncomeStep(mode: OnboardingMode.full),
-    );
-  }
+    ),
+  );
 }
 
 Future<void> _pump(
@@ -67,6 +72,7 @@ Future<void> _pump(
   double textScale = 1,
   ThemeData? theme,
   bool reduceMotion = true,
+  Widget home = const _Tiles(),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -84,6 +90,7 @@ Future<void> _pump(
       onboardingRepositoryProvider.overrideWithValue(_Repo()),
       sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
       systemLocalesProvider.overrideWithValue(const [Locale('es', 'CO')]),
+      clockProvider.overrideWithValue(() => DateTime(2026, 12, 24, 10)),
     ],
   );
   // Contenedor propio para leer el estado del controlador desde la prueba.
@@ -98,7 +105,7 @@ Future<void> _pump(
               .copyWith(disableAnimations: reduceMotion, textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: const _Host(),
+        home: home,
       ),
     ),
   );
@@ -110,7 +117,8 @@ OnboardingState _state(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(IncomeStep)))
         .read(onboardingControllerProvider(OnboardingMode.full));
 
-Map<IncomeKind, IncomeSourceForm> _sources(WidgetTester tester) => _state(tester).draft.sources;
+Map<IncomeKind, IncomeSourceForm> _sources(WidgetTester tester) =>
+    tester.state<_TilesState>(find.byType(_Tiles)).forms;
 
 Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text));
@@ -131,24 +139,9 @@ void _testIncome(String description, Future<void> Function(WidgetTester tester) 
     });
 
 void main() {
-  _testIncome('con el teclado abierto Rin se oculta, aun dentro del Scaffold del marco', (tester) async {
-    await _pump(tester);
-    const note = 'Con esto sé cuándo te entra plata';
-    expect(find.textContaining(note), findsOneWidget);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pumpAndSettle();
-    expect(find.textContaining(note), findsNothing);
-  });
-
   _testIncome('dibuja las 5 fuentes como casillas sin marcar', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
-    expect(find.text('¿Cómo te entra la plata?'), findsOneWidget);
-    expect(
-      find.text('Elige todas las que apliquen. Los montos son aproximados: más o menos está bien.'),
-      findsOneWidget,
-    );
     expect(find.byType(IncomeSourceTile), findsNWidgets(5));
     for (final kind in IncomeKind.values) {
       expect(
@@ -156,7 +149,6 @@ void main() {
         isSemantics(hasCheckedState: true, isChecked: false, hasTapAction: true),
       );
     }
-    expect(find.textContaining('Con esto sé cuándo te entra plata'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -278,28 +270,65 @@ void main() {
     expect(form.toApi()['lastMonths'], [3000000, 2500000]);
   });
 
-  _testIncome('sin elegir nada, «Seguir» avanza a Saldo', (tester) async {
-    await _pump(tester);
-    expect(_state(tester).position, OnboardingSteps.income);
-    await tester.tap(find.text('Seguir'));
-    await tester.pumpAndSettle();
-    expect(_state(tester).position, OnboardingSteps.balance);
-    expect(_state(tester).draft.sources, isEmpty);
-  });
+  group('paso de la bienvenida', () {
+    const step = OnboardingScreen(mode: OnboardingMode.full);
 
-  _testIncome('al marcar, la fila abierta se acerca a la vista sin quedar bajo el botón', (tester) async {
-    await _pump(tester, size: const Size(412, 760));
-    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    expect(scroll.pixels, 0);
-    await tester.tap(find.text('Sueldo fijo'));
-    await tester.pumpAndSettle();
+    _testIncome('varias fuentes, sin montos, y «Continuar» pide al menos una', (tester) async {
+      await _pump(tester, home: step);
+      for (final text in [
+        '¿Cómo te entra la plata?',
+        'Elige todas tus fuentes de ingreso.',
+        'Sueldo',
+        'Mesada o ayuda',
+        '¿Cuándo vuelves a recibir plata?',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.byType(TextField), findsNothing);
+      await _tapText(tester, 'Continuar');
+      expect(_state(tester).position, OnboardingSteps.income);
 
-    expect(scroll.pixels, greaterThan(0));
-    final tile = find.byType(IncomeSourceTile).first;
-    final viewport = tester.getRect(find.byType(Scrollable).first);
-    expect(tester.getRect(tile).bottom, lessThanOrEqualTo(viewport.bottom));
-    expect(tester.getRect(find.text('Sueldo fijo')).top, greaterThanOrEqualTo(viewport.top));
-    expect(tester.getRect(find.text('Seguir')).top, greaterThan(tester.getRect(tile).bottom));
+      await _tapText(tester, 'Trabajo por mi cuenta');
+      await _tapText(tester, 'Otra fuente');
+      expect(_state(tester).draft.sources.keys, [IncomeKind.proyectos]);
+      expect(_state(tester).draft.otherSource, isTrue);
+      await _tapText(tester, 'Trabajo por mi cuenta');
+      expect(_state(tester).draft.sources, isEmpty);
+      expect(_state(tester).draft.otherSource, isTrue);
+      await _tapText(tester, 'Continuar');
+      expect(
+        ProviderScope.containerOf(tester.element(find.byType(OnboardingScreen)))
+            .read(onboardingControllerProvider(OnboardingMode.full))
+            .position,
+        OnboardingSteps.balance,
+      );
+    });
+
+    _testIncome('la fecha llega hasta un mes adelante; sin fecha fija, lo explica', (tester) async {
+      await _pump(tester, home: step);
+      await tester.tap(find.byType(DebtDateField));
+      await tester.pumpAndSettle();
+      final picker = tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
+      expect((picker.firstDate, picker.lastDate), (DateTime(2026, 12, 24), DateTime(2027, 1, 24)));
+      await tester.tap(find.text('30'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(_state(tester).draft.nextIncomeOn, '2026-12-30');
+      expect(find.text('30 dic'), findsOneWidget);
+
+      const why = 'Usaremos un periodo de referencia. Podrás ajustar la fecha después.';
+      expect(find.text(why), findsNothing);
+      await _tapText(tester, 'No tengo una fecha fija');
+      expect(find.text(why), findsOneWidget);
+      expect(_state(tester).draft.nextIncomeOn, isNull);
+    });
+
+    _testIncome('a 320 de ancho y letra 1,3, sin desbordes', (tester) async {
+      await _pump(tester, size: const Size(320, 568), textScale: 1.3, home: step);
+      await _tapText(tester, 'Mesada o ayuda');
+      await _tapText(tester, 'No tengo una fecha fija');
+      expect(tester.takeException(), isNull);
+    });
   });
 
   _testIncome('texto al doble y tema oscuro, con todo abierto, sin desbordes', (tester) async {
@@ -311,20 +340,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  _testIncome('con movimiento: abre y cierra suave, y Rin se alegra un momento', (tester) async {
+  _testIncome('con movimiento: abre y cierra suave', (tester) async {
     await _pump(tester, reduceMotion: false);
     final reveal = find.descendant(
       of: find.byType(IncomeSourceTile).first,
       matching: find.byType(SizeTransition),
     );
-    Rin rin() => tester.widget<Rin>(find.byType(Rin));
 
     await tester.tap(find.text('Sueldo fijo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final opening = tester.getSize(reveal).height;
-    expect(rin().emotion, RinEmotion.feliz);
-    expect(rin().gesture, RinGesture.asentir);
     await tester.pump(const Duration(milliseconds: 400));
     expect(opening, inExclusiveRange(0, tester.getSize(reveal).height));
 
@@ -336,8 +362,5 @@ void main() {
     expect(find.text('¿Cuánto te pagan al mes?'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('¿Cuánto te pagan al mes?'), findsNothing);
-
-    await tester.pump(const Duration(milliseconds: 1500));
-    expect(rin().emotion, RinEmotion.tranquilo);
   });
 }

@@ -39,6 +39,7 @@ const maxSources = 8;
 class IncomeSourceForm {
   const IncomeSourceForm({
     required this.kind,
+    this.name,
     this.amount = '',
     this.low = '',
     this.high = '',
@@ -88,6 +89,7 @@ class IncomeSourceForm {
     String raw(num? value) => value == null ? '' : (value % 1 == 0 ? '${value.toInt()}' : '$value');
     return IncomeSourceForm(
       kind: source.kind,
+      name: source.name,
       amount: raw(source.amount),
       low: raw(source.low),
       high: raw(source.high),
@@ -99,6 +101,9 @@ class IncomeSourceForm {
   }
 
   final IncomeKind kind;
+
+  /// El nombre guardado, para no perderlo al cambiarla. null = el servidor pone el de su tipo.
+  final String? name;
   final String amount;
   final String low;
   final String high;
@@ -119,6 +124,7 @@ class IncomeSourceForm {
     String? frequency,
   }) => IncomeSourceForm(
     kind: kind,
+    name: name,
     amount: amount ?? this.amount,
     low: low ?? this.low,
     high: high ?? this.high,
@@ -149,16 +155,17 @@ class IncomeSourceForm {
 
     final usesAmount = kind != IncomeKind.proyectos;
     final usesRange = kind == IncomeKind.comisiones;
-    final usesPayDays = kind == IncomeKind.sueldo || kind == IncomeKind.comisiones;
     return {
       'kind': kind.name,
+      'name': ?name,
       'frequency': switch (kind) {
         IncomeKind.mesada => frequency,
         IncomeKind.diario => 'diario',
         IncomeKind.proyectos => 'irregular',
         _ => 'mensual',
       },
-      'payDays': usesPayDays ? payDays : <int>[],
+      // Todas: la fecha del próximo ingreso vale para cualquier fuente (contrato B04-1 §2.5, DB10).
+      'payDays': payDays,
       'amount': usesAmount ? n(amount) : null,
       'low': usesRange ? n(low) : null,
       'high': usesRange ? n(high) : null,

@@ -31,9 +31,11 @@ import 'package:rinde_mobile/features/onboarding/application/onboarding_controll
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/onboarding_repository.dart';
+import 'package:rinde_mobile/features/onboarding/domain/commitments.dart';
 import 'package:rinde_mobile/features/onboarding/domain/income_sources.dart';
 import 'package:rinde_mobile/features/onboarding/domain/onboarding_flow.dart';
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
+import 'package:rinde_mobile/features/rin_home/application/rin_home_providers.dart' show rinMutedProvider;
 
 import '../../support/fake_http.dart';
 
@@ -206,12 +208,15 @@ void main() {
       controller.pickCountry(country);
       await controller.saveRegion();
     }
+    // Con este objetivo los pagos van de últimos: desde ahí se guarda.
+    controller.setImproveFirst('ahorro');
     controller.toggleSource(IncomeKind.sueldo);
-    controller.updateSource(c.read(provider).draft.sources[IncomeKind.sueldo]!.copyWith(payDays: [15]));
+    controller.setNextIncome('2026-12-15');
     controller.setBalance(balance);
     for (final (name, amount, day) in payments) {
-      controller.updateItem(controller.addCustom()!, name: name, amount: amount, dayOfMonth: day);
+      controller.savePayment(CommitmentItem.create(name).copyWith(amount: amount, dayOfMonth: day));
     }
+    controller.go(OnboardingSteps.payments);
     await controller.finish();
     expect(c.read(provider).outcome, OnboardingOutcome.demoSaved);
     screen.close();
@@ -552,6 +557,7 @@ void main() {
       await c.read(homeRepositoryProvider).finishTutorial();
       await seen.write('demo-planListo');
       await seen.write('demo-nuevo');
+      await c.read(rinMutedProvider.notifier).set(true);
       c.read(demoControlsProvider.notifier)
         ..setLatency(const Duration(milliseconds: 5))
         ..setOffline(true)
@@ -575,6 +581,7 @@ void main() {
       expect(controls.latency, const Duration(milliseconds: 5));
       expect(c.read(appRegionProvider), kDefaultRegion);
       expect(seen.seen, {'demo-nuevo'}, reason: 'solo la marca de la cuenta reiniciada');
+      expect(c.read(rinMutedProvider), isFalse, reason: 'Rin vuelve a estar encendido');
     });
 
     test('después de reiniciar el tutorial se abre solo', () async {

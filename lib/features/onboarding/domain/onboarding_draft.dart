@@ -9,6 +9,15 @@ import 'onboarding_flow.dart';
 /// Qué quiere resolver primero (P01A, contrato B04-1 §2.5).
 const improveFirstOptions = {'llegar', 'deudas', 'ahorro', 'gastos'};
 
+/// «¿Te suele alcanzar…?» (P01B): la opción exacta y el valor que viaja como `usuallyEnough`.
+const usuallyEnoughValues = {
+  'sobra': 'si',
+  'justo': 'a_veces',
+  'falta': 'a_veces',
+  'no_se': null,
+  'prefiero_no': null,
+};
+
 /// BORRADOR LOCAL de la bienvenida: lo respondido que todavía no confirmó el servidor.
 /// Va por usuario (nunca se mezcla entre cuentas) y se guarda cifrado, porque tiene plata.
 class OnboardingDraft {
@@ -26,6 +35,13 @@ class OnboardingDraft {
     this.confirmedBalance,
     this.welcomeKey,
     this.improveFirst,
+    this.usuallyEnoughChoice,
+    this.otherSource = false,
+    this.nextIncomeOn,
+    this.noFixedIncomeDate = false,
+    this.balanceSaidAt,
+    this.paymentsReviewed,
+    this.guestPlan,
   });
 
   /// Borrador nuevo: país sugerido y su idioma (el controlador lo cambia por el idioma que ya se ve).
@@ -63,15 +79,17 @@ class OnboardingDraft {
               .take(maxCommitments)
               .toList()
         : <CommitmentItem>[];
-    final balance = json['balance'] is String ? json['balance'] as String : '';
+    final rawBalance = json['balance'] is String ? json['balance'] as String : '';
+    // Solo un monto crudo como lo escribe el campo (sin signo, NaN ni exponentes); si no, se descarta.
+    final balance = RegExp(r'^\d{1,10}(\.\d{0,2})?$').hasMatch(rawBalance) ? rawBalance : '';
+    final saidAt = json['balanceSaidAt'];
     return OnboardingDraft(
-      position: OnboardingSteps.valid(json['position']),
+      position: OnboardingSteps.read(json['position']),
       country: country,
       language: language,
       languagePicked: json['languagePicked'] == true,
       sources: sources,
-      // Solo un monto crudo como lo escribe el campo (sin signo, NaN ni exponentes); si no, se descarta.
-      balance: RegExp(r'^\d{1,10}(\.\d{0,2})?$').hasMatch(balance) ? balance : '',
+      balance: balance,
       items: items,
       sentWelcome: json['sentWelcome'] is String ? json['sentWelcome'] as String : null,
       welcomeConfirmed: json['sentWelcome'] is String && json['welcomeConfirmed'] == true,
@@ -81,12 +99,21 @@ class OnboardingDraft {
       improveFirst: improveFirstOptions.contains(json['improveFirst'])
           ? json['improveFirst'] as String
           : null,
+      usuallyEnoughChoice: usuallyEnoughValues.containsKey(json['usuallyEnoughChoice'])
+          ? json['usuallyEnoughChoice'] as String
+          : null,
+      otherSource: json['otherSource'] == true,
+      nextIncomeOn: readIsoDay(json['nextIncomeOn']),
+      noFixedIncomeDate: json['noFixedIncomeDate'] == true,
+      balanceSaidAt: balance.isNotEmpty && saidAt is String ? DateTime.tryParse(saidAt) : null,
+      paymentsReviewed: json['paymentsReviewed'] is bool ? json['paymentsReviewed'] as bool : null,
+      guestPlan: json['guestPlan'] is Map<String, dynamic> ? json['guestPlan'] as Map<String, dynamic> : null,
     );
   }
 
   static const version = 2;
 
-  /// Lo escribió una app más nueva: no se entiende entero, así que no se pisa ni se borra.
+  /// Lo escribió una app más nueva: no se entiende entero, así que el almacén lo aparta.
   static bool isNewer(Object? json) =>
       json is Map &&
       switch (json['v']) {
@@ -129,8 +156,70 @@ class OnboardingDraft {
   /// (`<llave> <huella>`): un reintento idéntico la repite; uno distinto saca otra.
   final String? welcomeKey;
 
-  /// Uno de [improveFirstOptions]; null = no lo ha dicho. Por ahora solo se guarda en el celular.
+  /// Uno de [improveFirstOptions]; null = no lo ha dicho.
   final String? improveFirst;
+
+  /// Una clave de [usuallyEnoughValues]; null = no ha respondido. Nunca viaja: viaja [usuallyEnough].
+  final String? usuallyEnoughChoice;
+
+  /// Marcó «Otra fuente». Va aparte de [sources] porque es del mismo tipo que «Trabajo por mi cuenta».
+  final bool otherSource;
+
+  /// Cuándo vuelve a recibir plata (AAAA-MM-DD). null con [noFixedIncomeDate] = no tiene fecha fija; null
+  /// sin él = no ha respondido.
+  final String? nextIncomeOn;
+  final bool noFixedIncomeDate;
+
+  /// Cuándo dijo el [balance]; cambia cada vez que lo edita. null = no lo ha dicho.
+  final DateTime? balanceSaidAt;
+
+  /// true = confirmó sus pagos o dijo que no tiene; false = «Lo reviso después»; null = no ha llegado.
+  /// Nunca viaja.
+  final bool? paymentsReviewed;
+
+  /// La última cifra del invitado, con las respuestas de las que salió (ver `savedPlan`). Nunca viaja.
+  final Map<String, dynamic>? guestPlan;
+
+  /// El saldo se dijo hace más de 150 días: para calcular o guardar hace falta el de hoy (B04-1, DB23).
+  bool balanceExpired(DateTime now) =>
+      balance.isNotEmpty &&
+      balanceSaidAt != null &&
+      now.difference(balanceSaidAt!) > const Duration(days: 150);
+
+  String? get usuallyEnough => usuallyEnoughValues[usuallyEnoughChoice];
+
+  /// Lo que viaja en la bienvenida de P01A y P01B. Sin responder, la clave no va (el servidor conserva lo
+  /// que tenga); «No estoy seguro» y «Prefiero no responder» van como null.
+  Map<String, dynamic> get answers => {
+    'improveFirst': ?improveFirst,
+    if (usuallyEnoughChoice != null) 'usuallyEnough': usuallyEnough,
+  };
+
+  bool get hasSources => sources.isNotEmpty || otherSource;
+
+  /// Las deudas que salen de los tipos de pago, sin repetir. null = ninguna que reportar: no tener
+  /// pagos de cuotas no es no tener deudas (contrato B04-1 §2.5), así que nunca es `[]` ni `ninguna`.
+  List<String>? get debts {
+    final out = {for (final i in items) ?i.type.debt};
+    return out.isEmpty ? null : out.toList();
+  }
+
+  /// Cuerpo de PUT /money-profile/sources. El día del próximo ingreso va en todas las fuentes; sin
+  /// respuesta, cada una conserva los días que traía un borrador de antes.
+  List<Map<String, dynamic>> apiSources() {
+    final date = nextIncomeOn;
+    final days = date != null
+        ? [int.parse(date.substring(8))]
+        : noFixedIncomeDate
+        ? <int>[]
+        : null;
+    return [
+      for (final f in sources.values) (days == null ? f : f.copyWith(payDays: days)).toApi(),
+      if (otherSource)
+        // El nombre va sin traducir: es el valor del contrato.
+        IncomeSourceForm(kind: IncomeKind.proyectos, name: 'Otra fuente', payDays: days ?? const []).toApi(),
+    ];
+  }
 
   /// Los pagos que salieron en la etapa 1, o null si no salió ninguno. Desde entonces no se editan y
   /// un reenvío los repite desde aquí, no desde la pantalla: el servidor no pisa ni borra pagos, así
@@ -165,6 +254,13 @@ class OnboardingDraft {
     num? Function()? confirmedBalance,
     String? welcomeKey,
     String? improveFirst,
+    String? usuallyEnoughChoice,
+    bool? otherSource,
+    String? Function()? nextIncomeOn,
+    bool? noFixedIncomeDate,
+    DateTime? Function()? balanceSaidAt,
+    bool? Function()? paymentsReviewed,
+    Map<String, dynamic>? guestPlan,
   }) => OnboardingDraft(
     position: position ?? this.position,
     country: country ?? this.country,
@@ -179,11 +275,18 @@ class OnboardingDraft {
     confirmedBalance: confirmedBalance != null ? confirmedBalance() : this.confirmedBalance,
     welcomeKey: welcomeKey ?? this.welcomeKey,
     improveFirst: improveFirst ?? this.improveFirst,
+    usuallyEnoughChoice: usuallyEnoughChoice ?? this.usuallyEnoughChoice,
+    otherSource: otherSource ?? this.otherSource,
+    nextIncomeOn: nextIncomeOn != null ? nextIncomeOn() : this.nextIncomeOn,
+    noFixedIncomeDate: noFixedIncomeDate ?? this.noFixedIncomeDate,
+    balanceSaidAt: balanceSaidAt != null ? balanceSaidAt() : this.balanceSaidAt,
+    paymentsReviewed: paymentsReviewed != null ? paymentsReviewed() : this.paymentsReviewed,
+    guestPlan: guestPlan ?? this.guestPlan,
   );
 
   Map<String, dynamic> toJson() => {
     'v': version,
-    'position': position,
+    'position': OnboardingSteps.names[position],
     'country': country,
     'language': language,
     'languagePicked': languagePicked,
@@ -196,6 +299,13 @@ class OnboardingDraft {
     'confirmedBalance': ?confirmedBalance,
     'welcomeKey': ?welcomeKey,
     'improveFirst': ?improveFirst,
+    'usuallyEnoughChoice': ?usuallyEnoughChoice,
+    if (otherSource) 'otherSource': true,
+    'nextIncomeOn': ?nextIncomeOn,
+    if (noFixedIncomeDate) 'noFixedIncomeDate': true,
+    'balanceSaidAt': ?balanceSaidAt?.toUtc().toIso8601String(),
+    'paymentsReviewed': ?paymentsReviewed,
+    'guestPlan': ?guestPlan,
   };
 }
 
@@ -204,11 +314,21 @@ class OnboardingDraft {
 /// La bienvenida siempre manda `incomeType: null` y `payDays: []`: los fija PUT /money-profile/sources
 /// después (por eso el orden importa: si la bienvenida fuera después, borraría el tipo de ingreso).
 /// `{}` = «Ahora no» (se marca la bienvenida sin respuestas).
-Map<String, dynamic> welcomeBody({required String balance, List<Map<String, dynamic>>? commitments}) => {
+///
+/// Sin [debts] la clave no va: en una cuenta nueva es lo mismo que `null`, y así reintentar un envío de
+/// una versión anterior sale idéntico, con su misma llave.
+Map<String, dynamic> welcomeBody({
+  required String balance,
+  List<Map<String, dynamic>>? commitments,
+  List<String>? debts,
+  Map<String, dynamic> answers = const {},
+}) => {
   'incomeType': null,
   'payDays': <int>[],
   'balance': moneyValue(balance),
   'commitments': ?commitments,
+  'debts': ?debts,
+  ...answers,
 };
 
 /// Huella estable del cuerpo, para saber si un intento anterior ya lo guardó.

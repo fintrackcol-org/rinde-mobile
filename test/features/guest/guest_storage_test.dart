@@ -21,14 +21,19 @@ class _Keychain implements FlutterSecureStorage {
   final data = <String, String>{};
   bool locked = false;
 
+  /// Deja leer, pero no escribir ni borrar.
+  bool failWrites = false;
+
   @override
   dynamic noSuchMethod(Invocation invocation) {
     final key = invocation.namedArguments[#key] as String?;
-    Future<T> answer<T>(T Function() run) async => locked ? throw PlatformException(code: 'locked') : run();
+    final refuses = locked || (failWrites && !'${invocation.memberName}'.contains('read'));
+    Future<T> answer<T>(T Function() run) async => refuses ? throw PlatformException(code: 'locked') : run();
     return switch (invocation.memberName) {
       #read => answer<String?>(() => data[key]),
       #write => answer<void>(() => data[key!] = invocation.namedArguments[#value] as String),
       #delete => answer<void>(() => data.remove(key)),
+      #readAll => answer<Map<String, String>>(() => {...data}),
       _ => super.noSuchMethod(invocation),
     };
   }
@@ -83,6 +88,91 @@ void main() {
       expect(await drafts.read(anonDraftId), {'v': 2});
       expect(await drafts.clear(anonDraftId), isTrue);
       expect(await drafts.read(anonDraftId), isNull);
+    });
+  });
+
+  group('un borrador que no se puede abrir se aparta sin borrarlo (B04-1, A2)', () {
+    late _Keychain accounts;
+    late _Keychain guest;
+    late SecureDraftStore drafts;
+    late SecureJsonListStore queue;
+    const cut = '{"v":2,"balance":"50';
+
+    setUp(() {
+      accounts = _Keychain();
+      guest = _Keychain();
+      drafts = SecureDraftStore(accounts, guest);
+      queue = SecureJsonListStore('rinde.pendientes.', accounts, guest);
+    });
+
+    List<String> aside() => [
+      for (final key in guest.data.keys)
+        if (key.startsWith('rinde.pendientes.anon.apartada.')) key,
+    ];
+
+    test('dañado o de una app más nueva: va tal cual con su cola, y se empieza en blanco', () async {
+      for (final raw in [cut, '[1]', '{"v":3,"balance":"5000"}']) {
+        guest.data
+          ..clear()
+          ..['rinde.bienvenida.anon'] = raw
+          ..['rinde.pendientes.anon'] = '["gasto de Ana"]';
+        expect(await drafts.read(anonDraftId), isNull, reason: raw);
+        expect(await drafts.hasDamaged(anonDraftId), isTrue);
+        expect(guest.data['rinde.bienvenida.anon.danado'], raw);
+        expect(guest.data[aside().single], '["gasto de Ana"]');
+        // El invitado siguiente empieza con una cola limpia.
+        expect(guest.data.containsKey('rinde.bienvenida.anon'), isFalse);
+        expect(await queue.read(anonDraftId), isEmpty);
+      }
+    });
+
+    test('«Empezar de nuevo» borra la copia y no la cola apartada; con la cola, se va todo', () async {
+      guest.data['rinde.bienvenida.anon'] = cut;
+      await queue.write(anonDraftId, ['gasto de Ana']);
+      await drafts.read(anonDraftId);
+      await queue.write(anonDraftId, ['gasto de Bruno']);
+
+      expect(await drafts.clearDamaged(anonDraftId), isTrue);
+      expect(await drafts.hasDamaged(anonDraftId), isFalse);
+      expect(aside(), hasLength(1));
+      expect(await drafts.clearDamaged(anonDraftId, withQueues: true), isTrue);
+      expect(aside(), isEmpty);
+      expect(await queue.read(anonDraftId), ['gasto de Bruno']);
+    });
+
+    test('si no lo deja apartar, no se pierde: queda donde estaba', () async {
+      guest.data['rinde.bienvenida.anon'] = cut;
+      guest.failWrites = true;
+      expect(await drafts.read(anonDraftId), draftUnreadable);
+      expect(guest.data, {'rinde.bienvenida.anon': cut});
+    });
+
+    test('el de una cuenta se aparta en su espacio y no toca la cola del invitado', () async {
+      accounts.data['rinde.bienvenida.u1'] = cut;
+      await queue.write(anonDraftId, ['gasto']);
+      expect(await drafts.read('u1'), isNull);
+      expect(accounts.data, {'rinde.bienvenida.u1.danado': cut});
+      expect(await queue.read(anonDraftId), ['gasto']);
+    });
+
+    test('al reinstalar se va lo apartado, también si el borrador de ahora tiene dueño', () async {
+      final folder = await Directory.systemTemp.createTemp('rinde_apartado');
+      addTearDown(() => folder.delete(recursive: true));
+      guest.data['rinde.bienvenida.anon'] = cut;
+      await queue.write(anonDraftId, ['gasto de Ana']);
+      await drafts.read(anonDraftId);
+      await drafts.write(anonDraftId, {
+        'v': 2,
+        'claim': {'userId': 'u1'},
+      });
+      await queue.write(anonDraftId, ['gasto de u1']);
+      await forgetGuestAfterReinstall(
+        folder: () async => folder,
+        drafts: drafts,
+        queue: queue,
+        sessions: MemorySessionStorage(),
+      );
+      expect(guest.data.keys, ['rinde.bienvenida.anon', 'rinde.pendientes.anon']);
     });
   });
 
@@ -165,6 +255,60 @@ void main() {
       );
       expect(drafts.data.containsKey(anonDraftId), isTrue);
       expect(queue.data.containsKey(anonDraftId), isTrue);
+    });
+  });
+
+  group('lo respondido sin cuenta vence a los 30 días', () {
+    late MemoryDraftStore drafts;
+    late MemoryJsonListStore queue;
+
+    setUp(() {
+      drafts = MemoryDraftStore();
+      queue = MemoryJsonListStore();
+    });
+
+    Future<bool> expires(Map<String, dynamic> draft, {int days = 30}) async {
+      await drafts.write(anonDraftId, {'v': 2, 'updatedAt': '2026-12-01T15:00:00.000Z', ...draft});
+      await forgetOldGuestDraft(
+        drafts: drafts,
+        queue: queue,
+        now: () => DateTime.utc(2026, 12, 1, 15).add(Duration(days: days)),
+      );
+      return !drafts.data.containsKey(anonDraftId);
+    }
+
+    test('a los 30 días sí; antes, o si no se sabe cuándo se editó, no', () async {
+      expect(await expires({}), isTrue);
+      expect(await expires({}, days: 29), isFalse);
+      expect(await expires({'updatedAt': null}), isFalse);
+      expect(await expires({'updatedAt': 'ayer'}), isFalse);
+    });
+
+    test('con una meta o con dueño no se borra; el de una app más nueva queda aparte', () async {
+      expect(
+        await expires({
+          'goal': <String, dynamic>{'name': 'Moto'},
+        }),
+        isFalse,
+      );
+      expect(
+        await expires({
+          'claim': <String, dynamic>{'userId': 'u1'},
+        }),
+        isFalse,
+      );
+      await expires({'v': 3});
+      expect(await drafts.hasDamaged(anonDraftId), isTrue);
+    });
+
+    test('con gastos anotados, o si no se pueden leer, tampoco', () async {
+      await queue.write(anonDraftId, ['gasto']);
+      expect(await expires({}), isFalse);
+      await queue.clear(anonDraftId);
+      queue.failReads = true;
+      expect(await expires({}), isFalse);
+      queue.failReads = false;
+      expect(await expires({}), isTrue);
     });
   });
 }

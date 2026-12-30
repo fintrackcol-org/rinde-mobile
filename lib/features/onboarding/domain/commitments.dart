@@ -26,6 +26,25 @@ String clipCommitmentName(String name) {
 /// Tope del servidor por bienvenida (MAX_COMMITMENTS). La web no lo avisa y responde 422.
 const maxCommitments = 30;
 
+/// Qué clase de pago es (P02A, P06A). Con [debt], lo que agrega a `debts` (contrato B04-1 §2.5).
+enum PaymentType {
+  cuota('cuotas'),
+  tarjeta('tarjeta'),
+  fijo(null);
+
+  const PaymentType(this.debt);
+  final String? debt;
+}
+
+/// AAAA-MM-DD en hora de Bogotá (sin horario de verano: siempre UTC-5).
+String bogotaDay(DateTime now) => isoDay(now.toUtc().subtract(const Duration(hours: 5)));
+
+/// Una fecha AAAA-MM-DD que existe (el 31 de febrero, no), o null.
+String? readIsoDay(Object? value) {
+  final date = value is String ? DateTime.tryParse(value) : null;
+  return date != null && isoDay(date) == value ? value as String : null;
+}
+
 class CommitmentItem {
   const CommitmentItem({
     required this.key,
@@ -38,10 +57,12 @@ class CommitmentItem {
     this.month,
     this.startDate,
     this.secondDay = '',
+    this.type = PaymentType.fijo,
+    this.createdOn,
   });
 
-  factory CommitmentItem.create(String name, {bool custom = false}) =>
-      CommitmentItem(key: _newKey(), name: name, custom: custom);
+  factory CommitmentItem.create(String name, {bool custom = false, PaymentType type = PaymentType.fijo}) =>
+      CommitmentItem(key: _newKey(), name: name, custom: custom, type: type);
 
   static CommitmentItem? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -62,6 +83,8 @@ class CommitmentItem {
       frequency: welcomeFrequencies.any((f) => f.wire == frequency) ? frequency as String : 'monthly',
       startDate: start is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(start) ? start : null,
       secondDay: digits(json['secondDay']),
+      type: PaymentType.values.asNameMap()[json['type']] ?? PaymentType.fijo,
+      createdOn: readIsoDay(json['createdOn']),
     );
   }
 
@@ -93,6 +116,12 @@ class CommitmentItem {
   /// El otro día de los de dos veces al mes, como texto (solo dígitos).
   final String secondDay;
 
+  /// Este y [createdOn] viven en el borrador: ninguno viaja en el pago.
+  final PaymentType type;
+
+  /// AAAA-MM-DD en que se anotó. Editar el pago no lo cambia. null en un borrador de antes.
+  final String? createdOn;
+
   CommitmentFrequency? get cadence => CommitmentFrequency.fromWire(frequency);
 
   CommitmentItem copyWith({
@@ -102,6 +131,7 @@ class CommitmentItem {
     String? frequency,
     String? startDate,
     String? secondDay,
+    String? createdOn,
   }) => CommitmentItem(
     key: key,
     name: name ?? this.name,
@@ -113,6 +143,8 @@ class CommitmentItem {
     month: month,
     startDate: startDate ?? this.startDate,
     secondDay: secondDay ?? this.secondDay,
+    type: type,
+    createdOn: createdOn ?? this.createdOn,
   );
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +156,8 @@ class CommitmentItem {
     'frequency': frequency,
     'startDate': startDate,
     'secondDay': secondDay,
+    'type': type.name,
+    'createdOn': ?createdOn,
   };
 }
 

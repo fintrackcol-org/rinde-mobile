@@ -25,6 +25,8 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
 import 'package:rinde_mobile/design/widgets/rinde_line.dart';
+import 'package:rinde_mobile/features/account/application/account_providers.dart';
+import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/export/data/export_repository.dart';
@@ -36,7 +38,10 @@ import 'package:rinde_mobile/features/insights/data/month_analytics.dart';
 import 'package:rinde_mobile/features/insights/data/insights_repository.dart';
 import 'package:rinde_mobile/features/insights/presentation/insights_screen.dart';
 import 'package:rinde_mobile/features/notifications/application/notifications_writer.dart';
+import 'package:rinde_mobile/features/notifications/application/push_controller.dart';
+import 'package:rinde_mobile/features/notifications/data/notification_settings.dart';
 import 'package:rinde_mobile/features/notifications/data/notifications_repository.dart';
+import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 import 'package:rinde_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/period/application/period_providers.dart';
@@ -99,6 +104,26 @@ class _FakeNotifications implements NotificationsRepository {
 
   @override
   Future<void> markAllRead() async => marks++;
+}
+
+class _Asked extends PushAskedStore {
+  const _Asked();
+
+  @override
+  Future<bool> read() async => true;
+}
+
+class _Push implements PushMessaging {
+  bool allowed = false;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<bool> hasPermission() async => allowed;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 }
 
 Future<void> _pump(WidgetTester tester, String initial, List<Override> overrides) async {
@@ -324,6 +349,52 @@ void main() {
     await tester.tap(find.text('Tu tarjeta vence mañana'));
     await tester.pumpAndSettle();
     expect(find.text('DESTINO /app/tarjetas/t1'), findsOneWidget);
+  });
+
+  testWidgets('Notificaciones con avisos: se pueden configurar y dice si el celular los tiene apagados', (
+    tester,
+  ) async {
+    const off = 'Los avisos del celular están apagados: actívalos en los ajustes del teléfono.';
+    final push = _Push();
+    await _pump(tester, Routes.notifications, [
+      notificationsRepositoryProvider.overrideWithValue(_FakeNotifications()),
+      pushMessagingProvider.overrideWithValue(push),
+      pushAskedStoreProvider.overrideWithValue(const _Asked()),
+      reminderSettingsProvider.overrideWith(
+        (ref, _) async => const ReminderSettings(times: [], timezone: 'America/Bogota', cardReminders: true),
+      ),
+    ]);
+    expect(find.text(off), findsOneWidget);
+    // Ya se había preguntado: el sistema no repite la pregunta y se abren sus ajustes.
+    final opened = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(notificationSettingsChannel, (call) async {
+      opened.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(notificationSettingsChannel, null));
+    await tester.tap(find.text('Activar avisos'));
+    await tester.pumpAndSettle();
+    expect(opened, ['avisos']);
+
+    // Vuelve de los ajustes con los avisos encendidos: el mensaje se quita solo.
+    push.allowed = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(off), findsNothing);
+
+    await tester.tap(find.text('Configurar avisos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recordatorios diarios'), findsOneWidget);
   });
 
   testWidgets('Notificaciones vacías: el estado de la web', (tester) async {

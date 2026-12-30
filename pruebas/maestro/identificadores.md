@@ -7,7 +7,7 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72). Los números de línea son una ayuda: manda el archivo y el texto.
+Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72); las preguntas sin cuenta, el 29-dic-2026 con B02-3. Los números de línea son una ayuda: manda el archivo y el texto.
 
 ## Cómo busca Maestro en Flutter
 
@@ -74,15 +74,21 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 
 | Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
 |---|---|---|---|---|---|
-| ¿Cómo te entra la plata? | `'(?s)¿Cómo te entra la plata\?.*'` | Título de la pregunta 1 | `features/onboarding/presentation/steps/income_step.dart:73` | **Fija** (B01-3) | No |
-| Sueldo fijo | `'(?s)Sueldo fijo.*'` | Casilla; su nombre accesible junta título y descripción | `features/onboarding/domain/income_sources.dart:9` | **Fija** (B01-3) | No |
-| ¿Cuánto te pagan al mes? | `'(?s)¿Cuánto te pagan al mes\?.*'` | Campo de monto; sale al marcar «Sueldo fijo» | `features/onboarding/presentation/income/income_source_tile.dart:321` | **Fija** (B01-3) | No |
-| ¿Cuánta plata tienes hoy, más o menos? | `'(?s)¿Cuánta plata tienes hoy, más o menos\?.*'` | Título de la pregunta 2 | `features/onboarding/presentation/steps/balance_step.dart:58` | **Fija** (B01-3) | No |
-| Total aproximado | `'(?s)Total aproximado.*'` | `semanticLabel` del campo de saldo | `features/onboarding/presentation/steps/balance_step.dart:46` | **Fija** (B01-3) | No |
-| ¿Qué pagos fijos tienes? | `'(?s)¿Qué pagos fijos tienes\?.*'` | Título de la pregunta 3 | `features/onboarding/presentation/steps/payments_step.dart:76` | **Fija** (B01-3) | No |
-| Seguir | `'Seguir'` | Texto del botón en las preguntas 1 y 2 | `features/onboarding/presentation/onboarding_screen.dart:207` | **Fija** (B01-3) | No |
-| Omitir | `'Omitir'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:168` | Puede cambiar | No |
-| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/onboarding_screen.dart:167` | **Fija** (B01-3) | No |
+| ¿Te suele alcanzar la plata hasta tu próximo ingreso? | `'(?s)¿Te suele alcanzar la plata hasta tu próximo ingreso\?.*'` | Título de la primera pregunta | `features/onboarding/presentation/steps/enough_step.dart:28` | **Fija** (B01-3) | No |
+| Llego con lo justo | `'Llego con lo justo'` | Botón de opción | `features/onboarding/presentation/steps/enough_step.dart:43` | **Fija** (B01-3) | No |
+| Prefiero no responder | `'Prefiero no responder'` | Otra salida de «¿Te suele alcanzar…?» | `features/onboarding/presentation/onboarding_screen.dart:232` | Puede cambiar | No |
+| ¿Cómo te entra la plata? | `'(?s)¿Cómo te entra la plata\?.*'` | Título de Ingresos | `features/onboarding/presentation/steps/income_step.dart:40` | **Fija** (B01-3) | No |
+| Sueldo | `'Sueldo'` | Casilla | `features/onboarding/presentation/steps/income_step.dart:42` | **Fija** (B01-3) | No |
+| ¿Cuánta plata tienes hoy? | `'(?s)¿Cuánta plata tienes hoy\?.*'` | Título de Saldo y `semanticLabel` del campo, que abre con el foco | `features/onboarding/presentation/steps/balance_step.dart:48` | **Fija** (B01-3) | No |
+| ¿Qué pagos tienes por delante? | `'(?s)¿Qué pagos tienes por delante\?.*'` | Título de Pagos sin pagos; con pagos dice «Tus próximos pagos» | `features/onboarding/presentation/steps/payments_step.dart:47` | **Fija** (B01-3) | No |
+| Continuar | `'Continuar'` | Botón de «¿Te suele alcanzar…?», Ingresos y Saldo; apagado hasta responder | `features/onboarding/presentation/onboarding_screen.dart:229` | **Fija** (B01-3) | No |
+| Completar después | `'Completar después'` | Otra salida de Saldo | `features/onboarding/presentation/onboarding_screen.dart:251` | Puede cambiar | No |
+| No tengo pagos pendientes | `'No tengo pagos pendientes'` | Botón de Pagos sin pagos; con pagos dice «Confirmar mis pagos» | `features/onboarding/presentation/onboarding_screen.dart:259` | **Fija** (B01-3) | No |
+| Lo reviso después | `'Lo reviso después'` | Otra salida de Pagos | `features/onboarding/presentation/onboarding_screen.dart:265` | Puede cambiar | No |
+| Atrás | `'Atrás'` | Texto del botón | `features/onboarding/presentation/widgets/onboarding_shell.dart:89` | **Fija** (B01-3) | No |
+
+> El orden depende del objetivo (B02-3). «Organizar mis cuotas» y «Llegar al próximo pago»: pagos, ingresos
+> y saldo. «Empezar a ahorrar» y «Entender mis gastos»: ingresos, saldo y pagos.
 
 ### Inicio de sesión · `/login`
 
@@ -169,7 +175,7 @@ puede no ser la buena. No se arreglan editando `lib/` desde esta tarjeta: se le 
 | `/login` | Iniciar sesión | Selector de arriba (`auth_switch.dart:62`) y botón de enviar (`login_screen.dart:245`). Los dos se ven a la vez: `AuthScaffold` muestra el selector cuando recibe `mode` (`auth_scaffold.dart:95`) | `login_enviar` en el botón y `auth_switch_login` en el selector |
 | `/registro` | Crear cuenta | Selector de arriba (`auth_switch.dart:67`) y botón de enviar (`register_screen.dart:311`) | `registro_enviar` en el botón y `auth_switch_registro` en el selector |
 | `/app/tarjetas`, `/app/tarjetas/:id`, detalle de presupuesto | Anotar | Barra de abajo (`rinde_tab_scaffold.dart:250`) y botón propio de la pantalla (ver arriba) | `barra_anotar` en el botón de la barra |
-| Preguntas de bienvenida y tour del Inicio | Omitir | Preguntas (`onboarding_screen.dart:168`) y tour del Inicio (`coach_tour.dart:317`). No se ven juntos, pero un recorrido que pase por los dos debe saber cuál espera | `preguntas_omitir` y `tour_omitir` |
+| País y recorrido de la bienvenida, y tour del Inicio | Omitir | Bienvenida con cuenta (`onboarding_screen.dart:168`) y tour del Inicio (`coach_tour.dart:317`). No se ven juntos, pero un recorrido que pase por los dos debe saber cuál espera | `bienvenida_omitir` y `tour_omitir` |
 
 Mientras no haya `identifier`, un recorrido puede usar `index:` o `below:`/`above:` de Maestro, que
 son frágiles. Por eso se pide el `identifier`.
@@ -184,7 +190,7 @@ construya. Lo decide Nicolás (ver «Por confirmar»).
 | Pantalla | Tarjeta | Estado hoy | Etiqueta visible propuesta | `identifier` propuesto |
 |---|---|---|---|---|
 | Bienvenida sin cuenta (P01A) | B01-2 | Hecha (ver la tabla de Bienvenida) | «Continuar» y los cuatro objetivos | `bienvenida_continuar`, `bienvenida_objetivo_<valor>` (por ejemplo `bienvenida_objetivo_deudas`) y `bienvenida_ya_tengo_cuenta` |
-| Preguntas sin cuenta: cerrar y reabrir sigue donde iba | B02 | B02-1 fusionada (#60). La pantalla `/bienvenida/preguntas` existe | «Seguir» | `preguntas_seguir` (y `preguntas_atras`, `preguntas_omitir`) |
+| Preguntas sin cuenta: cerrar y reabrir sigue donde iba | B02 | B02-1 fusionada (#60). La pantalla `/bienvenida/preguntas` existe | «Continuar» | `preguntas_continuar` (y `preguntas_atras`, `preguntas_despues`) |
 | Guarda tu plan | B04-2 | No existe | «Guardar mi plan» | `guardar_plan_crear_cuenta` (y `guardar_plan_ahora_no` si hay salida) |
 | Planes | B13-10 | Ruta `/app/planes` existe; la pantalla nueva no | «Elegir plan» en cada plan | `plan_elegir_<id>`, con el id del plan (por ejemplo `plan_elegir_mensual`) |
 | Lección | B11-8a | No existe | «Siguiente» / «Terminar lección» | `leccion_siguiente`, `leccion_terminar` |

@@ -27,7 +27,7 @@ tags:
 - assertVisible: '(?s)Contraseña.*'
 - takeScreenshot: capturas/b01_bienvenida/01_inicio_de_sesion
 
-# ── B. Elegir objetivo y responder las 2 primeras preguntas ──
+# ── B. Elegir objetivo y responder las 4 preguntas ──
 - launchApp:
     clearState: true
 - extendedWaitUntil:
@@ -47,61 +47,84 @@ tags:
     text: 'Continuar'
     enabled: true
 
-# Pregunta 1: ingresos (income_step.dart). En las preguntas el botón dice «Seguir».
+# Pregunta 1: si le alcanza (enough_step.dart). El botón se enciende al elegir una opción.
+- extendedWaitUntil:
+    visible: '(?s)¿Te suele alcanzar la plata hasta tu próximo ingreso\?.*'
+    timeout: 15000
+- tapOn: 'Llego con lo justo'
+- assertVisible:
+    text: 'Llego con lo justo'
+    checked: true
+- takeScreenshot: capturas/b01_bienvenida/03_te_alcanza
+- tapOn:
+    text: 'Continuar'
+    enabled: true
+
+# Pregunta 2: con «Organizar mis cuotas» van primero los pagos (payments_step.dart).
+- extendedWaitUntil:
+    visible: '(?s)¿Qué pagos tienes por delante\?.*'
+    timeout: 15000
+- takeScreenshot: capturas/b01_bienvenida/04_pagos
+- tapOn: 'No tengo pagos pendientes'
+
+# Pregunta 3: ingresos (income_step.dart).
 - extendedWaitUntil:
     visible: '(?s)¿Cómo te entra la plata\?.*'
     timeout: 15000
-- tapOn: '(?s)Sueldo fijo.*'
-- extendedWaitUntil:
-    visible: '(?s)¿Cuánto te pagan al mes\?.*'
-    timeout: 5000
-- takeScreenshot: capturas/b01_bienvenida/03_ingresos
-- tapOn: 'Seguir'
+- tapOn: 'Sueldo'
+- assertVisible:
+    text: 'Sueldo'
+    checked: true
+- takeScreenshot: capturas/b01_bienvenida/05_ingresos
+- tapOn:
+    text: 'Continuar'
+    enabled: true
 
-# Pregunta 2: saldo (balance_step.dart). El campo recibe el foco solo al abrir.
+# Pregunta 4: saldo (balance_step.dart), la última. El campo recibe el foco solo al abrir: no se toca,
+# porque se llama igual que el título. Aquí se cierra la app.
 - extendedWaitUntil:
-    visible: '(?s)¿Cuánta plata tienes hoy, más o menos\?.*'
+    visible: '(?s)¿Cuánta plata tienes hoy\?.*'
     timeout: 15000
-- tapOn: '(?s)Total aproximado.*'
 - inputText: '500000'
-# Sin cerrar el teclado: «Seguir» debe quedar a la vista encima de él.
-- takeScreenshot: capturas/b01_bienvenida/04_saldo_con_teclado
-- tapOn: 'Seguir'
-
-# Pregunta 3: pagos fijos (payments_step.dart). Aquí se cierra la app.
-- extendedWaitUntil:
-    visible: '(?s)¿Qué pagos fijos tienes\?.*'
-    timeout: 15000
-- takeScreenshot: capturas/b01_bienvenida/05_pagos_antes_de_cerrar
+# Sin cerrar el teclado: «Continuar» debe quedar a la vista encima de él.
+- assertVisible:
+    text: 'Continuar'
+    enabled: true
+- takeScreenshot: capturas/b01_bienvenida/06_saldo_con_teclado
 
 # ── C. Cerrar y abrir: sigue en la misma pregunta, con lo respondido ──
 - stopApp
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: '(?s)¿Qué pagos fijos tienes\?.*'
+    visible: '(?s).*500\.000.*'
     timeout: 30000
 # Maestro lee los textos antes de que se pinte la pantalla: sin esta espera la captura sale en blanco.
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: capturas/b01_bienvenida/06_pagos_al_reabrir
+- takeScreenshot: capturas/b01_bienvenida/07_saldo_al_reabrir
 
-# El botón atrás del celular vuelve al paso anterior sin borrar lo respondido.
+# El botón atrás vuelve al paso anterior sin borrar lo respondido. El saldo abre con el teclado: se
+# cierra antes, o el primer «atrás» solo cerraría el teclado.
+- hideKeyboard
 - back
 - extendedWaitUntil:
-    visible: '(?s).*500\.000.*'
-    timeout: 10000
-- takeScreenshot: capturas/b01_bienvenida/07_saldo_conservado
-# El saldo abre con el teclado: se cierra antes, o el primer «atrás» solo cerraría el teclado.
-- hideKeyboard
-- tapOn: 'Atrás'
-- extendedWaitUntil:
-    visible: '(?s)¿Cuánto te pagan al mes\?.*'
+    visible: '(?s)¿Cómo te entra la plata\?.*'
     timeout: 10000
 - assertVisible:
-    text: '(?s)Sueldo fijo.*'
+    text: 'Sueldo'
     checked: true
 - takeScreenshot: capturas/b01_bienvenida/08_ingresos_conservados
+- tapOn: 'Atrás'
+- extendedWaitUntil:
+    visible: '(?s)¿Qué pagos tienes por delante\?.*'
+    timeout: 10000
+- tapOn: 'Atrás'
+- extendedWaitUntil:
+    visible:
+      text: 'Llego con lo justo'
+      checked: true
+    timeout: 10000
 
 # Un paso más atrás está P01A, con el objetivo elegido todavía marcado.
 - tapOn: 'Atrás'

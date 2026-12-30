@@ -26,6 +26,7 @@ import 'package:rinde_mobile/features/movements/data/demo_movements_repository.d
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
+import 'package:rinde_mobile/features/rin_home/data/rin_prefs.dart';
 import 'package:rinde_mobile/features/plan/application/plan_providers.dart' show budgetsMonthProvider;
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
 
@@ -114,6 +115,7 @@ void main() {
   late MemoryTourSeenStore tours;
   late MemoryJsonListStore dismissed;
   late MemoryDemoStateStore demoState;
+  late MemoryRinPrefs rin;
 
   Future<ProviderContainer> container(Session session, {List<Object> extra = const []}) async {
     auth = _FakeAuth();
@@ -123,6 +125,7 @@ void main() {
     tours = MemoryTourSeenStore();
     dismissed = MemoryJsonListStore();
     demoState = MemoryDemoStateStore();
+    rin = MemoryRinPrefs();
     final c = ProviderContainer.test(
       overrides: [
         appConfigProvider.overrideWithValue(
@@ -134,6 +137,7 @@ void main() {
         draftStoreProvider.overrideWithValue(drafts),
         tourSeenStoreProvider.overrideWithValue(tours),
         dismissedStoreProvider.overrideWithValue(dismissed),
+        rinPrefsProvider.overrideWithValue(rin),
         demoStateStoreProvider.overrideWithValue(demoState),
         demoMovementsStoreProvider.overrideWithValue(MemoryJsonListStore()),
         demoCardsStoreProvider.overrideWithValue(MemoryJsonListStore()),
@@ -156,6 +160,7 @@ void main() {
       await drafts.write(id, {'step': 'balance'});
       await tours.write(id);
       await dismissed.write(id, ['pago-$id-2026-11-30']);
+      await rin.setMuted(id, true);
     }
   }
 
@@ -177,6 +182,7 @@ void main() {
       expect(drafts.data.containsKey('ana'), isFalse);
       expect(tours.seen.contains('ana'), isFalse);
       expect(dismissed.data.containsKey('ana'), isFalse);
+      expect(rin.silenced, {'beto'}, reason: 'si silenció a Rin también se olvida, solo el de esta cuenta');
       // Lo de otra cuenta en el mismo teléfono sigue.
       expect(pending.data.containsKey('beto'), isTrue);
       expect(drafts.data.containsKey('beto'), isTrue);

@@ -54,6 +54,10 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
 
   /// Las fuentes mientras se cambian, en el orden en que se eligieron. null = modo vista.
   Map<IncomeKind, IncomeSourceForm>? _forms;
+
+  /// Las que repiten tipo («Trabajo por mi cuenta» y «Otra fuente» son `proyectos`): la hoja muestra una
+  /// casilla por tipo, así que se guardan como estaban y se van si se desmarca su casilla.
+  List<IncomeSourceForm> _repeated = const [];
   bool _saving = false;
   String? _error;
 
@@ -87,9 +91,13 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
   Map<IncomeKind, IncomeSourceForm> _formsOf(IncomeOverview? income) {
     final profile = ref.read(moneyProfileProvider(ref.read(accountProvider)));
     _version = profile.isLoading ? null : profile.value?.version;
-    return {
-      for (final s in income?.sources ?? const <IncomeSource>[]) s.kind: IncomeSourceForm.fromServer(s),
-    };
+    final forms = <IncomeKind, IncomeSourceForm>{};
+    _repeated = [];
+    for (final s in income?.sources ?? const <IncomeSource>[]) {
+      final form = IncomeSourceForm.fromServer(s);
+      if (!identical(forms.putIfAbsent(s.kind, () => form), form)) _repeated.add(form);
+    }
+    return forms;
   }
 
   String _message(ApiException e) => ref
@@ -107,6 +115,10 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
 
   void _change(IncomeKind kind, Map<IncomeKind, IncomeSourceForm> next) => setState(() {
     _forms = next;
+    _repeated = [
+      for (final f in _repeated)
+        if (next.containsKey(f.kind)) f,
+    ];
     if (_fieldErrors.containsKey(kind)) _fieldErrors = {..._fieldErrors}..remove(kind);
   });
 
@@ -128,7 +140,7 @@ class _IncomeSheetState extends ConsumerState<IncomeSheet> {
     });
     try {
       await ref.read(moneyWriterProvider).saveSources([
-        for (final f in forms.values) f.toApi(),
+        for (final f in [...forms.values, ..._repeated]) f.toApi(),
       ], expectedVersion: _version);
       if (!mounted) return;
       // La vista espera lo releído: con lo de antes, «Cambiar» volvería a enviar lo que se quitó.

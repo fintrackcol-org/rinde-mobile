@@ -41,9 +41,9 @@ de la lección (B11-8a) todavía no están programadas: sus imágenes son **maqu
   una vez y queda quieto. Si no tiene, está quieto desde el comienzo.**
 - Lleva el texto de la tabla y tres botones: «Ver ahora», «Después» y «No me interesa».
 - **No muestra montos** ni nombra el tema de la lección.
-- Se puede **silenciar** desde Cuenta, con el interruptor «Rin en el Inicio». Viene de las tarjetas B10-6,
-  B10-4b (la fila en Cuenta › Preferencias) y B10-5a (que el interruptor funcione), del plan v3.3 aprobado
-  por David. Todavía no está programado.
+- Se puede **silenciar** desde Cuenta › Preferencias, con el interruptor «Rin en el Inicio» (B10-5a). Viene
+  encendido, se guarda en el teléfono y es uno por cuenta. Apagado, la tarjeta no sale y en la cuenta vacía Rin
+  queda dormido, sin saludar. No cambia la bienvenida ni la entrada sin sesión.
 - No sale sin conexión, con la cuenta vacía ni si no se sabe si hay un pago en riesgo (B10-2).
 - **Como invitado, la tarjeta de Rin no sale.** Lo aclaró David el 16-dic en B10-6: en el diseño aprobado,
   el Inicio del invitado (P04B) no lleva tarjeta de Rin, y sin cuenta no hay lecciones del servidor.

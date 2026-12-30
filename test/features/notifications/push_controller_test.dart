@@ -14,6 +14,7 @@ import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
 import 'package:rinde_mobile/features/home/application/home_providers.dart' show clockProvider;
 import 'package:rinde_mobile/features/notifications/application/push_controller.dart';
+import 'package:rinde_mobile/features/notifications/data/notification_settings.dart';
 import 'package:rinde_mobile/features/notifications/data/push_devices_repository.dart';
 import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 
@@ -419,6 +420,24 @@ void main() {
     // Ya se preguntó: la segunda vez solo consulta.
     expect(await push.askFromSettings(), isTrue);
     expect(messaging.asked, 1);
+  });
+
+  test('«Activar avisos»: la primera vez pide el permiso; si ya se respondió, abre los ajustes', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var opened = 0;
+    messenger.setMockMethodCallHandler(notificationSettingsChannel, (_) async {
+      opened++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(notificationSettingsChannel, null));
+    messaging.allowed = false;
+    final push = (await open()).read(pushControllerProvider);
+
+    await push.turnOn();
+    expect((messaging.asked, opened), (1, 0), reason: 'acaba de decir que no: no se insiste');
+    await push.turnOn();
+    expect((messaging.asked, opened), (1, 1));
   });
 
   test('si la invitación no se pudo mostrar (tutorial abierto), no cuenta como «Ahora no»', () async {

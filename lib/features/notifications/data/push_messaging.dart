@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Lo que la app usa de Firebase Cloud Messaging, para probar los avisos push sin Firebase.
@@ -121,3 +122,17 @@ class OffPushMessaging implements PushMessaging {
 
 /// La decide main.dart al arrancar; en pruebas, apagada.
 final pushMessagingProvider = Provider<PushMessaging>((ref) => const OffPushMessaging());
+
+/// Si este teléfono puede mostrar avisos (null: se está leyendo o esta compilación no tiene avisos). Al
+/// volver a la app se lee otra vez: pudo cambiarlo en los ajustes del teléfono.
+final pushAllowedProvider = FutureProvider.autoDispose<bool?>((ref) async {
+  final messaging = ref.watch(pushMessagingProvider);
+  if (!messaging.available) return null;
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  try {
+    return await messaging.hasPermission();
+  } catch (_) {
+    return null;
+  }
+});

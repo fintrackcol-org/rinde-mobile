@@ -146,6 +146,8 @@ Map<String, dynamic> _draftJson({
   Map<IncomeKind, IncomeSourceForm> sources = const {},
   String balance = '',
   List<CommitmentItem> items = const [],
+  // Con «ahorro» los pagos son el último paso, donde se guarda. El otro orden está en enough_step_test.
+  String? improveFirst = 'ahorro',
 }) => OnboardingDraft(
   position: position,
   country: country,
@@ -153,6 +155,7 @@ Map<String, dynamic> _draftJson({
   sources: sources,
   balance: balance,
   items: items,
+  improveFirst: improveFirst,
 ).toJson();
 
 const _sueldo = IncomeSourceForm(kind: IncomeKind.sueldo, amount: '2500000', payDays: [15, 30]);
@@ -248,19 +251,19 @@ void main() {
     test('empieza en la primera pregunta: sin saludo, sin País y sin gira, también al volver', () async {
       final c = await anon();
       final controller = await open(c, guest);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
-      expect((stateOf(c, guest).step, stateOf(c, guest).total), (1, 3));
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
+      expect((stateOf(c, guest).step, stateOf(c, guest).total), (1, 4));
       // No hay nada antes: la pantalla vuelve a la bienvenida.
       expect(controller.back(), isFalse);
       controller.go(OnboardingSteps.country);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
     });
 
     test('un borrador que iba en País o en la gira se retoma en la primera pregunta', () async {
       await store.write('anon', _draftJson(position: 3, balance: '5000'));
       final c = await anon();
       await open(c, guest);
-      expect(stateOf(c, guest).position, OnboardingSteps.income);
+      expect(stateOf(c, guest).position, OnboardingSteps.enough);
       expect(stateOf(c, guest).draft.balance, '5000');
     });
 
@@ -283,17 +286,19 @@ void main() {
     test('termina sin llamar al servidor; el borrador queda como anon', () async {
       final c = await anon();
       final controller = await open(c, guest);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       await controller.finish();
       expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
       expect(repo.calls, isEmpty);
       expect(repo.statusCalls, 0);
-      expect(saved('anon')?['position'], OnboardingSteps.payments);
+      expect(saved('anon')?['position'], 'pagos');
     });
 
     test('si el llavero no deja guardar, no sigue como si estuviera guardado; al reintentar, sí', () async {
       final c = await anon();
       final controller = await open(c, guest);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       store.failing = true;
       await controller.finish();
@@ -304,19 +309,20 @@ void main() {
       store.failing = false;
       await controller.finish();
       expect(stateOf(c, guest).outcome, OnboardingOutcome.savedLocally);
-      expect(saved('anon')?['position'], OnboardingSteps.payments);
+      expect(saved('anon')?['position'], 'pagos');
     });
 
     test('elige objetivo, responde, cierra la app y al abrirla sigue donde iba', () async {
       final first = await anon();
       final controller = await open(first, guest);
-      controller.setImproveFirst('deudas');
+      controller.setImproveFirst('gastos');
+      controller.setEnough('justo');
+      controller.next();
       controller.toggleSource(IncomeKind.sueldo);
       controller.next();
       controller.setBalance('350000');
       controller.next();
-      final key = controller.addCustom()!;
-      controller.updateItem(key, name: 'Arriendo', amount: '200000', dayOfMonth: '5');
+      controller.savePayment(CommitmentItem.create('Arriendo').copyWith(amount: '200000', dayOfMonth: '5'));
       // Lo que hace la pantalla al pasar a segundo plano; después el sistema mata la app.
       await controller.flush();
       final before = stateOf(first, guest).draft.toJson();
@@ -326,7 +332,7 @@ void main() {
       await open(again, guest);
       final draft = stateOf(again, guest).draft;
       expect(draft.toJson(), before);
-      expect((draft.position, draft.improveFirst), (OnboardingSteps.payments, 'deudas'));
+      expect((draft.position, draft.improveFirst), (OnboardingSteps.payments, 'gastos'));
       expect((draft.balance, draft.items.single.name), ('350000', 'Arriendo'));
       expect(store.data.keys, ['anon']);
       expect(repo.calls, isEmpty);
@@ -366,16 +372,29 @@ void main() {
       },
     );
 
-    test('un borrador de una versión más nueva no se pisa', () async {
+    test('un borrador de una versión más nueva se aparta y se avisa; se empieza en blanco', () async {
       final newer = {..._draftJson(balance: '5000'), 'v': 3, 'algoNuevo': true};
       await store.write('anon', newer);
       final c = await anon();
       final controller = await open(c, guest);
-      controller.setImproveFirst('deudas');
+      expect((stateOf(c, guest).damaged, stateOf(c, guest).draft.balance), (true, ''));
       controller.setBalance('1');
       await controller.flush();
-      await controller.finish();
-      expect(saved('anon'), newer);
+      expect(saved('anon.danado'), newer);
+      expect(saved('anon')?['balance'], '1');
+      await controller.startOver();
+      expect(stateOf(c, guest).damaged, isFalse);
+      expect(store.data.keys, ['anon']);
+    });
+
+    test('si el llavero no deja borrar lo apartado, igual se puede seguir y se avisa otra vez', () async {
+      store.data['anon.danado'] = '{cortado';
+      final c = await anon();
+      final controller = await open(c, guest);
+      store.failing = true;
+      await controller.startOver();
+      expect(stateOf(c, guest).damaged, isFalse);
+      expect(store.data.keys, ['anon.danado']);
     });
 
     test('el borrador anon pasa al usuario al entrar; con otra región se retoma en País', () async {
@@ -435,15 +454,17 @@ void main() {
       expect(store.data.containsKey('anon'), isTrue);
     });
 
-    test('con cuenta, guardar tampoco pisa ni borra un borrador de una versión más nueva', () async {
+    test('con cuenta, guardar no borra el borrador de una versión más nueva que se apartó', () async {
       final newer = {..._draftJson(balance: '5000'), 'v': 3};
       await store.write('u1', newer);
       final c = await bootFake();
       final controller = await open(c);
+      controller.setImproveFirst('ahorro');
       controller.go(OnboardingSteps.payments);
       await controller.finish();
       expect(stateOf(c).outcome, OnboardingOutcome.saved);
-      expect(saved('u1'), newer);
+      expect(saved('u1.danado'), newer);
+      expect(store.data.containsKey('u1'), isFalse);
     });
 
     test('si el usuario ya tenía borrador, el anon no lo pisa', () async {
@@ -479,7 +500,7 @@ void main() {
       expect(s.position, OnboardingSteps.hello);
       expect(s.draft.country, 'CO');
       expect(s.step, 0);
-      expect(s.total, 9);
+      expect(s.total, 10);
     });
 
     test('modo preguntas arranca en Ingresos (1 de 3) aunque el borrador esté antes', () async {
@@ -550,13 +571,10 @@ void main() {
           ),
         );
         final c = await bootFake(en: const {'Arriendo': 'Rent'});
-        final n = await open(c, OnboardingMode.questions);
+        await open(c, OnboardingMode.questions);
         const m = OnboardingMode.questions;
         expect(stateOf(c, m).draft.language, 'es');
         expect(stateOf(c, m).draft.items.map((i) => i.name), ['Arriendo', 'Rent']);
-        // La pastilla «Arriendo» ya está marcada: tocarla la quita en vez de crear un segundo pago.
-        n.toggleSuggestion('Arriendo');
-        expect(stateOf(c, m).draft.items.map((i) => i.name), ['Rent']);
       },
     );
 
@@ -616,26 +634,28 @@ void main() {
   });
 
   group('navegación (Welcome.jsx: go, back, skip)', () {
-    test('Empezar, Siguiente hasta Pagos, sin pasar de 9', () async {
+    test('Empezar, Siguiente hasta el último paso, sin pasarse', () async {
       final c = await bootFake();
       final n = await open(c);
       n.start();
       expect(stateOf(c).position, OnboardingSteps.country);
       expect(stateOf(c).step, 1);
-      for (var p = 2; p <= 9; p++) {
+      // Sin objetivo van primero los pagos.
+      for (final p in [2, 3, 4, 5, 6, OnboardingSteps.enough, 9, 7, 8]) {
         n.next();
         expect(stateOf(c).position, p);
         expect(stateOf(c).direction, 1);
       }
       n.next();
-      expect(stateOf(c).position, 9);
+      expect(stateOf(c).position, OnboardingSteps.balance);
     });
 
     test('Atrás en cada posición; desde País vuelve al saludo y en el saludo devuelve false', () async {
       final c = await bootFake();
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.payments);
-      for (var p = 8; p >= 0; p--) {
+      for (final p in [8, 7, OnboardingSteps.enough, 6, 5, 4, 3, 2, 1, 0]) {
         expect(n.back(), isTrue);
         expect(stateOf(c).position, p);
         expect(stateOf(c).direction, -1);
@@ -670,54 +690,154 @@ void main() {
       expect(c.read(displayLanguageProvider), 'en');
     });
 
-    test('Omitir en cualquier escena del recorrido salta a Ingresos', () async {
+    test('Omitir en cualquier escena del recorrido salta a la primera pregunta', () async {
       final c = await bootFake();
       final n = await open(c);
       for (var p = 2; p <= 6; p++) {
         n.go(p);
         await n.skip();
-        expect(stateOf(c).position, OnboardingSteps.income, reason: 'desde $p');
+        expect(stateOf(c).position, OnboardingSteps.enough, reason: 'desde $p');
       }
     });
 
-    test('Omitir en Ingresos borra las fuentes', () async {
+    test('«Completar después» deja el saldo sin decir', () async {
       final c = await bootFake();
       final n = await open(c);
-      n.go(OnboardingSteps.income);
-      n.toggleSource(IncomeKind.sueldo);
-      n.toggleSource(IncomeKind.mesada);
-      expect(stateOf(c).draft.sources, hasLength(2));
-      await n.skip();
-      expect(stateOf(c).draft.sources, isEmpty);
-      expect(stateOf(c).position, OnboardingSteps.balance);
-    });
-
-    test('Omitir en Saldo borra el saldo', () async {
-      final c = await bootFake();
-      final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.balance);
       n.setBalance('5000');
+      expect(stateOf(c).draft.balanceSaidAt, isNotNull);
       await n.skip();
-      expect(stateOf(c).draft.balance, '');
+      expect((stateOf(c).draft.balance, stateOf(c).draft.balanceSaidAt), ('', null));
       expect(stateOf(c).position, OnboardingSteps.payments);
     });
 
-    test('Omitir en Pagos guarda sin commitments (aunque haya pagos inválidos) y con las fuentes', () async {
+    test('«Lo reviso después» manda los pagos ya anotados, sin cambios, con sus deudas', () async {
       await store.write(
         'u1',
         _draftJson(
           position: 9,
           balance: '5000',
           sources: {IncomeKind.sueldo: _sueldo},
-          items: const [CommitmentItem(key: 'x', name: '')],
+          items: const [
+            CommitmentItem(
+              key: 'x',
+              name: 'Moto',
+              amount: '90000',
+              frequency: 'once',
+              startDate: '2026-12-30',
+              type: PaymentType.cuota,
+            ),
+            _arriendo,
+          ],
         ),
       );
       final c = await bootFake();
       final n = await open(c);
       await n.skip();
       expect(repo.ops, ['welcome', 'sources']);
-      expect(repo.bodies('welcome').single, {'incomeType': null, 'payDays': <int>[], 'balance': 5000});
+      final body = repo.bodies('welcome').single! as Map;
+      expect((body['commitments'] as List).map((p) => (p as Map)['name']), ['Moto', 'Arriendo']);
+      expect(body['debts'], ['cuotas']);
+      // Lo del celular no viaja.
+      expect(jsonEncode(body), isNot(anyOf(contains('paymentsReviewed'), contains('createdOn'))));
       expect(stateOf(c).outcome, OnboardingOutcome.saved);
+    });
+
+    test('«Lo reviso después» no pierde en silencio un pago a medias de un borrador de antes', () async {
+      await store.write(
+        'u1',
+        _draftJson(
+          position: 9,
+          items: const [CommitmentItem(key: 'x', name: 'Internet')],
+        ),
+      );
+      final c = await bootFake();
+      final n = await open(c);
+      await n.skip();
+      expect(repo.ops, isEmpty);
+      expect((stateOf(c).errorItemKey, stateOf(c).draft.items.length), ('x', 1));
+    });
+  });
+
+  group('respuestas de la bienvenida (B02-2)', () {
+    var now = DateTime.utc(2026, 12, 24, 3);
+    Future<ProviderContainer> bootAt() {
+      now = DateTime.utc(2026, 12, 24, 3);
+      return boot(
+        overrides: [
+          onboardingRepositoryProvider.overrideWithValue(repo),
+          clockProvider.overrideWithValue(() => now),
+        ],
+      );
+    }
+
+    test('la hora del saldo cambia al editarlo; \$0 es un saldo y vacío no', () async {
+      final c = await bootAt();
+      final n = await open(c);
+      n.setBalance('5000');
+      expect(stateOf(c).draft.balanceSaidAt, now);
+      now = now.add(const Duration(hours: 2));
+      n.setBalance('0');
+      expect((stateOf(c).draft.balance, stateOf(c).draft.balanceSaidAt), ('0', now));
+      n.setBalance('');
+      expect(stateOf(c).draft.balanceSaidAt, isNull);
+    });
+
+    test('una propuesta de saldo queda dicha al continuar', () async {
+      repo.statusValue = const WelcomeStatus(
+        welcomeDone: false,
+        tutorialDone: false,
+        hasTransactions: true,
+        income: 2500000,
+        expense: 1850000,
+      );
+      final c = await bootAt();
+      final n = await open(c);
+      n.setImproveFirst('ahorro');
+      n.go(OnboardingSteps.balance);
+      expect((stateOf(c).draft.balance, stateOf(c).draft.balanceSaidAt), ('650000', null));
+      await n.confirmBalance();
+      expect((stateOf(c).draft.balanceSaidAt, stateOf(c).position), (now, OnboardingSteps.payments));
+    });
+
+    test('el día del pago es el de Bogotá y no cambia al editarlo; editar no duplica', () async {
+      final c = await bootAt();
+      final n = await open(c);
+      n.savePayment(CommitmentItem.create('Moto', type: PaymentType.cuota).copyWith(amount: '1000'));
+      // 3:00 UTC del 24 son las 22:00 del 23 en Bogotá.
+      expect(stateOf(c).draft.items.single.createdOn, '2026-12-23');
+      now = now.add(const Duration(days: 3));
+      n.savePayment(stateOf(c).draft.items.single.copyWith(amount: '2000'));
+      final item = stateOf(c).draft.items.single;
+      expect((item.amount, item.createdOn, item.type), ('2000', '2026-12-23', PaymentType.cuota));
+    });
+
+    test('las dos salidas de Pagos quedan distintas, y cambiar la lista pide confirmarla otra vez', () async {
+      repo.failNext('welcome', _serverDown);
+      final c = await bootAt();
+      final n = await open(c);
+      n.setImproveFirst('ahorro');
+      n.go(OnboardingSteps.payments);
+      expect(stateOf(c).draft.paymentsReviewed, isNull);
+      await n.finish();
+      expect(saved('u1')?['paymentsReviewed'], isTrue);
+      n.savePayment(CommitmentItem.create('Moto').copyWith(amount: '1000', dayOfMonth: '5'));
+      expect(stateOf(c).draft.paymentsReviewed, isNull);
+      repo.failNext('welcome', _serverDown);
+      await n.skip();
+      expect(saved('u1')?['paymentsReviewed'], isFalse);
+      expect((saved('u1')?['items'] as List).length, 1);
+    });
+
+    test('la fecha y «No tengo una fecha fija» se excluyen', () async {
+      final c = await bootAt();
+      final n = await open(c);
+      n.setNextIncome('2026-12-30');
+      n.toggleNoFixedDate();
+      expect((stateOf(c).draft.nextIncomeOn, stateOf(c).draft.noFixedIncomeDate), (null, true));
+      n.setNextIncome('2027-01-05');
+      expect((stateOf(c).draft.nextIncomeOn, stateOf(c).draft.noFixedIncomeDate), ('2027-01-05', false));
     });
   });
 
@@ -864,6 +984,7 @@ void main() {
             'secondDay': null,
           },
         ],
+        'improveFirst': 'ahorro',
       });
       expect(repo.bodies('sources').single, [_sueldo.toApi()]);
       expect(store.data.containsKey('u1'), isFalse);
@@ -888,26 +1009,9 @@ void main() {
       expect(stateOf(c).error?.vars, {'cleanName': 'Internet'});
       expect(stateOf(c).errorItemKey, 'k9');
       // Editar el pago limpia el error.
-      n.updateItem('k9', dayOfMonth: '3');
+      n.savePayment(stateOf(c).draft.items.single.copyWith(dayOfMonth: '3'));
       expect(stateOf(c).error, isNull);
       expect(stateOf(c).errorItemKey, isNull);
-    });
-
-    test('«Dos veces al mes» respeta el día ya escrito y solo precarga lo vacío', () async {
-      final (c, n) = await atPayments(
-        items: const [
-          CommitmentItem(key: 'a', name: 'Arriendo', amount: '800000', dayOfMonth: '5'),
-          CommitmentItem(key: 'b', name: 'Internet', amount: '90000', dayOfMonth: '30'),
-          CommitmentItem(key: 'c', name: 'Gimnasio', amount: '50000', dayOfMonth: ''),
-        ],
-      );
-      for (final key in ['a', 'b', 'c']) {
-        n.updateItem(key, frequency: 'twice_monthly');
-      }
-      expect(
-        [for (final i in stateOf(c).draft.items) (i.frequency, i.dayOfMonth, i.secondDay)],
-        [('twice_monthly', '5', '30'), ('twice_monthly', '30', '15'), ('twice_monthly', '15', '30')],
-      );
     });
 
     test('welcome falla: no llama sources, conserva el borrador, sin outcome y con mensaje', () async {
@@ -919,7 +1023,7 @@ void main() {
       expect(s.outcome, isNull);
       expect(s.busy, isNull);
       expect(s.error?.text, 'Error interno del servidor');
-      expect(saved('u1')?['position'], 9);
+      expect(saved('u1')?['position'], 'pagos');
       expect(saved('u1')?['balance'], '650000');
       // Un 500 no dice si quedó guardada: se le pregunta al servidor y, si dice que no, la marca se
       // quita y los pagos siguen editables.
@@ -972,7 +1076,7 @@ void main() {
       expect(stateOf(c).paymentsLocked, isTrue);
       expect(saved('u1')?['welcomeConfirmed'], isTrue);
       // Ya no se puede corregir un pago que el servidor no cambiaría.
-      n.updateItem('k1', amount: '1');
+      n.savePayment(stateOf(c).draft.items.single.copyWith(amount: '1'));
       expect(stateOf(c).draft.items.single.amount, '800000');
 
       await n.finish();
@@ -1019,7 +1123,7 @@ void main() {
         final reopened = await open(again);
         // Puede llegar tarde: editar y reenviar duplicaría los pagos en el servidor.
         expect((stateOf(again).paymentsLocked, stateOf(again).paymentsSaved), (true, false));
-        reopened.updateItem('k1', amount: '900000');
+        reopened.savePayment(stateOf(again).draft.items.single.copyWith(amount: '900000'));
         await reopened.finish();
         expect(repo.ops, ['welcome', 'welcome', 'sources']);
         expect(repo.bodies('welcome').last, repo.bodies('welcome').first);
@@ -1039,8 +1143,35 @@ void main() {
       final again = await bootFake();
       final reopened = await open(again);
       expect((stateOf(again).paymentsLocked, stateOf(again).paymentsSaved), (true, false));
+      // El saldo no está en el servidor: se ve primero y después se confirman los pagos.
+      await reopened.confirmBalance();
       await reopened.finish();
       expect(repo.ops, ['welcome', 'welcome', 'sources']);
+    });
+
+    test('con «Organizar mis cuotas» guarda desde el saldo y viajan las dos respuestas', () async {
+      await store.write('u1', _draftJson(position: 9, improveFirst: 'deudas', items: const [_arriendo]));
+      final c = await bootFake();
+      final n = await open(c);
+      n.setEnough('falta');
+      await n.finish();
+      expect(stateOf(c).position, OnboardingSteps.income);
+      expect(repo.ops, isEmpty);
+      n.next();
+      n.setBalance('5000');
+      await n.confirmBalance();
+      final body = repo.bodies('welcome').single! as Map;
+      expect((body['improveFirst'], body['usuallyEnough'], body['balance']), ('deudas', 'a_veces', 5000));
+      expect((body['commitments'] as List).length, 1);
+      expect(jsonEncode(body), isNot(contains('usuallyEnoughChoice')));
+      expect(stateOf(c).outcome, OnboardingOutcome.saved);
+    });
+
+    test('quien crea la cuenta a mitad de camino sigue en su pregunta, sin saltarse ninguna', () async {
+      await store.write('anon', _draftJson(position: 9, improveFirst: 'deudas'));
+      final c = await bootFake();
+      await open(c);
+      expect(stateOf(c).position, OnboardingSteps.payments);
     });
 
     test('sin conexión la etapa 1 no salió: los pagos se pueden corregir', () async {
@@ -1128,16 +1259,7 @@ void main() {
       expect((resent['balance'], resent.containsKey('commitments')), (900000, false));
     });
 
-    test('Omitir en Pagos no bloquea ni dice guardados unos pagos que no salieron', () async {
-      final (c, n) = await atPayments(items: [_arriendo.copyWith(amount: '')]);
-      repo.failNext('sources', const ApiException(code: ApiCodes.timeout));
-      await n.skip();
-      expect((stateOf(c).paymentsLocked, stateOf(c).paymentsSaved), (false, false));
-      n.updateItem('k1', amount: '700000');
-      expect(stateOf(c).draft.items.single.amount, '700000');
-    });
-
-    test('Omitir con pagos en duda no los repite (pudo cambiarlos en la web)', () async {
+    test('«Lo reviso después» con pagos en duda no los repite (pudo cambiarlos en la web)', () async {
       final (_, n) = await atPayments();
       repo.failNext('welcome', const ApiException(code: ApiCodes.timeout));
       await n.finish();
@@ -1190,8 +1312,7 @@ void main() {
       final (c, n) = await atPayments(items: const []);
       repo.failNext('sources', const ApiException(code: ApiCodes.timeout));
       await n.finish();
-      final key = n.addCustom();
-      n.updateItem(key!, name: 'Gimnasio', amount: '90000', dayOfMonth: '3');
+      n.savePayment(CommitmentItem.create('Gimnasio').copyWith(amount: '90000', dayOfMonth: '3'));
       await n.finish();
       expect((repo.bodies('welcome').last! as Map)['balance'], isNull);
       expect(stateOf(c).outcome, OnboardingOutcome.saved);
@@ -1258,8 +1379,7 @@ void main() {
         hasTransactions: false,
         balance: 650000,
       );
-      final key = n.addCustom();
-      n.updateItem(key!, name: 'Gimnasio', amount: '90000', dayOfMonth: '3');
+      n.savePayment(CommitmentItem.create('Gimnasio').copyWith(amount: '90000', dayOfMonth: '3'));
       repo.failNext('welcome', const ApiException(code: 'INTERNAL_ERROR', status: 500));
       await n.finish();
       expect(stateOf(c).paymentsLocked, isFalse);
@@ -1411,10 +1531,9 @@ void main() {
       repo.failNext('sources', const ApiException(code: ApiCodes.network));
       await n.finish();
       expect(stateOf(c).paymentsLocked, isTrue);
-      n.updateItem('k1', amount: '1');
+      n.savePayment(stateOf(c).draft.items.single.copyWith(amount: '1'));
       n.removeItem('k1');
-      n.toggleSuggestion('Internet');
-      expect(n.addCustom(), isNull);
+      n.savePayment(CommitmentItem.create('Internet').copyWith(amount: '1', dayOfMonth: '1'));
       expect(stateOf(c).draft.items.single.amount, '800000');
     });
   });
@@ -1596,6 +1715,7 @@ void main() {
       () async {
         final c = await bootDemo(MemoryDemoStateStore());
         final n = await open(c);
+        n.setImproveFirst('ahorro');
         n.go(OnboardingSteps.payments);
         c.read(demoControlsProvider.notifier).setLatency(const Duration(milliseconds: 20));
         final pending = n.finish();
@@ -1610,6 +1730,7 @@ void main() {
     test('una falla programada se muestra como la real', () async {
       final c = await bootDemo(MemoryDemoStateStore());
       final n = await open(c);
+      n.setImproveFirst('ahorro');
       n.go(OnboardingSteps.payments);
       c.read(demoControlsProvider.notifier).failNext(DemoOperation.welcome, DemoFailure.network);
       await n.finish();
