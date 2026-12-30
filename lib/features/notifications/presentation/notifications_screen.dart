@@ -22,6 +22,7 @@ import '../../shell/presentation/pushed_frame.dart';
 import '../../account/presentation/widgets/account_sheet.dart' show showAccountSheet;
 import '../../account/presentation/widgets/reminders_sheet.dart' show RemindersSheet;
 import '../application/notifications_writer.dart';
+import '../application/push_controller.dart';
 import '../data/notifications_repository.dart';
 import '../data/push_messaging.dart';
 
@@ -56,19 +57,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   /// Los sin leer que ya se mandaron a marcar (al recargar, solo los nuevos vuelven a enviar).
   final _sent = <String>{};
 
-  /// Si este celular puede mostrar avisos (null: se está leyendo o esta compilación no tiene avisos).
-  bool? _pushAllowed;
-
-  @override
-  void initState() {
-    super.initState();
-    final messaging = ref.read(pushMessagingProvider);
-    if (messaging.available) {
-      messaging.hasPermission().then((ok) {
-        if (mounted) setState(() => _pushAllowed = ok);
-      }, onError: (_) {});
-    }
-  }
+  Future<void> _configure() => showAccountSheet<void>(
+    context,
+    title: ref.read(trProvider)('Avisos y recordatorios'),
+    child: const RemindersSheet(),
+  );
 
   void _markRead(List<AppNotification> items) {
     var pending = false;
@@ -112,18 +105,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         RindeEmptyState(
           icon: RindeIcons.bell,
           title: t('No tienes notificaciones'),
-          message: _pushAllowed == false
-              ? '${t('Aquí verás tus pagos, tarjetas y presupuestos.')} ${t('Los avisos del celular están apagados: actívalos en los ajustes del teléfono.')}'
-              : t('Aquí verás tus pagos, tarjetas y presupuestos.'),
+          message: t('Aquí verás tus pagos, tarjetas y presupuestos.'),
           // Lleva al ajuste existente; el permiso solo se pide ahí si nunca se preguntó.
           action: RindeButton(
             label: t('Configurar avisos'),
             variant: RindeButtonVariant.outline,
-            onPressed: () => showAccountSheet<void>(
-              context,
-              title: t('Avisos y recordatorios'),
-              child: const RemindersSheet(),
-            ),
+            onPressed: _configure,
           ),
         ),
       ];
@@ -131,6 +118,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       children = [
         _Group(title: t('Nuevas'), fresh: true, items: [...items.where((n) => _fresh.contains(n.id))]),
         _Group(title: t('Anteriores'), items: [...items.where((n) => !_fresh.contains(n.id))]),
+        const SizedBox(height: RindeSpace.s4),
+        Center(
+          child: RindeTextLink(button: true, label: t('Configurar avisos'), onPressed: _configure),
+        ),
       ];
     }
 
@@ -146,7 +137,22 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(RindeSpace.s4, RindeSpace.s2, RindeSpace.s4, RindeSpace.s6),
-          children: children,
+          children: [
+            if (ref.watch(pushAllowedProvider).value == false)
+              Padding(
+                padding: const EdgeInsets.only(bottom: RindeSpace.s2),
+                child: RindeBanner(
+                  tone: RindeBannerTone.info,
+                  message: t('Los avisos del celular están apagados: actívalos en los ajustes del teléfono.'),
+                  action: RindeTextLink(
+                    button: true,
+                    label: t('Activar avisos'),
+                    onPressed: () => ref.read(pushControllerProvider).turnOn(),
+                  ),
+                ),
+              ),
+            ...children,
+          ],
         ),
       ),
     );

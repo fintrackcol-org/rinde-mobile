@@ -39,7 +39,10 @@ import 'package:rinde_mobile/features/notifications/data/push_messaging.dart';
 import 'package:rinde_mobile/features/onboarding/data/demo_onboarding_repository.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
 import 'package:rinde_mobile/features/plan/data/demo_budgets_repository.dart' show demoBudgetsStoreProvider;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:rinde_mobile/design/widgets/rinde_icon.dart';
+import 'package:rinde_mobile/design/widgets/rinde_row_group.dart';
 
 /// «Yo» con una cuenta de demostración (no sale a la red) y un router mínimo.
 Future<ProviderContainer> _pump(
@@ -452,7 +455,7 @@ void main() {
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(Switch)), findsOneWidget);
     // Sin horas guardadas propone las 8:45 de la noche.
     expect(find.bySemanticsLabel('Hora del recordatorio 1: 8:45 PM'), findsOneWidget);
-    expect(find.text('Zona horaria: America/Bogota'), findsOneWidget);
+    expect(find.text('Zona horaria: Colombia'), findsOneWidget);
     expect(find.text('Activar notificaciones'), findsNothing);
 
     await tester.tap(find.text('Agregar otro recordatorio'));
@@ -492,6 +495,64 @@ void main() {
     await tester.tap(find.text('Activar recordatorios'));
     await tester.pumpAndSettle();
     expect(find.text(note), findsOneWidget);
+    expect(find.textContaining('Listo: te recordaremos'), findsNothing, reason: 'no le va a llegar');
+  });
+
+  testWidgets('Avisos: una hora sin guardar no se pierde al cerrar; sin cambios cierra directo', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(390, 1400));
+    await _open(tester, 'Avisos y recordatorios');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountSheet), findsNothing);
+
+    await _open(tester, 'Avisos y recordatorios');
+    await tester.tap(find.text('Activar recordatorios'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar otro recordatorio'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Listo: te recordaremos'), findsNothing, reason: 'ya no es lo que se ve');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Salir sin guardar?'), findsOneWidget);
+    await tester.tap(find.text('Seguir editando'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Hora del recordatorio 2: 2:45 PM'), findsOneWidget);
+
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountSheet), findsNothing);
+  });
+
+  testWidgets('las flechas de las filas quedan alineadas, con o sin valor al lado', (tester) async {
+    await _pump(tester, size: const Size(390, 1400));
+    double arrow(String row) => tester
+        .getTopRight(
+          find.descendant(
+            of: find.widgetWithText(RindeLinkRow, row),
+            matching: find.byWidgetPredicate((w) => w is RindeIcon && w.icon == RindeIcons.chevronRight),
+          ),
+        )
+        .dx;
+    for (final row in ['Anotar por WhatsApp', 'País', 'Idioma']) {
+      expect(arrow(row), arrow('Mis categorías'), reason: row);
+    }
+  });
+
+  testWidgets('Tu perfil a 320 y letra al 130 %: el nombre no se corta', (tester) async {
+    await _pump(tester, size: const Size(320, 640), textScale: 1.3);
+    await tester.tap(find.text('Editar'));
+    await tester.pumpAndSettle();
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.descendant(of: find.byType(AccountSheet), matching: find.text('Ana')),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(name.didExceedMaxLines, isFalse);
   });
 
   testWidgets('eliminar cuenta: hasta marcar y escribir la contraseña no se puede; luego sale', (
