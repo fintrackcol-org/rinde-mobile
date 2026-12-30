@@ -505,5 +505,13 @@
  "Tu saldo es de hace más de 5 meses. ¿Cuánto tienes hoy?": "Your balance is over 5 months old. How much do you have today?",
  "No pudimos abrir lo que tenías guardado": "We couldn't open what you had saved",
  "Tus respuestas no se pueden leer en este celular. Tendrás que responder otra vez.": "Your answers can't be read on this phone. You'll need to answer again.",
- "Empezar de nuevo": "Start over"
+ "Empezar de nuevo": "Start over",
+ "Ayúdanos a mejorar Rinde": "Help us improve Rinde",
+ "Antes de seguir, confirma tu elección": "Before you continue, confirm your choice",
+ "Es opcional. Rinde funciona igual si no la marcas.": "It's optional. Rinde works the same if you don't check it.",
+ "Apagar": "Turn off",
+ "Desactivado en este teléfono; falta confirmarlo con Rinde": "Turned off on this phone; Rinde hasn't confirmed it yet",
+ "En otro teléfono se encendió después. ¿Lo apagamos también?": "It was turned on later on another phone. Turn it off there too?",
+ "Apagarlo también": "Turn it off too",
+ "Dejarlo encendido": "Leave it on"
 }

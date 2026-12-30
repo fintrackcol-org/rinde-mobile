@@ -23,6 +23,10 @@ abstract final class ApiCodes {
   /// Exportar: el periodo no tiene movimientos (REQ-033).
   static const noData = 'NO_DATA';
 
+  /// Permiso de datos (E0-15): el texto que se leyó ya no es el vigente, o no hay uno aprobado.
+  static const consentOutdated = 'CONSENT_OUTDATED';
+  static const consentUnavailable = 'CONSENT_UNAVAILABLE';
+
   // Códigos propios de la app (no vienen del servidor).
 
   /// No se pudo conectar: la petición no salió del teléfono.

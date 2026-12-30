@@ -18,6 +18,7 @@ class AppConfig {
     this.appVersion = '',
     this.freeMoney = false,
     this.guestPlan = false,
+    this.consentTestVersion = '',
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -32,6 +33,7 @@ class AppConfig {
     appVersion: String.fromEnvironment('APP_VERSION'),
     freeMoney: bool.fromEnvironment('FREE_MONEY'),
     guestPlan: bool.fromEnvironment('GUEST_PLAN'),
+    consentTestVersion: String.fromEnvironment('CONSENT_TEST_VERSION'),
   );
 
   /// La versión de la app (p. ej. 1.0.0+12) para la analítica (E0-9). Vacía: no se manda.
@@ -44,6 +46,10 @@ class AppConfig {
   /// Sin cuenta, la bienvenida termina en el resumen y la cifra (POST /liquidity/free/guest, B04-10). Solo
   /// en QA: en producción espera el aviso legal (contrato B04-1 §9).
   final bool guestPlan;
+
+  /// La versión del texto de prueba del permiso «Ayúdanos a mejorar Rinde» en el servidor de QA (E0-17): con
+  /// ella se ve el permiso sin que el texto esté aprobado. En producción no hace nada.
+  final String consentTestVersion;
 
   /// Clave pública de RevenueCat (`test_…` fuera de producción). Vacía: compras apagadas.
   final String revenueCatApiKey;

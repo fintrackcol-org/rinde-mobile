@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rinde_mobile/core/storage/guest_keychain.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
+import 'package:rinde_mobile/features/account/data/data_consent_store.dart';
 import 'package:rinde_mobile/features/entry/application/first_open.dart';
 import 'package:rinde_mobile/features/movements/data/json_list_store.dart';
 import 'package:rinde_mobile/features/onboarding/data/draft_store.dart';
@@ -181,12 +182,20 @@ void main() {
     late MemoryDraftStore drafts;
     late MemoryJsonListStore queue;
     late MemorySessionStorage sessions;
+    late MemoryDataConsentStore consent;
 
     setUp(() async {
       folder = await Directory.systemTemp.createTemp('rinde_primera');
       drafts = MemoryDraftStore();
       queue = MemoryJsonListStore();
       sessions = MemorySessionStorage(Session.guest());
+      consent = MemoryDataConsentStore()
+        ..registered = RegisteredConsent(
+          email: 'ana@rinde.co',
+          version: 'v1',
+          locale: 'es',
+          expires: DateTime.utc(2026, 12, 31),
+        );
       for (final id in [anonDraftId, 'u1']) {
         await drafts.write(id, {'v': 2, 'balance': '5000'});
         await queue.write(id, ['gasto']);
@@ -199,6 +208,7 @@ void main() {
       drafts: drafts,
       queue: queue,
       sessions: sessions,
+      consent: consent,
     );
 
     test('borra lo del invitado anterior y no lo de una cuenta', () async {
@@ -206,6 +216,7 @@ void main() {
       expect(drafts.data.keys, ['u1']);
       expect(queue.data.keys, ['u1']);
       expect(await sessions.read(), isNull);
+      expect(consent.registered, isNull, reason: 'el permiso marcado antes de reinstalar tampoco sirve');
     });
 
     test('la sesión de una cuenta sigue', () async {

@@ -13,6 +13,7 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/account/application/account_writer.dart';
 import 'package:rinde_mobile/features/account/data/account_models.dart';
 import 'package:rinde_mobile/features/account/data/account_repository.dart';
+import 'package:rinde_mobile/features/account/data/data_consent_store.dart';
 import 'package:rinde_mobile/features/auth/application/session_controller.dart';
 import 'package:rinde_mobile/features/auth/data/auth_models.dart';
 import 'package:rinde_mobile/features/auth/data/auth_repository.dart';
@@ -116,6 +117,7 @@ void main() {
   late MemoryJsonListStore dismissed;
   late MemoryDemoStateStore demoState;
   late MemoryRinPrefs rin;
+  late MemoryDataConsentStore consent;
 
   Future<ProviderContainer> container(Session session, {List<Object> extra = const []}) async {
     auth = _FakeAuth();
@@ -126,6 +128,7 @@ void main() {
     dismissed = MemoryJsonListStore();
     demoState = MemoryDemoStateStore();
     rin = MemoryRinPrefs();
+    consent = MemoryDataConsentStore();
     final c = ProviderContainer.test(
       overrides: [
         appConfigProvider.overrideWithValue(
@@ -138,6 +141,7 @@ void main() {
         tourSeenStoreProvider.overrideWithValue(tours),
         dismissedStoreProvider.overrideWithValue(dismissed),
         rinPrefsProvider.overrideWithValue(rin),
+        dataConsentStoreProvider.overrideWithValue(consent),
         demoStateStoreProvider.overrideWithValue(demoState),
         demoMovementsStoreProvider.overrideWithValue(MemoryJsonListStore()),
         demoCardsStoreProvider.overrideWithValue(MemoryJsonListStore()),
@@ -161,6 +165,7 @@ void main() {
       await tours.write(id);
       await dismissed.write(id, ['pago-$id-2026-11-30']);
       await rin.setMuted(id, true);
+      consent.withdrawals.addAll({'ana': '1', 'beto': '2'});
     }
   }
 
@@ -182,6 +187,7 @@ void main() {
       expect(drafts.data.containsKey('ana'), isFalse);
       expect(tours.seen.contains('ana'), isFalse);
       expect(dismissed.data.containsKey('ana'), isFalse);
+      expect(consent.withdrawals.keys, ['beto'], reason: 'el retiro pendiente también');
       expect(rin.silenced, {'beto'}, reason: 'si silenció a Rin también se olvida, solo el de esta cuenta');
       // Lo de otra cuenta en el mismo teléfono sigue.
       expect(pending.data.containsKey('beto'), isTrue);

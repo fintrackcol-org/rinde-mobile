@@ -17,7 +17,7 @@ import '../config/app_config.dart';
 
 abstract class Analytics {
   /// Enciende o apaga el envío. Solo la enciende el permiso leído de GET /users/me en esta sesión
-  /// (E0-16, todavía no existe: hasta entonces nadie la enciende). Quien la llame pasa el [session]
+  /// (DataConsentController, E0-17). Quien la llame pasa el [session]
   /// que leyó antes de pedir /users/me: una respuesta tardía de la sesión anterior no la enciende.
   /// Nunca lanza: si Firebase falla, la app sigue.
   Future<void> setEnabled(bool enabled, {int? session});

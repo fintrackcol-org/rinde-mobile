@@ -13,6 +13,9 @@ import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/design/theme/rinde_theme.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
 import 'package:rinde_mobile/features/account/data/account_models.dart';
+import 'package:rinde_mobile/features/account/data/data_consent_store.dart';
+import 'package:rinde_mobile/features/account/domain/data_consent_text.dart';
+import 'package:rinde_mobile/features/account/presentation/widgets/data_consent_tile.dart';
 import 'package:rinde_mobile/features/account/presentation/account_screen.dart';
 import 'package:rinde_mobile/features/account/presentation/widgets/whatsapp_sheet.dart';
 import 'package:rinde_mobile/design/widgets/rinde_button.dart';
@@ -183,6 +186,28 @@ Future<void> _pumpPassword(WidgetTester tester, _ForgotAuth auth) async {
 }
 
 void main() {
+  testWidgets('«Ayúdanos a mejorar Rinde» está oculto hasta que haya un texto aprobado (E0-17)', (
+    tester,
+  ) async {
+    await _pump(tester, size: const Size(390, 3000));
+    expect(find.byType(DataConsentTile, skipOffstage: false), findsNothing);
+
+    await _pump(
+      tester,
+      size: const Size(390, 3000),
+      overrides: [
+        consentTextProvider.overrideWithValue(consentTexts['es']!.withVersion('v1')),
+        dataConsentStoreProvider.overrideWithValue(MemoryDataConsentStore()),
+      ],
+    );
+    expect(find.byType(DataConsentTile), findsOneWidget);
+    // En la demostración también se puede probar.
+    final toggle = find.descendant(of: find.byType(DataConsentTile), matching: find.byType(Switch));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+  });
+
   testWidgets('muestra quién eres y los ajustes; nada de PWA, Apple Pay ni push', (tester) async {
     // Alta: así se construye hasta la versión.
     await _pump(tester, size: const Size(390, 1400));
