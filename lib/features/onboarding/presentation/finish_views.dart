@@ -264,6 +264,7 @@ class PlanResultView extends ConsumerWidget {
     required this.plan,
     required this.draft,
     this.onRetry,
+    this.onSave,
     this.onHome,
     this.onInstallment,
     this.onGoal,
@@ -277,6 +278,7 @@ class PlanResultView extends ConsumerWidget {
 
   /// No null: no se pudo actualizar y [plan] es el de antes.
   final VoidCallback? onRetry;
+  final VoidCallback? onSave;
   final VoidCallback? onHome;
   final VoidCallback? onInstallment;
   final VoidCallback? onGoal;
@@ -355,7 +357,10 @@ class PlanResultView extends ConsumerWidget {
       PlanView.short => (t('Primero, lo que vence'), null, t('Ver próximo pago'), onNextPayment),
       PlanView.noBalance => (
         t('Sigamos cuando quieras'),
-        t('Falta tu saldo de hoy'),
+        // Con un saldo escrito, lo que falta es el de hoy (contrato B04-1, DB23).
+        draft.balance.isEmpty
+            ? t('Falta tu saldo de hoy')
+            : t('Tu saldo es de hace más de 5 meses. ¿Cuánto tienes hoy?'),
         t('Completar mi saldo'),
         onBalance,
       ),
@@ -439,14 +444,15 @@ class PlanResultView extends ConsumerWidget {
         ],
         const SizedBox(height: RindeSpace.s6),
         if (onTap != null) RindeButton(label: label, onPressed: onTap),
-        if (onHome != null) ...[
-          const SizedBox(height: RindeSpace.s2),
-          RindeButton(
-            label: t('Ir a Inicio'),
-            variant: onTap == null ? RindeButtonVariant.primary : RindeButtonVariant.outline,
-            onPressed: onHome,
-          ),
-        ],
+        for (final (exit, go) in [(t('Ir a Inicio'), onHome), (t('Guardar en mi cuenta'), onSave)])
+          if (go != null) ...[
+            const SizedBox(height: RindeSpace.s2),
+            RindeButton(
+              label: exit,
+              variant: onTap == null ? RindeButtonVariant.primary : RindeButtonVariant.outline,
+              onPressed: go,
+            ),
+          ],
       ],
     );
   }
@@ -454,8 +460,9 @@ class PlanResultView extends ConsumerWidget {
 
 /// No hubo respuesta del cálculo y no hay una cifra de antes.
 class PlanErrorView extends ConsumerWidget {
-  const PlanErrorView({super.key, required this.onRetry, this.onHome});
+  const PlanErrorView({super.key, required this.onRetry, this.onSave, this.onHome});
   final VoidCallback onRetry;
+  final VoidCallback? onSave;
   final VoidCallback? onHome;
 
   @override
@@ -470,10 +477,11 @@ class PlanErrorView extends ConsumerWidget {
         ),
         const SizedBox(height: RindeSpace.s6),
         RindeButton(label: t('Intentar de nuevo'), onPressed: onRetry),
-        if (onHome != null) ...[
-          const SizedBox(height: RindeSpace.s2),
-          RindeButton(label: t('Ir a Inicio'), variant: RindeButtonVariant.outline, onPressed: onHome),
-        ],
+        for (final (exit, go) in [(t('Ir a Inicio'), onHome), (t('Guardar en mi cuenta'), onSave)])
+          if (go != null) ...[
+            const SizedBox(height: RindeSpace.s2),
+            RindeButton(label: exit, variant: RindeButtonVariant.outline, onPressed: go),
+          ],
       ],
     );
   }

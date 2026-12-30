@@ -41,6 +41,7 @@ class OnboardingDraft {
     this.noFixedIncomeDate = false,
     this.balanceSaidAt,
     this.paymentsReviewed,
+    this.guestPlan,
   });
 
   /// Borrador nuevo: país sugerido y su idioma (el controlador lo cambia por el idioma que ya se ve).
@@ -106,6 +107,7 @@ class OnboardingDraft {
       noFixedIncomeDate: json['noFixedIncomeDate'] == true,
       balanceSaidAt: balance.isNotEmpty && saidAt is String ? DateTime.tryParse(saidAt) : null,
       paymentsReviewed: json['paymentsReviewed'] is bool ? json['paymentsReviewed'] as bool : null,
+      guestPlan: json['guestPlan'] is Map<String, dynamic> ? json['guestPlan'] as Map<String, dynamic> : null,
     );
   }
 
@@ -174,6 +176,15 @@ class OnboardingDraft {
   /// true = confirmó sus pagos o dijo que no tiene; false = «Lo reviso después»; null = no ha llegado.
   /// Nunca viaja.
   final bool? paymentsReviewed;
+
+  /// La última cifra del invitado, con las respuestas de las que salió (ver `savedPlan`). Nunca viaja.
+  final Map<String, dynamic>? guestPlan;
+
+  /// El saldo se dijo hace más de 150 días: para calcular o guardar hace falta el de hoy (B04-1, DB23).
+  bool balanceExpired(DateTime now) =>
+      balance.isNotEmpty &&
+      balanceSaidAt != null &&
+      now.difference(balanceSaidAt!) > const Duration(days: 150);
 
   String? get usuallyEnough => usuallyEnoughValues[usuallyEnoughChoice];
 
@@ -249,6 +260,7 @@ class OnboardingDraft {
     bool? noFixedIncomeDate,
     DateTime? Function()? balanceSaidAt,
     bool? Function()? paymentsReviewed,
+    Map<String, dynamic>? guestPlan,
   }) => OnboardingDraft(
     position: position ?? this.position,
     country: country ?? this.country,
@@ -269,6 +281,7 @@ class OnboardingDraft {
     noFixedIncomeDate: noFixedIncomeDate ?? this.noFixedIncomeDate,
     balanceSaidAt: balanceSaidAt != null ? balanceSaidAt() : this.balanceSaidAt,
     paymentsReviewed: paymentsReviewed != null ? paymentsReviewed() : this.paymentsReviewed,
+    guestPlan: guestPlan ?? this.guestPlan,
   );
 
   Map<String, dynamic> toJson() => {
@@ -292,6 +305,7 @@ class OnboardingDraft {
     if (noFixedIncomeDate) 'noFixedIncomeDate': true,
     'balanceSaidAt': ?balanceSaidAt?.toUtc().toIso8601String(),
     'paymentsReviewed': ?paymentsReviewed,
+    'guestPlan': ?guestPlan,
   };
 }
 
