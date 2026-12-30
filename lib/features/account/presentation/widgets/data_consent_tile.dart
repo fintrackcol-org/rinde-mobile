@@ -95,7 +95,7 @@ class _DataConsentTileState extends ConsumerState<DataConsentTile> {
     final text = ref.watch(consentTextProvider);
     final state = ref.watch(dataConsentProvider);
     // Sin un texto que ofrecer solo se puede apagar.
-    final enabled = state.ready && !state.busy && !state.conflict && (state.on || text != null);
+    final enabled = !state.busy && !state.conflict && (state.on || text != null);
     return Padding(
       padding: const EdgeInsets.only(bottom: RindeSpace.s3),
       child: Column(
@@ -115,11 +115,13 @@ class _DataConsentTileState extends ConsumerState<DataConsentTile> {
                     ),
                   ),
                   const SizedBox(width: RindeSpace.s2),
-                  Switch(
-                    value: state.on,
-                    activeTrackColor: p.brandSolid,
-                    onChanged: enabled ? (on) => unawaited(_toggle(on, text)) : null,
-                  ),
+                  // Sin haberlo leído no se sabe si está encendido: verlo apagado sería mentir.
+                  if (state.ready)
+                    Switch(
+                      value: state.on,
+                      activeTrackColor: p.brandSolid,
+                      onChanged: enabled ? (on) => unawaited(_toggle(on, text)) : null,
+                    ),
                 ],
               ),
             ),
@@ -162,6 +164,17 @@ class _DataConsentTileState extends ConsumerState<DataConsentTile> {
             RindeBanner(
               tone: RindeBannerTone.info,
               message: t('Desactivado en este teléfono; falta confirmarlo con Rinde'),
+              action: RindeTextLink(
+                button: true,
+                label: t('Reintentar'),
+                onPressed: () => unawaited(_consent.refresh()),
+              ),
+            ),
+          ] else if (state.readError case final error?) ...[
+            const SizedBox(height: RindeSpace.s2),
+            RindeBanner(
+              tone: RindeBannerTone.info,
+              message: moneyErrorText(error, t),
               action: RindeTextLink(
                 button: true,
                 label: t('Reintentar'),

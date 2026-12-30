@@ -22,6 +22,7 @@ class DataConsentState {
     this.withdrawal,
     this.conflict = false,
     this.busy = false,
+    this.readError,
   });
 
   /// Ya se leyó el perfil: antes no se sabe qué se estaría cambiando.
@@ -38,16 +39,25 @@ class DataConsentState {
   final bool conflict;
   final bool busy;
 
+  /// Por qué no se ha podido leer. Solo antes de [ready]: después vale lo último que se leyó.
+  final Object? readError;
+
   /// Lo que se ve y lo que obedece la analítica: un retiro pendiente gana, diga lo que diga el servidor.
   bool get on => granted && withdrawal == null;
 
-  DataConsentState _with({bool? busy, String? Function()? withdrawal, bool? conflict}) => DataConsentState(
+  DataConsentState _with({
+    bool? busy,
+    String? Function()? withdrawal,
+    bool? conflict,
+    Object? Function()? readError,
+  }) => DataConsentState(
     ready: ready,
     granted: granted,
     revision: revision,
     withdrawal: withdrawal == null ? this.withdrawal : withdrawal(),
     conflict: conflict ?? this.conflict,
     busy: busy ?? this.busy,
+    readError: readError == null ? this.readError : readError(),
   );
 }
 
@@ -83,7 +93,9 @@ class DataConsentController extends Notifier<DataConsentState> {
     );
     ref.onDispose(lifecycle.dispose);
     ref.listen(profileProvider(account), (_, next) {
-      if (next case AsyncData(:final value) when !next.isLoading) unawaited(_apply(account, value));
+      if (next.isLoading) return;
+      if (next case AsyncData(:final value)) unawaited(_apply(account, value));
+      if (next case AsyncError(:final error)) unawaited(_unread(account, error));
     }, fireImmediately: true);
     // Entrar con otro correo descarta lo que se marcó al registrarse, llegue o no al Inicio.
     if (!account.demo) unawaited(registered());
@@ -106,12 +118,20 @@ class DataConsentController extends Notifier<DataConsentState> {
 
   Future<void> _read(Session account, {bool resend = true}) async {
     final visit = _visit;
+    if (state.readError != null) state = state._with(readError: () => null);
     try {
       final profile = await ref.read(authRepositoryProvider).me();
       if (visit == _visit) await _apply(account, profile, resend: resend);
-    } catch (_) {
+    } catch (e) {
       // Sin red: sigue como estaba. La analítica no se enciende sin leerlo.
+      if (visit == _visit) await _unread(account, e);
     }
+  }
+
+  Future<void> _unread(Session account, Object error) async {
+    // Puede llegar mientras el proveedor todavía se construye.
+    await null;
+    if (_live(account) && !state.ready) state = state._with(readError: () => error);
   }
 
   Future<void> _apply(Session account, UserProfile profile, {bool resend = true}) async {
@@ -122,8 +142,8 @@ class DataConsentController extends Notifier<DataConsentState> {
       final String? saved;
       try {
         saved = await _store.readWithdrawal(account.user.id);
-      } catch (_) {
-        return;
+      } catch (e) {
+        return _unread(account, e);
       }
       if (!_live(account)) return;
       if (!_marksRead) {
@@ -182,6 +202,8 @@ class DataConsentController extends Notifier<DataConsentState> {
         state = state._with(busy: false);
         // Un 409 o una respuesta perdida: se muestra lo que haya de verdad. Nunca se reenvía solo.
         await _read(account, resend: false);
+        // Sí quedó encendido y solo se perdió la respuesta: no es un error.
+        if (_live(account) && state.on) return;
       }
       rethrow;
     }
@@ -207,10 +229,10 @@ class DataConsentController extends Notifier<DataConsentState> {
           .read(accountRepositoryProvider)
           .saveDataConsent(DataConsentChange.withdraw(expectedRevision: revision));
       if (!_live(account)) return;
-      await _forgetWithdrawal(account);
-      if (!_live(account)) return;
       state = state._with(busy: false);
-      await _apply(account, profile);
+      // Primero lo que respondió el servidor: sin el retiro y con el permiso viejo se vería encendido.
+      await _apply(account, profile, resend: false);
+      if (_live(account)) await _forgetWithdrawal(account);
     } catch (e) {
       if (!_live(account)) return;
       state = state._with(busy: false);

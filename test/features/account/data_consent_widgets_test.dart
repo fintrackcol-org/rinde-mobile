@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -306,6 +307,32 @@ void main() {
       await settle(tester);
       expect(on(tester), isFalse);
       await shot(tester, 'cuenta-sin-red');
+    });
+
+    testWidgets('sin haberlo leído no se ve ni encendido ni apagado; «Reintentar» lo muestra', (
+      tester,
+    ) async {
+      const message = 'No pudimos conectar con el servidor. Revisa tu conexión.';
+      server
+        ..elsewhere(true)
+        ..failRead = const ApiException(code: ApiCodes.network);
+      await open(tester);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text(message), findsOneWidget);
+      await shot(tester, 'cuenta-sin-leer');
+
+      server
+        ..failRead = null
+        ..holdRead = Completer();
+      await tester.tap(find.text('Reintentar'));
+      await settle(tester);
+      expect(find.byType(Switch), findsNothing, reason: 'todavía no responde');
+      expect(find.text(message), findsNothing);
+
+      server.holdRead!.complete();
+      await settle(tester);
+      expect(on(tester), isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
     });
 
     testWidgets('se encendió en otro teléfono: pregunta', (tester) async {

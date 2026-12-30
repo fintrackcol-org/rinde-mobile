@@ -26,6 +26,16 @@ import '../../support/fake_http.dart';
 const _offline = ApiException(code: ApiCodes.network);
 const _lost = ApiException(code: ApiCodes.timeout);
 
+/// Un llavero que se demora en borrar el retiro.
+class _SlowStore extends MemoryDataConsentStore {
+  final clearing = Completer<void>();
+  @override
+  Future<void> clearWithdrawal(String userId) async {
+    await clearing.future;
+    await super.clearWithdrawal(userId);
+  }
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late FakeConsentServer server;
@@ -151,6 +161,20 @@ void main() {
       expect(analytics.enabled, isTrue);
     });
 
+    test('una respuesta que llega mientras se cierra la sesión no la enciende', () async {
+      server.elsewhere(true);
+      final c = await open();
+      server.holdRead = Completer();
+      unawaited(ctl(c).refresh());
+      await pumpEventQueue();
+      // Salir la apaga de primero; la cuenta sigue ahí mientras se le avisa al servidor.
+      analytics.shutdown();
+      server.holdRead!.complete();
+      await pumpEventQueue();
+      expect(state(c).on, isTrue, reason: 'la respuesta sí llegó');
+      expect(analytics.enabled, isFalse);
+    });
+
     test('la respuesta tardía de quien salió no la enciende para quien entró (N18)', () async {
       server
         ..elsewhere(true)
@@ -212,6 +236,18 @@ void main() {
       expect(analytics.enabled, isFalse);
     });
 
+    test('encender: si solo se perdió la respuesta, queda encendido y sin error', () async {
+      final c = await open();
+      server
+        ..failWrite = _lost
+        ..applyBeforeFailing = true;
+      await ctl(c).turnOn(testConsentText);
+      expect(state(c).on, isTrue);
+      expect(state(c).busy, isFalse);
+      expect(analytics.enabled, isTrue);
+      expect(server.writes, hasLength(1));
+    });
+
     test('encender con un 409 muestra el estado real y no reenvía el true', () async {
       final c = await open();
       server
@@ -249,6 +285,30 @@ void main() {
       expect(server.writes.single, {'granted': false, 'source': 'cuenta', 'expectedRevision': '1'});
       expect(server.granted, isFalse);
       expect(state(c).withdrawal, isNull);
+      expect(store.withdrawals, isEmpty);
+    });
+
+    test('apagar: mientras se confirma nunca se ve encendido, ni con un GET viejo', () async {
+      server.elsewhere(true);
+      final slow = _SlowStore();
+      store = slow;
+      final c = await open();
+      server.holdRead = Completer();
+      unawaited(ctl(c).refresh());
+      await pumpEventQueue();
+      final seen = <bool>[];
+      c.listen(dataConsentProvider, (_, s) => seen.add(s.on));
+      final done = ctl(c).turnOff();
+      await pumpEventQueue();
+      expect(server.granted, isFalse, reason: 'el servidor ya lo confirmó');
+      server.holdRead!.complete();
+      await pumpEventQueue();
+      expect(analytics.enabled, isFalse, reason: 'el retiro todavía se está borrando del llavero');
+      slow.clearing.complete();
+      await done;
+      expect(seen, isNotEmpty);
+      expect(seen, everyElement(isFalse));
+      expect(analytics.enabled, isFalse);
       expect(store.withdrawals, isEmpty);
     });
 
@@ -354,9 +414,11 @@ void main() {
       store.failing = true;
       final c = await open();
       expect(state(c).ready, isFalse);
+      expect(state(c).readError, isNotNull);
       expect(analytics.enabled, isFalse);
       store.failing = false;
       await ctl(c).refresh();
+      expect(state(c).readError, isNull);
       expect(analytics.enabled, isTrue);
     });
   });
