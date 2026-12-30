@@ -372,16 +372,29 @@ void main() {
       },
     );
 
-    test('un borrador de una versión más nueva no se pisa', () async {
+    test('un borrador de una versión más nueva se aparta y se avisa; se empieza en blanco', () async {
       final newer = {..._draftJson(balance: '5000'), 'v': 3, 'algoNuevo': true};
       await store.write('anon', newer);
       final c = await anon();
       final controller = await open(c, guest);
-      controller.setImproveFirst('deudas');
+      expect((stateOf(c, guest).damaged, stateOf(c, guest).draft.balance), (true, ''));
       controller.setBalance('1');
       await controller.flush();
-      await controller.finish();
-      expect(saved('anon'), newer);
+      expect(saved('anon.danado'), newer);
+      expect(saved('anon')?['balance'], '1');
+      await controller.startOver();
+      expect(stateOf(c, guest).damaged, isFalse);
+      expect(store.data.keys, ['anon']);
+    });
+
+    test('si el llavero no deja borrar lo apartado, igual se puede seguir y se avisa otra vez', () async {
+      store.data['anon.danado'] = '{cortado';
+      final c = await anon();
+      final controller = await open(c, guest);
+      store.failing = true;
+      await controller.startOver();
+      expect(stateOf(c, guest).damaged, isFalse);
+      expect(store.data.keys, ['anon.danado']);
     });
 
     test('el borrador anon pasa al usuario al entrar; con otra región se retoma en País', () async {
@@ -441,7 +454,7 @@ void main() {
       expect(store.data.containsKey('anon'), isTrue);
     });
 
-    test('con cuenta, guardar tampoco pisa ni borra un borrador de una versión más nueva', () async {
+    test('con cuenta, guardar no borra el borrador de una versión más nueva que se apartó', () async {
       final newer = {..._draftJson(balance: '5000'), 'v': 3};
       await store.write('u1', newer);
       final c = await bootFake();
@@ -450,7 +463,8 @@ void main() {
       controller.go(OnboardingSteps.payments);
       await controller.finish();
       expect(stateOf(c).outcome, OnboardingOutcome.saved);
-      expect(saved('u1'), newer);
+      expect(saved('u1.danado'), newer);
+      expect(store.data.containsKey('u1'), isFalse);
     });
 
     test('si el usuario ya tenía borrador, el anon no lo pisa', () async {

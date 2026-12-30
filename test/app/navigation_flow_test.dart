@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,7 +123,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('sin un objetivo que se entienda, abre la bienvenida y no toca lo guardado', (tester) async {
+  testWidgets('sin un objetivo que se entienda, abre la bienvenida y no pierde lo guardado', (tester) async {
     for (final draft in <Map<String, dynamic>>[
       {'v': 1, 'position': 8},
       {'v': 2, 'position': 8, 'improveFirst': 'otra cosa'},
@@ -132,7 +133,8 @@ void main() {
       await drafts.write('anon', draft);
       await pumpApp(tester, drafts: drafts);
       expect(find.byType(WelcomeScreen), findsOneWidget, reason: '$draft');
-      expect(await drafts.read('anon'), draft);
+      // El de una app más nueva queda aparte.
+      expect(jsonDecode(drafts.data.values.single), draft);
       await tester.pumpWidget(const SizedBox());
     }
   });

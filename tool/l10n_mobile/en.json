@@ -501,5 +501,8 @@
  "Pendiente de actualizar": "Not updated yet",
  "No pudimos calcular tu plan": "We couldn't calculate your plan",
  "Tus respuestas siguen guardadas en este celular.": "Your answers are still saved on this phone.",
- "Tu saldo es de hace más de 5 meses. ¿Cuánto tienes hoy?": "Your balance is over 5 months old. How much do you have today?"
+ "Tu saldo es de hace más de 5 meses. ¿Cuánto tienes hoy?": "Your balance is over 5 months old. How much do you have today?",
+ "No pudimos abrir lo que tenías guardado": "We couldn't open what you had saved",
+ "Tus respuestas no se pueden leer en este celular. Tendrás que responder otra vez.": "Your answers can't be read on this phone. You'll need to answer again.",
+ "Empezar de nuevo": "Start over"
 }
