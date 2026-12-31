@@ -9,6 +9,7 @@ import 'package:rinde_mobile/app/error_screens.dart';
 import 'package:rinde_mobile/app/router.dart';
 import 'package:rinde_mobile/app/routes.dart';
 import 'package:rinde_mobile/core/analytics/analytics.dart';
+import 'package:rinde_mobile/core/config/app_config.dart';
 import 'package:rinde_mobile/core/storage/session_storage.dart';
 import 'package:rinde_mobile/features/account/application/account_providers.dart';
 import 'package:rinde_mobile/features/account/application/ideas_writer.dart' show ideasProvider;
@@ -74,6 +75,8 @@ const _session = Session(
   refreshToken: 'r',
 );
 
+final _demoSession = Session.demo('planListo');
+
 class _FakeAnalytics extends OffAnalytics {
   final screens = <String>[];
   @override
@@ -112,6 +115,10 @@ Future<GoRouter> _pumpApp(WidgetTester tester, {Session? session, Analytics? ana
     ProviderScope(
       overrides: [
         sessionStorageProvider.overrideWithValue(MemorySessionStorage(session)),
+        if (session?.demo ?? false)
+          appConfigProvider.overrideWithValue(
+            const AppConfig(apiBaseUrl: '', environment: 'local', demoMode: true),
+          ),
         if (analytics != null) analyticsProvider.overrideWithValue(analytics),
         profileProvider.overrideWith((ref, _) => Completer<UserProfile>().future),
         // Mi plata se queda cargando: estas pruebas son de rutas, no de sus datos.
@@ -197,11 +204,11 @@ void main() {
     expect(find.text('Volver al inicio'), findsOneWidget);
   });
 
-  testWidgets('con sesión, /app/lecciones/demo abre la lección y la app registra la pantalla', (
+  testWidgets('en la demostración, /app/lecciones/demo abre la lección y la app registra la pantalla', (
     tester,
   ) async {
     final analytics = _FakeAnalytics();
-    final router = await _pumpApp(tester, session: _session, analytics: analytics);
+    final router = await _pumpApp(tester, session: _demoSession, analytics: analytics);
     unawaited(router.push(Routes.lesson('demo')));
     await _settle(tester);
     expect(tester.widget<LessonScreen>(find.byType(LessonScreen)).id, 'demo');
