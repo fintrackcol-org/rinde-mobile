@@ -7,7 +7,7 @@ recorrido falla y no queda claro por qué.
 **Regla:** quien cambie en `lib/` un texto marcado como **Fija** en este documento lo avisa en la PR
 y actualiza en la misma PR el recorrido y esta tabla. Nicolás aprueba todo lo que toque `lib/`.
 
-Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72); las preguntas sin cuenta, el 29-dic-2026 con B02-3. Los números de línea son una ayuda: manda el archivo y el texto.
+Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arreglo de la reapertura (#72); las preguntas sin cuenta, el 29-dic-2026 con B02-3; la lección, el 30-dic-2026 con B11-8a. Los números de línea son una ayuda: manda el archivo y el texto.
 
 ## Cómo busca Maestro en Flutter
 
@@ -23,7 +23,8 @@ Tarjeta: B16-2 (absorbe B16-3). Revisado el 26-dic-2026 sobre `main` más el arr
 
 ## Limitaciones de hoy
 
-1. **No hay ningún `Semantics(identifier: ...)` en `lib/`.** Todos los recorridos dependen del texto.
+1. **Solo los botones de la lección (B11-8a) tienen `identifier`.** Los recorridos de hoy dependen del texto.
+   Un `RindeButton` lo recibe en su parámetro `identifier`.
 2. **Casi todas las etiquetas pasan por `t(...)`**, así que cambian con el idioma. Las excepciones,
    escritas fijas en el código, son «Probar sin servidor (demo)» y los nombres de los escenarios demo
    («Plan listo: libre para gastar»).
@@ -162,6 +163,16 @@ Las rutas son las de `lib/app/routes.dart`. Las rutas de archivo son relativas a
 > la confunde con esa variante, porque Maestro exige que todo el texto coincida con la expresión.
 > Por eso el recorrido no debe usar `'Gasto guardado.*'`.
 
+### Lección · `/app/lecciones/:id` (B11-8a)
+
+| Texto o etiqueta | Cómo lo escribe Maestro | Tipo | Archivo:línea | Estabilidad | B16-1 |
+|---|---|---|---|---|---|
+| Siguiente | `id: 'leccion_siguiente'` | Botón; sale en todas las pantallas menos la última | `features/lessons/presentation/lesson_screen.dart:110` | Puede cambiar | No |
+| Terminar lección | `id: 'leccion_terminar'` | El mismo botón en la última pantalla | `features/lessons/presentation/lesson_screen.dart:110` | Puede cambiar | No |
+
+> `/app/lecciones/demo` solo abre con la sesión de demostración; con una cuenta real va al Inicio.
+> Falta ver estos `identifier` en un celular con `maestro hierarchy` (punto 2 de «Por confirmar»).
+
 ---
 
 ## Etiquetas repetidas
@@ -193,7 +204,6 @@ construya. Lo decide Nicolás (ver «Por confirmar»).
 | Preguntas sin cuenta: cerrar y reabrir sigue donde iba | B02 | B02-1 fusionada (#60). La pantalla `/bienvenida/preguntas` existe | «Continuar» | `preguntas_continuar` (y `preguntas_atras`, `preguntas_despues`) |
 | Guarda tu plan | B04-2 | No existe | «Guardar mi plan» | `guardar_plan_crear_cuenta` (y `guardar_plan_ahora_no` si hay salida) |
 | Planes | B13-10 | Ruta `/app/planes` existe; la pantalla nueva no | «Elegir plan» en cada plan | `plan_elegir_<id>`, con el id del plan (por ejemplo `plan_elegir_mensual`) |
-| Lección | B11-8a | No existe | «Siguiente» / «Terminar lección» | `leccion_siguiente`, `leccion_terminar` |
 | Tarjeta de Rin | B10-4c | No existe | «Entendido» | `rin_tarjeta_cerrar` (y `rin_tarjeta_accion` si lleva botón de acción) |
 
 Convención propuesta para los `identifier`: minúsculas, sin tildes, `pantalla_accion` en español,
@@ -204,6 +214,7 @@ y que no cambien con el idioma ni con el texto visible.
 ## Por confirmar con Nicolás
 
 1. **¿Se pide `Semantics(identifier: ...)` en las pantallas nuevas, en vez de depender del texto?**
+   Para la lección, Nicolás dijo que sí (30-dic-2026, B11-8a). Falta decidirlo para las demás.
    Ventaja: los recorridos sirven en cualquier idioma y no se rompen al cambiar un texto. Costo: una
    línea más por botón. Lo decide Nicolás.
 2. **¿`identifier` aparece en Android con Flutter 3.50.3?** Maestro lo pide desde 3.19. Para

@@ -65,9 +65,13 @@ class RindeButton extends StatefulWidget {
     this.trailing,
     this.leading,
     this.semanticsLabel,
+    this.identifier,
   });
 
   final String label;
+
+  /// Con qué lo encuentra Maestro (`id:`), sin depender del idioma. Van en `pruebas/maestro/identificadores.md`.
+  final String? identifier;
 
   /// Lo que oye el lector en vez de [label] (con montos ocultos, `money.spoken(label)`).
   final String? semanticsLabel;
@@ -172,6 +176,7 @@ class _RindeButtonState extends State<RindeButton> {
       // este botón (Pagos del mes entero era un solo botón).
       container: true,
       button: true,
+      identifier: widget.identifier,
       enabled: _enabled,
       // El lector anuncia el estado de carga, no solo el texto.
       label: widget.loading ? label : null,
